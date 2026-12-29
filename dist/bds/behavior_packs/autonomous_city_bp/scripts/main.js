@@ -431,6 +431,89 @@ function cityConfirmedPresent() {
   return getBlockTypeSafe(dim, { x: 4, y: 63, z: 4 }) === "minecraft:stone_bricks"
     && getBlockTypeSafe(dim, { x: 8, y: 63, z: 8 }) === "minecraft:water";
 }
+
+// ---------- 街全域の立ち入り検証 ----------
+// 目印ブロックの点読みだけでは「建物はあるが地形に埋まっている」状態を
+// 見抜けない (2026-12-29 の事故の反省)。構造物ごとに代表カラムを実測し、
+// 床・足元・頭・屋根より上の空きから「人が立てる・通れる」ことを件数で示す。
+// floorY: 床ブロックの y。feetDy/headDy: 床からの相対位置 (ベッド脇はベッドの上を見る)。
+// expectFloor: 床の期待ブロック (null なら固体であることだけを見る)。
+// topMax: その y より上に固体があってはならない上限 (屋根の高さ)。null は検査なし (地下)。
+const STAND_POINTS = [
+  // 広場・到着・水門
+  { label: "広場(井戸の東)", x: 12, z: 10, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 63 },
+  { label: "広場北東", x: 13, z: 3, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 63 },
+  { label: "到着地点", x: 8, z: 17, floorY: 63, expectFloor: null, topMax: 63 },
+  { label: "水門前", x: 40, z: 8, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 65 },
+  // ハルノの家8軒: 中央 (室内に立てるか)
+  { label: "家1(アオイ)中央", x: -11, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家2(テツヤ)中央", x: -1, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家3(シオリ)中央", x: 9, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家4(カイト)中央", x: 19, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家5(メグ)中央", x: -11, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家6(ソウタ)中央", x: -1, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家7(リツ)中央", x: 9, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家8(ダイチ)中央", x: 19, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  // ハルノの家8軒: ベッド脇 (ベッドの上が開いているか。足元/頭はベッドの 1/2 マス上)
+  { label: "家1ベッド脇", x: -13, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家2ベッド脇", x: -3, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家3ベッド脇", x: 7, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家4ベッド脇", x: 17, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家5ベッド脇", x: -13, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家6ベッド脇", x: -3, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家7ベッド脇", x: 7, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家8ベッド脇", x: 17, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  // 塔 (地上の間) と地下3室・通路
+  { label: "塔の入口内", x: 48, z: 8, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 77 },
+  { label: "地下第1室", x: 50, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
+  { label: "地下第2室", x: 63, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
+  { label: "地下第3室(主の間)", x: 75, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
+  { label: "地下通路1", x: 57, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
+  { label: "地下通路2", x: 69, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
+  // ミナセ: 家3軒 (中央とベッド脇)・種蔵・開けた場所・陸路
+  { label: "ミナセ家1中央", x: 119, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "ミナセ家2中央", x: 133, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "ミナセ家3中央", x: 119, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "ミナセ家1ベッド脇", x: 117, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "ミナセ家2ベッド脇", x: 131, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "ミナセ家3ベッド脇", x: 117, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "種蔵の間", x: 148, z: 88, floorY: 64, expectFloor: "minecraft:stone_bricks", topMax: 69 },
+  { label: "ミナセ中央", x: 140, z: 80, floorY: 63, expectFloor: "minecraft:grass_block", topMax: 63 },
+  { label: "陸路中点", x: 72, z: 24, floorY: 64, expectFloor: "minecraft:gravel", topMax: 64 },
+];
+function verifyCityFootprint(tag) {
+  const dim = world.getDimension("overworld");
+  let pass = 0, fail = 0, unknown = 0;
+  const fails = [];
+  for (const p of STAND_POINTS) {
+    const floor = getBlockTypeSafe(dim, { x: p.x, y: p.floorY, z: p.z });
+    const feet = getBlockTypeSafe(dim, { x: p.x, y: p.floorY + (p.feetDy || 1), z: p.z });
+    const head = getBlockTypeSafe(dim, { x: p.x, y: p.floorY + (p.headDy || 2), z: p.z });
+    if (floor === null || feet === null || head === null) { unknown++; fails.push(`${p.label} (${p.x},${p.z}): 未読込のため判定不可`); continue; }
+    const problems = [];
+    if (p.expectFloor) { if (floor !== p.expectFloor) problems.push(`床=${floor} (期待 ${p.expectFloor})`); }
+    else if (PASSABLE_TYPES.has(floor) || LIQUID_TYPES.has(floor)) problems.push(`床が固体でない (${floor})`);
+    if (!PASSABLE_TYPES.has(feet)) problems.push(`足元(y${p.floorY + (p.feetDy || 1)})=${feet}`);
+    if (!PASSABLE_TYPES.has(head)) problems.push(`頭(y${p.floorY + (p.headDy || 2)})=${head}`);
+    if (p.topMax !== null && p.topMax !== undefined) {
+      for (let y = 120; y > p.topMax; y--) {
+        const t = getBlockTypeSafe(dim, { x: p.x, y, z: p.z });
+        if (t === null) { problems.push(`上空 y${y} が未読込`); break; }
+        if (!PASSABLE_TYPES.has(t) && !LIQUID_TYPES.has(t)) { problems.push(`屋根より上に固体 y${y}=${t}`); break; }
+      }
+    }
+    if (problems.length) { fail++; fails.push(`${p.label} (${p.x},${p.z}): ${problems.join(" / ")}`); }
+    else pass++;
+  }
+  console.log(`[autocity][verify:${tag}] 立ち入り検証: 合格 ${pass}/${STAND_POINTS.length} (不合格 ${fail} / 判定不可 ${unknown})`);
+  for (const f of fails) console.log(`[autocity][verify:${tag}] NG: ${f}`);
+  // 住民のスポーン確認 (エンティティ数と頭脳の割り当て数)
+  const allResidents = dim.getEntities({ type: "autocity:resident" });
+  const withBrain = ensureResidents();
+  const names = withBrain.map((e) => { const b = getBrain(e); return b ? b.name : "?"; });
+  console.log(`[autocity][verify:${tag}] 住民スポーン: エンティティ ${allResidents.length} 体 / 頭脳割当 ${withBrain.length} 人 [${names.join(", ")}]`);
+  return { pass, fail, unknown, residents: withBrain.length };
+}
 // ============================================================
 // 到着地点の実測と安全化
 // ------------------------------------------------------------
@@ -2387,6 +2470,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:adjust_learning") handleAdjustLearning(message);
   else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
   else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
+  else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
 });
 
 // ============================================================
@@ -2437,6 +2521,8 @@ async function runCitySetup(manual) {
       // 到着地点は設計値でなく実測で決める (既定スポーンも追随する)
       await prepareArrival("setup");
       await applyArrivalLights();
+      // 点読みで終わらせず、街全域の立ち入りを実測で検証する
+      verifyCityFootprint("after_setup");
       broadcast("§a[自律都市 v3] 街の初期配置が完了しました。序章「乾く井戸」と第1章「芽の止まる種蔵」が始まっています。");
     } else {
       console.log("[autocity][setup] 一部の関数が失敗したため autocity:city_built は立てませんでした。次回起動時、または /scriptevent autocity:setup で再試行できます。");

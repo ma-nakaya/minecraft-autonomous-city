@@ -18,14 +18,17 @@ fill 38 64 6 38 65 10 stone_bricks
 fill 42 64 6 42 65 10 stone_bricks
 
 # --- 家畜小屋 (塔と反対側に寄せた柵。T5 の可視化) ---
+# 囲いは z14..18 の範囲に収める。南側の家 (z20..25) の床・扉前と重ねないこと
+# (以前は南の柵が z22 で家5 の床を横切り、床が柵に化けていた。全域検証で検出)。
+# 扉前 (z19) は住民の歩行帯として空けてある。
 fill -16 64 14 -6 64 14 oak_fence
-fill -16 64 22 -6 64 22 oak_fence
-fill -16 64 14 -16 64 22 oak_fence
-fill -6 64 14 -6 64 22 oak_fence
+fill -16 64 18 -6 64 18 oak_fence
+fill -16 64 14 -16 64 18 oak_fence
+fill -6 64 14 -6 64 18 oak_fence
 setblock -11 64 17 standing_sign
-summon sheep -13 65 18
-summon sheep -9 65 19
-summon cow -12 65 20
+summon sheep -13 65 16
+summon sheep -9 65 17
+summon cow -12 65 15
 
 # --- 試練の碑 (43,65,8): 塔入口の西。文言は script が現在の学習状態で書き込む ---
 setblock 43 64 8 oak_fence
