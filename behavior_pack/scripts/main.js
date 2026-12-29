@@ -780,6 +780,98 @@ async function applyEntranceFixes(force) {
 }
 
 // ============================================================
+// ポーチの柱の是正 (一度だけ) と、住民の持ち場の読み戻し監査
+// ------------------------------------------------------------
+// 経緯: 家1・家5 (とミナセ家2) の玄関の庇は、扉の中心の両脇 1 マスに
+// 柵の柱が立ち、扉前の動線が「幅1マスの柵の隙間」になっていた。
+// 2026-12-30 の再生成後の実測で、住民 (リツ) が家5のポーチ柱の間に
+// 挟まって動けなくなっているのが見つかった。柱を扉の中心から
+// ±2 マスへ広げる。生成側 (tools/gen_houses.py と setup 群) にも
+// 同じ修正を入れてあるため、新規ワールドでは全て「済み」になる。
+// ============================================================
+const PORCH_KEY = "autocity:porch_v1";
+let porchCountdown = -1; // >0 の間カウントダウンし、0 でポーチの是正と持ち場監査を実行する
+const PORCHES = [
+  { label: "家1のポーチ", z: -8, doorX: -11, oldX: [-12, -10], newX: [-13, -9], fence: "minecraft:oak_fence", slab: "minecraft:spruce_slab" },
+  { label: "家5のポーチ", z: 19, doorX: -11, oldX: [-12, -10], newX: [-13, -9], fence: "minecraft:oak_fence", slab: "minecraft:spruce_slab" },
+  { label: "ミナセ家2のポーチ", z: 68, doorX: 133, oldX: [132, 134], newX: [131, 135], fence: "minecraft:oak_fence", slab: "minecraft:spruce_slab" },
+];
+function applyPorchFixes(force) {
+  const dim = world.getDimension("overworld");
+  if (!force && world.getDynamicProperty(PORCH_KEY)) { auditResidentPosts("boot"); return; }
+  const typeAt = (x, y, z) => getBlockTypeSafe(dim, { x, y, z });
+  let okCount = 0, ngCount = 0;
+  const report = (desc, good) => {
+    if (good) okCount++; else ngCount++;
+    console.log(`[autocity][porch:fix] ${desc}: ${good ? "OK" : "NG"}`);
+  };
+  for (const p of PORCHES) {
+    const colIs = (x, type) => [64, 65, 66].every((y) => typeAt(x, y, p.z) === type);
+    const colLoaded = (x) => [64, 65, 66].every((y) => typeAt(x, y, p.z) !== null);
+    if (![...p.oldX, ...p.newX].every(colLoaded)) { console.log(`[autocity][porch:fix] ${p.label}: 未読込のため見送り`); continue; }
+    const already = p.newX.every((x) => colIs(x, p.fence)) && p.oldX.every((x) => !colIs(x, p.fence));
+    if (already) {
+      report(`${p.label} (広げ済み)`, true);
+    } else if (p.oldX.every((x) => colIs(x, p.fence)) && p.newX.every((x) => colIs(x, "minecraft:air"))) {
+      let good = true;
+      for (let k = 0; k < 2; k++) {
+        for (const y of [64, 65, 66]) setBlockSafe(dim, { x: p.newX[k], y, z: p.z }, p.fence);
+        for (const y of [64, 65, 66]) if (typeAt(p.newX[k], y, p.z) !== p.fence) good = false;
+        for (const y of [64, 65, 66]) setBlockSafe(dim, { x: p.oldX[k], y, z: p.z }, "minecraft:air");
+        for (const y of [64, 65, 66]) if (typeAt(p.oldX[k], y, p.z) !== "minecraft:air") good = false;
+      }
+      // 屋根のハーフブロックを新しい柱の位置まで伸ばす
+      for (const x of p.newX) {
+        if (typeAt(x, 67, p.z) === "minecraft:air") setBlockSafe(dim, { x, y: 67, z: p.z }, p.slab);
+        if (typeAt(x, 67, p.z) !== p.slab) good = false;
+      }
+      report(`${p.label}: 柱を x=${p.oldX.join("/")} から x=${p.newX.join("/")} へ広げました`, good);
+    } else {
+      report(`${p.label} (柱の状態が想定外)`, false);
+    }
+    // 扉前の動線: 扉の中心と両脇 (±1) の足元・頭上が柵で塞がれていないこと
+    const corridorClear = [p.doorX - 1, p.doorX, p.doorX + 1].every((x) =>
+      typeAt(x, 65, p.z) !== p.fence && typeAt(x, 66, p.z) !== p.fence);
+    report(`${p.label}の扉前の動線`, corridorClear);
+  }
+  if (ngCount === 0) {
+    world.setDynamicProperty(PORCH_KEY, true);
+    console.log(`[autocity][porch:fix] ポーチの是正が完了しました (OK ${okCount} 件)`);
+  } else {
+    console.log(`[autocity][porch:fix] 是正に NG が ${ngCount} 件あります (OK ${okCount} 件)。フラグは立てず、次回起動時に再試行します`);
+  }
+  auditResidentPosts("fix");
+}
+
+// 住民の持ち場 (扉前・室内・仕事場・広場) の全件読み戻し監査。
+// 「足場が固体で、足元と頭上が空いている」ことを設計値でなく実測で確認する。
+// ポーチ柱のような付属物との干渉を、住民が挟まる前に見つけるための点検。
+function auditResidentPosts(tag) {
+  const dim = world.getDimension("overworld");
+  const spots = [];
+  RESIDENT_POSTS.forEach((p, i) => spots.push({ label: `家${i + 1}の扉前 (${RESIDENTS[i].name})`, x: p.x, y: p.y, z: p.z }));
+  RESIDENT_INTERIORS.forEach((p, i) => spots.push({ label: `家${i + 1}の室内 (${RESIDENTS[i].name})`, x: p.x, y: p.y, z: p.z }));
+  for (const [name, p] of Object.entries(WORK_SPOTS)) spots.push({ label: `${name}の仕事場`, x: p.x, y: p.y, z: p.z });
+  PLAZA_SPOTS.forEach((p, i) => spots.push({ label: `広場の集まり${i + 1}`, x: p.x, y: p.y, z: p.z }));
+  let ok = 0, ng = 0, unknown = 0;
+  const ngs = [];
+  for (const s of spots) {
+    const below = getBlockTypeSafe(dim, { x: s.x, y: s.y - 1, z: s.z });
+    const feet = getBlockTypeSafe(dim, { x: s.x, y: s.y, z: s.z });
+    const head = getBlockTypeSafe(dim, { x: s.x, y: s.y + 1, z: s.z });
+    if (below === null || feet === null || head === null) { unknown++; continue; }
+    const problems = [];
+    if (below === "minecraft:air") problems.push("足場が空気");
+    if (!PASSABLE_TYPES.has(feet)) problems.push(`足元が ${feet}`);
+    if (!PASSABLE_TYPES.has(head)) problems.push(`頭上が ${head}`);
+    if (problems.length) { ng++; ngs.push(`${s.label} (${s.x},${s.y},${s.z}): ${problems.join(" / ")}`); }
+    else ok++;
+  }
+  console.log(`[autocity][posts:${tag}] 持ち場の読み戻し監査: 合格 ${ok} / NG ${ng} / 判定不可 ${unknown} (全 ${spots.length} 件)`);
+  for (const n of ngs) console.log(`[autocity][posts:${tag}] NG: ${n}`);
+}
+
+// ============================================================
 // 到着地点の実測と安全化
 // ------------------------------------------------------------
 // 経緯: 到着地点 (8.5, 64, 17.5) は設計上は空気のはずだったが一度も実測されて
@@ -1125,13 +1217,32 @@ function applyResidentSkin(entity, name) {
   if (skinAppliedTo.size > 128) skinAppliedTo.clear(); // 肥大化防止 (再適用は無害)
 }
 
+// 頭脳の割り当て先を「最も近い扉前 (持ち場)」で決めるための対応表。
+// 住民は setup.mcfunction が各家の扉前 (RESIDENT_POSTS の並び = 家1..8) に
+// summon するため、スポーン位置がそのまま「誰の家の住民か」を決める。
+// 以前は getEntities の発見順に RESIDENTS を配っていたため、名前と家が
+// ずれていた (家ごとの設計と住民が食い違う状態だった)。
+function profileForLocation(loc, takenNames) {
+  const order = RESIDENT_POSTS.map((p, i) => ({ i, d: (p.x - loc.x) ** 2 + (p.z - loc.z) ** 2 }))
+    .sort((a, b) => a.d - b.d);
+  for (const { i } of order) {
+    if (!takenNames.includes(RESIDENTS[i].name)) return RESIDENTS[i];
+  }
+  return RESIDENTS.find((r) => !takenNames.includes(r.name)) || null;
+}
+
 function ensureResidents() {
   const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
   let assigned = loadJson(ASSIGN_KEY, []);
+  // 既に頭脳を持つ住民の名前も「使用済み」として扱う (ASSIGN_KEY との不整合対策)
+  for (const entity of residents) {
+    const b = getBrain(entity);
+    if (b && !assigned.includes(b.name)) assigned.push(b.name);
+  }
   for (const entity of residents) {
     const existingBrain = getBrain(entity);
     if (existingBrain) { applyResidentSkin(entity, existingBrain.name); continue; }
-    const profile = RESIDENTS.find((r) => !assigned.includes(r.name));
+    const profile = profileForLocation(entity.location, assigned);
     if (!profile) continue;
     assigned.push(profile.name);
     const beliefs = {};
@@ -1157,7 +1268,61 @@ function ensureResidents() {
     applyResidentSkin(entity, profile.name);
   }
   saveJson(ASSIGN_KEY, assigned);
+  reconcileResidentAssignments(residents);
   return residents.filter((e) => getBrain(e));
+}
+
+// 名前と家の対応の是正: 発見順割り当ての名残で頭脳 (名前) と物理的な家が
+// ずれている住民がいたら、頭脳ごと入れ替えて「家 i の住民 = RESIDENTS[i]」
+// にそろえる。信念などの状態は頭脳に含まれるため名前と一緒に移動する
+// (人格と記憶は名前側に属する、という整理)。
+// 家の判定は homes 記録 (実際に立っていた扉前から確定した持ち場) を優先し、
+// 無い住民は現在地の最寄りの扉前で補う。全員そろっていないとき
+// (チャンク未読込で一部しか見えていないとき) は判定しない。
+function reconcileResidentAssignments(residents) {
+  const brained = [];
+  for (const e of residents) { const b = getBrain(e); if (b) brained.push({ e, b }); }
+  if (brained.length !== RESIDENTS.length) return;
+  const homes = getHomes();
+  const usedPosts = new Set();
+  const postOf = new Map(); // entity.id -> 持ち場の添字
+  for (const { e, b } of brained) {
+    const rec = homes[b.name];
+    if (rec && Number.isInteger(rec.post)) {
+      if (usedPosts.has(rec.post)) return; // 記録が重なっている場合は手を付けない
+      usedPosts.add(rec.post); postOf.set(e.id, rec.post);
+    }
+  }
+  for (const { e, b } of brained) {
+    if (postOf.has(e.id)) continue;
+    let best = -1, bestD = Infinity;
+    RESIDENT_POSTS.forEach((p, i) => {
+      if (usedPosts.has(i)) return;
+      const d = (p.x - e.location.x) ** 2 + (p.z - e.location.z) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best < 0) return;
+    usedPosts.add(best); postOf.set(e.id, best);
+  }
+  const brainByName = new Map(brained.map(({ b }) => [b.name, b]));
+  let changed = false;
+  for (const { e, b } of brained) {
+    const want = RESIDENTS[postOf.get(e.id)];
+    if (!want || b.name === want.name) continue;
+    const target = brainByName.get(want.name);
+    if (!target) return; // 対応する頭脳が無い場合は手を付けない
+    saveBrain(e, target);
+    try { e.nameTag = target.name; } catch (err) { /* ignore */ }
+    skinAppliedTo.delete(e.id);
+    applyResidentSkin(e, target.name);
+    console.log(`[autocity][assign] 「${b.name}」と表示されていた住民は家${postOf.get(e.id) + 1}の住民でした。頭脳を「${target.name}」に是正しました`);
+    changed = true;
+  }
+  // 家の記録は添字どおりに作り直す (以降は homes も決定的になる)
+  const rebuilt = {};
+  RESIDENTS.forEach((r, i) => { rebuilt[r.name] = { post: i, door: RESIDENT_POSTS[i], inside: RESIDENT_INTERIORS[i] }; });
+  if (JSON.stringify(rebuilt) !== JSON.stringify(homes)) saveJson(HOMES_KEY, rebuilt);
+  if (changed) console.log("[autocity][assign] 名前と家の対応を是正しました (家1=アオイ/家2=テツヤ/家3=シオリ/家4=カイト/家5=メグ/家6=ソウタ/家7=リツ/家8=ダイチ)");
 }
 
 function evaluateIntent(entity, brain) {
@@ -2752,6 +2917,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
   else if (ev.id === "autocity:audit_entrances") { logIntervention("audit_entrances", { manual: true }); auditEntrances("manual"); }
   else if (ev.id === "autocity:fix_entrances") { logIntervention("fix_entrances", { manual: true }); applyEntranceFixes(true); }
+  else if (ev.id === "autocity:fix_porch") { logIntervention("fix_porch", { manual: true }); applyPorchFixes(true); }
   else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
   else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
   else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
@@ -2806,6 +2972,7 @@ async function runCitySetup(manual) {
       await prepareArrival("setup");
       await applyArrivalLights();
       await applyEntranceFixes(false);
+      applyPorchFixes(false);
       // 点読みで終わらせず、街全域の立ち入りを実測で検証する
       verifyCityFootprint("after_setup");
       // 自由度 第1段階 (区画・農地・採掘・キット) の script 側初期化。
@@ -2833,6 +3000,7 @@ system.runInterval(async () => {
     try { addSetupTickingAreas(world.getDimension("overworld")); } catch (e) { /* ignore */ }
     if (world.getDynamicProperty(CITY_BUILT_KEY)) await applyRepairs();
     if (world.getDynamicProperty(CITY_BUILT_KEY)) entranceCountdown = 6; // 入口の是正と監査 (チャンク読み込みを待ってから)
+    if (world.getDynamicProperty(CITY_BUILT_KEY)) porchCountdown = 9; // ポーチの是正と持ち場監査 (入口の是正の後)
     logCityDiagnostics("boot");
     if (world.getDynamicProperty(CITY_BUILT_KEY) && cityConfirmedAbsent()) {
       // フラグはあるのに街が無い (別ワールドに建った等) → フラグを倒して再構築する
@@ -2868,6 +3036,10 @@ system.runInterval(async () => {
   if (entranceCountdown > 0) {
     entranceCountdown--;
     if (entranceCountdown === 0) applyEntranceFixes(false);
+  }
+  if (porchCountdown > 0) {
+    porchCountdown--;
+    if (porchCountdown === 0) applyPorchFixes(false);
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
