@@ -119,9 +119,9 @@ setblock 131 65 64 bed
 setblock 133 65 63 composter
 setblock 135 65 66 lantern
 # 玄関の庇 (柱2本 + ハーフブロックの小屋根)
-fill 132 64 68 132 66 68 oak_fence
-fill 134 64 68 134 66 68 oak_fence
-fill 132 67 68 134 67 68 spruce_slab
+fill 131 64 68 131 66 68 oak_fence
+fill 135 64 68 135 66 68 oak_fence
+fill 131 67 68 135 67 68 spruce_slab
 
 # ミナセ家3: エルフの農家 (角 116,92)
 fill 116 64 92 122 64 97 oak_planks

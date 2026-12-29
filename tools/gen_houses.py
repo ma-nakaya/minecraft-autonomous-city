@@ -25,10 +25,12 @@ HOUSES_HARUNO = [
          wall="oak_planks", post="oak_log", roof="spruce_planks", eave="spruce_slab",
          ring="stone_bricks", windows="standard",
          extras=[
-             "# 玄関の庇 (柱2本 + ハーフブロックの小屋根) と、外の堆肥箱",
-             "fill -12 64 -8 -12 66 -8 oak_fence",
-             "fill -10 64 -8 -10 66 -8 oak_fence",
-             "fill -12 67 -8 -10 67 -8 spruce_slab",
+             "# 玄関の庇 (柱2本 + ハーフブロックの小屋根) と、外の堆肥箱。"
+             "柱は扉の中心から ±2 マスに広げる (扉前の動線を柵の隙間にしない。"
+             "2026-12-30: ±1 マスだと住民が柱の間に挟まる実測があったため)",
+             "fill -13 64 -8 -13 66 -8 oak_fence",
+             "fill -9 64 -8 -9 66 -8 oak_fence",
+             "fill -13 67 -8 -9 67 -8 spruce_slab",
              "setblock -15 64 -11 composter",
          ]),
     dict(key="家2", name="鍛冶屋テツヤ", x0=-4, z0=-14, side="S",
@@ -85,10 +87,11 @@ HOUSES_HARUNO = [
              "fill -8 67 20 -8 67 25 spruce_planks",
          ],
          extras=[
-             "# 家畜小屋に面した玄関の庇と、壁際の干し草",
-             "fill -12 64 19 -12 66 19 oak_fence",
-             "fill -10 64 19 -10 66 19 oak_fence",
-             "fill -12 67 19 -10 67 19 spruce_slab",
+             "# 家畜小屋に面した玄関の庇と、壁際の干し草。"
+             "柱は扉の中心から ±2 マス (家1と同じ理由: 柱の間に住民が挟まる対策)",
+             "fill -13 64 19 -13 66 19 oak_fence",
+             "fill -9 64 19 -9 66 19 oak_fence",
+             "fill -13 67 19 -9 67 19 spruce_slab",
              "setblock -15 64 21 hay_block",
              "setblock -15 64 23 hay_block",
          ]),
@@ -142,10 +145,11 @@ HOUSES_MINASE = [
          wall="oak_planks", post="oak_log", roof="spruce_planks", eave="spruce_slab",
          ring="stone_bricks", windows="standard",
          extras=[
-             "# 玄関の庇 (柱2本 + ハーフブロックの小屋根)",
-             "fill 132 64 68 132 66 68 oak_fence",
-             "fill 134 64 68 134 66 68 oak_fence",
-             "fill 132 67 68 134 67 68 spruce_slab",
+             "# 玄関の庇 (柱2本 + ハーフブロックの小屋根)。"
+             "柱は扉の中心から ±2 マス (ハルノ家1・家5と同じ理由: 挟まり対策)",
+             "fill 131 64 68 131 66 68 oak_fence",
+             "fill 135 64 68 135 66 68 oak_fence",
+             "fill 131 67 68 135 67 68 spruce_slab",
          ]),
     dict(key="ミナセ家3", name="エルフの農家", x0=116, z0=92, side="N",
          wall="oak_planks", post="oak_log", roof="spruce_planks", eave="spruce_slab",
