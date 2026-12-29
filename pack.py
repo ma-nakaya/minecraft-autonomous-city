@@ -18,7 +18,7 @@ ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
 BP_VERSION = [1, 0, 2]
-RP_VERSION = [1, 0, 8]  # 2026-12-30: 家畜4種（牛・豚・羊・鶏）の独自テクスチャを追加（バニラ実パスの差し替え、仔・気候バリアント・鞍つき豚を含む）
+RP_VERSION = [1, 0, 9]  # 2026-12-30: Codex 独立レビューを受け、住民の描画を公式方式へ整合（client entity の format_version を 1.8.0 に、skin 選択を minecraft:skin_id + Array.skins[query.skin_id] に）
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。
 # 経緯: 本人の端末で自作RPのダウンロード/適用が失敗し接続が落ちる障害 (Boat) の切り分けのため、
