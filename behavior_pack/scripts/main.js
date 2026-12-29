@@ -468,9 +468,11 @@ let arrivalCountdown = -1; // >0 の間カウントダウンし、0 で prepareA
 
 // 1カラムを上から走査し、床上面 (最上位の固体ブロック) と、その上の足元・頭の状態を返す。
 // チャンク未読込 (取得不可) の場合は null。
+// 走査の上限は y=100: 実測で広場一帯の自然地形 (メサ) の上面が y82〜84 以上あり、
+// それより低い上限では山の表面を取りこぼすため。
 function columnInfo(dim, x, z) {
   let floorY = null, floorType = null;
-  for (let y = 84; y >= 50; y--) {
+  for (let y = 100; y >= 50; y--) {
     const t = getBlockTypeSafe(dim, { x, y, z });
     if (t === null) return null;
     if (PASSABLE_TYPES.has(t) || LIQUID_TYPES.has(t)) continue;
@@ -532,6 +534,39 @@ async function repairArrivalZone(tag) {
   console.log(`[autocity][arrival:${tag}] 到着アプローチ (x4..12, z16..19, y64..78) の埋没ブロックを ${cleared} 件除去しました`);
 }
 
+// 広場と到着アプローチ (x=2..14, z=2..19) の上空を一度だけ掘削して空に開く。
+// 実測で判明した根本原因: この一帯はメサ (荒野) の山の中にあり、自然地形の上面は
+// y82〜84 以上。初期配置の空抜き fill (-18 64 -18 へ 36 80 36) は体積 51,425 で
+// 統合版の fill 上限 32,768 を超えて失敗したらしく、街の構造物だけが岩盤の中に
+// 置かれていた。広場の構造物 (井戸の輪と屋根・鐘・看板・箱・柵・ランタン) は
+// 保存対象として残し、それ以外の y64..100 を空気に戻す。
+const ARRIVAL_EXCAVATE_KEY = "autocity:arrival_excavate_v1";
+const EXCAVATE_PRESERVE = new Set([
+  "minecraft:bell", "minecraft:chest", "minecraft:standing_sign", "minecraft:wall_sign",
+  "minecraft:oak_fence", "minecraft:lantern", "minecraft:soul_lantern",
+  "minecraft:cobblestone", "minecraft:oak_planks",
+]);
+async function excavateArrivalArea(tag) {
+  if (world.getDynamicProperty(ARRIVAL_EXCAVATE_KEY)) return;
+  const dim = world.getDimension("overworld");
+  let cleared = 0, preserved = 0;
+  for (let x = 2; x <= 14; x++) {
+    for (let z = 2; z <= 19; z++) {
+      for (let y = 64; y <= 100; y++) {
+        const t = getBlockTypeSafe(dim, { x, y, z });
+        if (t === null || t === "minecraft:air") continue;
+        if (EXCAVATE_PRESERVE.has(t)) { preserved++; continue; }
+        if (setBlockSafe(dim, { x, y, z }, "minecraft:air")) cleared++;
+      }
+    }
+  }
+  // 巻き込まれうる小物 (鐘・照明) は冪等な補修関数で置き直す
+  try { await dim.runCommandAsync("function setup_repairs"); } catch (e) { console.log(`[autocity][arrival:${tag}] setup_repairs の再実行に失敗: ${e}`); }
+  try { await dim.runCommandAsync("function setup_lights"); } catch (e) { console.log(`[autocity][arrival:${tag}] setup_lights の再実行に失敗: ${e}`); }
+  world.setDynamicProperty(ARRIVAL_EXCAVATE_KEY, true);
+  console.log(`[autocity][arrival:${tag}] 広場と到着アプローチ (x2..14, z2..19, y64..100) を掘削しました: ${cleared} 件除去 / 構造物 ${preserved} 件保存`);
+}
+
 // 実測から到着地点を決める。保存済みの地点があれば実測で再検証し、
 // 駄目になっていれば走査し直して選び直す。決まれば既定スポーンも追随させる。
 function resolveArrival(tag) {
@@ -580,6 +615,7 @@ async function prepareArrival(tag) {
       console.log(`[autocity][arrival:${tag}] 旧到着カラム (8,17) の実態: 床上面=${design.floorY === null ? "なし" : "y" + design.floorY} 床=${design.floorType} 足元(y${(design.floorY ?? 63) + 1})=${design.feet} 頭=${design.head} 安全=${design.safe ? "はい" : "いいえ"}`);
     }
     await repairArrivalZone(tag);
+    await excavateArrivalArea(tag);
     const arrival = resolveArrival(tag);
     if (arrival) {
       try {
