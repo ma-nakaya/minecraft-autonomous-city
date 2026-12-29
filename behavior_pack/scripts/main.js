@@ -481,6 +481,46 @@ const STAND_POINTS = [
   { label: "ミナセ中央", x: 140, z: 80, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 63 },
   { label: "陸路中点", x: 72, z: 24, floorY: 64, expectFloor: "minecraft:gravel", topMax: 64 },
 ];
+// 塔の地下階段 (往路・復路) の実測監査。STAND_POINTS は各室の代表カラムしか
+// 見ないため、階段の段・梯子・落ち口の水はここで個別に読み戻す。
+// 設計 (setup_dungeon.mcfunction):
+//  往路: 塔の間の床 (y63) から段を下り、最終段 (46,47,11) から西の
+//        梯子シャフトへ落ち、水 (45,42,11) で受ける
+//  復路: 梯子 (45,43..48,11) を上り、最上段の頭抜き (45,49,11) を抜けて
+//        東の段 (46,48,11) へ移り、階段を上る。梯子の背後は柱 (46,43..47,11)。
+//        (46,47,11) は最終段の下の柱の一部であり、段ではない (段は (46,48,11) まで)
+const STAIR_TREADS = [
+  [45, 63, 5], [46, 62, 5], [47, 61, 5], [48, 60, 5], [49, 59, 5], [50, 58, 5],
+  [50, 57, 6], [50, 56, 7], [50, 55, 8], [50, 54, 9], [50, 53, 10], [50, 52, 11],
+  [49, 51, 11], [48, 50, 11], [47, 49, 11], [46, 48, 11],
+];
+function auditTowerStairs(tag) {
+  const dim = world.getDimension("overworld");
+  let pass = 0, total = 0;
+  const fails = [];
+  const check = (label, x, y, z, expect) => {
+    total++;
+    const t = getBlockTypeSafe(dim, { x, y, z });
+    if (t === null) { fails.push(`${label} (${x},${y},${z}): 未読込のため判定不可`); return; }
+    const ok = expect === "PASSABLE" ? PASSABLE_TYPES.has(t) : t === expect;
+    if (ok) pass++;
+    else fails.push(`${label} (${x},${y},${z})=${t} (期待 ${expect})`);
+  };
+  for (const [x, y, z] of STAIR_TREADS) {
+    check("階段の段", x, y, z, "minecraft:stone_bricks");
+    check("段の足元", x, y + 1, z, "PASSABLE");
+    check("段の頭上", x, y + 2, z, "PASSABLE");
+  }
+  for (let y = 43; y <= 48; y++) check("帰り道の梯子", 45, y, 11, "minecraft:ladder");
+  check("梯子の頭抜き", 45, 49, 11, "PASSABLE");
+  for (let y = 43; y <= 47; y++) check("梯子の背後の柱", 46, y, 11, "minecraft:stone_bricks");
+  check("落ち口の水(梯子足元)", 45, 42, 11, "minecraft:water");
+  check("落ち口の水(最終段下)", 46, 42, 11, "minecraft:water");
+  console.log(`[autocity][verify:${tag}] 塔の階段監査: 合格 ${pass}/${total} (往路の段 ${STAIR_TREADS.length} 段 / 復路の梯子 6 段)`);
+  for (const f of fails) console.log(`[autocity][verify:${tag}] 階段NG: ${f}`);
+  return { pass, total };
+}
+
 function verifyCityFootprint(tag) {
   const dim = world.getDimension("overworld");
   let pass = 0, fail = 0, unknown = 0;
@@ -512,6 +552,7 @@ function verifyCityFootprint(tag) {
   const withBrain = ensureResidents();
   const names = withBrain.map((e) => { const b = getBrain(e); return b ? b.name : "?"; });
   console.log(`[autocity][verify:${tag}] 住民スポーン: エンティティ ${allResidents.length} 体 / 頭脳割当 ${withBrain.length} 人 [${names.join(", ")}]`);
+  try { auditTowerStairs(tag); } catch (e) { console.log(`[autocity][verify:${tag}] 塔の階段監査に失敗: ${e}`); }
   return { pass, fail, unknown, residents: withBrain.length };
 }
 // ============================================================
