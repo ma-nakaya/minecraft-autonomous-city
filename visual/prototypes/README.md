@@ -27,6 +27,10 @@
 - `textures/entity/yodomi_hound.png`：紫灰の毛、背の澱みの筋、琥珀に光る目、結晶紫の棘。UV はジオメトリと完全対応（脚4本・棘3本は共有UV）。
 - `entity/yodomi_hound.entity.json`：`autocity:yodomi_hound` のクライアント定義。アニメーションはオオカミのものを流用指定（骨名対応は組み込み時に実機確認）。
 
+## livestock/ — 家畜4種の独自テクスチャ（2026-12-30、RP 1.0.8 で統合済み）
+
+生成：`python3 livestock/generate_livestock.py`（生成時に公式ジオメトリ由来の全フェイス被覆を assert）。牛・豚・羊・鶏の20ファイル（成体・仔・気候バリアント・鞍つき豚）。配置先は `resource_pack/textures/entity/{cow,pig,sheep,chicken}/` のバニラ実パスで、エンティティ定義には触らない。設計意図は `../VISUAL_DESIGN.md` §8.5。鶏 cold のみ別ジオメトリのため対象外。
+
 ## blocks/ — 主要ブロックの差し替え試作（16x16 ×14）
 
 - `textures/blocks/*.png`：grass_block_top / grass_block_side / dirt / dirt_path_top / sand / stone / stone_bricks / cobblestone / oak_log_side / oak_log_top / oak_planks / spruce_planks / spruce_log_side / water_still。
