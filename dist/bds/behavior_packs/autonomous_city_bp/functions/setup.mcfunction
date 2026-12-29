@@ -101,9 +101,9 @@ setblock -13 65 -12 bed
 setblock -11 65 -13 composter
 setblock -9 65 -10 lantern
 # 玄関の庇 (柱2本 + ハーフブロックの小屋根) と、外の堆肥箱
-fill -12 64 -8 -12 66 -8 oak_fence
-fill -10 64 -8 -10 66 -8 oak_fence
-fill -12 67 -8 -10 67 -8 spruce_slab
+fill -13 64 -8 -13 66 -8 oak_fence
+fill -9 64 -8 -9 66 -8 oak_fence
+fill -13 67 -8 -9 67 -8 spruce_slab
 setblock -15 64 -11 composter
 
 # 家2: 鍛冶屋テツヤ (角 -4,-14)
@@ -309,9 +309,9 @@ setblock -13 65 22 bed
 setblock -11 65 24 loom
 setblock -9 65 21 lantern
 # 家畜小屋に面した玄関の庇と、壁際の干し草
-fill -12 64 19 -12 66 19 oak_fence
-fill -10 64 19 -10 66 19 oak_fence
-fill -12 67 19 -10 67 19 spruce_slab
+fill -13 64 19 -13 66 19 oak_fence
+fill -9 64 19 -9 66 19 oak_fence
+fill -13 67 19 -9 67 19 spruce_slab
 setblock -15 64 21 hay_block
 setblock -15 64 23 hay_block
 
