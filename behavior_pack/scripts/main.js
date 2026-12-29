@@ -22,7 +22,7 @@
 //    近接時のチャット提示が代替として常時併走する
 //  - 封印ブロックは bedrock ではなく obsidian (生存で入手・再設置できるため)
 // ============================================================
-import { world, system, ItemStack } from "@minecraft/server";
+import { world, system, ItemStack, GameMode } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 
 // ---------- 定数: 住民8人の初期データ ----------
@@ -241,7 +241,7 @@ const TRIAL_KEY = "autocity:trial";
 const PLAYERS_KEY = "autocity:players";
 const INTERVENTION_KEY = "autocity:interventions";
 const CITY_BUILT_KEY = "autocity:city_built";
-const LIGHTS_KEY = "autocity:lights_v1";
+const LIGHTS_KEY = "autocity:lights_v2"; // v2: 建築レビュー F5 の扉前・東の道の照明を追加
 const REPAIRS_KEY = "autocity:repairs_v1";
 // 到着地点の設計値: 広場の南 (鐘と掲示板のそば)。地表は整地で y=63、足元は y=64 のはず。
 // ただしこの値を未実測のまま使ったことで壁の中への窒息事故が起きたため、実際の到着地点は
@@ -2612,6 +2612,240 @@ system.runInterval(() => {
   applyMorningState();
 }, 100); // 5秒ごと (時刻の窓を逃さないため)
 
+// ============================================================
+// 世界の安全管理 (2026-12-29 本人方針)
+//  - 敵は「澱みから生まれる固有の存在」が前提。バニラの敵性モブは
+//    この世界の敵として使わないため、自然湧きを全域で抑止する。
+//    設計で配置した個体 (番人・守衛など、名前つき / boss_id つき) は対象外。
+//  - 住民は定期センサスで実数・体力を記録し、欠けた場合は持ち場へ復旧する。
+//  - 住民がモブに襲われた分は体力を戻す (安全網。プレイヤーの攻撃は対象外)。
+// ============================================================
+const VANILLA_HOSTILES = new Set([
+  "minecraft:zombie", "minecraft:zombie_villager", "minecraft:husk", "minecraft:drowned",
+  "minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:wither_skeleton",
+  "minecraft:spider", "minecraft:cave_spider", "minecraft:creeper", "minecraft:enderman",
+  "minecraft:witch", "minecraft:silverfish", "minecraft:endermite", "minecraft:slime",
+  "minecraft:magma_cube", "minecraft:phantom", "minecraft:pillager", "minecraft:vindicator",
+  "minecraft:evoker", "minecraft:vex", "minecraft:ravager", "minecraft:guardian",
+  "minecraft:elder_guardian", "minecraft:ghast", "minecraft:blaze", "minecraft:zombie_pigman",
+  "minecraft:piglin_brute", "minecraft:hoglin", "minecraft:zoglin", "minecraft:shulker",
+]);
+let suppressedHostiles = 0; // センサス間の抑止件数 (ログで報告してリセット)
+
+function isDesignedEntity(e) {
+  // 設計配置の個体は名前つき (召喚時に命名) か boss_id を持つ。自然湧きはどちらも無い
+  try { if (e.nameTag && e.nameTag.length > 0) return true; } catch (err) { /* ignore */ }
+  try { if (e.getDynamicProperty("autocity:boss_id")) return true; } catch (err) { /* ignore */ }
+  return false;
+}
+
+try {
+  world.afterEvents.entitySpawn.subscribe((ev) => {
+    const e = ev.entity;
+    if (!e || !VANILLA_HOSTILES.has(e.typeId)) return;
+    if (isDesignedEntity(e)) return;
+    try { e.remove(); suppressedHostiles++; } catch (err) { /* ignore */ }
+  });
+  console.log("[autocity][spawn-control] バニラ敵性モブの自然湧き抑止を開始しました (全域 / 設計配置の個体は対象外)");
+} catch (e) { console.log(`[autocity][spawn-control] entitySpawn の購読に失敗: ${e}`); }
+
+// 定期スイープ: 抑止前に湧いていた個体や、迷い込んだ無名のバニラ敵性も除去する
+system.runInterval(() => {
+  try {
+    const dim = world.getDimension("overworld");
+    for (const e of dim.getEntities()) {
+      if (!VANILLA_HOSTILES.has(e.typeId)) continue;
+      if (isDesignedEntity(e)) continue;
+      try { e.remove(); suppressedHostiles++; } catch (err) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+}, 100); // 5秒ごと
+
+// 住民の死亡をログに残す (切り分け用。これまで死亡が記録されず「消えた」原因を追えなかった)
+try {
+  world.afterEvents.entityDie.subscribe((ev) => {
+    const dead = ev.deadEntity;
+    if (!dead || dead.typeId !== "autocity:resident") return;
+    let nm = "?";
+    try { const b = getBrain(dead); nm = b ? b.name : (dead.nameTag || "?"); } catch (e) { /* ignore */ }
+    const src = ev.damageSource;
+    const cause = src ? (src.cause || "?") : "?";
+    const by = src && src.damagingEntity ? src.damagingEntity.typeId : "-";
+    console.log(`[autocity][resident-death] ${nm} が死亡しました (cause=${cause} by=${by})`);
+  });
+} catch (e) { console.log(`[autocity] 住民死亡ログの購読に失敗: ${e}`); }
+
+// 住民がモブ等 (プレイヤー以外) から受けたダメージは翌tickに回復する安全網。
+// entityHurt は afterEvents のため一撃死は防げないが、ゾンビ等の小ダメージは相殺できる
+try {
+  world.afterEvents.entityHurt.subscribe((ev) => {
+    const victim = ev.hurtEntity;
+    if (!victim || victim.typeId !== "autocity:resident") return;
+    const dmg = ev.damage;
+    if (!(dmg > 0)) return;
+    const attacker = ev.damageSource && ev.damageSource.damagingEntity;
+    if (attacker && attacker.typeId === "minecraft:player") return; // プレイヤーの行為は対象外
+    system.run(() => {
+      try {
+        const h = victim.getComponent("minecraft:health");
+        if (h) h.setValue(Math.min(h.currentValue + dmg, h.effectiveMax));
+      } catch (e) { /* 既に消えている等 */ }
+    });
+  });
+} catch (e) { console.log(`[autocity] 住民保護 (entityHurt) の購読に失敗: ${e}`); }
+
+// 住民センサス (60秒ごと): 実数・名前・座標・体力をログに出す。
+// 欠けた住民は、街のチャンクが読めている状態が続く場合のみ持ち場へ復旧する
+const RESIDENT_POSTS = [ // setup.mcfunction の summon 位置 (RESIDENTS と同じ並び)
+  { x: -11, y: 65, z: -8 }, { x: -1, y: 65, z: -8 }, { x: 9, y: 65, z: -8 }, { x: 19, y: 65, z: -8 },
+  { x: -11, y: 65, z: 18 }, { x: -1, y: 65, z: 18 }, { x: 9, y: 65, z: 18 }, { x: 19, y: 65, z: 18 },
+];
+const residentMissingStreak = new Map(); // name -> 連続未確認回数
+let zeroResidentStreak = 0; // 全員不在の連続回数
+function residentCensus() {
+  const dim = world.getDimension("overworld");
+  const entities = dim.getEntities({ type: "autocity:resident" });
+  const presentNames = new Set();
+  const lines = [];
+  for (const e of entities) {
+    const b = getBrain(e);
+    let hp = "?";
+    try { const h = e.getComponent("minecraft:health"); if (h) hp = `${Math.round(h.currentValue)}/${h.effectiveMax}`; } catch (err) { /* ignore */ }
+    const loc = e.location;
+    if (b) presentNames.add(b.name);
+    lines.push(`${b ? b.name : "(頭脳なし)"}@(${loc.x.toFixed(0)},${loc.y.toFixed(0)},${loc.z.toFixed(0)}) HP${hp}`);
+    // 安全網: 減った体力は少しずつ戻す (襲撃以外の小ダメージのケア)
+    try {
+      const h = e.getComponent("minecraft:health");
+      if (h && h.currentValue > 0 && h.currentValue < h.effectiveMax) h.setValue(Math.min(h.currentValue + 4, h.effectiveMax));
+    } catch (err) { /* ignore */ }
+  }
+  console.log(`[autocity][census] 住民 ${entities.length} 体 / 頭脳 ${presentNames.size} 人 / 抑止したバニラ敵性 ${suppressedHostiles} 体 | ${lines.join(" / ") || "なし"}`);
+  suppressedHostiles = 0;
+  // 全員不在の復旧: 街の実在が目印ブロックで確認できる (=チャンクが読めている) のに
+  // 住民が1人もいない状態が続く場合は、事故 (襲撃等) で全員を失ったとみなして再配置する。
+  // チャンク未読込では目印が読めず present=false になるため、誤発しない
+  if (entities.length === 0) {
+    let present = false;
+    try { present = !!world.getDynamicProperty(CITY_BUILT_KEY) && cityConfirmedPresent(); } catch (e) { /* ignore */ }
+    if (present) {
+      zeroResidentStreak++;
+      if (zeroResidentStreak >= 2) {
+        try {
+          saveJson(ASSIGN_KEY, []);
+          for (const post of RESIDENT_POSTS) { try { dim.spawnEntity("autocity:resident", post); } catch (e) { /* ignore */ } }
+          console.log("[autocity][census] 街の実在が確認できるのに住民が全員不在の状態が続いたため、8人を各持ち場へ再配置しました (頭脳は次の評価ループで割り当て直し。信念は初期値から再開)");
+          zeroResidentStreak = 0;
+        } catch (e) { console.log(`[autocity][census] 全員再配置に失敗: ${e}`); }
+      }
+    } else zeroResidentStreak = 0;
+    return;
+  }
+  zeroResidentStreak = 0;
+  // 復旧判定: 半数以上が確認できる (=街のチャンクが読めている) ときだけ欠けを数える。
+  // チャンク未読込の「見えない」を死亡と誤認して二重スポーンさせないため
+  if (presentNames.size < 4) return;
+  RESIDENTS.forEach((profile, i) => {
+    if (presentNames.has(profile.name)) { residentMissingStreak.delete(profile.name); return; }
+    const n = (residentMissingStreak.get(profile.name) || 0) + 1;
+    residentMissingStreak.set(profile.name, n);
+    if (n < 3) return;
+    try {
+      const assigned = loadJson(ASSIGN_KEY, []).filter((nm) => nm !== profile.name);
+      saveJson(ASSIGN_KEY, assigned);
+      dim.spawnEntity("autocity:resident", RESIDENT_POSTS[i]);
+      console.log(`[autocity][census] 住民 ${profile.name} が ${n} 回連続で未確認のため、持ち場 (${RESIDENT_POSTS[i].x},${RESIDENT_POSTS[i].y},${RESIDENT_POSTS[i].z}) に再配置しました (頭脳は次の評価ループで再割り当て。信念は初期値から再開)`);
+      residentMissingStreak.delete(profile.name);
+    } catch (e) { console.log(`[autocity][census] 住民 ${profile.name} の再配置に失敗: ${e}`); }
+  });
+}
+system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[autocity][census] 失敗: ${e}`); } }, 1200); // 60秒ごと
+
+// ============================================================
+// アドベンチャーモード対応: ブロック設置ができないため、設置で解く
+// 仕組みは「材料を手に持って対象に触れる (または近づく) と、
+// スクリプトが材料を消費して代わりに設置する」形に置き換える。
+// 判定は従来どおりブロックの状態で読むので、既存の判定側は無変更。
+// ============================================================
+const SCRIPTED_PLACE_ACTIONS = [];
+for (const s of CRACK_REPAIR_SPOTS) SCRIPTED_PLACE_ACTIONS.push({ pos: s, kind: "item", label: "亀裂の補修", accept: (id) => (id === s.type ? s.type : null) });
+for (const s of SEAL_SPOTS) SCRIPTED_PLACE_ACTIONS.push({ pos: s, kind: "item", label: "封印の再設置", accept: (id) => (id === "minecraft:obsidian" ? "minecraft:obsidian" : null) });
+const GROOVE_BLOCKS = ["minecraft:stone", "minecraft:stone_bricks", "minecraft:cobblestone", "minecraft:mossy_cobblestone", "minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks", "minecraft:dirt", "minecraft:sandstone", "minecraft:bricks", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:deepslate_bricks", "minecraft:polished_deepslate"];
+for (const s of GROOVE_SPOTS) SCRIPTED_PLACE_ACTIONS.push({ pos: s, kind: "item", label: "乾いた水路の継ぎ目", accept: (id) => (GROOVE_BLOCKS.includes(id) ? id : null) });
+for (const s of SKYLIGHT_SPOTS) SCRIPTED_PLACE_ACTIONS.push({ pos: s, kind: "item", label: "天窓の覆い", accept: (id) => (SKYLIGHT_COVERS.includes(id) ? id : null) });
+for (const t of SEEDBED_TRENCHES) {
+  if (t.key === "C") continue; // C は乾いたままが正解なので設置対象にしない
+  SCRIPTED_PLACE_ACTIONS.push({ pos: t.pos, kind: "bucket_fill", label: `苗床の給水溝${t.key}`, accept: (id) => (id === "minecraft:water_bucket" ? "minecraft:water" : null) });
+}
+SCRIPTED_PLACE_ACTIONS.push({ pos: PUZZLE2_DOWNSTREAM, kind: "bucket_fill", label: "仕分け樽の下流側", accept: (id) => (id === "minecraft:water_bucket" ? "minecraft:water" : null) });
+for (const p of [PUZZLE2_BOSS_SIDE, PUZZLE2_DOWNSTREAM]) SCRIPTED_PLACE_ACTIONS.push({ pos: p, kind: "bucket_scoop", label: "水の汲み取り", accept: (id) => (id === "minecraft:bucket" ? "minecraft:air" : null) });
+
+function consumeMainHand(player, kind) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    if (!inv || !inv.container) return false;
+    const slot = player.selectedSlotIndex;
+    const item = inv.container.getItem(slot);
+    if (!item) return false;
+    if (kind === "bucket_fill") { inv.container.setItem(slot, new ItemStack("minecraft:bucket", 1)); return true; }
+    if (kind === "bucket_scoop") { inv.container.setItem(slot, new ItemStack("minecraft:water_bucket", 1)); return true; }
+    if (item.amount > 1) inv.container.setItem(slot, new ItemStack(item.typeId, item.amount - 1));
+    else inv.container.setItem(slot, undefined);
+    return true;
+  } catch (e) { return false; }
+}
+
+function tryScriptedPlace(player, action, blockType) {
+  const dim = world.getDimension("overworld");
+  const cur = getBlockTypeSafe(dim, action.pos);
+  if (action.kind === "bucket_scoop") { if (cur !== "minecraft:water") return false; }
+  else if (cur !== "minecraft:air") return false; // 設置済み or 未読込
+  setBlockSafe(dim, action.pos, blockType);
+  if (getBlockTypeSafe(dim, action.pos) !== blockType) return false; // 設置できたか裏を取る
+  if (!consumeMainHand(player, action.kind)) return false;
+  try { player.sendMessage(`§a[代行設置] ${action.label}: 材料を使って、代わりに設置しました。`); } catch (e) { /* ignore */ }
+  console.log(`[autocity][adventure] 代行設置: ${player.name} / ${action.label} -> ${blockType} @ (${action.pos.x},${action.pos.y},${action.pos.z})`);
+  return true;
+}
+
+// 触れたブロックそのもの、または隣接マスが設置対象なら発動する
+try {
+  world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
+    const player = ev.player;
+    const bp = ev.block && ev.block.location;
+    if (!player || !bp) return;
+    const hand = mainHandItem(player);
+    if (!hand) return;
+    for (const a of SCRIPTED_PLACE_ACTIONS) {
+      if (Math.abs(a.pos.x - bp.x) <= 1 && Math.abs(a.pos.y - bp.y) <= 1 && Math.abs(a.pos.z - bp.z) <= 1) {
+        const bt = a.accept(hand);
+        if (bt) { tryScriptedPlace(player, a, bt); return; }
+      }
+    }
+  });
+  console.log("[autocity][adventure] playerInteractWithBlock を購読しました (材料を持って触れると代行設置)");
+} catch (e) { console.log(`[autocity][adventure] playerInteractWithBlock は利用不可のため近接ポーリングで代替します: ${e}`); }
+
+// 代替経路: 材料を手に持って対象のすぐそば (2.2マス) に立つと代行設置する
+system.runInterval(() => {
+  try {
+    const dim = world.getDimension("overworld");
+    for (const player of world.getAllPlayers()) {
+      const hand = mainHandItem(player);
+      if (!hand) continue;
+      for (const a of SCRIPTED_PLACE_ACTIONS) {
+        const cur = getBlockTypeSafe(dim, a.pos);
+        const needs = a.kind === "bucket_scoop" ? cur === "minecraft:water" : cur === "minecraft:air";
+        if (!needs) continue;
+        if (dist2(player.location, { x: a.pos.x + 0.5, y: a.pos.y, z: a.pos.z + 0.5 }) > 4.9) continue;
+        const bt = a.accept(hand);
+        if (bt) { tryScriptedPlace(player, a, bt); break; }
+      }
+    }
+  } catch (e) { /* ignore */ }
+}, 20); // 1秒ごと
+
+
 // 参加時メッセージ: worldLoad (安定版に存在しない) の代替として、
 // 安定版にある playerSpawn を使う。初期化はメインループの初回実行側で行う。
 try {
@@ -2622,6 +2856,9 @@ try {
       const loc = player.location;
       console.log(`[autocity][spawn] player=${player.name} initial=${ev.initialSpawn} location=(${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)})`);
     } catch (e) { /* ignore */ }
+    // ゲームモードはアドベンチャーを基本とする (本人方針)。server.properties は
+    // 既存プレイヤーに効かないため、参加のたびに全員へ適用して強制する
+    try { player.setGameMode(GameMode.Adventure); } catch (e) { console.log(`[autocity][spawn] ゲームモード (adventure) の設定に失敗: ${e}`); }
     // 到着地点が未決定なら、ここで実測して決める (救出と案内の前提になる)
     if (!arrivalPrepared) {
       try { await prepareArrival("spawn"); } catch (e) { console.log(`[autocity][spawn] 到着地点の決定に失敗: ${e}`); }
@@ -2645,7 +2882,7 @@ try {
       }
     }
     try {
-      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。");
+      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。\n§7この世界はアドベンチャーモードです。ブロックは壊せませんが、修理などの設置は「材料を手に持って対象に触れる」と代わりに設置されます。");
     } catch (e) { /* ignore */ }
   });
 } catch (e) {

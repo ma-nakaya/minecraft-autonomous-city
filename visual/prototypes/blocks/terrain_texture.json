@@ -1,0 +1,50 @@
+{
+  "resource_pack_name": "autocity_visual_proto",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "cobblestone": {
+      "textures": "textures/blocks/cobblestone"
+    },
+    "dirt": {
+      "textures": "textures/blocks/dirt"
+    },
+    "dirt_path_top": {
+      "textures": "textures/blocks/dirt_path_top"
+    },
+    "grass_block_side": {
+      "textures": "textures/blocks/grass_block_side"
+    },
+    "grass_block_top": {
+      "textures": "textures/blocks/grass_block_top"
+    },
+    "oak_log_side": {
+      "textures": "textures/blocks/oak_log_side"
+    },
+    "oak_log_top": {
+      "textures": "textures/blocks/oak_log_top"
+    },
+    "oak_planks": {
+      "textures": "textures/blocks/oak_planks"
+    },
+    "sand": {
+      "textures": "textures/blocks/sand"
+    },
+    "spruce_log_side": {
+      "textures": "textures/blocks/spruce_log_side"
+    },
+    "spruce_planks": {
+      "textures": "textures/blocks/spruce_planks"
+    },
+    "stone": {
+      "textures": "textures/blocks/stone"
+    },
+    "stone_bricks": {
+      "textures": "textures/blocks/stone_bricks"
+    },
+    "water_still": {
+      "textures": "textures/blocks/water_still"
+    }
+  }
+}
