@@ -2471,6 +2471,9 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
   else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
   else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
+  else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
+  else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
+  else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
 });
 
 // ============================================================
@@ -2504,7 +2507,7 @@ async function runCitySetup(manual) {
   const dim = world.getDimension("overworld");
   try {
     addSetupTickingAreas(dim);
-    const steps = ["setup", "setup_city2", "setup_dungeon", "setup_chapter1"];
+    const steps = ["setup", "setup_city2", "setup_dungeon", "setup_chapter1", "setup_freedom"];
     let allOk = true;
     for (const fn of steps) {
       try {
@@ -2523,6 +2526,9 @@ async function runCitySetup(manual) {
       await applyArrivalLights();
       // 点読みで終わらせず、街全域の立ち入りを実測で検証する
       verifyCityFootprint("after_setup");
+      // 自由度 第1段階 (区画・農地・採掘・キット) の script 側初期化。
+      // 配置関数 setup_freedom は steps で実行済みなので skipFunction=true
+      await initFreedom(false, true);
       broadcast("§a[自律都市 v3] 街の初期配置が完了しました。序章「乾く井戸」と第1章「芽の止まる種蔵」が始まっています。");
     } else {
       console.log("[autocity][setup] 一部の関数が失敗したため autocity:city_built は立てませんでした。次回起動時、または /scriptevent autocity:setup で再試行できます。");
@@ -2559,6 +2565,10 @@ system.runInterval(async () => {
     } else {
       console.log("[autocity][diag:boot] 目印が揃わなかったため、到着まわりの整備は見送ります (詳細は上の diag 行。次回参加時の診断で再確認)");
     }
+    // 既存ワールド (街はあるが自由度 第1段階が未適用) は、チャンク読み込みを待ってから適用する
+    if (world.getDynamicProperty(CITY_BUILT_KEY) && !world.getDynamicProperty(FREEDOM_KEY)) {
+      freedomCountdown = 5;
+    }
   }
   if (setupCountdown > 0) {
     setupCountdown--;
@@ -2567,6 +2577,10 @@ system.runInterval(async () => {
   if (arrivalCountdown > 0) {
     arrivalCountdown--;
     if (arrivalCountdown === 0) prepareArrival("boot");
+  }
+  if (freedomCountdown > 0) {
+    freedomCountdown--;
+    if (freedomCountdown === 0) initFreedom(false, false);
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
@@ -2882,9 +2896,376 @@ try {
       }
     }
     try {
-      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。\n§7この世界はアドベンチャーモードです。ブロックは壊せませんが、修理などの設置は「材料を手に持って対象に触れる」と代わりに設置されます。");
+      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。\n§7この世界はアドベンチャーモードです。ブロックは壊せませんが、修理などの設置は「材料を手に持って対象に触れる」と代わりに設置されます。\n§7自由に遊ぶための道具は、広場の「工作キットの箱」にあります。建築区画・農地区画・採掘ポイントで使えます。");
     } catch (e) { /* ignore */ }
   });
 } catch (e) {
   console.log(`[autocity] playerSpawn の購読に失敗 (参加時メッセージは無効): ${e}`);
 }
+
+// ============================================================
+// 自由度 第1段階 (STORY_BIBLE §15: ブレワイ/ティアキン式の自由)
+// ------------------------------------------------------------
+// アドベンチャーモードで失われた農業・建築・採掘を、「世界の側が
+// 用意した仕組み」として戻す。地形と物語の構造物は壊せないままにし、
+// 決められた道具・決められた場所でのみ手を動かせるようにする。
+//
+// 道具の権限 (can_destroy / can_place_on) は統合版では NBT コンポーネント
+// であり、アイテム定義 JSON への直書きでは付与できない (付与は /give の
+// JSON か、スクリプトの ItemStack.setCanDestroy / setCanPlaceOn で行う)。
+// ここではキットの補充時にスクリプトで付与する方式を正とする。
+// 付与メソッドが無い版では、区画内設置は block_placer 本来の設置 +
+// 下の afterEvents 是正で最低限の意味を保ち、実機確認待ちとして扱う。
+//
+// 区画の保護は2層: beforeEvents.playerPlaceBlock / playerBreakBlock が
+// 使える版ではキャンセルで未然に防ぎ、使えない版では afterEvents で
+// 「置かれたら除去して返却」「壊されたら復元してドロップ回収」を行う。
+// ============================================================
+const FREEDOM_KEY = "autocity:freedom_v1";
+const PLOTS_KEY = "autocity:plots";
+const ORE_KEY = "autocity:ore";
+let freedomCountdown = 0; // 起動時カウントダウン (メインループ側で処理)
+let freedomReady = false;
+
+// 建築区画 (座標は functions/setup_freedom.mcfunction と一致させること)
+const PLOTS = [
+  { id: "A", minX: 25, maxX: 32, minZ: -14, maxZ: -7, sign: { x: 28, y: 64, z: -6 } },
+  { id: "B", minX: 25, maxX: 32, minZ: -4, maxZ: 3, sign: { x: 28, y: 64, z: 4 } },
+];
+// 農地区画の畑 (y63 の土の層)。水路は x=-13 (setup_freedom 側で配置)
+const FARM_FIELD = { minX: -15, maxX: -10, minZ: -3, maxZ: 2, y: 63 };
+// 採掘ポイントの露頭スポット (土台の石は setup_freedom 側、岩本体はここが正)
+const OUTCROP_SPOTS = [
+  { x: 46, y: 65, z: -13 }, { x: 47, y: 65, z: -13 }, { x: 48, y: 65, z: -12 },
+  { x: 46, y: 65, z: -11 }, { x: 49, y: 65, z: -11 }, { x: 47, y: 66, z: -12 },
+  { x: 48, y: 66, z: -11 }, { x: 46, y: 66, z: -13 }, { x: 49, y: 65, z: -13 },
+  { x: 50, y: 65, z: -10 },
+];
+const ORE_REGEN_TICKS = 12000; // 掘ってから約10分で再生する
+const KIT_CHEST = { x: 12, y: 64, z: 15 };
+const WORK_PLACE_ON = [
+  "minecraft:grass_block", "minecraft:dirt", "minecraft:farmland", "minecraft:stone",
+  "minecraft:stone_bricks", "minecraft:cobblestone", "minecraft:oak_planks",
+  "minecraft:sand", "minecraft:gravel", "autocity:work_block",
+];
+const FREEDOM_SIGNS = [
+  { pos: { x: 11, y: 64, z: 15 }, text: "工作キットの箱\n自由の道具は\nこちらから" },
+  { pos: { x: -12, y: 64, z: 4 }, text: "農地区画\n工作くわで耕して\n種をまこう" },
+  { pos: { x: 44, y: 64, z: -11 }, text: "採掘ポイント\n工作つるはしで\n掘れる岩" },
+];
+
+function getPlots() { return loadJson(PLOTS_KEY, {}); }
+function savePlots(p) { saveJson(PLOTS_KEY, p); }
+function plotAt(x, z) {
+  for (const p of PLOTS) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p;
+  return null;
+}
+function plotOwnerName(plot) {
+  const rec = getPlots()[plot.id];
+  return rec && rec.owner ? rec.owner : null;
+}
+
+// --- 工作キット ---
+// can_destroy / can_place_on は ItemStack への付与が正 (冒頭コメント参照)
+function applyKitComponents(stack) {
+  try {
+    if (stack.typeId === "autocity:work_pickaxe" && typeof stack.setCanDestroy === "function") {
+      stack.setCanDestroy(["autocity:ore_rock", "autocity:work_block"]);
+    }
+    if (stack.typeId === "autocity:work_material" && typeof stack.setCanPlaceOn === "function") {
+      stack.setCanPlaceOn(WORK_PLACE_ON);
+    }
+  } catch (e) { console.log(`[autocity][freedom] キットの権限付与に失敗 (${stack.typeId}): ${e}`); }
+  return stack;
+}
+function makeKitStack(typeId, amount) {
+  return applyKitComponents(new ItemStack(typeId, amount || 1));
+}
+function stockKitChest() {
+  try {
+    const dim = world.getDimension("overworld");
+    const block = dim.getBlock(KIT_CHEST);
+    const inv = block && block.getComponent("minecraft:inventory");
+    if (!inv || !inv.container) return;
+    const c = inv.container;
+    const s0 = c.getItem(0);
+    if (!s0 || s0.typeId !== "autocity:work_pickaxe") c.setItem(0, makeKitStack("autocity:work_pickaxe", 1));
+    const s1 = c.getItem(1);
+    if (!s1 || s1.typeId !== "autocity:work_hoe") c.setItem(1, makeKitStack("autocity:work_hoe", 1));
+    const s2 = c.getItem(2);
+    if (!s2 || s2.typeId !== "autocity:work_material") c.setItem(2, makeKitStack("autocity:work_material", 32));
+  } catch (e) { /* チャンク未ロード等は次回 */ }
+}
+function giveItemFreedom(player, typeId, amount) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    if (inv && inv.container) {
+      const left = inv.container.addItem(new ItemStack(typeId, amount));
+      if (!left) return true;
+      amount = left.amount;
+    }
+  } catch (e) { /* 足元へ落とす経路へ */ }
+  try { player.dimension.spawnItem(new ItemStack(typeId, amount), player.location); return true; }
+  catch (e) { return false; }
+}
+function giveKit(player) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    if (!inv || !inv.container) return;
+    inv.container.addItem(makeKitStack("autocity:work_pickaxe", 1));
+    inv.container.addItem(makeKitStack("autocity:work_hoe", 1));
+    inv.container.addItem(makeKitStack("autocity:work_material", 32));
+    player.sendMessage("§a[工作キット] 工作つるはし・工作くわ・工作材キットを渡しました。");
+    console.log(`[autocity][freedom] 工作キットを ${player.name} に渡しました`);
+  } catch (e) { console.log(`[autocity][freedom] キット配布に失敗: ${e}`); }
+}
+function handleKitScriptevent(ev) {
+  const src = ev.sourceEntity;
+  if (src && src.typeId === "minecraft:player") giveKit(src);
+  else console.log("[autocity][freedom] autocity:kit はプレイヤーからの発信でのみ配布します");
+}
+
+// --- 建築区画の取得 ---
+function claimPlot(player, plot) {
+  const plots = getPlots();
+  const cur = plots[plot.id] && plots[plot.id].owner;
+  if (cur === player.name) { player.sendMessage(`§a[区画] 区画${plot.id} は、あなたの区画です。`); return; }
+  if (cur) { player.sendMessage(`§e[区画] 区画${plot.id} は ${cur} の区画です。`); return; }
+  plots[plot.id] = { owner: player.name, day: absDay() };
+  savePlots(plots);
+  player.sendMessage(`§a[区画] 区画${plot.id} があなたの場所になりました。工作材は、この区画の中にだけ置けます。`);
+  console.log(`[autocity][freedom] 区画${plot.id} を ${player.name} が取得しました`);
+  applyFreedomSignTexts();
+}
+function handleClaimPlotScriptevent(ev) {
+  const src = ev.sourceEntity;
+  if (!src || src.typeId !== "minecraft:player") return;
+  const id = (ev.message || "").trim().toUpperCase();
+  const plot = PLOTS.find((p) => p.id === id);
+  if (plot) claimPlot(src, plot);
+  else src.sendMessage("§e[区画] 区画の指定は A か B です。");
+}
+
+// --- 看板 ---
+function applyFreedomSignTexts() {
+  const dim = world.getDimension("overworld");
+  const entries = [...FREEDOM_SIGNS];
+  for (const p of PLOTS) {
+    const owner = plotOwnerName(p);
+    entries.push({ pos: p.sign, text: `建築区画${p.id}\n持ち主: ${owner || "なし"}\n${owner ? "工作材で自由に建てられる" : "触れると自分の区画になる"}` });
+  }
+  for (const entry of entries) {
+    try {
+      const block = dim.getBlock(entry.pos);
+      const comp = block && block.getComponent("minecraft:sign");
+      if (comp) comp.setText(entry.text);
+    } catch (e) { /* チャンク未ロード等は次回 */ }
+  }
+}
+
+// --- 初期化 ---
+// 配置関数 (setup_freedom) の実行 + 露頭の岩の配置 + 看板 + キット補充。
+// 既存ワールドへは起動時のカウントダウン経由、新規ワールドへは
+// runCitySetup の steps 実行後 (skipFunction=true) に呼ばれる。
+async function initFreedom(manual, skipFunction) {
+  const dim = world.getDimension("overworld");
+  if (!skipFunction) {
+    try {
+      const res = await dim.runCommandAsync("function setup_freedom");
+      console.log(`[autocity][freedom] function setup_freedom: 実行完了 (successCount=${res ? res.successCount : "?"})`);
+    } catch (e) {
+      console.log(`[autocity][freedom] function setup_freedom: 失敗: ${e}`);
+      if (!manual) return; // フラグは立てず、次回起動時に再試行する
+    }
+  }
+  let orePlaced = 0;
+  for (const s of OUTCROP_SPOTS) {
+    if (getBlockTypeSafe(dim, s) === "minecraft:air" && setBlockSafe(dim, s, "autocity:ore_rock")) orePlaced++;
+  }
+  applyFreedomSignTexts();
+  stockKitChest();
+  world.setDynamicProperty(FREEDOM_KEY, true);
+  freedomReady = true;
+  console.log(`[autocity][freedom] 自由度 第1段階の初期化が完了しました (露頭の岩 ${orePlaced} 個を配置)`);
+}
+
+// --- 採掘ポイントの再生 ---
+function checkOreRegen() {
+  const dim = world.getDimension("overworld");
+  const state = loadJson(ORE_KEY, {});
+  let changed = false;
+  const now = system.currentTick;
+  for (const s of OUTCROP_SPOTS) {
+    const key = `${s.x},${s.y},${s.z}`;
+    const cur = getBlockTypeSafe(dim, s);
+    if (cur === "autocity:ore_rock") {
+      if (state[key]) { delete state[key]; changed = true; }
+    } else if (cur === "minecraft:air") {
+      if (state[key] === undefined) { state[key] = now; changed = true; }
+      else if (now - state[key] >= ORE_REGEN_TICKS) {
+        if (setBlockSafe(dim, s, "autocity:ore_rock")) {
+          delete state[key]; changed = true;
+          console.log(`[autocity][freedom] 露頭の岩が再生しました @ (${s.x},${s.y},${s.z})`);
+        }
+      }
+    }
+    // air でも岩でもない (未読込含む) ときは何もしない
+  }
+  if (changed) saveJson(ORE_KEY, state);
+}
+
+// --- 農地区画と区画看板のインタラクト ---
+function handleFreedomInteract(ev) {
+  const player = ev.player;
+  const block = ev.block;
+  if (!player || !block) return;
+  const loc = block.location;
+  const typeId = block.typeId;
+  // 区画の看板に触れる = 区画の取得 (未所有のとき)
+  for (const p of PLOTS) {
+    if (p.sign.x === loc.x && p.sign.y === loc.y && p.sign.z === loc.z) { claimPlot(player, p); return; }
+  }
+  const dim = world.getDimension("overworld");
+  const hand = mainHandItem(player);
+  // 耕す: 畑の範囲の土・草を、工作くわで触れると耕地になる
+  if (loc.y === FARM_FIELD.y && loc.x >= FARM_FIELD.minX && loc.x <= FARM_FIELD.maxX && loc.z >= FARM_FIELD.minZ && loc.z <= FARM_FIELD.maxZ) {
+    if (hand === "autocity:work_hoe" && (typeId === "minecraft:dirt" || typeId === "minecraft:grass_block")) {
+      if (setBlockSafe(dim, loc, "minecraft:farmland")) {
+        player.sendMessage("§a[農地] 耕しました。種をまけます。");
+        console.log(`[autocity][freedom] ${player.name} が畑を耕しました @ (${loc.x},${loc.y},${loc.z})`);
+      }
+      return;
+    }
+    // 植える: 耕地に小麦の種を手に触れると、真上に苗が出る
+    if (hand === "minecraft:wheat_seeds" && typeId === "minecraft:farmland") {
+      const above = { x: loc.x, y: loc.y + 1, z: loc.z };
+      if (getBlockTypeSafe(dim, above) === "minecraft:air" && setBlockSafe(dim, above, "minecraft:wheat")) {
+        consumeMainHand(player, "item");
+        console.log(`[autocity][freedom] ${player.name} が種をまきました @ (${above.x},${above.y},${above.z})`);
+      }
+      return;
+    }
+  }
+  // 収穫: 実った小麦 (growth=7) に触れると収穫できる
+  if (typeId === "minecraft:wheat") {
+    let growth = null;
+    try { growth = block.permutation.getState("growth"); } catch (e) { /* 状態が読めない版では収穫扱いにしない */ }
+    if (growth === 7) {
+      if (setBlockSafe(dim, loc, "minecraft:air")) {
+        giveItemFreedom(player, "minecraft:wheat", 2);
+        giveItemFreedom(player, "minecraft:wheat_seeds", 1);
+        player.sendMessage("§a[農地] 収穫しました。");
+        console.log(`[autocity][freedom] ${player.name} が小麦を収穫しました @ (${loc.x},${loc.y},${loc.z})`);
+      }
+    } else if (growth !== null && growth !== undefined) {
+      player.sendMessage(`§7[農地] まだ育っていません (成長 ${growth}/7)。`);
+    }
+  }
+}
+try {
+  world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
+    try { handleFreedomInteract(ev); } catch (e) { console.log(`[autocity][freedom] インタラクト処理に失敗: ${e}`); }
+  });
+  console.log("[autocity][freedom] playerInteractWithBlock (自由度) を購読しました");
+} catch (e) { console.log(`[autocity][freedom] playerInteractWithBlock の購読に失敗: ${e}`); }
+
+// --- 区画の保護 (設置と破壊) ---
+function notifyLater(player, msg) {
+  system.run(() => { try { player.sendMessage(msg); } catch (e) { /* ignore */ } });
+}
+let freedomBeforePlace = false;
+let freedomBeforeBreak = false;
+try {
+  if (world.beforeEvents.playerPlaceBlock && typeof world.beforeEvents.playerPlaceBlock.subscribe === "function") {
+    world.beforeEvents.playerPlaceBlock.subscribe((ev) => {
+      try {
+        const perm = ev.permutationToPlace || ev.permutationBeingPlaced;
+        if (!perm || perm.typeId !== "autocity:work_block") return;
+        const loc = ev.block && ev.block.location;
+        if (!loc) return;
+        const plot = plotAt(loc.x, loc.z);
+        if (!plot) { ev.cancel = true; notifyLater(ev.player, "§e[区画] 工作材は、自分の建築区画の中にだけ置けます。"); }
+        else if (plotOwnerName(plot) !== ev.player.name) { ev.cancel = true; notifyLater(ev.player, "§e[区画] ここは自分の区画ではありません。"); }
+      } catch (e) { /* beforeEvent 内では何もしない */ }
+    });
+    freedomBeforePlace = true;
+    console.log("[autocity][freedom] beforeEvents.playerPlaceBlock を購読しました (区画の設置保護)");
+  }
+} catch (e) { console.log(`[autocity][freedom] beforeEvents.playerPlaceBlock は利用不可のため afterEvents 是正で代替します: ${e}`); }
+try {
+  if (world.beforeEvents.playerBreakBlock && typeof world.beforeEvents.playerBreakBlock.subscribe === "function") {
+    world.beforeEvents.playerBreakBlock.subscribe((ev) => {
+      try {
+        const block = ev.block;
+        if (!block) return;
+        const loc = block.location;
+        if (block.typeId === "autocity:work_block") {
+          const plot = plotAt(loc.x, loc.z);
+          if (plot && plotOwnerName(plot) !== ev.player.name) {
+            ev.cancel = true;
+            notifyLater(ev.player, "§e[区画] 他の人の区画の工作材は壊せません。");
+          }
+        } else if (block.typeId === "autocity:ore_rock") {
+          if (!OUTCROP_SPOTS.some((s) => s.x === loc.x && s.y === loc.y && s.z === loc.z)) ev.cancel = true;
+        }
+      } catch (e) { /* beforeEvent 内では何もしない */ }
+    });
+    freedomBeforeBreak = true;
+    console.log("[autocity][freedom] beforeEvents.playerBreakBlock を購読しました (区画の破壊保護)");
+  }
+} catch (e) { console.log(`[autocity][freedom] beforeEvents.playerBreakBlock は利用不可のため afterEvents 是正で代替します: ${e}`); }
+// afterEvents 是正: beforeEvents が無い版でも、区画の意味が崩れないようにする
+try {
+  world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+    try {
+      if (!ev.block || ev.block.typeId !== "autocity:work_block") return;
+      const loc = ev.block.location;
+      const plot = plotAt(loc.x, loc.z);
+      if (plot && plotOwnerName(plot) === ev.player.name) return; // 自分の区画は正規
+      if (freedomBeforePlace && plot) return; // before で防げているはずの経路は素通し
+      const dim = ev.player.dimension;
+      if (setBlockSafe(dim, loc, "minecraft:air")) {
+        giveItemFreedom(ev.player, "autocity:work_material", 1);
+        ev.player.sendMessage("§e[区画] 工作材は、自分の建築区画の中にだけ置けます。材料は返却しました。");
+        console.log(`[autocity][freedom] 区画外の工作材設置を是正しました: ${ev.player.name} @ (${loc.x},${loc.y},${loc.z})`);
+      }
+    } catch (e) { /* ignore */ }
+  });
+} catch (e) { console.log(`[autocity][freedom] afterEvents.playerPlaceBlock の購読に失敗: ${e}`); }
+try {
+  world.afterEvents.playerBreakBlock.subscribe((ev) => {
+    try {
+      const perm = ev.brokenBlockPermutation;
+      if (!perm || perm.typeId !== "autocity:work_block") return;
+      const loc = ev.block && ev.block.location;
+      if (!loc) return;
+      const plot = plotAt(loc.x, loc.z);
+      if (!plot || plotOwnerName(plot) === ev.player.name) return; // 自分の区画と区画外は正規
+      if (freedomBeforeBreak) return; // before で防げているはずの経路は素通し
+      const dim = ev.player.dimension;
+      if (setBlockSafe(dim, loc, "autocity:work_block")) {
+        // 壊れて落ちた工作材ブロックを1つ回収する (近似: 近くのアイテム個体を探す)
+        try {
+          const items = dim.getEntities({ type: "minecraft:item", location: { x: loc.x + 0.5, y: loc.y + 0.5, z: loc.z + 0.5 }, maxDistance: 2.5 });
+          for (const it of items) {
+            const comp = it.getComponent("minecraft:item");
+            if (comp && comp.itemStack && comp.itemStack.typeId === "autocity:work_block") { it.remove(); break; }
+          }
+        } catch (e) { /* ignore */ }
+        ev.player.sendMessage("§e[区画] 他の人の区画の工作材は壊せません。");
+        console.log(`[autocity][freedom] 他人の区画の工作材破壊を復元しました: ${ev.player.name} @ (${loc.x},${loc.y},${loc.z})`);
+      }
+    } catch (e) { /* ignore */ }
+  });
+} catch (e) { console.log(`[autocity][freedom] afterEvents.playerBreakBlock の購読に失敗: ${e}`); }
+
+// 30秒ごと: 露頭の再生、キットの補充、区画看板の持ち主表示の追随
+system.runInterval(() => {
+  try {
+    if (!freedomReady && !world.getDynamicProperty(FREEDOM_KEY)) return;
+    freedomReady = true;
+    checkOreRegen();
+    stockKitChest();
+    applyFreedomSignTexts();
+  } catch (e) { console.log(`[autocity][freedom] 定期処理に失敗: ${e}`); }
+}, 600);

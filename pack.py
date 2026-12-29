@@ -17,8 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 0]
-RP_VERSION = [1, 0, 1]  # 2026-12-29: クライアント定義の差し替えに伴い版を上げ、端末側の旧RPキャッシュを再ダウンロードさせる
+BP_VERSION = [1, 0, 1]
+RP_VERSION = [1, 0, 2]  # 2026-12-29: 自由度 第1段階 (アイテム・ブロック・テクスチャ追加) に伴い版を上げ、端末側の旧RPキャッシュを再ダウンロードさせる
 
 
 def main() -> None:
