@@ -243,8 +243,10 @@ const INTERVENTION_KEY = "autocity:interventions";
 const CITY_BUILT_KEY = "autocity:city_built";
 const LIGHTS_KEY = "autocity:lights_v1";
 const REPAIRS_KEY = "autocity:repairs_v1";
-// 到着地点: 広場の南 (鐘と掲示板のそば)。地表は整地で y=63、足元は y=64
-const ARRIVAL_POINT = { x: 8.5, y: 64, z: 17.5 };
+// 到着地点の設計値: 広場の南 (鐘と掲示板のそば)。地表は整地で y=63、足元は y=64 のはず。
+// ただしこの値を未実測のまま使ったことで壁の中への窒息事故が起きたため、実際の到着地点は
+// 起動時の実測スキャンで決める (下の「到着地点の実測と安全化」)。この値は希望位置にすぎない。
+const ARRIVAL_DESIGN_POINT = { x: 8.5, y: 64, z: 17.5 };
 
 // ---------- 小物 ----------
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
@@ -429,6 +431,223 @@ function cityConfirmedPresent() {
   return getBlockTypeSafe(dim, { x: 4, y: 63, z: 4 }) === "minecraft:stone_bricks"
     && getBlockTypeSafe(dim, { x: 8, y: 63, z: 8 }) === "minecraft:water";
 }
+// ============================================================
+// 到着地点の実測と安全化
+// ------------------------------------------------------------
+// 経緯: 到着地点 (8.5, 64, 17.5) は設計上は空気のはずだったが一度も実測されて
+// おらず、実ワールドでは当該カラムが塞がっていて、本人がテレポート直後に
+// 壁の中で窒息死した。設計値を信用せず、起動時に広場周辺のカラムを実際に
+// 走査して「足元が固体・その上が2マス空気」の場所を到着地点に決める。
+// あわせて (1) テレポートは移動直前に行き先を検査してから行い、
+// (2) 参加時はタグの有無によらず頭・足元が塞がっていたら救出し、
+// (3) 既定スポーンを実測済みの到着地点へ追随させる。
+// ============================================================
+const ARRIVAL_KEY = "autocity:arrival_v2";
+const ARRIVAL_REPAIR_KEY = "autocity:arrival_repair_v1";
+// 足元・頭が入っても窒息しないブロック (空気と、衝突のない植物など)
+const PASSABLE_TYPES = new Set([
+  "minecraft:air",
+  "minecraft:grass", "minecraft:short_grass", "minecraft:tall_grass",
+  "minecraft:fern", "minecraft:large_fern", "minecraft:dead_bush",
+  "minecraft:dandelion", "minecraft:poppy", "minecraft:red_flower", "minecraft:yellow_flower",
+  "minecraft:azure_bluet", "minecraft:oxeye_daisy", "minecraft:cornflower",
+  "minecraft:lily_of_the_valley", "minecraft:wither_rose", "minecraft:blue_orchid",
+  "minecraft:allium", "minecraft:red_tulip", "minecraft:orange_tulip",
+  "minecraft:white_tulip", "minecraft:pink_tulip",
+  "minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony",
+  "minecraft:double_plant", "minecraft:snow_layer", "minecraft:vine",
+]);
+const LIQUID_TYPES = new Set([
+  "minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava",
+]);
+
+let arrivalCache = null; // {x, y, z} 実測で安全が確認できた足元座標
+let arrivalPrepared = false;
+let arrivalPreparing = false;
+let arrivalCountdown = -1; // >0 の間カウントダウンし、0 で prepareArrival を実行する
+
+// 1カラムを上から走査し、床上面 (最上位の固体ブロック) と、その上の足元・頭の状態を返す。
+// チャンク未読込 (取得不可) の場合は null。
+function columnInfo(dim, x, z) {
+  let floorY = null, floorType = null;
+  for (let y = 84; y >= 50; y--) {
+    const t = getBlockTypeSafe(dim, { x, y, z });
+    if (t === null) return null;
+    if (PASSABLE_TYPES.has(t) || LIQUID_TYPES.has(t)) continue;
+    floorY = y; floorType = t; break;
+  }
+  if (floorY === null) return { x, z, floorY: null, floorType: null, feet: null, head: null, safe: false };
+  const feet = getBlockTypeSafe(dim, { x, y: floorY + 1, z });
+  const head = getBlockTypeSafe(dim, { x, y: floorY + 2, z });
+  const safe = feet !== null && head !== null && PASSABLE_TYPES.has(feet) && PASSABLE_TYPES.has(head);
+  return { x, z, floorY, floorType, feet, head, safe };
+}
+
+// 広場周辺 (鐘・掲示板の周囲 x=4..12, z=15..19) を全カラム実測してログに残す。
+// 広場内側 (x=2..14, z=2..14) は床上面 y=63 のカラム数だけ要約する。
+function scanArrivalArea(tag) {
+  const dim = world.getDimension("overworld");
+  const results = [];
+  for (let x = 4; x <= 12; x++) {
+    for (let z = 15; z <= 19; z++) {
+      const info = columnInfo(dim, x, z);
+      if (!info) { console.log(`[autocity][scan:${tag}] (${x},${z}) 未読込のため判定不可`); continue; }
+      results.push(info);
+      console.log(`[autocity][scan:${tag}] (${x},${z}) 床上面=${info.floorY === null ? "なし" : "y" + info.floorY} 床=${info.floorType} 足元=${info.feet} 頭=${info.head} 安全=${info.safe ? "はい" : "いいえ"}`);
+    }
+  }
+  let interiorTotal = 0, interiorOk = 0;
+  const anomalies = [];
+  for (let x = 2; x <= 14; x++) {
+    for (let z = 2; z <= 14; z++) {
+      const info = columnInfo(dim, x, z);
+      if (!info) continue;
+      interiorTotal++;
+      if (info.floorY === 63) interiorOk++;
+      else anomalies.push(`(${x},${z})=${info.floorY === null ? "なし" : "y" + info.floorY}`);
+    }
+  }
+  console.log(`[autocity][scan:${tag}] 広場内側: 床上面 y=63 のカラム ${interiorOk}/${interiorTotal}${anomalies.length ? " / 例外: " + anomalies.slice(0, 12).join(" ") : ""}`);
+  return results;
+}
+
+// 到着アプローチ (x=4..12, z=16..19) の y64..78 に残っている自然地形などを一度だけ除去する。
+// 設計ではこの範囲は床 (y63) の上が空気のはずで、初期配置の空抜き fill が
+// 体積上限で失敗した疑いがある。除去後に照明 (柵+ランタン) は置き直す (冪等)。
+async function repairArrivalZone(tag) {
+  if (world.getDynamicProperty(ARRIVAL_REPAIR_KEY)) return;
+  const dim = world.getDimension("overworld");
+  let cleared = 0;
+  for (let x = 4; x <= 12; x++) {
+    for (let z = 16; z <= 19; z++) {
+      for (let y = 64; y <= 78; y++) {
+        const t = getBlockTypeSafe(dim, { x, y, z });
+        if (t === null || t === "minecraft:air") continue;
+        if (setBlockSafe(dim, { x, y, z }, "minecraft:air")) cleared++;
+      }
+    }
+  }
+  try { await dim.runCommandAsync("function setup_lights"); } catch (e) { console.log(`[autocity][arrival:${tag}] setup_lights の再実行に失敗: ${e}`); }
+  world.setDynamicProperty(ARRIVAL_REPAIR_KEY, true);
+  console.log(`[autocity][arrival:${tag}] 到着アプローチ (x4..12, z16..19, y64..78) の埋没ブロックを ${cleared} 件除去しました`);
+}
+
+// 実測から到着地点を決める。保存済みの地点があれば実測で再検証し、
+// 駄目になっていれば走査し直して選び直す。決まれば既定スポーンも追随させる。
+function resolveArrival(tag) {
+  const dim = world.getDimension("overworld");
+  const stored = loadJson(ARRIVAL_KEY, null);
+  if (stored) {
+    const spot = findSafeStand(dim, Math.floor(stored.x), Math.floor(stored.z), Math.floor(stored.y));
+    if (spot && Math.abs(spot.y - stored.y) <= 2) {
+      arrivalCache = { x: spot.x, y: spot.y, z: spot.z };
+      console.log(`[autocity][arrival:${tag}] 保存済みの到着地点 (${arrivalCache.x}, ${arrivalCache.y}, ${arrivalCache.z}) は実測で安全でした (足場=${spot.below})`);
+      return arrivalCache;
+    }
+    console.log(`[autocity][arrival:${tag}] 保存済みの到着地点が安全でなくなっているため選び直します`);
+  }
+  const results = scanArrivalArea(tag);
+  const candidates = results.filter((r) => r.safe && r.floorY !== null && r.floorY >= 61 && r.floorY <= 67);
+  if (candidates.length === 0) {
+    console.log(`[autocity][arrival:${tag}] 安全な到着カラムが見つかりませんでした`);
+    return null;
+  }
+  // 設計カラム (8,17) に近く、床上面が設計どおり y=63 のカラムを優先する
+  const score = (r) => (r.floorY === 63 ? 0 : 100)
+    + (Math.abs(r.x - ARRIVAL_DESIGN_POINT.x) + Math.abs(r.z - 17)) * 2
+    + (Math.abs(r.x - 8) + Math.abs(r.z - 15));
+  candidates.sort((a, b) => score(a) - score(b));
+  const chosen = candidates[0];
+  arrivalCache = { x: chosen.x + 0.5, y: chosen.floorY + 1, z: chosen.z + 0.5 };
+  saveJson(ARRIVAL_KEY, arrivalCache);
+  console.log(`[autocity][arrival:${tag}] 到着地点を実測で決定: (${arrivalCache.x}, ${arrivalCache.y}, ${arrivalCache.z}) 床=${chosen.floorType} (y${chosen.floorY}) 足元=${chosen.feet} 頭=${chosen.head}`);
+  return arrivalCache;
+}
+
+// 実測スキャン (補修前) → 埋没の補修 → 到着地点の決定 → 既定スポーン追随、を一括で行う
+async function prepareArrival(tag) {
+  if (arrivalPrepared) return arrivalCache;
+  if (arrivalPreparing) return null;
+  if (!cityConfirmedPresent()) {
+    console.log(`[autocity][arrival:${tag}] 街の実在が確認できないため到着地点の決定を見送ります`);
+    return null;
+  }
+  arrivalPreparing = true;
+  try {
+    const before = scanArrivalArea(tag + ":before");
+    const design = before.find((r) => r.x === Math.floor(ARRIVAL_DESIGN_POINT.x) && r.z === 17);
+    if (design) {
+      console.log(`[autocity][arrival:${tag}] 旧到着カラム (8,17) の実態: 床上面=${design.floorY === null ? "なし" : "y" + design.floorY} 床=${design.floorType} 足元(y${(design.floorY ?? 63) + 1})=${design.feet} 頭=${design.head} 安全=${design.safe ? "はい" : "いいえ"}`);
+    }
+    await repairArrivalZone(tag);
+    const arrival = resolveArrival(tag);
+    if (arrival) {
+      try {
+        world.setDefaultSpawnLocation({ x: Math.floor(arrival.x), y: arrival.y, z: Math.floor(arrival.z) });
+        console.log(`[autocity][arrival:${tag}] 既定スポーン地点を実測済みの到着地点 (${arrival.x}, ${arrival.y}, ${arrival.z}) に設定しました`);
+      } catch (e) { console.log(`[autocity][arrival:${tag}] 既定スポーン地点の設定に失敗: ${e}`); }
+      arrivalPrepared = true;
+    }
+    return arrival;
+  } finally {
+    arrivalPreparing = false;
+  }
+}
+
+// 指定カラムで、足元Yの希望値から上下に探して「足場が固体・足元と頭が空いている」位置を返す
+function findSafeStand(dim, cx, cz, baseY) {
+  const offsets = [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6];
+  for (const dy of offsets) {
+    const y = baseY + dy;
+    const below = getBlockTypeSafe(dim, { x: cx, y: y - 1, z: cz });
+    const feet = getBlockTypeSafe(dim, { x: cx, y, z: cz });
+    const head = getBlockTypeSafe(dim, { x: cx, y: y + 1, z: cz });
+    if (below === null || feet === null || head === null) continue;
+    if (PASSABLE_TYPES.has(below) || LIQUID_TYPES.has(below)) continue;
+    if (!PASSABLE_TYPES.has(feet) || !PASSABLE_TYPES.has(head)) continue;
+    return { x: cx + 0.5, y, z: cz + 0.5, below, feet, head };
+  }
+  return null;
+}
+
+// テレポートの安全化: 移動直前に行き先を検査し、安全な位置にだけ移す。
+// 安全な位置が見つからなければ移動せず、ログに残す。
+function safeTeleport(player, target, reason) {
+  const dim = player.dimension;
+  const spot = findSafeStand(dim, Math.floor(target.x), Math.floor(target.z), Math.floor(target.y));
+  if (!spot) {
+    console.log(`[autocity][teleport] ${player.name}: 安全な移動先が見つからないため移動しません (希望: ${target.x}, ${target.y}, ${target.z} / ${reason})`);
+    return false;
+  }
+  try {
+    player.teleport({ x: spot.x, y: spot.y, z: spot.z });
+    console.log(`[autocity][teleport] ${player.name} を (${spot.x}, ${spot.y}, ${spot.z}) へ移動しました (足場=${spot.below} / ${reason})`);
+    return true;
+  } catch (e) {
+    console.log(`[autocity][teleport] ${player.name} の移動に失敗: ${e}`);
+    return false;
+  }
+}
+
+// 参加時救出 (恒常): 到着タグの有無によらず、足元・頭が塞がっていたら
+// 実測済みの到着地点へ移す。未読込の場合は判定しない (誤救出を防ぐ)。
+function checkRescue(player) {
+  try {
+    if (!arrivalCache) return;
+    const loc = player.location;
+    const dim = player.dimension;
+    const fx = Math.floor(loc.x), fy = Math.floor(loc.y), fz = Math.floor(loc.z);
+    const feet = getBlockTypeSafe(dim, { x: fx, y: fy, z: fz });
+    const head = getBlockTypeSafe(dim, { x: fx, y: fy + 1, z: fz });
+    if (feet === null || head === null) return;
+    if (PASSABLE_TYPES.has(feet) && PASSABLE_TYPES.has(head)) return;
+    console.log(`[autocity][rescue] ${player.name} の足元/頭が塞がっています (足元=${feet} 頭=${head} @ ${fx},${fy},${fz})。安全地点へ救出します`);
+    if (safeTeleport(player, arrivalCache, "参加時救出")) {
+      try { player.sendMessage("§e[自律都市] 壁の中にいたため、広場の安全な場所へ移動しました。"); } catch (e) { /* ignore */ }
+    }
+  } catch (e) { console.log(`[autocity][rescue] 判定に失敗: ${e}`); }
+}
+
 // 既設の街への小さな補修 (鐘の置き直し) を一度だけ適用する
 async function applyRepairs() {
   if (world.getDynamicProperty(REPAIRS_KEY)) return;
@@ -2179,10 +2398,8 @@ async function runCitySetup(manual) {
     if (allOk) {
       world.setDynamicProperty(CITY_BUILT_KEY, true);
       logCityDiagnostics("after_setup");
-      try {
-        world.setDefaultSpawnLocation({ x: Math.floor(ARRIVAL_POINT.x), y: ARRIVAL_POINT.y, z: Math.floor(ARRIVAL_POINT.z) });
-        console.log("[autocity][setup] 既定スポーン地点を広場の到着地点に設定しました");
-      } catch (e) { console.log(`[autocity][setup] 既定スポーン地点の設定に失敗: ${e}`); }
+      // 到着地点は設計値でなく実測で決める (既定スポーンも追随する)
+      await prepareArrival("setup");
       await applyArrivalLights();
       broadcast("§a[自律都市 v3] 街の初期配置が完了しました。序章「乾く井戸」と第1章「芽の止まる種蔵」が始まっています。");
     } else {
@@ -2214,11 +2431,8 @@ system.runInterval(async () => {
     if (!world.getDynamicProperty(CITY_BUILT_KEY)) {
       setupCountdown = 3; // tickingarea のチャンク読み込みを待ってから配置する
     } else if (cityConfirmedPresent()) {
-      // 街がある: 既定スポーンを広場へ寄せ、到着まわりの照明を補う
-      try {
-        world.setDefaultSpawnLocation({ x: Math.floor(ARRIVAL_POINT.x), y: ARRIVAL_POINT.y, z: Math.floor(ARRIVAL_POINT.z) });
-        console.log("[autocity][setup] 既定スポーン地点を広場の到着地点に設定しました");
-      } catch (e) { console.log(`[autocity][setup] 既定スポーン地点の設定に失敗: ${e}`); }
+      // 街がある: 到着地点を実測で決め直し (既定スポーンも追随)、到着まわりの照明を補う
+      arrivalCountdown = 3; // tickingarea のチャンク読み込みを待ってから実測する
       applyArrivalLights();
     } else {
       console.log("[autocity][diag:boot] 目印が揃わなかったため、到着まわりの整備は見送ります (詳細は上の diag 行。次回参加時の診断で再確認)");
@@ -2227,6 +2441,10 @@ system.runInterval(async () => {
   if (setupCountdown > 0) {
     setupCountdown--;
     if (setupCountdown === 0) runCitySetup(false);
+  }
+  if (arrivalCountdown > 0) {
+    arrivalCountdown--;
+    if (arrivalCountdown === 0) prepareArrival("boot");
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
@@ -2275,28 +2493,33 @@ system.runInterval(() => {
 // 参加時メッセージ: worldLoad (安定版に存在しない) の代替として、
 // 安定版にある playerSpawn を使う。初期化はメインループの初回実行側で行う。
 try {
-  world.afterEvents.playerSpawn.subscribe((ev) => {
+  world.afterEvents.playerSpawn.subscribe(async (ev) => {
     const player = ev.player;
     // 切り分け用: 参加のたびに名前と座標をログへ出す
     try {
       const loc = player.location;
       console.log(`[autocity][spawn] player=${player.name} initial=${ev.initialSpawn} location=(${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)})`);
     } catch (e) { /* ignore */ }
+    // 到着地点が未決定なら、ここで実測して決める (救出と案内の前提になる)
+    if (!arrivalPrepared) {
+      try { await prepareArrival("spawn"); } catch (e) { console.log(`[autocity][spawn] 到着地点の決定に失敗: ${e}`); }
+    }
+    // 参加時救出: 到着タグの有無によらず、足元/頭が塞がっていたら安全地点へ移す
+    checkRescue(player);
     if (!ev.initialSpawn) return;
     try { logCityDiagnostics("spawn"); } catch (e) { /* ignore */ }
     // 初回参加 (到着タグなし) は広場の到着地点へ案内する。
-    // 街の実在が目印ブロックで確認できた場合のみ (自然地形への誤転送を防ぐ)。
+    // 街の実在が目印ブロックで確認でき、到着地点が実測で決まっている場合のみ
+    // (自然地形や未検証の座標への誤転送を防ぐ)。移動は行き先検査つきで行う。
     let arrived = false;
     try { arrived = player.hasTag("autocity:arrived"); } catch (e) { /* ignore */ }
     if (!arrived) {
-      if (cityConfirmedPresent()) {
-        try {
-          player.teleport(ARRIVAL_POINT);
-          player.addTag("autocity:arrived");
-          console.log(`[autocity][spawn] ${player.name} を広場の到着地点 (${ARRIVAL_POINT.x}, ${ARRIVAL_POINT.y}, ${ARRIVAL_POINT.z}) へ案内しました`);
-        } catch (e) { console.log(`[autocity][spawn] 到着地点への案内に失敗: ${e}`); }
+      if (cityConfirmedPresent() && arrivalCache) {
+        if (safeTeleport(player, arrivalCache, "初回参加の案内")) {
+          try { player.addTag("autocity:arrived"); } catch (e) { /* ignore */ }
+        }
       } else {
-        console.log(`[autocity][spawn] ${player.name}: 街の実在が確認できないため到着案内を見送ります`);
+        console.log(`[autocity][spawn] ${player.name}: 街の実在または到着地点が確認できないため到着案内を見送ります`);
       }
     }
     try {
