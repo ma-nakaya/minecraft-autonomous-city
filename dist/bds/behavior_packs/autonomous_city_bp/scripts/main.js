@@ -24,6 +24,7 @@
 // ============================================================
 import { world, system, ItemStack, GameMode } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
+import { http, HttpRequest, HttpRequestMethod } from "@minecraft/server-net";
 
 // ---------- 定数: 住民8人の初期データ ----------
 // H-2: cause_below_tower は初期 belief に入れない (伏線回収で生成される)
@@ -1332,7 +1333,11 @@ function evaluateIntent(entity, brain) {
   const cause = brain.beliefs["cause_below_tower"];
   const sc = getScenario();
 
-  if (sc.phase === "resolved") {
+  // 脳サービス (外付けLLM) の意図プラン: 対象日の日中はルール判定より優先する
+  // (シナリオ決着後の状態だけはプランで上書きしない)
+  if (sc.phase !== "resolved" && brain.intentPlan && brain.intentPlan.day === absDay() && tod < 11000) {
+    brain.intent = { action: brain.intentPlan.action, reason: brain.intentPlan.reason };
+  } else if (sc.phase === "resolved") {
     const label = { A: "戦いで主を倒した", B: "主と約束を結んだ", C: "封印を直して主を眠らせた" }[sc.resolution] || "";
     brain.intent = { action: "結末の後の街で暮らす", reason: `シナリオは ${label} ことで閉じた (街の状態は翌朝の変化で反映済み)` };
   } else if (sc.t6Fired && tod >= 13000 && (brain.beliefs["sound_below_well"]?.strength ?? 0) >= 0.5
@@ -2906,12 +2911,177 @@ function handleAdjustLearning(message) {
   logIntervention("adjust_learning", { pillar: "water", method, before: before.threshold, after: after.threshold, closed: after.closed, reason: data.reason || "" });
 }
 
+// ============================================================
+// 脳サービス連携 (外付けLLM = 住民の「前頭葉」, §16 の判断委譲)
+// ------------------------------------------------------------
+// @minecraft/server-net で HOME-SERVER 上の脳サービス
+// (http://127.0.0.1:8791, Muse が判断) に住民の状態スナップ
+// ショットを送り、判断 (Claim 注入 / 意図プラン / 会話の一言) を
+// 受け取って適用する。判断は非同期: 夕方集計の後に依頼し、結果が
+// 返った時点で適用する。適用した判断は全て logIntervention に残り、
+// Claim の出典連鎖には必ず「脳サービス」が入る。
+// 脳サービスが落ちていても街は止まらない (依頼は失敗ログのみ)。
+// 手動発火: /scriptevent autocity:brain_now
+// ============================================================
+const BRAIN_URL = "http://127.0.0.1:8791";
+const BRAIN_STATE_KEY = "autocity:brain_state";
+const BRAIN_SOURCE = "脳サービス";
+
+function getBrainSvcState() { return loadJson(BRAIN_STATE_KEY, { pending: null, lastEveningDay: -1, lastPollTick: 0 }); }
+function saveBrainSvcState(s) { saveJson(BRAIN_STATE_KEY, s); }
+
+function buildBrainSnapshot(kind, residents) {
+  const claims = getClaims();
+  const sc = getScenario();
+  const city = getCity();
+  const claimList = [];
+  for (const [id, c] of Object.entries(claims)) {
+    if (c.dormant) continue;
+    claimList.push({ id, text: c.text, topic: c.topic, believers: countBelievers(residents, id) });
+  }
+  const residentList = [];
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (!brain) continue;
+    const beliefs = [];
+    for (const [cid, b0] of Object.entries(brain.beliefs || {})) {
+      const b = normalizeBelief(b0, claims[cid]);
+      if (!b || !claims[cid] || b.strength < 0.25) continue;
+      beliefs.push({ id: cid, text: claims[cid].text, strength: round2(b.strength), origin: b.origin, sourceChain: b.sourceChain });
+    }
+    beliefs.sort((a, b) => b.strength - a.strength);
+    residentList.push({
+      name: brain.name, job: brain.job, interests: brain.interests, needs: brain.needs,
+      intent: brain.intent, beliefs: beliefs.slice(0, 6),
+    });
+  }
+  return {
+    kind, day: absDay(), timeOfDay: world.getTimeOfDay(),
+    city: { pendingMode: city.pendingMode, lastSummary: city.lastSummary || "" },
+    scenario: {
+      phase: sc.phase, resolution: sc.resolution || null,
+      ch1Started: !!(sc.ch1 && sc.ch1.started), ch1Resolution: (sc.ch1 && sc.ch1.resolution) || null,
+      tradeActive: !!(sc.ch1 && sc.ch1.tradeActive),
+    },
+    claims: claimList,
+    residents: residentList,
+  };
+}
+
+async function brainHttp(method, path, body) {
+  const req = new HttpRequest(BRAIN_URL + path);
+  req.method = method;
+  if (body !== undefined) {
+    req.body = JSON.stringify(body);
+    req.addHeader("Content-Type", "application/json");
+  }
+  try { req.timeout = 20; } catch (e) { /* 古いAPIでは未対応 */ }
+  return await http.request(req);
+}
+
+function requestBrainDeliberation(kind) {
+  const st = getBrainSvcState();
+  if (st.pending) { console.log(`[autocity][brain] 既に判断待ち (${st.pending.cycleId}) のため ${kind} はスキップします`); return; }
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  const snapshot = buildBrainSnapshot(kind, residents);
+  if (snapshot.residents.length === 0) { console.log("[autocity][brain] 住民の頭脳が無いため判断を依頼しません"); return; }
+  const cycleId = `d${snapshot.day}-${kind}-${system.currentTick}`;
+  st.pending = { cycleId, kind, requestedTick: system.currentTick, day: snapshot.day };
+  st.lastPollTick = 0;
+  saveBrainSvcState(st);
+  console.log(`[autocity][brain] 判断を依頼しました cycle=${cycleId} kind=${kind} residents=${snapshot.residents.length}`);
+  brainHttp(HttpRequestMethod.Post, "/deliberate", { cycleId, kind, snapshot }).then((res) => {
+    if (res.status !== 202 && res.status !== 200) {
+      console.log(`[autocity][brain] 脳サービスが依頼を拒否しました status=${res.status} body=${res.body}`);
+      const s2 = getBrainSvcState();
+      if (s2.pending && s2.pending.cycleId === cycleId) { s2.pending = null; saveBrainSvcState(s2); }
+    }
+  }).catch((e) => {
+    console.log(`[autocity][brain] 脳サービスへの接続に失敗しました (街は通常運転を続けます): ${e}`);
+    const s2 = getBrainSvcState();
+    if (s2.pending && s2.pending.cycleId === cycleId) { s2.pending = null; saveBrainSvcState(s2); }
+  });
+}
+
+function applyBrainDecision(decision, cycleId, kind) {
+  const planDay = kind === "evening" ? absDay() + 1 : absDay();
+  const applied = { claims: 0, intents: 0, lines: 0 };
+  logIntervention("brain_cycle", { cycleId, kind, summary: decision.summary || "" });
+  // Claim: 既存の介入経路 (強さ上限・出典連鎖つき) をそのまま使う
+  for (const c of (Array.isArray(decision.claims) ? decision.claims.slice(0, 3) : [])) {
+    if (!c || typeof c.text !== "string" || !c.text) continue;
+    handleInjectClaim(JSON.stringify({
+      claimId: typeof c.claimId === "string" ? c.claimId : undefined,
+      text: c.text, topic: c.topic || "safety",
+      target: c.target || undefined, strength: typeof c.strength === "number" ? c.strength : 0.5,
+      source: BRAIN_SOURCE,
+    }));
+    applied.claims++;
+  }
+  // 意図プラン: 対象日の日中、evaluateIntent のルール判定より優先される
+  const intentList = Array.isArray(decision.intents) ? decision.intents.slice(0, 8) : [];
+  if (intentList.length) {
+    const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+    const done = [];
+    for (const it of intentList) {
+      if (!it || !RESIDENTS.some((r) => r.name === it.resident) || !it.action) continue;
+      for (const entity of residents) {
+        const brain = getBrain(entity);
+        if (!brain || brain.name !== it.resident) continue;
+        brain.intentPlan = { action: String(it.action), reason: String(it.reason || ""), day: planDay, by: BRAIN_SOURCE };
+        saveBrain(entity, brain);
+        done.push(it.resident);
+        applied.intents++;
+      }
+    }
+    if (done.length) logIntervention("brain_intents", { cycleId, planDay, residents: done });
+  }
+  // 会話の一言: その場で住民の台詞として流す
+  const lineList = Array.isArray(decision.lines) ? decision.lines.slice(0, 3) : [];
+  for (const ln of lineList) {
+    if (!ln || !RESIDENTS.some((r) => r.name === ln.resident) || !ln.text) continue;
+    broadcast(`§a${ln.resident}§f: 「${String(ln.text)}」`);
+    applied.lines++;
+  }
+  if (applied.lines) logIntervention("brain_lines", { cycleId, lines: lineList.filter((l) => l && l.text).map((l) => ({ resident: l.resident, text: l.text })) });
+  console.log(`[autocity][brain] 判断を適用しました cycle=${cycleId} claims=${applied.claims} intents=${applied.intents} lines=${applied.lines} planDay=${planDay}`);
+  brainHttp(HttpRequestMethod.Post, "/applied", { cycleId, applied }).catch(() => { /* ack は best effort */ });
+}
+
+function pollBrain() {
+  const st = getBrainSvcState();
+  if (!st.pending) return;
+  const now = system.currentTick;
+  if (now - st.pending.requestedTick > 12000) { // 10分で見切る
+    console.log(`[autocity][brain] 判断がタイムアウトしました cycle=${st.pending.cycleId} (破棄します)`);
+    st.pending = null; saveBrainSvcState(st); return;
+  }
+  if (now - (st.lastPollTick || 0) < 100) return;
+  st.lastPollTick = now; saveBrainSvcState(st);
+  const cycleId = st.pending.cycleId;
+  const kind = st.pending.kind;
+  brainHttp(HttpRequestMethod.Get, `/decision/${cycleId}`).then((res) => {
+    let data = {};
+    try { data = JSON.parse(res.body || "{}"); } catch (e) { /* ignore */ }
+    const s2 = getBrainSvcState();
+    if (!s2.pending || s2.pending.cycleId !== cycleId) return;
+    if (data.status === "ready") {
+      s2.pending = null; saveBrainSvcState(s2);
+      applyBrainDecision(data.decision || {}, cycleId, kind);
+    } else if (data.status === "failed" || data.status === "unknown") {
+      console.log(`[autocity][brain] 判断を取得できませんでした cycle=${cycleId} status=${data.status}: ${data.error || ""}`);
+      s2.pending = null; saveBrainSvcState(s2);
+    }
+  }).catch((e) => { console.log(`[autocity][brain] 判断の取得に失敗 (継続します): ${e}`); });
+}
+
 system.afterEvents.scriptEventReceive.subscribe((ev) => {
   const message = (ev.message || "").trim();
   if (ev.id === "autocity:inject_claim") handleInjectClaim(message);
   else if (ev.id === "autocity:dump_state") handleDumpState();
   else if (ev.id === "autocity:set_event") handleSetEvent(message);
   else if (ev.id === "autocity:adjust_learning") handleAdjustLearning(message);
+  else if (ev.id === "autocity:brain_now") { logIntervention("brain_now", { manual: true }); requestBrainDeliberation("manual"); }
   else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
   else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
   else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
@@ -3083,6 +3253,13 @@ system.runInterval(() => {
   const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
   eveningDecision(residents);
   applyMorningState();
+  // 脳サービス: 夕方集計が済んだ日は、その夜のうちに翌日分の判断を依頼する
+  const bst = getBrainSvcState();
+  if (getCity().decidedDay === absDay() && bst.lastEveningDay !== absDay()) {
+    bst.lastEveningDay = absDay(); saveBrainSvcState(bst);
+    requestBrainDeliberation("evening");
+  }
+  pollBrain();
 }, 100); // 5秒ごと (時刻の窓を逃さないため)
 
 // ============================================================
