@@ -241,6 +241,10 @@ const TRIAL_KEY = "autocity:trial";
 const PLAYERS_KEY = "autocity:players";
 const INTERVENTION_KEY = "autocity:interventions";
 const CITY_BUILT_KEY = "autocity:city_built";
+const LIGHTS_KEY = "autocity:lights_v1";
+const REPAIRS_KEY = "autocity:repairs_v1";
+// 到着地点: 広場の南 (鐘と掲示板のそば)。地表は整地で y=63、足元は y=64
+const ARRIVAL_POINT = { x: 8.5, y: 64, z: 17.5 };
 
 // ---------- 小物 ----------
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
@@ -385,6 +389,69 @@ function getBlockTypeSafe(dim, spot) {
 }
 function broadcast(msg) {
   for (const player of world.getAllPlayers()) player.sendMessage(msg);
+}
+
+// ---------- 街の実在診断 ----------
+// successCount は「関数が実行された」ことしか示さないため、目印ブロックを
+// 直接読んで「街がこのワールドに実在するか」を証拠で切り分ける。
+const CITY_MARKERS = [
+  { label: "広場の床", pos: { x: 4, y: 63, z: 4 }, expect: "minecraft:stone_bricks" },
+  { label: "井戸の水", pos: { x: 8, y: 63, z: 8 }, expect: "minecraft:water" },
+  { label: "鐘", pos: { x: 8, y: 65, z: 15 }, expect: "minecraft:bell" },
+  { label: "掲示板の看板", pos: { x: 4, y: 65, z: 15 }, expect: "minecraft:standing_sign" },
+  { label: "家1の床", pos: { x: -11, y: 64, z: -12 }, expect: "minecraft:oak_planks" },
+  { label: "約束の箱", pos: { x: 6, y: 64, z: 15 }, expect: "minecraft:chest" },
+  { label: "塔の床", pos: { x: 48, y: 63, z: 8 }, expect: "minecraft:stone_bricks" },
+  { label: "ミナセの家の床", pos: { x: 119, y: 64, z: 64 }, expect: "minecraft:oak_planks" },
+];
+function logCityDiagnostics(tag) {
+  const dim = world.getDimension("overworld");
+  let matched = 0, checked = 0;
+  for (const m of CITY_MARKERS) {
+    const t = getBlockTypeSafe(dim, m.pos);
+    if (t !== null) { checked++; if (t === m.expect) matched++; }
+    console.log(`[autocity][diag:${tag}] ${m.label} (${m.pos.x},${m.pos.y},${m.pos.z}) = ${t === null ? "未読込/取得不可" : t} (期待: ${m.expect})`);
+  }
+  console.log(`[autocity][diag:${tag}] 一致 ${matched}/${CITY_MARKERS.length} (取得できたのは ${checked} 件)`);
+  return { matched, checked };
+}
+// 広場の床と井戸の水の両方が読み取れて両方とも期待と違う場合だけ「街は無い」と判定する
+// (未読込 = null の場合は判定しない。誤って再構築して住民を二重化しないため)
+function cityConfirmedAbsent() {
+  const dim = world.getDimension("overworld");
+  const floor = getBlockTypeSafe(dim, { x: 4, y: 63, z: 4 });
+  const water = getBlockTypeSafe(dim, { x: 8, y: 63, z: 8 });
+  if (floor === null || water === null) return false;
+  return floor !== "minecraft:stone_bricks" && water !== "minecraft:water";
+}
+function cityConfirmedPresent() {
+  const dim = world.getDimension("overworld");
+  return getBlockTypeSafe(dim, { x: 4, y: 63, z: 4 }) === "minecraft:stone_bricks"
+    && getBlockTypeSafe(dim, { x: 8, y: 63, z: 8 }) === "minecraft:water";
+}
+// 既設の街への小さな補修 (鐘の置き直し) を一度だけ適用する
+async function applyRepairs() {
+  if (world.getDynamicProperty(REPAIRS_KEY)) return;
+  const dim = world.getDimension("overworld");
+  try {
+    const res = await dim.runCommandAsync("function setup_repairs");
+    world.setDynamicProperty(REPAIRS_KEY, true);
+    console.log(`[autocity][setup] function setup_repairs: 実行完了 (successCount=${res ? res.successCount : "?"})`);
+  } catch (e) {
+    console.log(`[autocity][setup] function setup_repairs: 失敗: ${e}`);
+  }
+}
+// 到着まわりの照明 (setup_lights) を一度だけ適用する
+async function applyArrivalLights() {
+  if (world.getDynamicProperty(LIGHTS_KEY)) return;
+  const dim = world.getDimension("overworld");
+  try {
+    const res = await dim.runCommandAsync("function setup_lights");
+    world.setDynamicProperty(LIGHTS_KEY, true);
+    console.log(`[autocity][setup] function setup_lights: 実行完了 (successCount=${res ? res.successCount : "?"})`);
+  } catch (e) {
+    console.log(`[autocity][setup] function setup_lights: 失敗: ${e}`);
+  }
 }
 function getBrain(entity) {
   try {
@@ -2111,6 +2178,12 @@ async function runCitySetup(manual) {
     }
     if (allOk) {
       world.setDynamicProperty(CITY_BUILT_KEY, true);
+      logCityDiagnostics("after_setup");
+      try {
+        world.setDefaultSpawnLocation({ x: Math.floor(ARRIVAL_POINT.x), y: ARRIVAL_POINT.y, z: Math.floor(ARRIVAL_POINT.z) });
+        console.log("[autocity][setup] 既定スポーン地点を広場の到着地点に設定しました");
+      } catch (e) { console.log(`[autocity][setup] 既定スポーン地点の設定に失敗: ${e}`); }
+      await applyArrivalLights();
       broadcast("§a[自律都市 v3] 街の初期配置が完了しました。序章「乾く井戸」と第1章「芽の止まる種蔵」が始まっています。");
     } else {
       console.log("[autocity][setup] 一部の関数が失敗したため autocity:city_built は立てませんでした。次回起動時、または /scriptevent autocity:setup で再試行できます。");
@@ -2123,15 +2196,32 @@ async function runCitySetup(manual) {
 // ============================================================
 // メインループ
 // ============================================================
-system.runInterval(() => {
+system.runInterval(async () => {
   // 起動時の一度だけの初期化 (worldLoad の代替: 最初のインターバル実行で行う)
   if (!bootInitDone) {
     bootInitDone = true;
     try { saveClaims(getClaims()); saveScenario(getScenario()); } catch (e) { console.log(`[autocity] 初期化に失敗: ${e}`); }
     console.log("[autocity] 頭脳スクリプトが起動しました (初期化は最初のインターバル実行で実施)");
+    // 街の実在診断: フラグが立っていても目印ブロックで裏を取る
+    try { addSetupTickingAreas(world.getDimension("overworld")); } catch (e) { /* ignore */ }
+    if (world.getDynamicProperty(CITY_BUILT_KEY)) await applyRepairs();
+    logCityDiagnostics("boot");
+    if (world.getDynamicProperty(CITY_BUILT_KEY) && cityConfirmedAbsent()) {
+      // フラグはあるのに街が無い (別ワールドに建った等) → フラグを倒して再構築する
+      console.log("[autocity][diag:boot] city_built フラグは立っていますが目印ブロックが自然地形でした。このワールドに街が無いため、フラグをリセットして再構築します。");
+      try { world.setDynamicProperty(CITY_BUILT_KEY, false); } catch (e) { /* ignore */ }
+    }
     if (!world.getDynamicProperty(CITY_BUILT_KEY)) {
-      try { addSetupTickingAreas(world.getDimension("overworld")); } catch (e) { /* ignore */ }
       setupCountdown = 3; // tickingarea のチャンク読み込みを待ってから配置する
+    } else if (cityConfirmedPresent()) {
+      // 街がある: 既定スポーンを広場へ寄せ、到着まわりの照明を補う
+      try {
+        world.setDefaultSpawnLocation({ x: Math.floor(ARRIVAL_POINT.x), y: ARRIVAL_POINT.y, z: Math.floor(ARRIVAL_POINT.z) });
+        console.log("[autocity][setup] 既定スポーン地点を広場の到着地点に設定しました");
+      } catch (e) { console.log(`[autocity][setup] 既定スポーン地点の設定に失敗: ${e}`); }
+      applyArrivalLights();
+    } else {
+      console.log("[autocity][diag:boot] 目印が揃わなかったため、到着まわりの整備は見送ります (詳細は上の diag 行。次回参加時の診断で再確認)");
     }
   }
   if (setupCountdown > 0) {
@@ -2186,9 +2276,31 @@ system.runInterval(() => {
 // 安定版にある playerSpawn を使う。初期化はメインループの初回実行側で行う。
 try {
   world.afterEvents.playerSpawn.subscribe((ev) => {
-    if (!ev.initialSpawn) return;
+    const player = ev.player;
+    // 切り分け用: 参加のたびに名前と座標をログへ出す
     try {
-      ev.player.sendMessage("§a[自律都市 v3] ようこそ。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。");
+      const loc = player.location;
+      console.log(`[autocity][spawn] player=${player.name} initial=${ev.initialSpawn} location=(${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)})`);
+    } catch (e) { /* ignore */ }
+    if (!ev.initialSpawn) return;
+    try { logCityDiagnostics("spawn"); } catch (e) { /* ignore */ }
+    // 初回参加 (到着タグなし) は広場の到着地点へ案内する。
+    // 街の実在が目印ブロックで確認できた場合のみ (自然地形への誤転送を防ぐ)。
+    let arrived = false;
+    try { arrived = player.hasTag("autocity:arrived"); } catch (e) { /* ignore */ }
+    if (!arrived) {
+      if (cityConfirmedPresent()) {
+        try {
+          player.teleport(ARRIVAL_POINT);
+          player.addTag("autocity:arrived");
+          console.log(`[autocity][spawn] ${player.name} を広場の到着地点 (${ARRIVAL_POINT.x}, ${ARRIVAL_POINT.y}, ${ARRIVAL_POINT.z}) へ案内しました`);
+        } catch (e) { console.log(`[autocity][spawn] 到着地点への案内に失敗: ${e}`); }
+      } else {
+        console.log(`[autocity][spawn] ${player.name}: 街の実在が確認できないため到着案内を見送ります`);
+      }
+    }
+    try {
+      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。");
     } catch (e) { /* ignore */ }
   });
 } catch (e) {

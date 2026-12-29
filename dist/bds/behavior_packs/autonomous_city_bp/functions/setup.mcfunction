@@ -18,8 +18,8 @@ setblock 10 65 6 oak_fence
 setblock 6 65 10 oak_fence
 setblock 10 65 10 oak_fence
 fill 6 66 6 10 66 10 oak_planks
-# 鐘: 広場南の柱の上 (街の中心の合図)
-setblock 8 64 15 oak_fence
+# 鐘: 広場南の台の上 (街の中心の合図)。土台は石レンガ (柵の上だと統合版では鐘が外れて落ちる)
+setblock 8 64 15 stone_bricks
 setblock 8 65 15 bell
 # 掲示板: 柵2本 + 看板
 setblock 3 64 15 oak_fence
