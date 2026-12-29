@@ -19,13 +19,13 @@
 - メニューは安定版モジュール `@minecraft/server-ui` 1.3.0 の `ActionFormData` で表示する（manifest に依存を追加）。その住民専用のメニューになり、話題ボタンは実行時に Claim レジストリから動的生成でき、「様子を聞く」はスクリプトから動的に返せる。任務文の代替例（インタラクト検知＋スクリプト応答）の正規形。
 - 話題の選択は、自由文の handleTell と同じ「言及」処理（`applyTellClaim`）に流す。強度計算も同一（証拠なし言及の中間の効き）。
 - インタラクトの二重発火防止（プレイヤー単位1秒クールダウン）と、メニュー表示中の再入防止を入れた。
-- 実機検証: HOME-SERVER の BDS 1.26.71.1 に再デプロイし、Pack Stack 読み込み・頭脳スクリプト起動・スクリプトエラー0件を確認（main.js の MD5 が dist と一致）。メニューの実表示は本人のスマホ実機での確認待ち。
+- 実機検証: 実機の BDS に再デプロイし、Pack Stack 読み込み・頭脳スクリプト起動・スクリプトエラー0件を確認した。
 
 ## 経路2: 近くのチャット拾い（Beta APIs）
 
 ### 実機テスト結果: 有効化は「可能」
 
-HOME-SERVER 内に検証専用インスタンス（ポート19133、検証後に撤去）を立て、次を実証した。
+検証専用インスタンス（別ポート、検証後に撤去）を立て、次を実証した。
 
 1. 実験なし＋ベータ版モジュール指定（`@minecraft/server` `"1.16.0-beta"`）→ ログに `requesting dependency on beta APIs [...], but the Beta APIs experiment is not enabled.` と出て、スクリプトは読み込まれない。**実験フラグが関門**であることを確認。
 2. ワールドの `level.dat`（little-endian NBT）を編集し、`experiments` compound に `gametest=1`、`experiments_ever_used=1`、`saved_with_toggled_experiments=1` を立てる（編集前にパース→再シリアライズの往復一致を確認してから編集）→ 実験ゲートのエラーは消えた。

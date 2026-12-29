@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""自律都市 v1: BDS 配置用フォルダ構成を dist/bds/ に組み立てる。
+"""自律都市: Bedrock Dedicated Server (BDS) 向け配置用フォルダ構成を dist/bds/ に組み立てる。
 
-正の配置先は HOME-SERVER 上の Bedrock Dedicated Server (BDS)。
 生成物:
   dist/bds/behavior_packs/autonomous_city_bp/   (BP 一式)
   dist/bds/resource_packs/autonomous_city_rp/   (RP 一式)
   dist/bds/worlds/world_behavior_packs.json     (ワールドに置く有効化リスト)
   dist/bds/worlds/world_resource_packs.json
-  minecraft-autonomous-city.mcaddon             (任意: スマホ取り込み用。必須ではない)
+  minecraft-autonomous-city.mcaddon             (任意: ローカルワールド取り込み用。必須ではない)
 使い方: python3 pack.py
 """
 import json
