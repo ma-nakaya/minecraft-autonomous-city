@@ -16,6 +16,9 @@ setblock 7 64 15 standing_sign
 fill 38 63 6 42 63 10 stone_bricks
 fill 38 64 6 38 65 10 stone_bricks
 fill 42 64 6 42 65 10 stone_bricks
+# 両岸の壁の上に笠石を回す (2026-12-30。結末Bの柱・梁 (x39/41, y66) とは重ならない)
+fill 38 66 6 38 66 10 stone_bricks
+fill 42 66 6 42 66 10 stone_bricks
 
 # --- 家畜小屋 (塔と反対側に寄せた柵。T5 の可視化) ---
 # 囲いは z14..18 の範囲に収める。南側の家 (z20..25) の床・扉前と重ねないこと

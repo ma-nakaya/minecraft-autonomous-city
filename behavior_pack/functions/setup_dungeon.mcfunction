@@ -44,6 +44,17 @@ fill 44 64 4 44 76 12 stone_bricks
 fill 52 64 4 52 76 12 stone_bricks
 fill 45 64 5 51 76 11 air
 fill 44 77 4 52 77 12 stone_bricks
+# 塔の体裁 (2026-12-30): 屋根の縁に胸壁を回し、入口 (西面) の前に柱と小屋根のポーチを付ける。
+# 柱は西面の両端 (z=4 / z=12) に立てる。入口の動線 (43,8)、試練の碑 (43,11)、
+# 結末Aの配置 (43,64,6 / 43,64,10) のどれとも重ならないこと
+fill 44 78 4 52 78 4 stone_bricks
+fill 44 78 12 52 78 12 stone_bricks
+fill 44 78 4 44 78 12 stone_bricks
+fill 52 78 4 52 78 12 stone_bricks
+fill 43 64 4 43 66 4 stone_bricks
+fill 43 64 12 43 66 12 stone_bricks
+fill 43 67 4 43 67 12 spruce_slab
+setblock 43 66 4 lantern
 
 # --- 階段 (入口 -> 地下): 南壁沿いの折り返し。段の上2マスは空ける ---
 setblock 45 63 5 stone_bricks
