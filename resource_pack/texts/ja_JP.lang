@@ -1,0 +1,8 @@
+## 自律都市 カスタム要素の表示名 (ja_JP)
+tile.autocity:work_block.name=工作材
+tile.autocity:ore_rock.name=露頭の岩
+item.autocity:work_pickaxe.name=工作つるはし
+item.autocity:work_hoe.name=工作くわ
+item.autocity:work_material.name=工作材キット
+entity.autocity:resident.name=住民
+item.spawn_egg.entity.autocity:resident.name=住民

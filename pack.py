@@ -18,7 +18,7 @@ ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
 BP_VERSION = [1, 0, 1]
-RP_VERSION = [1, 0, 2]  # 2026-12-29: 自由度 第1段階 (アイテム・ブロック・テクスチャ追加) に伴い版を上げ、端末側の旧RPキャッシュを再ダウンロードさせる
+RP_VERSION = [1, 0, 3]  # 2026-12-29: カスタム要素の表示名 (texts/ja_JP.lang, en_US.lang) を追加し、端末側の旧RPキャッシュを再ダウンロードさせる
 
 
 def main() -> None:
