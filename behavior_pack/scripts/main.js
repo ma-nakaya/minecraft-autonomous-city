@@ -3123,7 +3123,10 @@ system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[a
 // 住民は一日中 自分の家の扉前に立ち続け、広場に姿が見えなかった。
 // 時間帯の切り替えと歩行はゲーム側の Mob AI が担う:
 //  - フェーズ切替は BP の minecraft:scheduler + コンポーネントグループ
-//    (autocity:work / gather / sleep) が時刻で切り替える
+//    (autocity:work / gather / sleep) が時刻で切り替えるのが本来の設計。
+//    ただし再生成後の実測で scheduler の発火が確認できなかったため、
+//    スクリプトからも同じイベントを発火させて確実にする (applyPhaseEvents)。
+//    切り替えるのは行動グループだけで、移動そのものは Mob AI が行う
 //  - 移動は各フェーズのビヘイビア (behavior.work / mingle / sleep と
 //    random_stroll) と navigation.walk が歩いて行う
 // スクリプトのテレポートで定期的に居場所を寄せる方式は廃止した
@@ -3151,7 +3154,28 @@ function lifePhase(tod) { // evaluateIntent の時刻帯と揃える
 }
 let lastLifePhase = null;
 const residentStillness = new Map(); // name -> {x, z, ticks} 同じ場所に留まり続けている回数
-const RESCUE_STILL_TICKS = 40; // 30秒 x 40回 = 約20分間ほぼ動かなければ固着とみなす
+const RESCUE_STILL_TICKS = 10; // 30秒 x 10回 = 約5分。時間帯 (最短の gather が約2.5分実時間ではなく
+// work でも約5.8分) の長さを超える閾値だと、時間帯が変わるたびに数え直されて
+// 永遠に発火しないため、時間帯内に収まる値にする
+const PHASE_EVENTS = { work: "autocity:start_work", gather: "autocity:start_gather", home: "autocity:start_sleep" };
+const appliedPhaseByName = new Map(); // name -> 最後にスクリプトが適用した時間帯
+// フェーズ切替はエンティティ JSON の minecraft:scheduler に委ねていたが、
+// 再生成後の実測 (2026-12-30 朝) では work/gather/home の全時間帯で住民が
+// 扉前から動かず、scheduler のイベントが発火していない疑いが濃い。
+// 切り分けと確実化のため、スクリプトからも同じイベントを発火させる
+// (切り替えるのは行動グループだけで、移動そのものは Mob AI が担う)。
+function applyPhaseEvents(phase, residents) {
+  const ev = PHASE_EVENTS[phase];
+  if (!ev) return;
+  let applied = 0;
+  for (const e of residents) {
+    const brain = getBrain(e);
+    if (!brain) continue;
+    if (appliedPhaseByName.get(brain.name) === phase) continue;
+    try { e.triggerEvent(ev); appliedPhaseByName.set(brain.name, phase); applied++; } catch (err) { /* ignore */ }
+  }
+  if (applied) console.log(`[autocity][life] フェーズ ${phase} のイベント ${ev} を ${applied} 人に適用しました`);
+}
 function lifeRhythmTick() {
   const dim = world.getDimension("overworld");
   const tod = world.getTimeOfDay();
@@ -3163,6 +3187,7 @@ function lifeRhythmTick() {
   }
   const residents = dim.getEntities({ type: "autocity:resident" });
   if (!residents.length) return;
+  applyPhaseEvents(phase, residents);
   const homes = ensureHomes(residents);
   const players = world.getAllPlayers();
   residents.forEach((e, k) => {
