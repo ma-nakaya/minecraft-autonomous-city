@@ -2635,7 +2635,9 @@ system.runInterval(() => {
 //  - 住民がモブに襲われた分は体力を戻す (安全網。プレイヤーの攻撃は対象外)。
 // ============================================================
 const VANILLA_HOSTILES = new Set([
-  "minecraft:zombie", "minecraft:zombie_villager", "minecraft:husk", "minecraft:drowned",
+  // 注意: 村人ゾンビは現行 BDS では minecraft:zombie_villager_v2 として湧く
+  // (2026-12-29 21:21 の住民死亡ログで実証。旧IDだけでは抑止をすり抜ける)
+  "minecraft:zombie", "minecraft:zombie_villager", "minecraft:zombie_villager_v2", "minecraft:husk", "minecraft:drowned",
   "minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:wither_skeleton",
   "minecraft:spider", "minecraft:cave_spider", "minecraft:creeper", "minecraft:enderman",
   "minecraft:witch", "minecraft:silverfish", "minecraft:endermite", "minecraft:slime",
@@ -2860,6 +2862,19 @@ system.runInterval(() => {
 }, 20); // 1秒ごと
 
 
+// ゲームモード強制 (アドベンチャー) の実体。適用前後のモードをログに残し、
+// 「適用したはずなのにサバイバルだった」を後から切り分けられるようにする
+function enforceAdventure(player, phase) {
+  let before = "?";
+  try { before = player.getGameMode(); } catch (e) { /* ignore */ }
+  if (before !== GameMode.Adventure) {
+    try { player.setGameMode(GameMode.Adventure); } catch (e) { console.log(`[autocity][gamemode] ${player.name}: 設定に失敗 (${phase}): ${e}`); }
+  }
+  let after = "?";
+  try { after = player.getGameMode(); } catch (e) { /* ignore */ }
+  console.log(`[autocity][gamemode] ${player.name}: ${phase} before=${before} after=${after}`);
+}
+
 // 参加時メッセージ: worldLoad (安定版に存在しない) の代替として、
 // 安定版にある playerSpawn を使う。初期化はメインループの初回実行側で行う。
 try {
@@ -2871,8 +2886,15 @@ try {
       console.log(`[autocity][spawn] player=${player.name} initial=${ev.initialSpawn} location=(${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)})`);
     } catch (e) { /* ignore */ }
     // ゲームモードはアドベンチャーを基本とする (本人方針)。server.properties は
-    // 既存プレイヤーに効かないため、参加のたびに全員へ適用して強制する
-    try { player.setGameMode(GameMode.Adventure); } catch (e) { console.log(`[autocity][spawn] ゲームモード (adventure) の設定に失敗: ${e}`); }
+    // 既存プレイヤーに効かないため、参加のたびに全員へ適用して強制する。
+    // ただし spawn 直後の適用だけでは、プレイヤー保存分のゲームモードが後から
+    // 効いてサバイバルに戻る事象があった (2026-12-29 21:20 の参加で実見されたため、
+    // spawn 時 + 数秒後の再確認で適用し、before/after をログに残す)
+    enforceAdventure(player, "spawn");
+    try {
+      system.runTimeout(() => { try { if (world.getAllPlayers().some((p) => p.id === player.id)) enforceAdventure(player, "spawn+3s"); } catch (e) { /* ignore */ } }, 60);
+      system.runTimeout(() => { try { if (world.getAllPlayers().some((p) => p.id === player.id)) enforceAdventure(player, "spawn+10s"); } catch (e) { /* ignore */ } }, 200);
+    } catch (e) { /* ignore */ }
     // 到着地点が未決定なら、ここで実測して決める (救出と案内の前提になる)
     if (!arrivalPrepared) {
       try { await prepareArrival("spawn"); } catch (e) { console.log(`[autocity][spawn] 到着地点の決定に失敗: ${e}`); }
