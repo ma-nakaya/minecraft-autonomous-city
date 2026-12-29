@@ -140,6 +140,12 @@ summon sniffer "芽を数える者トゥリ" 148 65 88
 summon zombie "種蔵の守衛" 145 65 86
 summon zombie "種蔵の守衛" 151 65 86
 
+# --- 入口の段 (外の地面 y63 → 床 y64 の 1 段をハーフブロックでつなぐ) ---
+setblock 119 64 68 oak_slab
+setblock 133 64 68 oak_slab
+setblock 119 64 91 oak_slab
+setblock 148 64 93 oak_slab
+
 # --- 交易の土台 (和解後に script が品を並べる) ---
 setblock 128 63 78 stone_bricks
 setblock 129 63 78 stone_bricks

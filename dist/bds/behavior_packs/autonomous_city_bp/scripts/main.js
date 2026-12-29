@@ -131,7 +131,7 @@ const BOSS_ID = "water_lord";
 const BOSS_SPAWN = { x: 75, y: 43, z: 8 };
 const ROOM2_POINT = { x: 62, y: 43, z: 8 }; // 押し戻し先 (第2室)
 const ROOM3_CLUE_SIGN = { x: 72, y: 43, z: 3 };
-const TRIAL_MONUMENT = { x: 43, y: 65, z: 8 }; // 試練の碑 (塔入口の西)
+const TRIAL_MONUMENT = { x: 43, y: 65, z: 11 }; // 試練の碑 (塔入口の西。入口の正面 (43,8) は動線のため空け、南へずらした)
 const CLUE_SIGNS = [
   { claimId: "tower_seals_water", pos: { x: 10, y: 65, z: -13 }, label: "図書室の古記録" },
   { claimId: "well_wall_crack", pos: { x: 11, y: 64, z: 8 }, label: "井戸の壁の亀裂" },
@@ -515,6 +515,224 @@ function verifyCityFootprint(tag) {
   return { pass, fail, unknown, residents: withBrain.length };
 }
 // ============================================================
+// 全入口の実測監査と是正
+// ------------------------------------------------------------
+// 経緯: 本人から「階段がなく一段ジャンプしないと入れない入口がある」
+// 「入口に物が置いてあって入れない建物がある」との指摘 (2026-12-29)。
+// 生成コードと実ワールドを突き合わせると、不具合は 4 系統あった。
+//  (1) 整地の上面が y63 なのに対し全戸の床が y64 で、扉の前に段が無い。
+//      どの家も入口で 1 段ジャンプが必須だった
+//  (2) 南側 4 軒 (家5〜8) は職場ブロックが扉の真内側 (扉から 1 マス) に
+//      置かれ、入ってすぐ動線を塞いでいた (北側 4 軒は奥の壁際で正常)
+//  (3) 照明補充 (setup_lights v2) のランタン柱が、北側 4 軒と南側 2 軒で
+//      扉の正面 2 マス先に立ち、まっすぐ出入りできない
+//  (4) 試練の碑の柱が塔の入口 (封印) の正面マス (43,64,8) にあり、
+//      封印が解けても物理的に塔へ入れない
+// 監査は設計値でなく実測 (カラムごとの床上面と頭上) で行い、是正は
+// 「現物を確認してから動かす」形にする。生成側の setup 群にも同じ
+// 修正を入れてあるため、新規ワールドでは是正は全て「済み」になる。
+// ============================================================
+const ENTRANCES_KEY = "autocity:entrances_v1";
+let entranceCountdown = -1; // >0 の間カウントダウンし、0 で入口の是正と監査を実行する
+
+// 監査対象: path は外→内の順のカラム列 (隣り合うカラムは連続させること)。
+// doorIdx は扉のカラム (頭上検査を省く)。塔は封印セルを含むため sealed で別扱い。
+// 家5 は南が家畜小屋の柵 (z=18) のため、動線は z=19 の帯から取る。
+const ENTRANCES = [
+  { label: "家1(アオイ)", baseY: 63, doorIdx: 2, path: [[-11, -7], [-11, -8], [-11, -9], [-11, -10], [-11, -11], [-11, -12]] },
+  { label: "家2(テツヤ)", baseY: 63, doorIdx: 2, path: [[-1, -7], [-1, -8], [-1, -9], [-1, -10], [-1, -11], [-1, -12]] },
+  { label: "家3(シオリ)", baseY: 63, doorIdx: 2, path: [[9, -7], [9, -8], [9, -9], [9, -10], [9, -11], [9, -12]] },
+  { label: "家4(カイト)", baseY: 63, doorIdx: 2, path: [[19, -7], [19, -8], [19, -9], [19, -10], [19, -11], [19, -12]] },
+  { label: "家5(メグ)", baseY: 63, doorIdx: 1, path: [[-11, 19], [-11, 20], [-11, 21], [-11, 22], [-11, 23]] },
+  { label: "家6(ソウタ)", baseY: 63, doorIdx: 2, path: [[-1, 18], [-1, 19], [-1, 20], [-1, 21], [-1, 22], [-1, 23]] },
+  { label: "家7(リツ)", baseY: 63, doorIdx: 2, path: [[9, 18], [9, 19], [9, 20], [9, 21], [9, 22], [9, 23]] },
+  { label: "家8(ダイチ)", baseY: 63, doorIdx: 2, path: [[19, 18], [19, 19], [19, 20], [19, 21], [19, 22], [19, 23]] },
+  { label: "ミナセ家1", baseY: 63, doorIdx: 1, path: [[119, 68], [119, 67], [119, 66], [119, 65]] },
+  { label: "ミナセ家2", baseY: 63, doorIdx: 1, path: [[133, 68], [133, 67], [133, 66], [133, 65]] },
+  { label: "ミナセ家3", baseY: 63, doorIdx: 1, path: [[119, 91], [119, 92], [119, 93], [119, 94]] },
+  { label: "種蔵", baseY: 63, doorIdx: 1, path: [[148, 93], [148, 92], [148, 91]] },
+  { label: "塔(封印)", baseY: 63, doorIdx: 1, sealed: true, path: [[43, 8], [44, 8], [45, 8], [46, 8]] },
+  { label: "採掘ポイント(西)", baseY: 63, doorIdx: -1, path: [[43, -11], [44, -11], [45, -11]] },
+  { label: "採掘ポイント(南)", baseY: 63, doorIdx: -1, path: [[48, -7], [48, -8], [48, -9]] },
+  { label: "農地区画", baseY: 63, doorIdx: -1, path: [[-12, 4], [-12, 3], [-12, 2]] },
+  { label: "温室跡", baseY: 63, doorIdx: -1, path: [[134, 78], [134, 77], [134, 76]] },
+];
+
+// 頭上・足元に入っても塞がないブロックか (看板は衝突なし、扉は開閉する)
+function isWalkableCellType(t) {
+  if (PASSABLE_TYPES.has(t)) return true;
+  if (t.endsWith("sign")) return true;
+  if (t.includes("door") && !t.includes("trapdoor")) return true;
+  return false;
+}
+
+// 1 カラムの床上面の実測: baseY の上下数マスを走査し、最上位の「固体」の
+// 上面 (小数つき) を返す。看板と扉は上面の対象から外す (扉は下の床を見る)。
+// ハーフブロックは上面が 0.5 刻み、柵と壁は衝突が 1.5 のため障害物として返す。
+// チャンク未読込なら null、範囲内に固体が無ければ topY=null を返す。
+function columnSurface(dim, x, z, baseY) {
+  for (let y = baseY + 3; y >= baseY - 4; y--) {
+    const t = getBlockTypeSafe(dim, { x, y, z });
+    if (t === null) return null;
+    if (PASSABLE_TYPES.has(t) || LIQUID_TYPES.has(t)) continue;
+    if (t.endsWith("sign") || (t.includes("door") && !t.includes("trapdoor"))) continue;
+    let top = y + 1;
+    let obstacle = false;
+    if (t.endsWith("_fence") || t.endsWith("_wall")) { top = y + 1.5; obstacle = true; }
+    else if (t.endsWith("_slab") && !t.endsWith("_double_slab")) {
+      let topBit = false;
+      try {
+        const b = dim.getBlock({ x, y, z });
+        if (b && b.permutation) topBit = b.permutation.getState("top_slot_bit") === true;
+      } catch (e) { /* 取得できなければ下付きとして扱う */ }
+      top = topBit ? y + 1 : y + 0.5;
+    }
+    return { topY: top, type: t, blockY: y, obstacle };
+  }
+  return { topY: null, type: null, blockY: null, obstacle: false };
+}
+
+// 全入口の実測監査: 経路カラムの床上面の並びと、段差 (0.6 超はジャンプ必須)、
+// 障害物、頭上の塞がりを入口ごとにログへ出す。成功カウントでなく実測が根拠。
+function auditEntrances(tag) {
+  const dim = world.getDimension("overworld");
+  let pass = 0, ng = 0, unknown = 0;
+  for (const ent of ENTRANCES) {
+    const problems = [];
+    const surfaces = [];
+    const cols = [];
+    let hasUnknown = false;
+    for (let i = 0; i < ent.path.length; i++) {
+      const [cx, cz] = ent.path[i];
+      if (ent.sealed && i === ent.doorIdx) { cols.push(null); continue; }
+      const s = columnSurface(dim, cx, cz, ent.baseY);
+      if (!s || s.topY === null) { hasUnknown = true; cols.push(null); continue; }
+      cols.push(s);
+      surfaces.push(s.topY);
+      let obstacleNoted = false;
+      if (s.obstacle) { problems.push(`(${cx},${cz}) 動線上の障害物=${s.type}`); obstacleNoted = true; }
+      // 柵・壁は上にランタン等が乗ると上面の走査では素通りするため、足元〜頭の
+      // 高さに柵・壁があるカラムも障害物として数える (扉前のランタン柱の検出用)
+      for (const yy of [ent.baseY + 1, ent.baseY + 2]) {
+        const t = getBlockTypeSafe(dim, { x: cx, y: yy, z: cz });
+        if (t === null) { hasUnknown = true; continue; }
+        if (!obstacleNoted && (t.endsWith("_fence") || t.endsWith("_wall"))) {
+          problems.push(`(${cx},${cz}) 動線上の障害物=${t} (y${yy})`);
+          obstacleNoted = true;
+        }
+      }
+      if (i !== ent.doorIdx) {
+        const c1 = Math.ceil(s.topY);
+        for (const yy of [c1, c1 + 1]) {
+          const t = getBlockTypeSafe(dim, { x: cx, y: yy, z: cz });
+          if (t === null) { hasUnknown = true; continue; }
+          if (!isWalkableCellType(t)) problems.push(`(${cx},${cz}) y${yy}=${t} が頭上/足元を塞ぐ`);
+        }
+      }
+    }
+    for (let i = 0; i + 1 < ent.path.length; i++) {
+      if (ent.sealed && (i === ent.doorIdx || i + 1 === ent.doorIdx)) continue;
+      const a = cols[i], b = cols[i + 1];
+      if (!a || !b) continue;
+      const d = b.topY - a.topY;
+      if (d > 0.6) problems.push(`(${ent.path[i][0]},${ent.path[i][1]})→(${ent.path[i + 1][0]},${ent.path[i + 1][1]}) 段差 +${d.toFixed(1)} (ジャンプ必須)`);
+      if (d < -3.5) problems.push(`(${ent.path[i][0]},${ent.path[i][1]})→(${ent.path[i + 1][0]},${ent.path[i + 1][1]}) 落差 ${(-d).toFixed(1)}`);
+    }
+    let sealNote = "";
+    if (ent.sealed) {
+      const s1 = getBlockTypeSafe(dim, { x: 44, y: 64, z: 8 });
+      const s2 = getBlockTypeSafe(dim, { x: 44, y: 65, z: 8 });
+      if (s1 === null || s2 === null) hasUnknown = true;
+      else if (s1 === SEAL_BLOCK && s2 === SEAL_BLOCK) sealNote = "封印中 (物語上の閉鎖。入口まわりは正常)";
+      else if (s1 === "minecraft:air" && s2 === "minecraft:air") {
+        const s = columnSurface(dim, 44, 8, ent.baseY);
+        if (s && s.topY !== null) {
+          const prev = cols[ent.doorIdx - 1], next = cols[ent.doorIdx + 1];
+          if (prev && s.topY - prev.topY > 0.6) problems.push("封印跡の段差 (外→内)");
+          if (next && next.topY - s.topY > 0.6) problems.push("封印跡の段差 (内側)");
+          sealNote = "封印は解けている";
+        }
+      } else sealNote = `封印セルが想定外の状態 (${s1}/${s2})`;
+    }
+    if (hasUnknown) { unknown++; console.log(`[autocity][entrance:${tag}] ${ent.label}: 判定不可 (未読込のカラムあり)`); continue; }
+    if (problems.length) { ng++; console.log(`[autocity][entrance:${tag}] ${ent.label}: NG [${surfaces.join(" → ")}] / ${problems.join(" / ")}`); }
+    else { pass++; console.log(`[autocity][entrance:${tag}] ${ent.label}: 合格 [${surfaces.join(" → ")}]${sealNote ? " / " + sealNote : ""}`); }
+  }
+  console.log(`[autocity][entrance:${tag}] 入口監査: 合格 ${pass}/${ENTRANCES.length} (NG ${ng} / 判定不可 ${unknown})`);
+  return { pass, ng, unknown };
+}
+
+// 入口の是正 (一度だけ。生成側の setup 群にも同じ修正が入っているため、
+// 新規ワールドでは全て「済み」として素通りする)。全件 OK のときだけ
+// フラグを立て、NG が残れば次回起動時に再試行する。
+async function applyEntranceFixes(force) {
+  const dim = world.getDimension("overworld");
+  if (!force && world.getDynamicProperty(ENTRANCES_KEY)) { auditEntrances("boot"); return; }
+  let okCount = 0, ngCount = 0;
+  const report = (desc, good) => {
+    if (good) okCount++; else ngCount++;
+    console.log(`[autocity][entrance:fix] ${desc}: ${good ? "OK" : "NG"}`);
+  };
+  const typeAt = (x, y, z) => getBlockTypeSafe(dim, { x, y, z });
+  // 備品の移動: 現物 (空気でないブロック) を空きマスへ移す。既に移っていれば OK
+  const moveFixture = (desc, from, to) => {
+    const fromType = typeAt(from.x, from.y, from.z);
+    const toType = typeAt(to.x, to.y, to.z);
+    if (fromType === null || toType === null) { report(`${desc} (未読込のため見送り)`, false); return; }
+    if (fromType === "minecraft:air" && toType !== "minecraft:air") { report(`${desc} (移動済み: ${toType})`, true); return; }
+    if (fromType === "minecraft:air") { report(`${desc} (移動元が空)`, false); return; }
+    if (toType !== "minecraft:air") { report(`${desc} (移動先が ${toType} で塞がっている)`, false); return; }
+    setBlockSafe(dim, to, fromType);
+    if (typeAt(to.x, to.y, to.z) !== fromType) { report(`${desc} (設置に失敗)`, false); return; }
+    setBlockSafe(dim, from, "minecraft:air");
+    report(`${desc}: ${fromType} を (${from.x},${from.y},${from.z}) から (${to.x},${to.y},${to.z}) へ`, typeAt(from.x, from.y, from.z) === "minecraft:air");
+  };
+  // (4) 試練の碑: 塔の入口正面 (43,8) から南 (43,11) へ
+  moveFixture("試練の碑の柱", { x: 43, y: 64, z: 8 }, { x: 43, y: 64, z: 11 });
+  moveFixture("試練の碑の看板", { x: 43, y: 65, z: 8 }, { x: 43, y: 65, z: 11 });
+  // 採掘ポイントの看板: 段の設置先 (44,-11) を空けるため (43,-11) へ
+  moveFixture("採掘ポイントの看板", { x: 44, y: 64, z: -11 }, { x: 43, y: 64, z: -11 });
+  // (3) ランタン柱: 扉の正面から横へずらす (柵とランタンの組で移す)
+  const POST_MOVES = [
+    [{ x: -11, z: -7 }, { x: -9, z: -7 }], [{ x: -1, z: -7 }, { x: 1, z: -7 }],
+    [{ x: 9, z: -7 }, { x: 11, z: -7 }], [{ x: 19, z: -7 }, { x: 21, z: -7 }],
+    [{ x: -1, z: 18 }, { x: 1, z: 18 }], [{ x: 19, z: 18 }, { x: 21, z: 18 }],
+  ];
+  for (const [f, t] of POST_MOVES) {
+    moveFixture(`ランタン柱 (${f.x},${f.z}) の柵`, { x: f.x, y: 64, z: f.z }, { x: t.x, y: 64, z: t.z });
+    moveFixture(`ランタン柱 (${f.x},${f.z}) のランタン`, { x: f.x, y: 65, z: f.z }, { x: t.x, y: 65, z: t.z });
+  }
+  // (2) 南側 4 軒の職場ブロック: 扉の真内側 (z=21) から奥の壁際 (z=24) へ
+  moveFixture("家5の機織り機", { x: -11, y: 65, z: 21 }, { x: -11, y: 65, z: 24 });
+  moveFixture("家6の醸造台", { x: -1, y: 65, z: 21 }, { x: -1, y: 65, z: 24 });
+  moveFixture("家7の製図台", { x: 9, y: 65, z: 21 }, { x: 9, y: 65, z: 24 });
+  moveFixture("家8の石切台", { x: 19, y: 65, z: 21 }, { x: 19, y: 65, z: 24 });
+  // (1) 段: 全入口の扉の外 (と採掘ポイントの土台の縁) にハーフブロックを置く
+  const SLAB_SPOTS = [
+    [-11, -8], [-1, -8], [9, -8], [19, -8], [-11, 19], [-1, 19], [9, 19], [19, 19],
+    [119, 68], [133, 68], [119, 91], [148, 93], [44, -11],
+    [45, -8], [46, -8], [47, -8], [48, -8], [49, -8], [50, -8],
+  ];
+  for (const [sx, sz] of SLAB_SPOTS) {
+    const cur = typeAt(sx, 64, sz);
+    if (cur === "minecraft:oak_slab") { report(`段 (${sx},64,${sz}) (設置済み)`, true); continue; }
+    if (cur !== "minecraft:air") { report(`段 (${sx},64,${sz}) (設置先が ${cur})`, false); continue; }
+    setBlockSafe(dim, { x: sx, y: 64, z: sz }, "minecraft:oak_slab");
+    report(`段 (${sx},64,${sz})`, typeAt(sx, 64, sz) === "minecraft:oak_slab");
+  }
+  // 看板の文面は新しい位置へ書き直す (碑と自由度看板)
+  try { applySignTexts(); } catch (e) { /* ignore */ }
+  try { applyFreedomSignTexts(); } catch (e) { /* ignore */ }
+  if (ngCount === 0) {
+    world.setDynamicProperty(ENTRANCES_KEY, true);
+    console.log(`[autocity][entrance:fix] 入口の是正が完了しました (OK ${okCount} 件)`);
+  } else {
+    console.log(`[autocity][entrance:fix] 是正に NG が ${ngCount} 件あります (OK ${okCount} 件)。フラグは立てず、次回起動時に再試行します`);
+  }
+  auditEntrances("fix");
+}
+
+// ============================================================
 // 到着地点の実測と安全化
 // ------------------------------------------------------------
 // 経緯: 到着地点 (8.5, 64, 17.5) は設計上は空気のはずだったが一度も実測されて
@@ -848,11 +1066,24 @@ function willAssert(brain, claimId, sc) {
   return true;
 }
 
+// 住民の見た目: RESIDENTS の並び順 = RP 側の個体テクスチャ (variant 0..7 -> aoi/tetsuya/shiori/kaito/megu/souta/ritsu/daichi)。
+// BP の autocity:set_skin_<idx> イベントで minecraft:variant を切り替え、RP のレンダーコントローラが query.variant で描き分ける
+const skinAppliedTo = new Map(); // entity.id -> 適用済み skin index (このスクリプトセッション内)
+function applyResidentSkin(entity, name) {
+  const idx = RESIDENTS.findIndex((r) => r.name === name);
+  if (idx < 0) return;
+  if (skinAppliedTo.get(entity.id) === idx) return;
+  try { entity.triggerEvent(`autocity:set_skin_${idx}`); } catch (e) { /* ignore */ }
+  skinAppliedTo.set(entity.id, idx);
+  if (skinAppliedTo.size > 128) skinAppliedTo.clear(); // 肥大化防止 (再適用は無害)
+}
+
 function ensureResidents() {
   const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
   let assigned = loadJson(ASSIGN_KEY, []);
   for (const entity of residents) {
-    if (getBrain(entity)) continue;
+    const existingBrain = getBrain(entity);
+    if (existingBrain) { applyResidentSkin(entity, existingBrain.name); continue; }
     const profile = RESIDENTS.find((r) => !assigned.includes(r.name));
     if (!profile) continue;
     assigned.push(profile.name);
@@ -876,6 +1107,7 @@ function ensureResidents() {
     };
     saveBrain(entity, brain);
     try { entity.nameTag = profile.name; } catch (e) { /* ignore */ }
+    applyResidentSkin(entity, profile.name);
   }
   saveJson(ASSIGN_KEY, assigned);
   return residents.filter((e) => getBrain(e));
@@ -2471,6 +2703,8 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
   else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
   else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
+  else if (ev.id === "autocity:audit_entrances") { logIntervention("audit_entrances", { manual: true }); auditEntrances("manual"); }
+  else if (ev.id === "autocity:fix_entrances") { logIntervention("fix_entrances", { manual: true }); applyEntranceFixes(true); }
   else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
   else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
   else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
@@ -2524,6 +2758,7 @@ async function runCitySetup(manual) {
       // 到着地点は設計値でなく実測で決める (既定スポーンも追随する)
       await prepareArrival("setup");
       await applyArrivalLights();
+      await applyEntranceFixes(false);
       // 点読みで終わらせず、街全域の立ち入りを実測で検証する
       verifyCityFootprint("after_setup");
       // 自由度 第1段階 (区画・農地・採掘・キット) の script 側初期化。
@@ -2550,6 +2785,7 @@ system.runInterval(async () => {
     // 街の実在診断: フラグが立っていても目印ブロックで裏を取る
     try { addSetupTickingAreas(world.getDimension("overworld")); } catch (e) { /* ignore */ }
     if (world.getDynamicProperty(CITY_BUILT_KEY)) await applyRepairs();
+    if (world.getDynamicProperty(CITY_BUILT_KEY)) entranceCountdown = 6; // 入口の是正と監査 (チャンク読み込みを待ってから)
     logCityDiagnostics("boot");
     if (world.getDynamicProperty(CITY_BUILT_KEY) && cityConfirmedAbsent()) {
       // フラグはあるのに街が無い (別ワールドに建った等) → フラグを倒して再構築する
@@ -2581,6 +2817,10 @@ system.runInterval(async () => {
   if (freedomCountdown > 0) {
     freedomCountdown--;
     if (freedomCountdown === 0) initFreedom(false, false);
+  }
+  if (entranceCountdown > 0) {
+    entranceCountdown--;
+    if (entranceCountdown === 0) applyEntranceFixes(false);
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
@@ -3082,7 +3322,7 @@ const FREEDOM_SIGNS = [
   { pos: { x: 11, y: 64, z: 15 }, text: "工作キットの箱\nつるはし→塔の手前の岩\nくわ→アオイの南の畑\n工作材→北東の区画" },
   { pos: { x: 13, y: 64, z: 15 }, text: "区画の看板に触ると\n自分の場所になる\n工作材は区画の中で\nだけ置ける" },
   { pos: { x: -12, y: 64, z: 4 }, text: "農地区画\n工作くわで耕して\n種をまこう" },
-  { pos: { x: 44, y: 64, z: -11 }, text: "採掘ポイント\n工作つるはしで\n掘れる岩\n約10分で再生する" },
+  { pos: { x: 43, y: 64, z: -11 }, text: "採掘ポイント\n工作つるはしで\n掘れる岩\n約10分で再生する" },
 ];
 const KIT_GUIDE_SIGN = { x: 13, y: 64, z: 15 }; // キットの箱の隣の案内看板 (setup_freedom 側にも同座標あり)
 

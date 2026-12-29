@@ -108,7 +108,8 @@ setblock -11 65 20 air
 setblock -11 66 20 air
 setblock -11 65 20 wooden_door
 setblock -13 65 22 bed
-setblock -11 65 21 loom
+# 職場ブロックは扉の真内側 (z21) だと動線を塞ぐため、奥の壁際 (z24) に置く (家5〜8 共通)
+setblock -11 65 24 loom
 setblock -9 65 24 lantern
 
 # 家6: 聖職者ソウタ (角 -4,20)
@@ -122,7 +123,7 @@ setblock -1 65 20 air
 setblock -1 66 20 air
 setblock -1 65 20 wooden_door
 setblock -3 65 22 bed
-setblock -1 65 21 brewing_stand
+setblock -1 65 24 brewing_stand
 setblock 1 65 24 lantern
 
 # 家7: 製図家リツ (角 6,20)
@@ -136,7 +137,7 @@ setblock 9 65 20 air
 setblock 9 66 20 air
 setblock 9 65 20 wooden_door
 setblock 7 65 22 bed
-setblock 9 65 21 cartography_table
+setblock 9 65 24 cartography_table
 setblock 11 65 24 lantern
 
 # 家8: 石工ダイチ (角 16,20)
@@ -150,8 +151,18 @@ setblock 19 65 20 air
 setblock 19 66 20 air
 setblock 19 65 20 wooden_door
 setblock 17 65 22 bed
-setblock 19 65 21 stonecutter_block
+setblock 19 65 24 stonecutter_block
 setblock 21 65 24 lantern
+
+# --- 入口の段 (外の地面 y63 → 床 y64 の 1 段をハーフブロックでつなぐ) ---
+setblock -11 64 -8 oak_slab
+setblock -1 64 -8 oak_slab
+setblock 9 64 -8 oak_slab
+setblock 19 64 -8 oak_slab
+setblock -11 64 19 oak_slab
+setblock -1 64 19 oak_slab
+setblock 9 64 19 oak_slab
+setblock 19 64 19 oak_slab
 
 # --- 住民8人を召喚 (名前と頭脳は scripts/main.js が召喚順に割り当てる) ---
 summon autocity:resident -11 65 -8

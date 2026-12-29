@@ -42,6 +42,9 @@ setblock -12 64 4 standing_sign
 fill 45 64 -14 50 64 -9 stone
 setblock 50 65 -14 stone
 setblock 45 65 -9 stone
-setblock 44 64 -11 standing_sign
+setblock 43 64 -11 standing_sign
+# 段: 地面 (上面 y63) から土台 (上面 y64) へはハーフブロックで上がる (西と南の縁)
+setblock 44 64 -11 oak_slab
+fill 45 64 -8 50 64 -8 oak_slab
 
 tellraw @a {"rawtext":[{"text":"[自律都市] 自由の場所を置きました。建築区画A/B、農地区画、採掘ポイント、工作キットの箱です。"}]}

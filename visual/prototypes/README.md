@@ -1,6 +1,8 @@
 # 試作アセット（ステージング）
 
-パック本体には未組み込み。生成：`python3 generate_prototypes.py`／検証：`python3 verify_prototypes.py`（58項目、全合格が前提）。
+生成：`python3 generate_prototypes.py`／検証：`python3 verify_prototypes.py`（58項目、全合格が前提）。
+
+組み込み状況（2026-12-29）：住民8人の全面テクスチャとブロック14種は RP 1.0.6 でリポジトリのパック本体へ統合済み（配置先は `resource_pack/textures/entity/residents/` と `resource_pack/textures/blocks/` のバニラ実パス。grass_side はバニラ実物のアルファ構造を保持、水は grey 版フリップブック仕様で生成）。サーバーへの配信は RP 適用障害の切り分けに合わせ段階導入中（`pack.py` の `RP_KEEP` 参照）。よどみがりは未組み込み（BP 側エンティティ定義が別途必要）。
 
 注意：バニラ素材は HOME-SERVER の BDS 内で `__brarchive` 格納のため素の PNG を取り出せなかった。土台テクスチャはバニラの UV レイアウト・寸法に厳密に従って再構成描画している（詳細は `../VISUAL_DESIGN.md` §0／§9）。
 

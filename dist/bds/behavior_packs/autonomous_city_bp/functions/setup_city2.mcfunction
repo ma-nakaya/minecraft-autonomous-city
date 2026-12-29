@@ -30,9 +30,10 @@ summon sheep -13 65 16
 summon sheep -9 65 17
 summon cow -12 65 15
 
-# --- 試練の碑 (43,65,8): 塔入口の西。文言は script が現在の学習状態で書き込む ---
-setblock 43 64 8 oak_fence
-setblock 43 65 8 standing_sign
+# --- 試練の碑 (43,65,11): 塔入口の西。入口の正面 (43,8) は動線のため空け、
+# 南へずらして置く。文言は script が現在の学習状態で書き込む ---
+setblock 43 64 11 oak_fence
+setblock 43 65 11 standing_sign
 
 # --- 井戸の亀裂 (修理ルートCの対象。初期状態 = ひび + 穴) ---
 setblock 7 64 6 cracked_stone_bricks
