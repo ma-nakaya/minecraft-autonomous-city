@@ -1,0 +1,1 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"geometry":{"default":"geometry.villager_v2"},"identifier":"autocity:resident","materials":{"default":"villager_v2"},"render_controllers":["controller.render.villager_v2"],"spawn_egg":{"base_color":"#3f7d4e","overlay_color":"#d9c27a"},"textures":{"default":"textures/entity/villager2/villager"}}}}

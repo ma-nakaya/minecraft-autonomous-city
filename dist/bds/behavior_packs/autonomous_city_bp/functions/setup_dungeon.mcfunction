@@ -1,0 +1,107 @@
+# 自律都市 v3: 塔と地下3室 (乾燥した地下水路 / 貯水室 / 主の間)
+# 前提: /function setup_city2 の後に実行する。座標は scripts/main.js の定数と一致させること
+# 封印ブロックは obsidian (生存で再設置できるため。script の SEAL_BLOCK と一致)
+
+# --- 地下の岩盤シェルと3室 ---
+fill 43 40 1 81 49 15 stone
+fill 44 42 2 56 42 14 stone_bricks
+fill 58 42 2 68 42 14 stone_bricks
+fill 70 42 2 80 42 14 stone_bricks
+fill 57 42 7 57 42 9 stone_bricks
+fill 69 42 7 69 42 9 stone_bricks
+fill 44 43 2 56 47 14 air
+fill 58 43 2 68 47 14 air
+fill 70 43 2 80 47 14 air
+fill 57 43 7 57 47 9 air
+fill 69 43 7 69 47 9 air
+
+# --- 序-1 の溝 (第1室 z=5): 両端は水路床、中央3マスが途切れている ---
+setblock 50 42 5 air
+setblock 51 42 5 air
+setblock 52 42 5 air
+
+# --- 第2室の貯水 (仕分けされた水) と序-2 の受けマス ---
+fill 60 42 10 63 42 13 water
+setblock 66 42 12 stone_bricks
+setblock 66 42 4 stone_bricks
+
+# --- 看板と予備素材箱 (文言は script が書き込む) ---
+setblock 45 43 5 standing_sign
+setblock 59 43 3 standing_sign
+setblock 72 43 3 standing_sign
+setblock 45 43 10 chest
+
+# --- 第2室->第3室の通路の守衛2体 (序-3 の対象) ---
+summon husk "通路の守衛" 66 43 6
+summon husk "通路の守衛" 66 43 11
+
+# --- 塔 (地上部): 土台・壁・屋根・内部 ---
+fill 43 60 3 53 63 13 stone
+fill 45 63 5 51 63 11 stone_bricks
+fill 44 64 4 52 76 4 stone_bricks
+fill 44 64 12 52 76 12 stone_bricks
+fill 44 64 4 44 76 12 stone_bricks
+fill 52 64 4 52 76 12 stone_bricks
+fill 45 64 5 51 76 11 air
+fill 44 77 4 52 77 12 stone_bricks
+
+# --- 階段 (入口 -> 地下): 南壁沿いの折り返し。段の上2マスは空ける ---
+setblock 45 63 5 stone_bricks
+setblock 45 64 5 air
+setblock 45 65 5 air
+setblock 46 62 5 stone_bricks
+setblock 46 63 5 air
+setblock 46 64 5 air
+setblock 47 61 5 stone_bricks
+setblock 47 62 5 air
+setblock 47 63 5 air
+setblock 48 60 5 stone_bricks
+setblock 48 61 5 air
+setblock 48 62 5 air
+setblock 49 59 5 stone_bricks
+setblock 49 60 5 air
+setblock 49 61 5 air
+setblock 50 58 5 stone_bricks
+setblock 50 59 5 air
+setblock 50 60 5 air
+setblock 50 57 6 stone_bricks
+setblock 50 58 6 air
+setblock 50 59 6 air
+setblock 50 56 7 stone_bricks
+setblock 50 57 7 air
+setblock 50 58 7 air
+setblock 50 55 8 stone_bricks
+setblock 50 56 8 air
+setblock 50 57 8 air
+setblock 50 54 9 stone_bricks
+setblock 50 55 9 air
+setblock 50 56 9 air
+setblock 50 53 10 stone_bricks
+setblock 50 54 10 air
+setblock 50 55 10 air
+setblock 50 52 11 stone_bricks
+setblock 50 53 11 air
+setblock 50 54 11 air
+setblock 49 51 11 stone_bricks
+setblock 49 52 11 air
+setblock 49 53 11 air
+setblock 48 50 11 stone_bricks
+setblock 48 51 11 air
+setblock 48 52 11 air
+setblock 47 49 11 stone_bricks
+setblock 47 50 11 air
+setblock 47 51 11 air
+setblock 46 48 11 stone_bricks
+setblock 46 49 11 air
+setblock 46 50 11 air
+setblock 46 47 11 stone_bricks
+setblock 46 48 11 air
+setblock 46 49 11 air
+# 階段の落ち口 (第1室の床): 落下を水で受ける
+setblock 46 42 11 water
+
+# --- 封印 (入口西面 x=44, z=8) ---
+setblock 44 64 8 obsidian
+setblock 44 65 8 obsidian
+
+tellraw @a {"rawtext":[{"text":"[自律都市 v3] 塔と地下3室の配置が終わりました。封印は黒曜石で閉じられています。"}]}

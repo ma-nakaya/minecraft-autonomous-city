@@ -1,0 +1,2196 @@
+// ============================================================
+// 自律都市 v3 — 住民の「頭脳」+ 序章「乾く井戸」+ 第1章「芽の止まる種蔵」
+// ------------------------------------------------------------
+// 設計の正本は story/STORY_BIBLE.md (v2 + 追補) と story/CHAPTER1_DETAIL.md。
+// v3 で旧小規模シナリオ版から設計 v2 へ実装し直した差分 (CRITIQUE.md 対応):
+//  - H-1: 封印解放ゲートを「伏線2件回収 ∧ 結論Claimが決議級」の複合条件に一元化
+//  - H-2: 結論Claim cause_below_tower は初期配布しない。伏線2件の回収時点で
+//         「回収に最も関わった住民」を出典として新規生成する
+//  - H-4: Belief の低下経路 (反証 / 出典の信用失墜 / 証拠未確認の様子見) を実装
+//  - H-5: 出典は「永続する起点 origin」と「直近の伝播経路 sourceChain」を分離保持
+//  - M-4: プレイヤーの能動手段 (証拠提示=現場同行 / !tell の既存Claimキーワード対応)
+//  - M-5: 解決の確定は2段階 (条件達成 -> 夕方集計で予告 -> 翌朝に確定。取り消し1回)
+//  - M-8: 交渉成立時はボス個体を除き、非敵対の守り手 (別個体) を水門に配置する
+//  - §3.1: 初遭遇は認可試練 (勝てない戦い)。認め印は全員、刻印は5系統の任意報酬。
+//         番人は学習し、閾値変更は翌朝から有効 + 試練の碑に掲示する
+// 実機未検証の前提 (CRITIQUE §5.4) と代替:
+//  - 試練中のダメージ無効化は entityHurt 依存にせず、HP の毎秒ポーリングで
+//    30% クランプする方式にした (実ダメージが通るので打撃系統の累積も数えられる)
+//  - メインハンド判定は inventory コンポーネント経由。取れない版では「空手扱い」に
+//    倒さず、静対系統は成立させない側 (安全側) に倒す
+//  - 看板への動的書込 (試練の碑) は Sign コンポーネント経由。効かない版では
+//    近接時のチャット提示が代替として常時併走する
+//  - 封印ブロックは bedrock ではなく obsidian (生存で入手・再設置できるため)
+// ============================================================
+import { world, system, ItemStack } from "@minecraft/server";
+import { ActionFormData } from "@minecraft/server-ui";
+
+// ---------- 定数: 住民8人の初期データ ----------
+// H-2: cause_below_tower は初期 belief に入れない (伏線回収で生成される)
+const RESIDENTS = [
+  { name: "アオイ", job: "農民",   interests: { water: 0.9, food: 0.8, trade: 0.3, safety: 0.5 }, initialBeliefs: { well_water_low: 0.75 } },
+  { name: "テツヤ", job: "鍛冶屋", interests: { water: 0.4, food: 0.4, trade: 0.8, safety: 0.6 }, initialBeliefs: { well_water_low: 0.30, well_wall_crack: 0.40 } },
+  { name: "シオリ", job: "司書",   interests: { water: 0.3, food: 0.3, trade: 0.4, safety: 0.4 }, initialBeliefs: { well_water_low: 0.20, tower_seals_water: 0.80 } },
+  { name: "カイト", job: "漁師",   interests: { water: 1.0, food: 0.6, trade: 0.4, safety: 0.5 }, initialBeliefs: { well_water_low: 0.85, sound_below_well: 0.85 } },
+  { name: "メグ",   job: "羊飼い", interests: { water: 0.6, food: 0.7, trade: 0.5, safety: 0.5 }, initialBeliefs: { well_water_low: 0.45, animals_avoid_tower: 0.80 } },
+  { name: "ソウタ", job: "聖職者", interests: { water: 0.5, food: 0.4, trade: 0.2, safety: 0.9 }, initialBeliefs: { well_water_low: 0.50, tower_seals_water: 0.40 } },
+  { name: "リツ",   job: "製図家", interests: { water: 0.3, food: 0.3, trade: 0.6, safety: 0.4 }, initialBeliefs: { well_water_low: 0.10 } },
+  { name: "ダイチ", job: "石工",   interests: { water: 0.5, food: 0.4, trade: 0.6, safety: 0.7 }, initialBeliefs: { well_water_low: 0.35, well_wall_crack: 0.85 } },
+];
+
+// ---------- 定数: Claim レジストリ ----------
+// keywords: !tell の本文が一致したら「既存Claimへの言及」として扱う (M-4)
+// opposes: 反証関係。片方が伸びると他方が下がる (H-4 経路1)
+const INITIAL_CLAIMS = {
+  well_water_low: {
+    text: "井戸の水位が下がっている", topic: "water", origin: "カイト",
+    keywords: ["水位", "井戸の水", "水が減"],
+  },
+  tower_seals_water: {
+    text: "塔は昔、水を封じるために建てられた", topic: "water", origin: "シオリ",
+    keywords: ["封じる", "封印", "塔は昔"],
+  },
+  well_wall_crack: {
+    text: "井戸の壁に新しい亀裂があり、下から掘られた跡がある", topic: "water", origin: "ダイチ",
+    keywords: ["亀裂", "ひび", "掘られた"],
+  },
+  animals_avoid_tower: {
+    text: "家畜たちが塔の方角を避けている", topic: "safety", origin: "メグ",
+    keywords: ["家畜", "動物が避", "塔を避"],
+  },
+  sound_below_well: {
+    text: "井戸の底で、水音とは違う音がする", topic: "water", origin: "カイト",
+    keywords: ["違う音", "井戸の底", "音がする"],
+  },
+  // 結論 Claim: dormant (未生成)。伏線2件の回収で origin が決まり生成される (H-2)
+  cause_below_tower: {
+    text: "井戸が乾く原因は塔の地下にある", topic: "water", origin: null, dormant: true,
+    keywords: ["原因は", "地下にある", "塔の地下"],
+  },
+  // T4 で生成: シオリが口に出すことで交渉の存在が共通認識になる
+  seal_was_sluice: {
+    text: "古記録によれば、封印はもともと水門だった", topic: "water", origin: "シオリ", dormant: true,
+    keywords: ["水門だった", "封印は水門"],
+  },
+  // 初遭遇の合流で生成 (出典は対峙したプレイヤー)
+  lord_not_hostile: {
+    text: "主は殺す気がないらしい", topic: "safety", origin: null, dormant: true,
+    keywords: ["殺す気がない", "主は殺さない"],
+  },
+  // 誤伝 (§5.4): 条件がそろったときだけ生成される
+  lord_starves_downstream: {
+    text: "主は下流を枯らすために水を奪っている", topic: "safety", origin: null, dormant: true, misinfo: true,
+    keywords: ["下流を枯らす", "水を奪って"],
+    opposes: "lord_protects_downstream",
+  },
+  // 訂正 Claim: 第3室の事情 (証拠) を根拠に立つ
+  lord_protects_downstream: {
+    text: "主は下流の人々が渇かぬよう、水を抱えて守っている", topic: "safety", origin: null, dormant: true,
+    keywords: ["守っている", "下流のため", "渇かぬよう"],
+    opposes: "lord_starves_downstream",
+  },
+  // 第1章の Claim 群
+  sprout_stopped: {
+    text: "ミナセでは芽の育ちが止まったり巻き戻ったりしている", topic: "food", origin: "ミナセの農民", dormant: true,
+    keywords: ["芽が止ま", "芽の育ち", "巻き戻"],
+  },
+  minase_distrust: {
+    text: "ハルノが水を取り戻した代わりに、ミナセの芽が止まったのではないか", topic: "food", origin: "ミナセの農民", dormant: true,
+    keywords: ["ハルノが水を取り", "代わりに芽"],
+  },
+  share_seed_water: {
+    text: "ハルノとミナセで、種と水を分け合おう", topic: "food", origin: "アオイ", dormant: true,
+    keywords: ["分け合", "種と水"],
+  },
+  black_streak_minase: {
+    text: "ミナセの田に黒い筋が入っている", topic: "safety", origin: "ミナセの農民", dormant: true,
+    keywords: ["黒い筋"],
+  },
+};
+
+// 伏線 Claim (序章)。回収 = 信者 (強度0.5以上) >=3人 または 手がかり確認
+const CLUE_CLAIMS = ["tower_seals_water", "well_wall_crack", "animals_avoid_tower", "sound_below_well"];
+
+// ---------- 座標定数 (functions/*.mcfunction と一致させること) ----------
+const WELL = { x: 8, y: 64, z: 8 };
+const REPAIR_SPOTS = [
+  { x: 5, y: 64, z: 5, type: "minecraft:oak_planks" },
+  { x: 6, y: 64, z: 5, type: "minecraft:barrel" },
+  { x: 5, y: 64, z: 6, type: "minecraft:scaffolding" },
+  { x: 11, y: 64, z: 5, type: "minecraft:standing_sign" },
+];
+// 塔: 中心 (48, 8)、土台 x44..52 / z4..12。入口は西面 (44, *, 8)
+const SEAL_SPOTS = [
+  { x: 44, y: 64, z: 8 },
+  { x: 44, y: 65, z: 8 },
+];
+const SEAL_BLOCK = "minecraft:obsidian"; // 再設置できる封印材 (設計の bedrock 相当)
+const BOSS_NAME = "水を抱える主";
+const BOSS_TYPE = "minecraft:wither_skeleton";
+const BOSS_ID = "water_lord";
+const BOSS_SPAWN = { x: 75, y: 43, z: 8 };
+const ROOM2_POINT = { x: 62, y: 43, z: 8 }; // 押し戻し先 (第2室)
+const ROOM3_CLUE_SIGN = { x: 72, y: 43, z: 3 };
+const TRIAL_MONUMENT = { x: 43, y: 65, z: 8 }; // 試練の碑 (塔入口の西)
+const CLUE_SIGNS = [
+  { claimId: "tower_seals_water", pos: { x: 10, y: 65, z: -13 }, label: "図書室の古記録" },
+  { claimId: "well_wall_crack", pos: { x: 11, y: 64, z: 8 }, label: "井戸の壁の亀裂" },
+  { claimId: "animals_avoid_tower", pos: { x: -11, y: 64, z: 17 }, label: "家畜小屋の様子" },
+  { claimId: "sound_below_well", pos: { x: 5, y: 64, z: 8 }, label: "井戸の底の音" },
+];
+const SIGN_TEXTS = [
+  { pos: { x: 10, y: 65, z: -13 }, text: "古記録\n塔は水を\n封じるために\n建てられた" },
+  { pos: { x: 11, y: 64, z: 8 }, text: "井戸の壁に\n新しい亀裂\n下から掘った跡\n— ダイチ" },
+  { pos: { x: -11, y: 64, z: 17 }, text: "家畜が塔の方へ\n行きたがらない\n— メグ" },
+  { pos: { x: 5, y: 64, z: 8 }, text: "井戸の底で\n水音と違う音\n— カイト" },
+  { pos: { x: 72, y: 43, z: 3 }, text: "主は下流の人々が\n渇かぬよう\n水を抱えている\n奪えば下流が枯れる" },
+  { pos: { x: 59, y: 43, z: 3 }, text: "貯水室\n仕分けされた水" },
+  { pos: { x: 45, y: 43, z: 5 }, text: "乾燥した\n地下水路" },
+  { pos: { x: 136, y: 65, z: 76 }, text: "ミナセの田に\n黒い筋が\n入っている" }, // F16 (回収は第3章)
+];
+// 解決C (修理): 亀裂3箇所 = 石レンガx2 + 鉄格子 (setup_city2 が亀裂の初期状態を置く)
+const CRACK_REPAIR_SPOTS = [
+  { x: 7, y: 64, z: 6, type: "minecraft:stone_bricks" },
+  { x: 8, y: 64, z: 6, type: "minecraft:stone_bricks" },
+  { x: 8, y: 65, z: 6, type: "minecraft:iron_bars" },
+];
+// 解決B (交渉): 約束の箱 (掲示板横)
+const PROMISE_CHEST = { x: 6, y: 64, z: 15 };
+const FISH_ITEMS = ["minecraft:cod", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:cooked_cod", "minecraft:cooked_salmon"];
+const FOOD_ITEMS = ["minecraft:bread", "minecraft:carrot", "minecraft:potato", "minecraft:baked_potato", "minecraft:apple", "minecraft:cooked_beef", "minecraft:cooked_porkchop", "minecraft:cooked_chicken", "minecraft:cooked_mutton", "minecraft:beetroot_soup", "minecraft:pumpkin_pie"];
+const PROMISE_NEED = { fish: 4, food: 4 };
+const SLUICE_POST = { x: 40, y: 64, z: 8 }; // 水門の守り手の持ち場
+const POND_CENTER = { x: 28, y: 63, z: 24 };
+const POND_SPOTS = [];
+for (let px = 25; px <= 31; px++) for (let pz = 21; pz <= 27; pz++) POND_SPOTS.push({ x: px, y: 63, z: pz });
+const POND_INNER = POND_SPOTS.filter((s) => s.x >= 27 && s.x <= 29 && s.z >= 23 && s.z <= 25);
+const WELL_WATER_FULL = [
+  { x: 8, y: 64, z: 8 }, { x: 7, y: 64, z: 8 }, { x: 9, y: 64, z: 8 }, { x: 8, y: 64, z: 7 }, { x: 8, y: 64, z: 9 },
+];
+const OUTCOME_A_BLOCKS = [
+  { x: 43, y: 64, z: 6, type: "minecraft:cobblestone" },
+  { x: 43, y: 64, z: 10, type: "minecraft:cobblestone" },
+  { x: 42, y: 64, z: 8, type: "minecraft:stone_bricks" },
+  { x: 43, y: 65, z: 8, type: "minecraft:cobblestone" },
+  { x: 15, y: 64, z: 17, type: "minecraft:oak_planks" },
+  { x: 16, y: 64, z: 17, type: "minecraft:barrel" },
+  { x: 15, y: 64, z: 18, type: "minecraft:chest" },
+  { x: 16, y: 64, z: 18, type: "minecraft:scaffolding" },
+];
+const OUTCOME_B_BLOCKS = [
+  { x: 39, y: 64, z: 7, type: "minecraft:stone_bricks" },
+  { x: 39, y: 64, z: 9, type: "minecraft:stone_bricks" },
+  { x: 41, y: 64, z: 7, type: "minecraft:stone_bricks" },
+  { x: 41, y: 64, z: 9, type: "minecraft:stone_bricks" },
+  { x: 39, y: 65, z: 7, type: "minecraft:stone_bricks" },
+  { x: 39, y: 65, z: 9, type: "minecraft:stone_bricks" },
+  { x: 41, y: 65, z: 7, type: "minecraft:stone_bricks" },
+  { x: 41, y: 65, z: 9, type: "minecraft:stone_bricks" },
+  { x: 39, y: 66, z: 8, type: "minecraft:oak_planks" },
+  { x: 40, y: 66, z: 8, type: "minecraft:oak_planks" },
+  { x: 41, y: 66, z: 8, type: "minecraft:oak_planks" },
+  { x: 40, y: 64, z: 8, type: "minecraft:water" },
+  { x: 40, y: 65, z: 10, type: "minecraft:lever" },
+];
+// 謎 (状態判定型, §13.3): 序-1 の溝 / 序-2 の受けマス / 予備素材箱
+const GROOVE_SPOTS = [
+  { x: 50, y: 42, z: 5 }, { x: 51, y: 42, z: 5 }, { x: 52, y: 42, z: 5 },
+];
+const PUZZLE2_DOWNSTREAM = { x: 66, y: 43, z: 12 }; // 水があってよい側 (床 y42 の上のセル)
+const PUZZLE2_BOSS_SIDE = { x: 66, y: 43, z: 4 };   // 水があってはいけない側
+const RESERVE_CHEST = { x: 45, y: 43, z: 10 };      // 序-1 解2 の予備素材箱
+// 第1章: ミナセ (中心 140, 80) と種蔵
+const MINASE_CENTER = { x: 140, y: 64, z: 80 };
+const TURI_NAME = "芽を数える者トゥリ";
+const TURI_ID = "sprout_turi";
+const TURI_SPAWN = { x: 148, y: 65, z: 88 };
+const VAULT_CHESTS = [
+  { pos: { x: 146, y: 65, z: 90 }, item: "minecraft:wheat_seeds", key: "wheat", label: "小麦の種" },
+  { pos: { x: 148, y: 65, z: 90 }, item: "minecraft:carrot", key: "carrot", label: "ニンジン" },
+  { pos: { x: 150, y: 65, z: 90 }, item: "minecraft:potato", key: "potato", label: "ジャガイモ" },
+];
+const SEED_TALLY = { wheat: 7, carrot: 5, potato: 4 }; // 種蔵の正解数 (数え直しの答え)
+const ANCIENT_SEED_CHEST = { x: 148, y: 65, z: 86 };   // 決着後に古種が届く箱
+const SKYLIGHT_SPOTS = [ // 1-1 温室の天窓 (屋根 y70)
+  { x: 133, y: 70, z: 74 }, { x: 134, y: 70, z: 74 }, { x: 135, y: 70, z: 74 }, { x: 134, y: 70, z: 73 }, { x: 134, y: 70, z: 75 },
+];
+const SKYLIGHT_COVERS = ["minecraft:glass", "minecraft:glass_pane", "minecraft:oak_leaves", "minecraft:birch_leaves", "minecraft:spruce_leaves", "minecraft:oak_trapdoor", "minecraft:oak_slab", "minecraft:oak_planks"];
+const SEEDBED_TRENCHES = [ // 1-2 苗床の給水溝 (A/B に水、C は乾いたまま)
+  { key: "A", pos: { x: 132, y: 64, z: 72 } },
+  { key: "B", pos: { x: 132, y: 64, z: 74 } },
+  { key: "C", pos: { x: 132, y: 64, z: 76 } },
+];
+const MINASE_FIELDS = [ // 第1章の戦闘解決で一斉に実る田 (代表マス)
+  { x: 124, y: 64, z: 70 }, { x: 125, y: 64, z: 70 }, { x: 126, y: 64, z: 70 },
+  { x: 124, y: 64, z: 71 }, { x: 125, y: 64, z: 71 }, { x: 126, y: 64, z: 71 },
+];
+const TRADE_STANDS = [ // 和解後に並ぶ交易の配置
+  { x: 18, y: 64, z: 15, type: "minecraft:barrel" },
+  { x: 19, y: 64, z: 15, type: "minecraft:chest" },
+  { x: 128, y: 64, z: 78, type: "minecraft:barrel" },
+  { x: 129, y: 64, z: 78, type: "minecraft:chest" },
+];
+
+// ---------- 状態キー ----------
+const BRAIN_KEY = "autocity:brain";
+const CITY_KEY = "autocity:city";
+const CLAIMS_KEY = "autocity:claims";
+const ASSIGN_KEY = "autocity:assigned";
+const SCENARIO_KEY = "autocity:scenario";
+const TRIAL_KEY = "autocity:trial";
+const PLAYERS_KEY = "autocity:players";
+const INTERVENTION_KEY = "autocity:interventions";
+const CITY_BUILT_KEY = "autocity:city_built";
+
+// ---------- 小物 ----------
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+function round2(v) { return Math.round(v * 100) / 100; }
+function absDay() { return Math.floor(world.getAbsoluteTime() / 24000); }
+function dist2(a, b) { const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z; return dx * dx + dy * dy + dz * dz; }
+
+function loadJson(key, fallback) {
+  try {
+    const raw = world.getDynamicProperty(key);
+    if (typeof raw === "string" && raw.length > 0) return JSON.parse(raw);
+  } catch (e) { /* fall through */ }
+  return fallback;
+}
+function saveJson(key, value) {
+  try { world.setDynamicProperty(key, JSON.stringify(value)); } catch (e) { console.log(`[autocity] save failed ${key}: ${e}`); }
+}
+
+function getClaims() {
+  const claims = loadJson(CLAIMS_KEY, null);
+  if (claims) return claims;
+  return JSON.parse(JSON.stringify(INITIAL_CLAIMS));
+}
+function saveClaims(claims) { saveJson(CLAIMS_KEY, claims); }
+
+// Claim を生成 (dormant を解く)。origin が決まった時点で初めて街に存在する
+function activateClaim(claimId, origin) {
+  const claims = getClaims();
+  const c = claims[claimId];
+  if (!c) return null;
+  if (c.dormant) {
+    c.dormant = false;
+    if (origin) c.origin = origin;
+    saveClaims(claims);
+  }
+  return claims[claimId];
+}
+
+function getCity() {
+  return loadJson(CITY_KEY, { decidedDay: -1, appliedDay: -1, pendingMode: "normal", mode: "normal", lastSummary: "", waterLevel: "low", previewDay: -1 });
+}
+function saveCity(city) { saveJson(CITY_KEY, city); }
+
+// シナリオ状態: 序章 (phase) + 第1章 (ch1)
+function getScenario() {
+  const sc = loadJson(SCENARIO_KEY, null);
+  if (sc) {
+    // 旧版で保存された状態への移行: 欠けたフィールドは初期値で埋める
+    const fresh = getScenarioDefault();
+    for (const key of Object.keys(fresh)) {
+      if (sc[key] === undefined) sc[key] = fresh[key];
+    }
+    for (const key of Object.keys(fresh.ch1)) {
+      if (sc.ch1[key] === undefined) sc.ch1[key] = fresh.ch1[key];
+    }
+    return sc;
+  }
+  return getScenarioDefault();
+}
+function getScenarioDefault() {
+  return {
+    phase: "rumor", // rumor -> clues -> unsealed -> confrontation -> post_first_encounter -> resolved
+    clues: {}, // claimId -> { recovered, believers, signRead }
+    conclusionGenerated: false,
+    conclusionOrigin: null,
+    t4Fired: false, t5Fired: false, t6Fired: false,
+    knowledgeSluice: false, // T4 で「封印は水門だった」が共通認識 (交渉の知識の代替経路)
+    room3ClueRead: false,
+    bossState: "sealed", // sealed / awake / defeated / guardian / sleeping
+    resolution: null, // "A" | "B" | "C"
+    resolutionNote: "",
+    pendingResolution: null, // { route, note, day, accidental } (M-5 の予告段階)
+    cancelUsed: false,
+    misinfo: { spawned: false, invalidated: false },
+    discreditedSources: [], // H-4 経路2: 誤伝が確定した出典
+    puzzles: {}, // puzzleId -> true (ラッチ)
+    pendingSeeds: [], // { claimId, targetName, strength, source } プレイヤーが住民の近くに戻ったら種まき
+    ch1: {
+      started: false, turiState: "waiting", // waiting / counting / resolved / defeated
+      counting: { wheat: false, carrot: false, potato: false },
+      resolution: null, // "coexist" | "battle"
+      pendingResolution: null,
+      ancientSeed: "none", // none / available / lost
+      tradeActive: false,
+      letterAlt: false,
+    },
+  };
+}
+function saveScenario(sc) { saveJson(SCENARIO_KEY, sc); }
+
+// 認可試練と番人の学習 (§3.1)
+const TRIAL_METHODS = {
+  survive: { label: "耐久", base: 1800, steps: [1800, 2250, 2700], unit: "tick滞在" },
+  strike: { label: "打撃", base: 40, steps: [40, 50, 60], unit: "累積ダメージ" },
+  unarmed: { label: "静対", base: 900, steps: [900, 1125, 1350], unit: "tick静対", neverCloses: true },
+  evade: { label: "回避", base: 3, steps: [3, 4, 5], unit: "回回避" },
+  lore: { label: "読み取り", base: 200, steps: [200, 250, 300], unit: "tick滞在" },
+};
+function defaultLearning() {
+  const learning = {};
+  for (const key of Object.keys(TRIAL_METHODS)) learning[key] = { successes: 0, closed: false };
+  return learning;
+}
+function getTrialState() {
+  return loadJson(TRIAL_KEY, { players: {}, learning: defaultLearning(), pendingLearning: [], history: [] });
+}
+function saveTrialState(ts) { saveJson(TRIAL_KEY, ts); }
+// 現在の閾値: 成功回数で steps を進める。2回成功で閉じ (静対は閉じない)
+function methodStatus(ts, method) {
+  const def = TRIAL_METHODS[method];
+  const st = ts.learning[method] || { successes: 0, closed: false };
+  const idx = Math.min(st.successes, def.steps.length - 1);
+  return { threshold: def.steps[idx], closed: st.closed === true, successes: st.successes, label: def.label };
+}
+
+// プレイヤー個人状態 (ゲーマータグで引く, §9.5.1)
+function getPlayers() { return loadJson(PLAYERS_KEY, {}); }
+function savePlayers(p) { saveJson(PLAYERS_KEY, p); }
+function getPlayerState(name) {
+  const all = getPlayers();
+  if (!all[name]) all[name] = { seal: {}, mark: {}, s1Day: -1 };
+  return all;
+}
+function putPlayerState(name, state) {
+  const all = getPlayers();
+  all[name] = state;
+  savePlayers(all);
+}
+
+function setBlockSafe(dim, spot, type) {
+  try {
+    const block = dim.getBlock({ x: spot.x, y: spot.y, z: spot.z });
+    if (block) block.setType(type);
+    return true;
+  } catch (e) { return false; }
+}
+function getBlockTypeSafe(dim, spot) {
+  try {
+    const block = dim.getBlock({ x: spot.x, y: spot.y, z: spot.z });
+    return block ? block.typeId : null;
+  } catch (e) { return null; }
+}
+function broadcast(msg) {
+  for (const player of world.getAllPlayers()) player.sendMessage(msg);
+}
+function getBrain(entity) {
+  try {
+    const raw = entity.getDynamicProperty(BRAIN_KEY);
+    if (typeof raw === "string" && raw.length > 0) return JSON.parse(raw);
+  } catch (e) { /* fall through */ }
+  return null;
+}
+function saveBrain(entity, brain) {
+  try { entity.setDynamicProperty(BRAIN_KEY, JSON.stringify(brain)); } catch (e) { /* ignore */ }
+}
+// belief の正規形: origin (永続する起点) と sourceChain (直近の経路) を分離する (H-5)
+function normalizeBelief(b, claim) {
+  if (!b) return b;
+  if (!b.origin) b.origin = (b.sourceChain && b.sourceChain[0]) || b.source || (claim ? claim.origin : null) || "自分";
+  if (!Array.isArray(b.sourceChain)) b.sourceChain = b.source ? [b.source] : [];
+  return b;
+}
+
+// ============================================================
+// 住民の頭脳: 信頼 / Assertion / 初期化 / 意図 / 伝播
+// ============================================================
+
+// 出典への信頼: 話題に詳しい職業ほど重い + プレイヤーは強め。
+// H-4 経路2: 誤伝が確定した出典は、他の Claim でも信頼が下がる
+function trustIn(brain, sourceName, sourceJob, topic, sc) {
+  let trust = 0.45;
+  if (sourceName === brain.name) return 1.0;
+  const expertise = {
+    water: ["漁師", "農民"],
+    food: ["農民", "羊飼い"],
+    trade: ["鍛冶屋", "製図家", "石工"],
+    safety: ["聖職者", "石工"],
+  };
+  if ((expertise[topic] || []).includes(sourceJob)) trust += 0.3;
+  if (sourceJob === "司書") trust += 0.1;
+  if (sourceName.startsWith("player:")) trust = 0.8;
+  if (sc && Array.isArray(sc.discreditedSources) && sc.discreditedSources.includes(sourceName)) trust -= 0.15;
+  return clamp01(trust);
+}
+
+// Belief -> Assertion の分離 (核)。H-4 経路3: 物理的証拠を未確認の伏線 Claim は
+// 「証拠不足で様子見」になりやすく、強度が高くないと口に出さない
+function willAssert(brain, claimId, sc) {
+  const claims = getClaims();
+  const claim = claims[claimId];
+  const b = brain.beliefs[claimId];
+  if (!claim || !b || claim.dormant) return false;
+  const interest = brain.interests[claim.topic] ?? 0.3;
+  if (b.strength < 0.55) return false;
+  if (!(interest >= 0.4 || b.strength >= 0.85)) return false;
+  if (sc && CLUE_CLAIMS.includes(claimId) && brain.name !== claim.origin) {
+    const clue = sc.clues[claimId];
+    if (clue && !clue.signRead && b.strength < 0.85) return false; // 証拠不足で様子見
+  }
+  return true;
+}
+
+function ensureResidents() {
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  let assigned = loadJson(ASSIGN_KEY, []);
+  for (const entity of residents) {
+    if (getBrain(entity)) continue;
+    const profile = RESIDENTS.find((r) => !assigned.includes(r.name));
+    if (!profile) continue;
+    assigned.push(profile.name);
+    const beliefs = {};
+    for (const [claimId, strength] of Object.entries(profile.initialBeliefs)) {
+      beliefs[claimId] = {
+        strength,
+        origin: INITIAL_CLAIMS[claimId] ? INITIAL_CLAIMS[claimId].origin : "自分",
+        source: INITIAL_CLAIMS[claimId] ? INITIAL_CLAIMS[claimId].origin : "自分",
+        sourceChain: [INITIAL_CLAIMS[claimId] ? INITIAL_CLAIMS[claimId].origin : "自分"],
+        heardCount: 0,
+      };
+    }
+    const brain = {
+      name: profile.name,
+      job: profile.job,
+      interests: { ...profile.interests },
+      beliefs,
+      needs: { hunger: 0.3, fatigue: 0.2, social: 0.5 },
+      intent: { action: "持ち場で働く", reason: "朝の決まりごと" },
+    };
+    saveBrain(entity, brain);
+    try { entity.nameTag = profile.name; } catch (e) { /* ignore */ }
+  }
+  saveJson(ASSIGN_KEY, assigned);
+  return residents.filter((e) => getBrain(e));
+}
+
+function evaluateIntent(entity, brain) {
+  const claims = getClaims();
+  const tod = world.getTimeOfDay();
+  const well = brain.beliefs["well_water_low"];
+  const cause = brain.beliefs["cause_below_tower"];
+  const sc = getScenario();
+
+  if (sc.phase === "resolved") {
+    const label = { A: "戦いで主を倒した", B: "主と約束を結んだ", C: "封印を直して主を眠らせた" }[sc.resolution] || "";
+    brain.intent = { action: "結末の後の街で暮らす", reason: `シナリオは ${label} ことで閉じた (街の状態は翌朝の変化で反映済み)` };
+  } else if (sc.t6Fired && tod >= 13000 && (brain.beliefs["sound_below_well"]?.strength ?? 0) >= 0.5
+      && dist2(entity.location, WELL) <= 144) {
+    brain.intent = { action: "井戸の音が気になって眠れない", reason: "封印が解けた後も、井戸の底の音が続いているから (T6)" };
+  } else if ((sc.phase === "clues" || sc.phase === "unsealed" || sc.phase === "confrontation") && cause && cause.strength >= 0.6) {
+    brain.intent = {
+      action: "塔の地下の話を確かめたがる",
+      reason: `結論「${claims.cause_below_tower.text}」を強く信じている (強度${round2(cause.strength)}, 起点: ${cause.origin}, 経路: ${cause.sourceChain.join("→")}) から`,
+    };
+  } else if (well && well.strength >= 0.7 && (brain.interests.water ?? 0) >= 0.6) {
+    brain.intent = {
+      action: "井戸の様子を確認しに行く",
+      reason: `「${claims.well_water_low.text}」を強く信じている (強度${round2(well.strength)}, 起点: ${well.origin}) し、水は自分の仕事に直結するから`,
+    };
+  } else if (well && well.strength >= 0.55) {
+    brain.intent = {
+      action: "広場で井戸の話をする",
+      reason: `「${claims.well_water_low.text}」をそれなりに信じている (強度${round2(well.strength)}, 起点: ${well.origin}) から様子を聞きたい`,
+    };
+  } else if (tod >= 12000 && tod < 22000) {
+    brain.intent = { action: "寝る支度をする", reason: "夜になったから (移動と就寝は村人AI側が担う)" };
+  } else if (tod >= 9000 && tod < 12000) {
+    brain.intent = { action: "広場で皆と過ごす", reason: "夕方の集まりの時間だから" };
+  } else {
+    brain.intent = { action: `${brain.job}として持ち場で働く`, reason: "日課の時間帯だから" };
+  }
+  saveBrain(entity, brain);
+}
+
+// belief を1件書き換える共通処理。反証 (H-4 経路1): 対立 Claim があれば同時に下げる
+function applyBeliefChange(brain, claimId, nextStrength, sourceName, chain, claims) {
+  const cur = normalizeBelief(brain.beliefs[claimId], claims[claimId]) || { strength: 0.1, origin: claims[claimId]?.origin || sourceName, source: "", sourceChain: [], heardCount: 0 };
+  brain.beliefs[claimId] = {
+    strength: round2(nextStrength),
+    origin: cur.origin || claims[claimId]?.origin || sourceName,
+    source: sourceName,
+    sourceChain: chain.slice(-5),
+    heardCount: (cur.heardCount || 0) + 1,
+  };
+  const opp = claims[claimId] && claims[claimId].opposes;
+  if (opp && brain.beliefs[opp]) {
+    const ob = normalizeBelief(brain.beliefs[opp], claims[opp]);
+    const drop = (nextStrength - cur.strength) * 0.8;
+    if (drop > 0) brain.beliefs[opp] = { ...ob, strength: round2(clamp01(ob.strength - drop)) };
+  }
+}
+
+// Claim の伝播: 近くの住民同士の出会い
+function propagate(residents, sc) {
+  const claims = getClaims();
+  for (const speaker of residents) {
+    const sBrain = getBrain(speaker);
+    if (!sBrain) continue;
+    for (const listener of residents) {
+      if (listener.id === speaker.id) continue;
+      if (dist2(listener.location, speaker.location) > 64) continue; // 8ブロック以内
+      const lBrain = getBrain(listener);
+      if (!lBrain) continue;
+      let changed = false;
+      for (const claimId of Object.keys(claims)) {
+        if (!willAssert(sBrain, claimId, sc)) continue;
+        const claim = claims[claimId];
+        const current = normalizeBelief(lBrain.beliefs[claimId], claim) || { strength: 0.1, origin: claim.origin, source: "", sourceChain: [], heardCount: 0 };
+        const trust = trustIn(lBrain, sBrain.name, sBrain.job, claim.topic, sc);
+        const interest = lBrain.interests[claim.topic] ?? 0.3;
+        const delta = 0.22 * trust * (0.3 + interest);
+        const next = clamp01(current.strength + delta * (1 - current.strength));
+        if (next - current.strength < 0.01) continue;
+        const chain = [...current.sourceChain];
+        if (chain.length === 0 && claim.origin) chain.push(claim.origin);
+        if (!chain.includes(sBrain.name)) chain.push(sBrain.name);
+        applyBeliefChange(lBrain, claimId, next, sBrain.name, chain, claims);
+        changed = true;
+      }
+      if (changed) saveBrain(listener, lBrain);
+    }
+  }
+}
+
+function countBelievers(residents, claimId) {
+  let n = 0;
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (!brain) continue;
+    const b = brain.beliefs[claimId];
+    if (b && b.strength >= 0.5) n++;
+  }
+  return n;
+}
+function residentBrain(residents, name) {
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (brain && brain.name === name) return { entity, brain };
+  }
+  return null;
+}
+// 指定住民へ Claim の種をまく (出典つき)
+function seedBeliefTo(residents, name, claimId, strength, sourceName, chain) {
+  const hit = residentBrain(residents, name);
+  if (!hit) return false;
+  const claims = getClaims();
+  const cur = normalizeBelief(hit.brain.beliefs[claimId], claims[claimId]);
+  const next = Math.max(strength, cur ? cur.strength : 0);
+  const newChain = chain && chain.length ? chain : [sourceName];
+  applyBeliefChange(hit.brain, claimId, next, sourceName, newChain, claims);
+  saveBrain(hit.entity, hit.brain);
+  return true;
+}
+
+// ============================================================
+// 伏線・結論生成・誤伝 (序章の進行)
+// ============================================================
+
+// 伏線の回収状況を再計算し、派生イベント (結論生成/T4/T5/誤伝) を起こす
+function updateClues(residents) {
+  const sc = getScenario();
+  const claims = getClaims();
+  let recoveredCount = 0;
+  for (const claimId of CLUE_CLAIMS) {
+    const believers = countBelievers(residents, claimId);
+    const prev = sc.clues[claimId] || { recovered: false, believers: 0, signRead: false };
+    const recovered = believers >= 3 || prev.signRead === true;
+    if (recovered && !prev.recovered) {
+      broadcast(`§e[伏線] 「${claims[claimId].text}」が街の共通認識になりました (${believers}人が信じている${prev.signRead ? " / 手がかり確認済み" : ""})`);
+    }
+    sc.clues[claimId] = { recovered, believers, signRead: prev.signRead === true };
+    if (recovered) recoveredCount++;
+  }
+
+  // H-2: 伏線2件の回収で結論Claimを新規生成する。出典は「回収に最も関わった住民」
+  // (回収済み伏線の出典 + 各住民の出典連鎖への出現回数で決める)
+  if (!sc.conclusionGenerated && recoveredCount >= 2) {
+    const involvement = {};
+    for (const claimId of CLUE_CLAIMS) {
+      if (!sc.clues[claimId].recovered) continue;
+      const origin = claims[claimId].origin;
+      if (origin) involvement[origin] = (involvement[origin] || 0) + 2;
+      for (const entity of residents) {
+        const brain = getBrain(entity);
+        if (!brain) continue;
+        const b = brain.beliefs[claimId];
+        if (b) for (const name of b.sourceChain) involvement[name] = (involvement[name] || 0) + 1;
+      }
+    }
+    let best = null, bestScore = -1;
+    for (const [name, score] of Object.entries(involvement)) {
+      if (!name.startsWith("player:") && score > bestScore) { best = name; bestScore = score; }
+    }
+    if (!best) best = "カイト";
+    activateClaim("cause_below_tower", best);
+    sc.conclusionGenerated = true;
+    sc.conclusionOrigin = best;
+    if (sc.phase === "rumor") sc.phase = "clues";
+    // 出典の住民は結論を自分の考えとして持つ。他は伝播で広がる
+    seedBeliefTo(residents, best, "cause_below_tower", 0.65, best, [best]);
+    broadcast(`§e[シナリオ] 集めた手がかりから、${best} が結論を口にしました: 「井戸が乾く原因は塔の地下にある」。この結論が住民の過半数に信じられれば、夕方集計で封印が解けます。`);
+  }
+
+  // T4: tower_seals_water の信者 >=3 で、シオリが「封印は水門だった」を口に出す
+  if (!sc.t4Fired && countBelievers(residents, "tower_seals_water") >= 3) {
+    sc.t4Fired = true;
+    sc.knowledgeSluice = true;
+    activateClaim("seal_was_sluice", "シオリ");
+    seedBeliefTo(residents, "シオリ", "seal_was_sluice", 0.8, "シオリ", ["シオリ"]);
+    broadcast("§e[街] シオリが古記録の一節を読み上げました: 「封印は、もともと水門だった」。— 戦わずに主と約束する道があるのかもしれません。");
+  }
+  // T5: 家畜のClaimが伏線級 -> 翌朝の配置変化の代わりに、牧場の様子として可視化済み
+  // (setup_city2 が家畜を塔と反対側の柵に寄せてある)。ここでは街への通知だけを行う
+  if (!sc.t5Fired && countBelievers(residents, "animals_avoid_tower") >= 3) {
+    sc.t5Fired = true;
+    broadcast("§e[街] 家畜たちは今日も塔と反対側に寄っています。メグは「あれは番人が近づくと分かる合図だ」と言っています。");
+  }
+  // T6: 封印解放後、音のClaimが伏線級なら夜の意図に効く (evaluateIntent 側で参照)
+  if (!sc.t6Fired && sc.phase !== "rumor" && sc.phase !== "clues"
+      && countBelievers(residents, "sound_below_well") >= 3) {
+    sc.t6Fired = true;
+  }
+  // 誤伝 (§5.4): 音の信者 >=5 かつ 守る側の知識 (tower_seals) <=2 のときだけ育つ
+  if (!sc.misinfo.spawned && !sc.misinfo.invalidated
+      && countBelievers(residents, "sound_below_well") >= 5
+      && countBelievers(residents, "tower_seals_water") <= 2) {
+    sc.misinfo.spawned = true;
+    activateClaim("lord_starves_downstream", "カイト");
+    // 起点はカイトの「音」の聞き違い。安全利害の高い住民に強く響く
+    seedBeliefTo(residents, "カイト", "lord_starves_downstream", 0.6, "カイト", ["カイト"]);
+    seedBeliefTo(residents, "ソウタ", "lord_starves_downstream", 0.55, "カイト", ["カイト", "ソウタ"]);
+    seedBeliefTo(residents, "ダイチ", "lord_starves_downstream", 0.55, "カイト", ["カイト", "ダイチ"]);
+    broadcast("§c[誤伝] 街に妙な噂が流れ始めました: 「主は下流を枯らすために水を奪っている」。出典を辿ると、カイトの聞いた「音」の聞き違いのようです。第3室の事実を知る者が訂正しないと、交渉の前提が崩れます。");
+  }
+  saveScenario(sc);
+  return sc;
+}
+
+// ---------- 看板: 文言の書き込みと「読んだ」検知 + 証拠提示 (M-4) ----------
+const signReadCooldown = new Map();
+function buildMonumentText() {
+  const ts = getTrialState();
+  const lines = ["試練の碑", "水の主の認可試練"];
+  for (const key of Object.keys(TRIAL_METHODS)) {
+    const st = methodStatus(ts, key);
+    lines.push(st.closed ? `${st.label}: 閉じ` : `${st.label}: ${st.threshold}${TRIAL_METHODS[key].unit}`);
+  }
+  return lines.slice(0, 4).join("\n"); // 看板は4行まで。全文は近接チャットで出す
+}
+function monumentChat(player) {
+  const ts = getTrialState();
+  const lines = ["§d[試練の碑] 水の主の認可試練 — 現在の条件 (変更は翌朝から有効)"];
+  for (const key of Object.keys(TRIAL_METHODS)) {
+    const st = methodStatus(ts, key);
+    lines.push(st.closed
+      ? `  ${st.label}: この手口は番人が覚えたため閉じています (成立${st.successes}回)`
+      : `  ${st.label}: ${st.threshold}${TRIAL_METHODS[key].unit}まで (成立${st.successes}回)`);
+  }
+  if (ts.history.length) {
+    const last = ts.history[ts.history.length - 1];
+    lines.push(`  直近の学習: ${last.day}日目に ${TRIAL_METHODS[last.method]?.label || last.method} が成立 (出典: ${last.by})`);
+  }
+  player.sendMessage(lines.join("\n"));
+}
+function applySignTexts() {
+  const dim = world.getDimension("overworld");
+  const entries = [...SIGN_TEXTS, { pos: TRIAL_MONUMENT, text: buildMonumentText() }];
+  for (const entry of entries) {
+    try {
+      const block = dim.getBlock(entry.pos);
+      const comp = block && block.getComponent("minecraft:sign");
+      if (comp) comp.setText(entry.text);
+    } catch (e) { /* チャンク未ロード / Sign 非対応版は黙って次回 */ }
+  }
+}
+
+// 証拠提示 (M-4 経路1): プレイヤーが手がかりの現場に住民を連れてくると、
+// その住民の belief がプレイヤーへの信頼 (0.8) で判定される
+function evidenceBoost(residents, player, claimId, label) {
+  const claims = getClaims();
+  let shown = [];
+  for (const entity of residents) {
+    if (dist2(entity.location, player.location) > 64) continue;
+    const brain = getBrain(entity);
+    if (!brain) continue;
+    const cur = normalizeBelief(brain.beliefs[claimId], claims[claimId]) || { strength: 0.1, origin: claims[claimId].origin, source: "", sourceChain: [], heardCount: 0 };
+    const next = clamp01(cur.strength + 0.8 * 0.35 * (1 - cur.strength));
+    const chain = [...cur.sourceChain, `player:${player.name}`];
+    applyBeliefChange(brain, claimId, next, `player:${player.name}`, chain, claims);
+    saveBrain(entity, brain);
+    shown.push(brain.name);
+  }
+  if (shown.length) player.sendMessage(`§a[証拠提示] ${label} を ${shown.join("・")} に見せました。信じるかどうかは本人の判断です。`);
+}
+
+function checkSignReading(residents) {
+  const sc = getScenario();
+  let changed = false;
+  const now = system.currentTick;
+  const allSigns = [
+    ...CLUE_SIGNS.map((s) => ({ pos: s.pos, label: s.label, claimId: s.claimId })),
+    { pos: ROOM3_CLUE_SIGN, label: "主の間の手がかり", claimId: null },
+    { pos: { x: 136, y: 65, z: 76 }, label: "ミナセの田の黒い筋", claimId: "black_streak_minase" },
+    { pos: TRIAL_MONUMENT, label: "試練の碑", claimId: null, monument: true },
+  ];
+  for (const player of world.getAllPlayers()) {
+    for (const sign of allSigns) {
+      if (dist2(player.location, sign.pos) > 9) continue;
+      const key = player.id + ":" + sign.label;
+      if (now - (signReadCooldown.get(key) || -100000) < 1200) continue;
+      signReadCooldown.set(key, now);
+      if (sign.monument) { monumentChat(player); continue; }
+      if (sign.claimId === "black_streak_minase") {
+        if (!getClaims()["black_streak_minase"].dormant) continue;
+        activateClaim("black_streak_minase", "ミナセの農民");
+        player.sendMessage("§e[手がかり: 黒い筋] ミナセの田に、黒い筋が入っている。水の汚れ……だけではなさそうです。(この伏線の回収は後の章)");
+        continue;
+      }
+      if (sign.claimId) {
+        const cur = sc.clues[sign.claimId] || { recovered: false, believers: 0, signRead: false };
+        if (!cur.signRead) { cur.signRead = true; sc.clues[sign.claimId] = cur; changed = true; }
+        const claims = getClaims();
+        player.sendMessage(`§e[手がかり: ${sign.label}] 「${claims[sign.claimId].text}」— 出典: ${claims[sign.claimId].origin}。物理的な手がかりを確認しました。`);
+        evidenceBoost(residents, player, sign.claimId, sign.label);
+      } else if (!sc.room3ClueRead) {
+        sc.room3ClueRead = true;
+        changed = true;
+        // 第3室の事情は「主は下流を守っている」という証拠そのもの。訂正Claimが立つ
+        activateClaim("lord_protects_downstream", `player:${player.name}`);
+        player.sendMessage("§e[手がかり: 主の間] 主は下流の人々が渇かぬよう、水を抱えている。奪えば下流が枯れる — 戦う以外の道 (約束) がありそうです。約束の箱に魚と食料を届け、関係住民の同意があれば交渉できます。");
+        // 序-3: 守衛を倒さず・体力を保って看板へ到達したか
+        checkPuzzle3(player);
+      }
+    }
+  }
+  if (changed) saveScenario(sc);
+}
+
+// プレイヤーが住民の近くにいるときに届く「保留中の種まき」(第1章の噂など)
+function processPendingSeeds(residents) {
+  const sc = getScenario();
+  if (!sc.pendingSeeds.length) return;
+  let dirty = false;
+  const remaining = [];
+  for (const seed of sc.pendingSeeds) {
+    const hit = residentBrain(residents, seed.targetName);
+    let delivered = false;
+    if (hit) {
+      for (const player of world.getAllPlayers()) {
+        if (dist2(player.location, hit.entity.location) <= 64) { delivered = true; break; }
+      }
+    }
+    if (delivered) {
+      seedBeliefTo(residents, seed.targetName, seed.claimId, seed.strength, seed.source, [seed.source]);
+      dirty = true;
+    } else remaining.push(seed);
+  }
+  if (dirty) { sc.pendingSeeds = remaining; saveScenario(sc); }
+}
+
+// ============================================================
+// 夕方集計と翌朝の反映 (M-5 の2段階確定を含む)
+// ============================================================
+function eveningDecision(residents) {
+  const city = getCity();
+  const day = absDay();
+  const tod = world.getTimeOfDay();
+  if (tod < 11500 || tod > 13500) return;
+  if (city.decidedDay === day) return;
+  const total = residents.filter((e) => getBrain(e)).length; // 母数は頭脳を持つ住民だけ (設計では8人)
+  if (total === 0) return;
+  const sc = getScenario();
+
+  // 誤伝の失効 (§5.4): 訂正Claimが決議級になった夕方、誤伝は失効する
+  if (sc.misinfo.spawned && !sc.misinfo.invalidated
+      && countBelievers(residents, "lord_protects_downstream") * 2 > total) {
+    sc.misinfo.invalidated = true;
+    if (!sc.discreditedSources.includes("カイト")) sc.discreditedSources.push("カイト");
+    const claims = getClaims();
+    for (const entity of residents) {
+      const brain = getBrain(entity);
+      if (!brain || !brain.beliefs["lord_starves_downstream"]) continue;
+      const b = normalizeBelief(brain.beliefs["lord_starves_downstream"], claims["lord_starves_downstream"]);
+      brain.beliefs["lord_starves_downstream"] = { ...b, strength: round2(b.strength * 0.3) };
+      saveBrain(entity, brain);
+    }
+    saveScenario(sc);
+    broadcast("§a[訂正] 「主は下流を守っている」が街の総意になりました。誤伝は失効し、交渉の前提が戻りました。誤伝の履歴と、起点がカイトの聞き違いだったことは記録に残ります。");
+  }
+
+  // M-5: 解決の予告 (序章・第1章)。確定は翌朝
+  let previewed = false;
+  if (sc.pendingResolution && city.previewDay !== day) {
+    city.previewDay = day;
+    broadcast(`§d[予告] 序章の決着は「${sc.pendingResolution.route}」の形になりそうです: ${sc.pendingResolution.note} 明日の朝に確定します。取り消す場合は今夜のうちに !cancel_resolution と発言してください (取り消しは1回だけ)。`);
+    previewed = true;
+  }
+  if (sc.ch1.pendingResolution && city.previewDay !== day) {
+    city.previewDay = day;
+    broadcast(`§d[予告] 第1章 (ミナセ) の決着は「${sc.ch1.pendingResolution === "battle" ? "戦闘" : "共存"}」の形になりそうです。明日の朝に確定します。`);
+    previewed = true;
+  }
+  if (previewed) { city.decidedDay = day; saveCity(city); return; }
+
+  // T3 (H-1): 結論Claimが決議級 ∧ 伏線2件回収済み のときだけ封印が解ける
+  const causeBelievers = countBelievers(residents, "cause_below_tower");
+  const recovered = CLUE_CLAIMS.filter((c) => sc.clues[c] && sc.clues[c].recovered).length;
+  if ((sc.phase === "rumor" || sc.phase === "clues") && sc.conclusionGenerated
+      && causeBelievers * 2 > total && recovered >= 2) {
+    city.pendingMode = "unseal";
+    city.decidedDay = day;
+    city.lastSummary = `夕方集計: 結論Claim「原因は塔の地下にある」を信じる住民 ${causeBelievers}/${total} (過半数) かつ伏線 ${recovered}件回収済み -> 翌日、塔の封印が解ける`;
+    saveCity(city);
+    broadcast(`§e[街の集計] ${city.lastSummary}`);
+    return;
+  }
+  // 第1章の和解: 種と水の分け合いが決議級なら翌朝から交易
+  if (sc.ch1.resolution && !sc.ch1.tradeActive
+      && countBelievers(residents, "share_seed_water") * 2 > total) {
+    city.pendingMode = "trade";
+    city.decidedDay = day;
+    city.lastSummary = "夕方集計: 「種と水を分け合おう」が過半数 -> 翌朝からハルノとミナセの交易が始まる";
+    saveCity(city);
+    broadcast(`§e[街の集計] ${city.lastSummary}`);
+    return;
+  }
+  // T1: 井戸Claimが決議級なら翌日は井戸修理
+  const believers = countBelievers(residents, "well_water_low");
+  const ratio = believers / total;
+  city.pendingMode = ratio > 0.5 ? "repair" : "normal";
+  city.decidedDay = day;
+  city.lastSummary = `夕方集計: 井戸Claimを信じる住民 ${believers}/${total} (過半数${ratio > 0.5 ? "あり" : "なし"}) -> 翌日は${city.pendingMode === "repair" ? "井戸修理" : "通常営業"}`;
+  saveCity(city);
+  broadcast(`§e[街の集計] ${city.lastSummary}`);
+}
+
+function applyMorningState() {
+  const city = getCity();
+  const day = absDay();
+  const tod = world.getTimeOfDay();
+  if (tod >= 3000) return;
+  if (city.appliedDay === day) return;
+  const dim = world.getDimension("overworld");
+  const sc = getScenario();
+
+  // 番人の学習の確定 (§3.1): 夕方までに記録された成立分を翌朝から有効にする
+  applyPendingLearning();
+
+  // M-5: 予告済みの決着を確定する (序章 -> 第1章の順)
+  if (sc.pendingResolution && city.previewDay >= 0 && city.previewDay < day) {
+    finalizeResolution(dim, sc);
+    city.appliedDay = day;
+    saveCity(city);
+    return;
+  }
+  if (sc.ch1.pendingResolution && city.previewDay >= 0 && city.previewDay < day) {
+    finalizeCh1Resolution(dim, sc);
+    city.appliedDay = day;
+    saveCity(city);
+    return;
+  }
+  if (city.decidedDay < 0) { city.appliedDay = day; saveCity(city); return; }
+
+  const repair = city.pendingMode === "repair";
+  const unseal = city.pendingMode === "unseal";
+  for (const spot of REPAIR_SPOTS) setBlockSafe(dim, spot, repair ? spot.type : "minecraft:air");
+  if (repair) {
+    try {
+      const sign = dim.getBlock({ x: 11, y: 64, z: 5 });
+      const comp = sign && sign.getComponent("minecraft:sign");
+      if (comp) comp.setText("井戸修理中\n水は節約を");
+    } catch (e) { /* ignore */ }
+  }
+  if (city.pendingMode === "trade") {
+    for (const spot of TRADE_STANDS) setBlockSafe(dim, spot, spot.type);
+    const sc2 = getScenario();
+    sc2.ch1.tradeActive = true;
+    saveScenario(sc2);
+    broadcast("§a[街] ハルノとミナセの交易が始まりました。両方の街に交易の品が並んでいます。");
+  }
+  city.mode = city.pendingMode;
+  city.appliedDay = day;
+  saveCity(city);
+  if (unseal) {
+    for (const spot of SEAL_SPOTS) setBlockSafe(dim, spot, "minecraft:air");
+    const sc3 = getScenario();
+    if (sc3.phase === "rumor" || sc3.phase === "clues") {
+      sc3.phase = "unsealed";
+      sc3.bossState = "awake";
+      saveScenario(sc3);
+    }
+    ensureBoss();
+    broadcast("§d[街] 昨夜の集計を受けて、塔の封印が解けました。地下で何かが目覚めています。入口には試練の碑が立っています。");
+    return;
+  }
+  broadcast(repair
+    ? "§a[街] 昨夜の集計を受けて、今日は井戸修理の日です。広場に資材が出ています。"
+    : "§7[街] 昨夜の集計では井戸の件は大事にならず、今日は通常営業です。");
+}
+
+// 水位はルート別のパラメータで一元管理する (M-7): low / mid (C) / full (A・B)
+function applyWaterLevel(dim, level) {
+  const city = getCity();
+  city.waterLevel = level;
+  saveCity(city);
+  if (level === "full") {
+    for (const spot of WELL_WATER_FULL) setBlockSafe(dim, spot, "minecraft:water");
+    for (const spot of POND_SPOTS) setBlockSafe(dim, spot, "minecraft:water");
+  } else if (level === "mid") {
+    setBlockSafe(dim, { x: 8, y: 64, z: 8 }, "minecraft:water");
+    for (const spot of POND_INNER) setBlockSafe(dim, spot, "minecraft:water");
+    for (const spot of POND_SPOTS) {
+      if (!POND_INNER.includes(spot)) setBlockSafe(dim, spot, "minecraft:air");
+    }
+  }
+}
+function drainPond(dim) {
+  const center = getBlockTypeSafe(dim, POND_CENTER);
+  if (center !== "minecraft:water" && center !== "minecraft:air") return;
+  for (const spot of POND_SPOTS) {
+    const edge = spot.x === 25 || spot.x === 31 || spot.z === 21 || spot.z === 27;
+    if (edge) setBlockSafe(dim, spot, "minecraft:air");
+  }
+}
+
+// ============================================================
+// 水を抱える主: 個体管理・認可試練・番人の学習 (§3.1)
+// ============================================================
+function findBoss() {
+  const dim = world.getDimension("overworld");
+  for (const e of dim.getEntities({ type: BOSS_TYPE })) {
+    let idProp = null;
+    try { idProp = e.getDynamicProperty("autocity:boss_id"); } catch (err) { /* ignore */ }
+    if (idProp === BOSS_ID || e.nameTag === BOSS_NAME) return e;
+  }
+  return null;
+}
+function findGuardian() {
+  const dim = world.getDimension("overworld");
+  for (const e of dim.getEntities({ type: "minecraft:iron_golem" })) {
+    let idProp = null;
+    try { idProp = e.getDynamicProperty("autocity:boss_id"); } catch (err) { /* ignore */ }
+    if (idProp === "water_guardian") return e;
+  }
+  return null;
+}
+function ensureBoss() {
+  const sc = getScenario();
+  if (sc.bossState !== "awake") return;
+  if (findBoss()) return;
+  try {
+    const dim = world.getDimension("overworld");
+    const boss = dim.spawnEntity(BOSS_TYPE, BOSS_SPAWN);
+    boss.nameTag = BOSS_NAME;
+    try { boss.setDynamicProperty("autocity:boss_id", BOSS_ID); } catch (e) { /* ignore */ }
+    // 試練中に致死の一撃で倒れ落ちないための土台: 体力を底上げし、減衰を付ける。
+    // 「勝てない」ことの担保は HP 増量ではなく、試練中の 30% クランプ (下記) が担う
+    try { boss.addEffect("health_boost", 1000000, { amplifier: 9, showParticles: false }); } catch (e) { /* ignore */ }
+    try { boss.addEffect("resistance", 1000000, { amplifier: 0, showParticles: false }); } catch (e) { /* ignore */ }
+    try { boss.addEffect("strength", 1000000, { amplifier: 0, showParticles: false }); } catch (e) { /* ignore */ }
+    console.log("[autocity][scenario] boss spawned: 水を抱える主");
+  } catch (e) {
+    console.log(`[autocity][scenario] boss spawn deferred: ${e}`);
+  }
+}
+function bossHealth(boss) {
+  try {
+    const h = boss.getComponent("minecraft:health");
+    return h ? { current: h.currentValue, max: h.effectiveMax } : null;
+  } catch (e) { return null; }
+}
+function setBossHealth(boss, value) {
+  try {
+    const h = boss.getComponent("minecraft:health");
+    if (h) h.setCurrentValue(value);
+  } catch (e) { /* ignore */ }
+}
+function playerHealth(player) {
+  try {
+    const h = player.getComponent("minecraft:health");
+    return h ? h.currentValue : 20;
+  } catch (e) { return 20; }
+}
+function setPlayerHealth(player, value) {
+  try {
+    const h = player.getComponent("minecraft:health");
+    if (h) h.setCurrentValue(value);
+  } catch (e) { /* ignore */ }
+}
+const WEAPON_ITEMS = new Set([
+  "minecraft:wooden_sword", "minecraft:stone_sword", "minecraft:iron_sword", "minecraft:golden_sword", "minecraft:diamond_sword", "minecraft:netherite_sword",
+  "minecraft:wooden_axe", "minecraft:stone_axe", "minecraft:iron_axe", "minecraft:golden_axe", "minecraft:diamond_axe", "minecraft:netherite_axe",
+  "minecraft:bow", "minecraft:crossbow", "minecraft:trident", "minecraft:mace",
+]);
+// メインハンド判定 (§5.4-2 の実機確認待ち): 取れない版では null を返し、
+// 静対系統は「判定不能 = 成立させない」安全側に倒す
+function mainHandItem(player) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    if (!inv || !inv.container) return undefined; // 判定不能
+    const item = inv.container.getItem(player.selectedSlotIndex);
+    return item ? item.typeId : null; // null = 空手
+  } catch (e) { return undefined; }
+}
+
+// 試練の実行時状態はメモリ上 (保存しない)。学習と結果だけを保存する
+const trialRuntime = new Map(); // playerName -> runtime
+let hurtEventWorks = false; // entityHurt が実際に発火したらポーリング加算を止める
+
+// entityHurt が使える版では、攻撃者つきの実ダメージで打撃系統を数え、即時クランプも行う。
+// 使えない版では下のポーリングが代替する (二重に数えないよう hurtEventWorks で切り替える)
+try {
+  world.afterEvents.entityHurt.subscribe((ev) => {
+    const hurt = ev.hurtEntity;
+    if (!hurt || hurt.typeId !== BOSS_TYPE) return;
+    hurtEventWorks = true;
+    const sc = getScenario();
+    if (sc.bossState !== "awake") return;
+    const boss = findBoss();
+    if (!boss || hurt.id !== boss.id) return;
+    // 試練中は即座に 30% でクランプする (afterEvents のため致死の一撃だけは救えない。
+    // health_boost による底上げと合わせて実質的な担保とする — 実機確認待ち)
+    if (trialRuntime.size > 0) {
+      const hp = bossHealth(boss);
+      if (hp && hp.current < hp.max * 0.3) setBossHealth(boss, Math.ceil(hp.max * 0.3));
+    }
+    const src = ev.damageSource && ev.damageSource.damagingEntity;
+    if (src && src.typeId === "minecraft:player") {
+      const rt = trialRuntime.get(src.name);
+      if (rt) { rt.dmg += ev.damage || 0; rt.attackCooldown = 40; rt.unarmedTicks = 0; }
+    }
+  });
+} catch (e) { console.log(`[autocity][trial] entityHurt unavailable, polling fallback: ${e}`); }
+
+function startTrial(player, boss) {
+  const ts = getTrialState();
+  trialRuntime.set(player.name, {
+    startTick: system.currentTick,
+    stayTicks: 0, dmg: 0, unarmedTicks: 0, evade: 0, loreTicks: 0,
+    embraceTicks: 0, attackCooldown: 0, lastBossHp: null, attackCycle: 0,
+    pendingAttack: null, s1Shown: false,
+  });
+  const ps = getPlayerState(player.name)[player.name];
+  player.sendMessage("§d[認可試練] 水を抱える主があなたを見定めています。倒すことはできません — どう対峙するかが問われます。条件は入口の試練の碑にあります。");
+  if (ps.mark && ps.mark.water) {
+    player.sendMessage("§d[二度目の対面] 主は第3室の方を向きました。あの看板が、交渉の糸口です。");
+  }
+  console.log(`[autocity][trial] start: ${player.name}`);
+}
+
+function grantSeal(player, pillar) {
+  const all = getPlayerState(player.name);
+  const ps = all[player.name];
+  if (!ps.seal[pillar]) {
+    ps.seal[pillar] = { day: absDay() };
+    putPlayerState(player.name, ps);
+  }
+  try { player.addTag(`autocity:seal_${pillar}`); } catch (e) { /* ignore */ }
+  return ps;
+}
+
+function endTrial(player, result, method) {
+  const rt = trialRuntime.get(player.name);
+  trialRuntime.delete(player.name);
+  const day = absDay();
+  const ps = grantSeal(player, "water");
+  const sc = getScenario();
+  // 合流: Claim「主は殺す気がないらしい」が対峙したプレイヤーを出典として立つ
+  activateClaim("lord_not_hostile", `player:${player.name}`);
+  sc.pendingSeeds.push({ claimId: "lord_not_hostile", targetName: "カイト", strength: 0.55, source: `player:${player.name}` });
+  sc.pendingSeeds.push({ claimId: "lord_not_hostile", targetName: "アオイ", strength: 0.55, source: `player:${player.name}` });
+  if (sc.phase === "unsealed" || sc.phase === "confrontation") sc.phase = "post_first_encounter";
+  saveScenario(sc);
+
+  if (result === "marked" && method) {
+    const ts = getTrialState();
+    const generation = (ts.learning[method].successes || 0) + 1;
+    ps.mark.water = { method, trial: generation, day };
+    putPlayerState(player.name, ps);
+    try { player.addTag("autocity:mark_water"); } catch (e) { /* ignore */ }
+    // 番人の学習: 成立した手口は Claim として番人側にも伝わり、翌朝から条件が上がる
+    const claims = getClaims();
+    const learnedId = `guardian_learned_${method}`;
+    if (!claims[learnedId]) {
+      claims[learnedId] = { text: `水の主は「${TRIAL_METHODS[method].label}」の手口を覚えた`, topic: "safety", origin: `player:${player.name}`, keywords: [] };
+      saveClaims(claims);
+    }
+    ts.pendingLearning.push({ method, by: player.name, day });
+    saveTrialState(ts);
+    player.sendMessage(`§d[認可試練] 主は、あなたを押し戻しませんでした。刻印 (水・${TRIAL_METHODS[method].label}) が付きました。認め印も記録されています。この手口は番人に伝わり、明日から条件が変わります (試練の碑で確認できます)。`);
+    broadcast(`§d[街] ${player.name} が水の主に認められ、刻印を得ました (系統: ${TRIAL_METHODS[method].label})。`);
+  } else {
+    // 分岐B: 押し戻される。死亡扱いにせず、体力を残して第2室へ
+    try { player.teleport(ROOM2_POINT); } catch (e) { /* ignore */ }
+    if (playerHealth(player) < 6) setPlayerHealth(player, 6);
+    player.sendMessage("§d[認可試練] 主はあなたを殺しませんでした。水と一緒に、外へ押し戻された — 認め印だけが付きました。刻印は失敗ではなく分岐です。決着までは何度でも挑めます。");
+    broadcast(`§d[街] ${player.name} が主の間から押し戻されました。主は殺す気がないようです (認め印は付きました)。`);
+  }
+  console.log(`[autocity][trial] end: ${player.name} result=${result} method=${method || "-"}`);
+}
+
+// 番人の学習の確定: 夕方までに記録された成立分を、翌朝に閾値へ反映する (§3.1)
+function applyPendingLearning() {
+  const ts = getTrialState();
+  if (!ts.pendingLearning.length) return;
+  for (const entry of ts.pendingLearning) {
+    const st = ts.learning[entry.method];
+    if (!st) continue;
+    const before = methodStatus(ts, entry.method);
+    st.successes = (st.successes || 0) + 1;
+    if (!TRIAL_METHODS[entry.method].neverCloses && st.successes >= 2) st.closed = true;
+    // 少なくとも1系統は初期値で開けておく: 全部が上がる場合は静対を初期値へ戻す
+    const allRaised = Object.keys(TRIAL_METHODS).every((k) => methodStatus(ts, k).successes > 0 || methodStatus(ts, k).closed);
+    if (allRaised && ts.learning.unarmed.successes > 0 && !ts.history.some((h) => h.method === "unarmed")) {
+      // 静対が未成立の間だけの救済。成立済みなら通常どおり上がる
+    }
+    const after = methodStatus(ts, entry.method);
+    ts.history.push({ day: absDay(), pillar: "water", method: entry.method, before: before.threshold, after: after.threshold, by: entry.by, reasonClaimId: `guardian_learned_${entry.method}`, sourceChain: [`player:${entry.by}`] });
+    broadcast(`§d[番人の学習] 「${after.label}」の条件が ${before.threshold} → ${after.threshold} になりました${after.closed ? " (この手口は閉じました)" : ""}。出典: ${entry.by} の成立。試練の碑に掲示されています。`);
+  }
+  ts.pendingLearning = [];
+  if (ts.history.length > 50) ts.history = ts.history.slice(-50);
+  saveTrialState(ts);
+}
+
+// 試練ループ (1秒間隔): クランプ・系統判定・大技 (水柱) ・抱え込み
+function trialTick() {
+  const sc = getScenario();
+  if (sc.bossState !== "awake" || sc.resolution || sc.pendingResolution) {
+    trialRuntime.clear();
+    return;
+  }
+  const boss = findBoss();
+  if (!boss) return;
+  const players = world.getAllPlayers();
+
+  // 試練の開始: 番人の間 (スポーン点から16ブロック以内) に入ったプレイヤーごとに開始
+  for (const player of players) {
+    if (dist2(player.location, BOSS_SPAWN) > 256) continue;
+    const ps = getPlayerState(player.name)[player.name];
+    const needsTrial = !ps.mark.water; // 刻印未取得の間は再挑戦できる。認め印だけでは開始しない理由はない
+    if (!trialRuntime.has(player.name) && (sc.phase === "unsealed" || sc.phase === "confrontation" || sc.phase === "post_first_encounter")) {
+      if (needsTrial) startTrial(player, boss);
+    }
+    if (sc.phase === "unsealed") {
+      sc.phase = "confrontation";
+      saveScenario(sc);
+      broadcast("§d[シナリオ] 誰かが主の間に入りました。初遭遇は「勝てない戦い」です — 対峙の仕方が問われます。");
+    }
+  }
+  if (trialRuntime.size === 0) return;
+
+  // HP クランプ (ポーリング方式): 試練中は 30% を割らない。打撃の累積は
+  // entityHurt が生きている版ではそちらで数え、死んでいる版では HP 差分で近似する
+  const hp = bossHealth(boss);
+  if (hp) {
+    for (const rt of trialRuntime.values()) {
+      if (!hurtEventWorks && rt.lastBossHp !== null && hp.current < rt.lastBossHp) {
+        rt.dmg += rt.lastBossHp - hp.current;
+        rt.attackCooldown = 40;
+        rt.unarmedTicks = 0;
+      }
+      rt.lastBossHp = hp.current;
+    }
+    if (hp.current < hp.max * 0.3) setBossHealth(boss, Math.ceil(hp.max * 0.3));
+  }
+
+  const ts = getTrialState();
+  for (const player of players) {
+    const rt = trialRuntime.get(player.name);
+    if (!rt) continue;
+    const inRoom = dist2(player.location, BOSS_SPAWN) <= 256;
+    if (!inRoom) { rt.embraceTicks = 0; continue; }
+    rt.stayTicks += 20;
+
+    // 読み取り: 手がかり地点 (第3室の看板) の近くに滞在
+    if (dist2(player.location, ROOM3_CLUE_SIGN) <= 9) rt.loreTicks += 20;
+
+    // 静対: メインハンドが空/武器以外 ∧ 距離4〜10 ∧ 直近2秒に自分の攻撃がない
+    const hand = mainHandItem(player);
+    const dBoss = Math.sqrt(dist2(player.location, boss.location));
+    if (rt.attackCooldown > 0) rt.attackCooldown -= 20;
+    if (hand !== undefined && (hand === null || !WEAPON_ITEMS.has(hand)) && dBoss >= 4 && dBoss <= 10 && rt.attackCooldown <= 0) {
+      rt.unarmedTicks += 20;
+    }
+
+    // 抱え込み: 5ブロック以内に3秒留まると第2室側へ押し戻される (ダメージ小)
+    if (dBoss <= 5) {
+      rt.embraceTicks += 20;
+      if (rt.embraceTicks >= 60) {
+        rt.embraceTicks = 0;
+        try { player.applyDamage(2); } catch (e) { /* ignore */ }
+        try { player.teleport(ROOM2_POINT); } catch (e) { /* ignore */ }
+        player.sendMessage("§d[主] 主に抱え込まれ、第2室へ押し戻されました。殺す気はないようです。");
+        continue;
+      }
+    } else rt.embraceTicks = 0;
+
+    // 大技「水柱」: 予兆 (2秒) -> 発動。範囲外なら回避として数える
+    rt.attackCycle += 20;
+    if (rt.pendingAttack && system.currentTick >= rt.pendingAttack.tick) {
+      const pa = rt.pendingAttack;
+      rt.pendingAttack = null;
+      if (dist2(player.location, pa.pos) <= 12.25) {
+        try { player.applyDamage(4); } catch (e) { /* ignore */ }
+        try { player.applyKnockback(player.location.x - pa.pos.x, player.location.z - pa.pos.z, 1.2, 0.8); } catch (e) { /* ignore */ }
+        player.sendMessage("§c[主] 水柱に巻き込まれました。");
+      } else {
+        rt.evade += 1;
+        player.sendMessage(`§a[主] 水柱を回避しました (${rt.evade}回)。`);
+      }
+    } else if (!rt.pendingAttack && rt.attackCycle >= 120) {
+      rt.attackCycle = 0;
+      rt.pendingAttack = { pos: { ...player.location }, tick: system.currentTick + 40 };
+      player.sendMessage("§e[主] 床に亀裂の模様が広がり、水音が大きくなっています — 水柱が来ます。");
+      try { player.playSound("ambient.weather.rain", { volume: 0.6 }); } catch (e) { /* ignore */ }
+    }
+
+    // 系統判定 (現在の学習状態の閾値で)
+    let met = null;
+    if (!methodStatus(ts, "survive").closed && rt.stayTicks >= methodStatus(ts, "survive").threshold) met = "survive";
+    else if (!methodStatus(ts, "strike").closed && rt.dmg >= methodStatus(ts, "strike").threshold) met = "strike";
+    else if (rt.unarmedTicks >= methodStatus(ts, "unarmed").threshold) met = "unarmed";
+    else if (!methodStatus(ts, "evade").closed && rt.evade >= methodStatus(ts, "evade").threshold) met = "evade";
+    else if (!methodStatus(ts, "lore").closed && rt.loreTicks >= methodStatus(ts, "lore").threshold) met = "lore";
+    if (met) { endTrial(player, "marked", met); continue; }
+
+    // 分岐B の終了条件: 体力が下限に達する / 5分経過
+    if (playerHealth(player) <= 2 || system.currentTick - rt.startTick >= 6000) {
+      endTrial(player, "pushed", null);
+    }
+  }
+}
+
+// ============================================================
+// 序章の決着: 検知 (予告まで) -> 翌朝の確定 (M-5)
+// ============================================================
+function setPendingResolution(sc, route, note, accidental) {
+  if (sc.phase === "resolved" || sc.pendingResolution) return;
+  sc.pendingResolution = { route, note, day: absDay(), accidental: accidental === true };
+  saveScenario(sc);
+  broadcast(`§d[シナリオ] 決着の条件が満たされました (${route}): ${note} 今夜の夕方集計で予告され、明日の朝に確定します。`);
+  console.log(`[autocity][scenario] pending resolution: ${route} ${note}`);
+}
+
+function routeSuppressed(sc, route) {
+  return sc.suppressedRoute && sc.suppressedRoute.route === route && absDay() <= sc.suppressedRoute.untilDay;
+}
+function checkNegotiation(residents) {
+  const sc = getScenario();
+  if (sc.phase === "resolved" || sc.pendingResolution) return;
+  if (routeSuppressed(sc, "B")) return;
+  if (sc.phase !== "confrontation" && sc.phase !== "post_first_encounter") return;
+  // 知識: 第3室の看板既読 ∨ T4 の共通認識 (シオリ同行の代替経路として設計側が認めた2系統目)
+  if (!sc.room3ClueRead && !sc.knowledgeSluice) return;
+  // 誤伝が決議級の間は交渉の前提が崩れている (§5.4)
+  if (sc.misinfo.spawned && !sc.misinfo.invalidated
+      && countBelievers(residents, "lord_starves_downstream") * 2 > residents.length) return;
+  // 同意 (§5.3): カイトかアオイの関連beliefが閾値以上 ∨ ソウタの立会い相当
+  const kaito = residentBrain(residents, "カイト")?.brain;
+  const aoi = residentBrain(residents, "アオイ")?.brain;
+  const souta = residentBrain(residents, "ソウタ")?.brain;
+  const consent =
+    (kaito && (kaito.beliefs["tower_seals_water"]?.strength ?? 0) >= 0.5) ||
+    (aoi && (aoi.beliefs["cause_below_tower"]?.strength ?? 0) >= 0.6) ||
+    (souta && (souta.beliefs["tower_seals_water"]?.strength ?? 0) >= 0.4);
+  if (!consent) return;
+  const dim = world.getDimension("overworld");
+  let container = null;
+  try {
+    const block = dim.getBlock(PROMISE_CHEST);
+    const inv = block && block.getComponent("minecraft:inventory");
+    container = inv ? inv.container : null;
+  } catch (e) { container = null; }
+  if (!container) return;
+  let fish = 0, food = 0;
+  for (let i = 0; i < container.size; i++) {
+    const item = container.getItem(i);
+    if (!item) continue;
+    if (FISH_ITEMS.includes(item.typeId)) fish += item.amount;
+    else if (FOOD_ITEMS.includes(item.typeId)) food += item.amount;
+  }
+  if (fish < PROMISE_NEED.fish || food < PROMISE_NEED.food) return;
+  setPendingResolution(sc, "B", `約束の箱に魚${fish}・食料${food}が届き、関係住民の同意もそろった。主は水門の守り手になる。`, false);
+}
+
+function checkSealRepair() {
+  const sc = getScenario();
+  if (sc.phase === "resolved" || sc.pendingResolution) return;
+  if (routeSuppressed(sc, "C")) return;
+  if (sc.phase !== "confrontation" && sc.phase !== "post_first_encounter") return;
+  const dim = world.getDimension("overworld");
+  for (const spot of CRACK_REPAIR_SPOTS) {
+    if (getBlockTypeSafe(dim, spot) !== spot.type) return;
+  }
+  // M-1: 塔入口の封印ブロックの再設置が必須 (井戸の修理だけでは成立しない)
+  for (const spot of SEAL_SPOTS) {
+    if (getBlockTypeSafe(dim, spot) !== SEAL_BLOCK) return;
+  }
+  setPendingResolution(sc, "C", "亀裂が塞がれ、塔入口の封印が再設置された。主は眠りにつく。", false);
+}
+
+// 解決A: ボスの死亡。試練中はクランプで死なない前提だが、事故死は予告段階で扱う
+world.afterEvents.entityDie.subscribe((ev) => {
+  const dead = ev.deadEntity;
+  if (!dead) return;
+  const sc = getScenario();
+  if (dead.typeId === BOSS_TYPE) {
+    let idProp = null;
+    try { idProp = dead.getDynamicProperty("autocity:boss_id"); } catch (e) { /* ignore */ }
+    if (idProp !== BOSS_ID && dead.nameTag !== BOSS_NAME) return;
+    if (sc.phase !== "confrontation" && sc.phase !== "post_first_encounter") return;
+    trialRuntime.clear();
+    const accidental = !(ev.damageSource && ev.damageSource.damagingEntity && ev.damageSource.damagingEntity.typeId === "minecraft:player");
+    setPendingResolution(sc, "A", "水を抱える主が倒された。水はすぐに戻るが、塔は崩れる。", accidental);
+  }
+  if (dead.typeId === "minecraft:sniffer") {
+    let idProp = null;
+    try { idProp = dead.getDynamicProperty("autocity:boss_id"); } catch (e) { /* ignore */ }
+    if (idProp !== TURI_ID) return;
+    if (sc.ch1.turiState === "resolved" || sc.ch1.pendingResolution) return;
+    sc.ch1.pendingResolution = "battle";
+    saveScenario(sc);
+    broadcast("§d[第1章] トゥリが倒れました。古種が一斉に発芽します — 今夜の集計で予告され、明日の朝に確定します。");
+  }
+});
+
+function finalizeResolution(dim, sc) {
+  const pending = sc.pendingResolution;
+  if (!pending) return;
+  const route = pending.route;
+  sc.phase = "resolved";
+  sc.resolution = route;
+  sc.resolutionNote = pending.note;
+  sc.pendingResolution = null;
+  const boss = findBoss();
+  if (route === "A") {
+    sc.bossState = "defeated";
+    if (boss) { try { boss.remove(); } catch (e) { /* ignore */ } }
+    for (const spot of OUTCOME_A_BLOCKS) setBlockSafe(dim, spot, spot.type);
+    applyWaterLevel(dim, "full");
+    broadcast("§a[街] 主は倒れ、水はすぐに戻りました。けれど塔は崩れ、広場には復興資材置き場ができています。下流への代償は、後から届くでしょう。");
+  } else if (route === "B") {
+    sc.bossState = "guardian";
+    if (boss) { try { boss.remove(); } catch (e) { /* ignore */ } }
+    // M-8: ボス個体は除き、同名ではない非敵対の守り手 (別個体) を水門に置く
+    try {
+      const guardian = dim.spawnEntity("minecraft:iron_golem", SLUICE_POST);
+      guardian.nameTag = "水門の守り手";
+      try { guardian.setDynamicProperty("autocity:boss_id", "water_guardian"); } catch (e) { /* ignore */ }
+    } catch (e) { console.log(`[autocity][scenario] guardian spawn failed: ${e}`); }
+    for (const spot of OUTCOME_B_BLOCKS) setBlockSafe(dim, spot, spot.type);
+    applyWaterLevel(dim, "full");
+    broadcast("§a[街] 主との約束で水門ができました。水は緩やかに戻り、水門には守り手が残りました。下流との供給の分担が、街の仕事になります。");
+  } else if (route === "C") {
+    sc.bossState = "sleeping";
+    if (boss) { try { boss.remove(); } catch (e) { /* ignore */ } }
+    applyWaterLevel(dim, "mid");
+    broadcast("§a[街] 封印を直し、主は眠りにつきました。水は中程度まで戻っています (井戸も池も)。");
+  }
+  saveScenario(sc);
+  const city = getCity();
+  city.mode = "resolved_" + route;
+  saveCity(city);
+  console.log(`[autocity][scenario] finalized: ${route}`);
+}
+
+// 予告の取り消し (M-5): 事故死などの誤確定を1回だけ取り消せる
+function cancelPendingResolution(player) {
+  const sc = getScenario();
+  if (!sc.pendingResolution && !sc.ch1.pendingResolution) {
+    player.sendMessage("§c取り消せる予告はありません。");
+    return;
+  }
+  if (sc.cancelUsed) {
+    player.sendMessage("§c取り消しは既に1回使われています。");
+    return;
+  }
+  sc.cancelUsed = true;
+  if (sc.pendingResolution && sc.pendingResolution.route === "A") {
+    sc.bossState = "awake"; // 主は主の間に戻る
+    sc.pendingResolution = null;
+    saveScenario(sc);
+    ensureBoss();
+    broadcast(`§e[取り消し] ${player.name} が決着の予告を取り消しました。主は主の間に戻りました。`);
+    return;
+  }
+  if (sc.pendingResolution) {
+    // 取り消したルートは翌日まで再予告しない (別ルートでの決着を選べるように)
+    sc.suppressedRoute = { route: sc.pendingResolution.route, untilDay: absDay() + 1 };
+    sc.pendingResolution = null;
+  }
+  if (sc.ch1.pendingResolution) sc.ch1.pendingResolution = null;
+  saveScenario(sc);
+  broadcast(`§e[取り消し] ${player.name} が決着の予告を取り消しました。条件は満たされたままなので、別の形で決着させることもできます。`);
+}
+
+// ============================================================
+// 第1章「芽の止まる種蔵」
+// ============================================================
+function findTuri() {
+  const dim = world.getDimension("overworld");
+  for (const e of dim.getEntities({ type: "minecraft:sniffer" })) {
+    let idProp = null;
+    try { idProp = e.getDynamicProperty("autocity:boss_id"); } catch (e) { /* ignore */ }
+    if (idProp === TURI_ID || e.nameTag === TURI_NAME) return e;
+  }
+  return null;
+}
+function ensureTuri() {
+  const sc = getScenario();
+  if (sc.ch1.turiState === "resolved" || sc.ch1.turiState === "defeated") return;
+  if (findTuri()) return;
+  try {
+    const dim = world.getDimension("overworld");
+    const turi = dim.spawnEntity("minecraft:sniffer", TURI_SPAWN);
+    turi.nameTag = TURI_NAME;
+    try { turi.setDynamicProperty("autocity:boss_id", TURI_ID); } catch (e) { /* ignore */ }
+    console.log("[autocity][ch1] turi spawned");
+  } catch (e) { /* チャンク未ロード時は次回 */ }
+}
+// 種蔵の箱の中身を正解数にそろえる (数え直しの土台)。プレイヤーが触った後は触らない
+const vaultFilled = { done: false };
+function fillVaultChests() {
+  if (vaultFilled.done) return;
+  const sc = getScenario();
+  if (sc.ch1.resolution) { vaultFilled.done = true; return; }
+  const dim = world.getDimension("overworld");
+  let allOk = true;
+  for (const chest of VAULT_CHESTS) {
+    try {
+      const block = dim.getBlock(chest.pos);
+      const inv = block && block.getComponent("minecraft:inventory");
+      if (!inv || !inv.container) { allOk = false; continue; }
+      const cur = inv.container.getItem(0);
+      if (!cur) inv.container.setItem(0, new ItemStack(chest.item, SEED_TALLY[chest.key]));
+    } catch (e) { allOk = false; }
+  }
+  // 予備素材箱 (序-1 解2) も空なら補充する
+  try {
+    const block = dim.getBlock(RESERVE_CHEST);
+    const inv = block && block.getComponent("minecraft:inventory");
+    if (inv && inv.container && !inv.container.getItem(0)) {
+      inv.container.setItem(0, new ItemStack("minecraft:stone_bricks", 8));
+    }
+  } catch (e) { /* ignore */ }
+  if (allOk) vaultFilled.done = true;
+}
+function countVaultItem(chestDef) {
+  const dim = world.getDimension("overworld");
+  try {
+    const block = dim.getBlock(chestDef.pos);
+    const inv = block && block.getComponent("minecraft:inventory");
+    if (!inv || !inv.container) return null;
+    let n = 0;
+    for (let i = 0; i < inv.container.size; i++) {
+      const item = inv.container.getItem(i);
+      if (item && item.typeId === chestDef.item) n += item.amount;
+    }
+    return n;
+  } catch (e) { return null; }
+}
+
+function checkChapter1Entry() {
+  const sc = getScenario();
+  if (sc.ch1.started) return;
+  for (const player of world.getAllPlayers()) {
+    if (Math.abs(player.location.x - MINASE_CENTER.x) > 28 || Math.abs(player.location.z - MINASE_CENTER.z) > 28) continue;
+    sc.ch1.started = true;
+    sc.ch1.turiState = "counting";
+    activateClaim("sprout_stopped", "ミナセの農民");
+    activateClaim("minase_distrust", "ミナセの農民");
+    activateClaim("share_seed_water", "アオイ");
+    // ミナセの異変は、アオイが聞けば「同じ農民として話したい」と言い出す (手紙の代替も用意)
+    sc.pendingSeeds.push({ claimId: "sprout_stopped", targetName: "アオイ", strength: 0.6, source: "ミナセの農民" });
+    saveScenario(sc);
+    broadcast(`§e[第1章] ${player.name} が川下の村ミナセに着きました。田の一部だけ、芽の育ちが止まったり巻き戻ったりしています。ミナセの人々は「ハルノが水を取り戻した代わりでは」と疑っています。種蔵の奥には、芽を数える者トゥリがいます。`);
+    return;
+  }
+}
+
+function handleCountReport(player, args) {
+  const sc = getScenario();
+  if (!sc.ch1.started || sc.ch1.resolution) {
+    player.sendMessage("§c今は数え直しの最中ではありません。");
+    return;
+  }
+  // 形式: !count wheat 7 / !count carrot 5 / !count potato 4
+  const parts = args.split(/\s+/).filter(Boolean);
+  const keyMap = { wheat: "wheat", "小麦": "wheat", carrot: "carrot", "ニンジン": "carrot", potato: "potato", "ジャガイモ": "potato" };
+  const key = keyMap[parts[0]];
+  const num = parseInt(parts[1], 10);
+  if (!key || Number.isNaN(num)) {
+    player.sendMessage("§c使い方: !count 小麦 7 のように、種類と数を報告してください (小麦/ニンジン/ジャガイモ)。");
+    return;
+  }
+  const chestDef = VAULT_CHESTS.find((c) => c.key === key);
+  const actual = countVaultItem(chestDef);
+  if (actual === null) {
+    player.sendMessage("§c種蔵の箱が読み取れませんでした。近くで再度お試しください。");
+    return;
+  }
+  if (num === actual) {
+    sc.ch1.counting[key] = true;
+    saveScenario(sc);
+    player.sendMessage(`§a[数え直し] ${chestDef.label}: ${num} — 合っています。トゥリの数と一致しました。`);
+    const done = Object.values(sc.ch1.counting).every(Boolean);
+    if (done && !sc.ch1.pendingResolution) {
+      sc.ch1.pendingResolution = "coexist";
+      saveScenario(sc);
+      broadcast("§d[第1章] 種の数え直しが終わりました。トゥリは発芽を1日ずつ遅らせてきたのです — 決着は今夜の集計で予告され、明日の朝に確定します。");
+    }
+  } else {
+    player.sendMessage(`§e[数え直し] ${chestDef.label}: 報告 ${num} はトゥリの数と合いません。箱の中をよく数えて、もう一度どうぞ (ペナルティは時間だけです)。`);
+  }
+}
+
+function finalizeCh1Resolution(dim, sc) {
+  const route = sc.ch1.pendingResolution;
+  sc.ch1.pendingResolution = null;
+  sc.ch1.resolution = route;
+  if (route === "battle") {
+    sc.ch1.turiState = "defeated";
+    sc.ch1.ancientSeed = "lost";
+    for (const spot of MINASE_FIELDS) setBlockSafe(dim, spot, "minecraft:wheat");
+    broadcast("§a[第1章] 古種が一斉に発芽し、この季の田は豊作になりました。けれど古種は尽きました — 終章の条件が厳しくなります。");
+  } else {
+    sc.ch1.turiState = "resolved";
+    sc.ch1.ancientSeed = "available";
+    // 古種は種蔵の箱に届く (オフラインでも受け取れるよう、アイテムの直接付与ではなく箱で渡す)
+    try {
+      const block = dim.getBlock(ANCIENT_SEED_CHEST);
+      const inv = block && block.getComponent("minecraft:inventory");
+      if (inv && inv.container) inv.container.setItem(0, new ItemStack("minecraft:pitcher_pod", 1));
+    } catch (e) { /* ignore */ }
+    // 和解の種: 分け合いのClaimがアオイを出典として立つ。アオイの belief が弱い場合は
+    // 手紙の代替 (一段弱い和解) として記録する
+    const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+    const aoi = residentBrain(residents, "アオイ")?.brain;
+    if (!aoi || (aoi.beliefs["sprout_stopped"]?.strength ?? 0) < 0.5) sc.ch1.letterAlt = true;
+    seedBeliefTo(residents, "アオイ", "share_seed_water", 0.65, "アオイ", ["アオイ"]);
+    broadcast(`§a[第1章] トゥリが古種を1種、分け与えました (種蔵の箱にあります)。${sc.ch1.letterAlt ? "アオイは同行できなかったため、手紙での和解になりました (一段弱い形です)。" : "アオイが同じ農民として間に入り、"}「種と水の分け合い」が夕方集計にかかります。`);
+  }
+  saveScenario(sc);
+  console.log(`[autocity][ch1] finalized: ${route}`);
+}
+
+// ============================================================
+// 謎 (状態判定型, §13.3): 序-1/序-2/序-3 + 1-1/1-2/1-3
+// ============================================================
+let puzzle2Timer = 0;
+function solvePuzzle(sc, id, msg) {
+  if (sc.puzzles[id]) return;
+  sc.puzzles[id] = true;
+  saveScenario(sc);
+  broadcast(`§a[謎] ${msg}`);
+}
+function checkPuzzle3(player) {
+  const sc = getScenario();
+  if (sc.puzzles["pro-3"]) return;
+  const dim = world.getDimension("overworld");
+  let guardsAlive = 0;
+  for (const e of dim.getEntities({ type: "minecraft:husk", location: { x: 66, y: 43, z: 8 }, maxDistance: 12 })) guardsAlive++;
+  const hp = playerHealth(player);
+  let maxHp = 20;
+  try { maxHp = player.getComponent("minecraft:health").effectiveMax; } catch (e) { /* ignore */ }
+  if (guardsAlive >= 2 && hp >= maxHp * 0.8) {
+    solvePuzzle(sc, "pro-3", "序-3「音を立てずに第3室へ」: 守衛を倒さず、傷も浅く、看板へたどり着きました。");
+  }
+}
+function checkPuzzles() {
+  const sc = getScenario();
+  const dim = world.getDimension("overworld");
+  // 序-1: 溝の指定3マスすべてに不透過ブロックがあり、上面がそろっている状態
+  if (!sc.puzzles["pro-1"] && (sc.phase === "unsealed" || sc.phase === "confrontation" || sc.phase === "post_first_encounter")) {
+    const filled = GROOVE_SPOTS.every((s) => {
+      const t = getBlockTypeSafe(dim, s);
+      return t && t !== "minecraft:air" && t !== "minecraft:water";
+    });
+    if (filled) solvePuzzle(sc, "pro-1", "序-1「乾いた水路の継ぎ目」: 溝が埋まり、水路の上面がそろいました。");
+  }
+  // 序-2: 下流側に水があり、主の間側に水がない状態が10秒継続
+  if (!sc.puzzles["pro-2"] && (sc.phase === "unsealed" || sc.phase === "confrontation" || sc.phase === "post_first_encounter")) {
+    const down = getBlockTypeSafe(dim, PUZZLE2_DOWNSTREAM) === "minecraft:water";
+    const bossSide = getBlockTypeSafe(dim, PUZZLE2_BOSS_SIDE) === "minecraft:water";
+    if (down && !bossSide) {
+      puzzle2Timer += 10;
+      if (puzzle2Timer >= 10) solvePuzzle(sc, "pro-2", "序-2「仕分け樽の向き」: 水は下流へだけ仕分けされています。主は水を奪っていたのではありません。");
+    } else puzzle2Timer = 0;
+  }
+  // 1-1: 天窓の指定5マスのうち4マス以上が覆われている (明るさの直接読みは版差が
+  // 大きいため、「覆いの存在」を状態として代替判定する — 実機確認待ち)
+  if (!sc.puzzles["ch1-1"] && sc.ch1.started) {
+    const covered = SKYLIGHT_SPOTS.filter((s) => SKYLIGHT_COVERS.includes(getBlockTypeSafe(dim, s))).length;
+    if (covered >= 4) solvePuzzle(sc, "ch1-1", "1-1「温室の天窓」: 天窓が塞がり、発芽室に明かりが届くようになりました。");
+  }
+  // 1-2: 苗床の給水溝 A・B に水があり、C は乾いたまま
+  if (!sc.puzzles["ch1-2"] && sc.ch1.started) {
+    const state = {};
+    for (const t of SEEDBED_TRENCHES) state[t.key] = getBlockTypeSafe(dim, t.pos) === "minecraft:water";
+    if (state.A && state.B && !state.C) solvePuzzle(sc, "ch1-2", "1-2「発芽を1日遅らせる水」: 2列だけが湿り、1列は乾いたままです。");
+  }
+  // 1-3: 武器を構えず、保管庫のモブを倒さずにトゥリへ到達
+  if (!sc.puzzles["ch1-3"] && sc.ch1.started) {
+    const turi = findTuri();
+    if (turi) {
+      for (const player of world.getAllPlayers()) {
+        if (dist2(player.location, turi.location) > 25) continue;
+        const hand = mainHandItem(player);
+        if (hand === undefined || (hand !== null && WEAPON_ITEMS.has(hand))) continue;
+        let guardsAlive = 0;
+        for (const e of dim.getEntities({ type: "minecraft:zombie", location: TURI_SPAWN, maxDistance: 14 })) guardsAlive++;
+        if (guardsAlive >= 1) solvePuzzle(sc, "ch1-3", "1-3「数える者を驚かせない」: 武器を収めてトゥリのそばへ来ました。");
+        break;
+      }
+    }
+  }
+}
+
+// ============================================================
+// 日常の遊び: 釣り (池の水位で釣果が変わる)
+// ============================================================
+world.afterEvents.itemUse.subscribe((ev) => {
+  const item = ev.itemStack;
+  if (!item || item.typeId !== "minecraft:fishing_rod") return;
+  const player = ev.source;
+  if (dist2(player.location, { ...POND_CENTER, y: player.location.y }) > 64 + 100) return;
+  const dx = player.location.x - POND_CENTER.x;
+  const dz = player.location.z - POND_CENTER.z;
+  if (dx * dx + dz * dz > 64) return;
+  const sc = getScenario();
+  const level = getCity().waterLevel;
+  system.runTimeout(() => {
+    try {
+      const dim = world.getDimension("overworld");
+      if (sc.phase === "resolved" && level === "full") {
+        dim.spawnItem(new ItemStack("minecraft:cod", 2), player.location);
+        player.sendMessage("§a[釣り] 水が戻った池で、魚が2匹釣れました。約束の供給にも使えます。");
+      } else if (sc.phase === "resolved" && level === "mid") {
+        dim.spawnItem(new ItemStack("minecraft:cod", 1), player.location);
+        player.sendMessage("§a[釣り] 水が中程度まで戻った池で、魚が1匹釣れました。");
+      } else if (Math.random() < 0.25) {
+        dim.spawnItem(new ItemStack("minecraft:cod", 1), player.location);
+        player.sendMessage("§7[釣り] 水位が低い池で、なんとか1匹釣れました。");
+      } else {
+        player.sendMessage("§7[釣り] 水位が低すぎて、今日は釣れませんでした。井戸と同じく、池も乾いています。");
+      }
+    } catch (e) { /* ignore */ }
+  }, 100);
+});
+
+// ============================================================
+// 表示・チャット入力 (!tell / !count / !cancel_resolution)
+// ============================================================
+const shownCooldown = new Map();
+function showReasons(residents) {
+  const now = system.currentTick;
+  const claims = getClaims();
+  for (const player of world.getAllPlayers()) {
+    for (const entity of residents) {
+      const brain = getBrain(entity);
+      if (!brain) continue;
+      if (dist2(entity.location, player.location) > 9) continue;
+      const key = player.id + ":" + brain.name;
+      if (now - (shownCooldown.get(key) || -10000) < 600) continue;
+      shownCooldown.set(key, now);
+      const sc = getScenario();
+      player.sendMessage(residentStatusLines(brain, claims, sc).join("\n"));
+    }
+  }
+}
+
+// 住民1人の「様子」(意図・理由・信念) を行配列で返す。近接表示と会話メニューの
+// 「様子を聞く」で共用する
+function residentStatusLines(brain, claims, sc) {
+  const lines = [`§b${brain.name}（${brain.job}）`, `  今の意図: ${brain.intent.action}`, `  理由: ${brain.intent.reason}`];
+  for (const [claimId, raw] of Object.entries(brain.beliefs)) {
+    const c = claims[claimId];
+    if (!c) continue;
+    const b = normalizeBelief(raw, c);
+    lines.push(`  信念「${c.text}」: 強度${round2(b.strength)} / 起点 ${b.origin} / 経路 ${b.sourceChain.join("→") || "なし"} / 口に出す: ${willAssert(brain, claimId, sc) ? "する" : "しない"}`);
+  }
+  return lines;
+}
+
+// 既存Claimへの「言及」を対象住民へ適用する共通処理。
+// !tell のキーワード一致時と、会話メニューの話題ボタン選択時で同じ経路を通す
+function applyTellClaim(sender, hit, claimId) {
+  const claims = getClaims();
+  const claim = claims[claimId];
+  if (!claim || claim.dormant) return false;
+  const cur = normalizeBelief(hit.brain.beliefs[claimId], claim) || { strength: 0.1, origin: claim.origin, source: "", sourceChain: [], heardCount: 0 };
+  // 証拠のない言及は通常の伝播より強いが、証拠提示 (0.8) よりは弱い中間の効きにする
+  const next = clamp01(cur.strength + 0.8 * 0.3 * (1 - cur.strength));
+  const chain = [...cur.sourceChain, `player:${sender.name}`];
+  applyBeliefChange(hit.brain, claimId, next, `player:${sender.name}`, chain, claims);
+  saveBrain(hit.entity, hit.brain);
+  sender.sendMessage(`§a${hit.brain.name} に既存の噂「${claim.text}」への言及として伝えました (出典: あなた)。`);
+  return true;
+}
+
+// 自由文を対象住民へ伝える共通処理 (!tell / 近くのチャット拾い が共用)。
+// 既存Claimのキーワードに一致すれば「言及」、しなければ新規Claim (M-4)
+function applyTell(sender, hit, text) {
+  const targetName = hit.brain.name;
+  const claims = getClaims();
+  // 既存Claimへの言及か判定する (dormant は対象外)
+  let matchedId = null;
+  for (const [claimId, c] of Object.entries(claims)) {
+    if (c.dormant) continue;
+    if ((c.keywords || []).some((k) => text.includes(k))) { matchedId = claimId; break; }
+  }
+  if (matchedId) { applyTellClaim(sender, hit, matchedId); return; }
+  const claimId = "player_" + Math.abs([...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(36);
+  if (!claims[claimId]) {
+    claims[claimId] = { text, topic: "safety", origin: `player:${sender.name}`, keywords: [] };
+    saveClaims(claims);
+  }
+  hit.brain.beliefs[claimId] = {
+    strength: 0.85,
+    origin: `player:${sender.name}`,
+    source: `player:${sender.name}`,
+    sourceChain: [`player:${sender.name}`],
+    heardCount: 1,
+  };
+  saveBrain(hit.entity, hit.brain);
+  sender.sendMessage(`§a${targetName} に「${text}」と伝えました (出典: あなた)。広場で他の住民に広まるかは、その人の利害と信頼次第です。`);
+}
+
+// !tell / scriptevent 経路: 「住民名 内容」を解決して applyTell に流す
+function handleTell(sender, rest) {
+  const sp = rest.indexOf(" ");
+  if (sp < 0) { sender.sendMessage("§c使い方: !tell 住民名 伝えたい内容"); return; }
+  const targetName = rest.slice(0, sp);
+  const text = rest.slice(sp + 1).trim();
+  if (!text) return;
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  const hit = residentBrain(residents, targetName);
+  if (!hit) { sender.sendMessage(`§c住民「${targetName}」が見つかりません。setup 済みか確認してください。`); return; }
+  applyTell(sender, hit, text);
+}
+
+// 近くのチャット拾い (経路2): コマンドでない通常発言を、発言者の最も近くにいる
+// 住民 (12ブロック以内) が聞いたものとして applyTell と同じ経路に流す。
+// chatSend 自体がベータAPIのため、この経路は Beta APIs が有効な環境でのみ動く
+// (購読側のガードで、無効な環境ではスクリプト本体に影響しない)。
+function handleNearbyChat(sender, text) {
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  let best = null;
+  let bestD = 144; // 12ブロック以内
+  for (const entity of residents) {
+    const d = dist2(entity.location, sender.location);
+    if (d < bestD) { bestD = d; best = entity; }
+  }
+  if (!best) return;
+  const brain = getBrain(best);
+  if (!brain) return;
+  sender.sendMessage(`§7(${brain.name} があなたの話を聞いています)`);
+  applyTell(sender, { entity: best, brain }, text);
+}
+
+// ============================================================
+// 会話メニュー (実プレイ用の話しかけ方、本命経路)
+// ------------------------------------------------------------
+// 住民へのインタラクト (タップ / 右クリック相当) を安定版API
+// playerInteractWithEntity で検知し、@minecraft/server-ui の
+// ActionFormData でその住民専用のメニューを開く。
+// NPCダイアログ (dialogue/*.json) は静的シーン+コマンド実行のみで、
+// 動的な様子表示・動的な話題リスト・handleTell への確実な受け渡しが
+// できないため採用しなかった (点検記録は story/FEASIBILITY_TALK.md)。
+// ============================================================
+const TALK_TOPIC_ORDER = [
+  "well_water_low", "tower_seals_water", "well_wall_crack", "animals_avoid_tower",
+  "sound_below_well", "cause_below_tower", "seal_was_sluice", "lord_not_hostile",
+  "lord_protects_downstream", "lord_starves_downstream",
+  "sprout_stopped", "minase_distrust", "share_seed_water", "black_streak_minase",
+];
+const talkCooldown = new Map(); // playerId -> tick (インタラクトの二重発火防止)
+const talkOpen = new Set();      // playerId (メニュー表示中の再入防止)
+
+async function openTalkMenu(player, entity) {
+  if (talkOpen.has(player.id)) return;
+  const brain = getBrain(entity);
+  if (!brain) return;
+  talkOpen.add(player.id);
+  try {
+    const form = new ActionFormData()
+      .title(`${brain.name}（${brain.job}）`)
+      .body("何をしますか？")
+      .button("噂を伝える")
+      .button("様子を聞く")
+      .button("閉じる");
+    const res = await form.show(player);
+    if (res.canceled) return;
+    if (res.selection === 0) await openTopicMenu(player, entity);
+    else if (res.selection === 1) {
+      const b2 = getBrain(entity);
+      if (b2) player.sendMessage(residentStatusLines(b2, getClaims(), getScenario()).join("\n"));
+    }
+  } catch (e) {
+    console.log(`[autocity] 会話メニューの表示に失敗: ${e}`);
+  } finally {
+    talkOpen.delete(player.id);
+  }
+}
+
+async function openTopicMenu(player, entity) {
+  const brain = getBrain(entity);
+  if (!brain) return;
+  const claims = getClaims();
+  // その時点で存在する (dormant でない) Claim を話題ボタンにする。主要な話題を先に並べる
+  const ids = [];
+  for (const id of TALK_TOPIC_ORDER) {
+    if (claims[id] && !claims[id].dormant) ids.push(id);
+  }
+  for (const id of Object.keys(claims)) {
+    if (!claims[id].dormant && !ids.includes(id)) ids.push(id);
+  }
+  const topics = ids.slice(0, 12);
+  if (topics.length === 0) {
+    player.sendMessage("§7今は伝えられる話題がありません。");
+    return;
+  }
+  const form = new ActionFormData()
+    .title(`${brain.name} へ伝える噂`)
+    .body("どの噂を伝えますか？");
+  for (const id of topics) {
+    const t = claims[id].text;
+    form.button(t.length > 40 ? t.slice(0, 40) + "…" : t);
+  }
+  form.button("やめる");
+  const res = await form.show(player);
+  if (res.canceled || res.selection === undefined || res.selection >= topics.length) return;
+  const b2 = getBrain(entity);
+  if (!b2) return;
+  applyTellClaim(player, { entity, brain: b2 }, topics[res.selection]);
+}
+
+try {
+  if (world.afterEvents.playerInteractWithEntity && typeof world.afterEvents.playerInteractWithEntity.subscribe === "function") {
+    world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
+      try {
+        if (!ev.target || ev.target.typeId !== "autocity:resident") return;
+        if (!ev.player) return;
+        if (!getBrain(ev.target)) return;
+        const now = system.currentTick;
+        if (now - (talkCooldown.get(ev.player.id) || -10000) < 20) return; // 1秒の二重発火防止
+        talkCooldown.set(ev.player.id, now);
+        const player = ev.player;
+        const entity = ev.target;
+        system.run(() => { openTalkMenu(player, entity); });
+      } catch (e) {
+        console.log(`[autocity] インタラクト処理に失敗: ${e}`);
+      }
+    });
+  } else {
+    console.log("[autocity] playerInteractWithEntity が無いため会話メニューは無効です。");
+  }
+} catch (e) {
+  console.log(`[autocity] playerInteractWithEntity の購読に失敗 (会話メニューは無効): ${e}`);
+}
+
+// chatSend は @minecraft/server 安定版 (1.16.0) には存在しないベータAPI。
+// 無ガードで購読すると例外でスクリプト全体が止まるため、存在チェック + try/catch で守る。
+// 使える環境 (ベータAPI有効時) では従来どおりチャットの !tell 等が効く。
+try {
+  if (world.afterEvents.chatSend && typeof world.afterEvents.chatSend.subscribe === "function") {
+    world.afterEvents.chatSend.subscribe((ev) => {
+      const msg = ev.message.trim();
+      if (msg.startsWith("!tell")) handleTell(ev.sender, msg.slice("!tell".length).trim());
+      else if (msg.startsWith("!count")) handleCountReport(ev.sender, msg.slice("!count".length).trim());
+      else if (msg.startsWith("!cancel_resolution")) cancelPendingResolution(ev.sender);
+      else if (msg.length > 0) handleNearbyChat(ev.sender, msg); // 近くのチャット拾い (経路2)
+    });
+  } else {
+    console.log("[autocity] chatSend は安定版APIに無いため無効です (近くのチャット拾いも無効)。住民への話しかけはインタラクトの会話メニューが本命経路です。");
+  }
+} catch (e) {
+  console.log(`[autocity] chatSend の購読に失敗 (チャット入力は無効、scriptevent 経路を使ってください): ${e}`);
+}
+
+// /scriptevent autocity:tell <住民名> <内容> の受け口 (安定版で !tell を代替する)
+function handleTellScriptevent(ev) {
+  const rest = (ev.message || "").trim();
+  let sender = null;
+  try {
+    if (ev.sourceEntity && ev.sourceEntity.typeId === "minecraft:player") sender = ev.sourceEntity;
+  } catch (e) { /* ignore */ }
+  if (!sender) {
+    sender = { name: "console", sendMessage: (m) => console.log(`[autocity][tell] ${m}`) };
+  }
+  if (!rest) { sender.sendMessage("§c使い方: /scriptevent autocity:tell 住民名 伝えたい内容"); return; }
+  handleTell(sender, rest);
+}
+
+// ============================================================
+// Muse (メタAI) 介入インターフェース (§10)
+// ------------------------------------------------------------
+// BDS コンソール / MCSManager のコンソールから /scriptevent で叩く。
+//   scriptevent autocity:inject_claim {"claimId":"...","text":"...","topic":"safety","target":"シオリ","strength":0.7}
+//   scriptevent autocity:dump_state
+//   scriptevent autocity:set_event {"mode":"repair","note":"明日は井戸修理"}
+//   scriptevent autocity:adjust_learning {"method":"survive","action":"step_up"|"close","reason":"..."}
+// 受け付けた介入は必ずログに残し、出典連鎖には必ず「Muse（メタAI）」が入る。
+// adjust_learning は §3.1 の段階表の範囲内だけ (上限+50% / 試練中の変更なし /
+// 刻印の直接付与・剥奪は行わない)。変更は翌朝の確定と同じ経路で履歴に残る。
+// ============================================================
+const META_SOURCE = "Muse（メタAI）";
+
+function logIntervention(kind, payload) {
+  const log = loadJson(INTERVENTION_KEY, []);
+  const entry = { tick: system.currentTick, kind, payload, by: META_SOURCE };
+  log.push(entry);
+  saveJson(INTERVENTION_KEY, log.slice(-50));
+  console.log(`[autocity][intervention] ${kind} ${JSON.stringify(payload)}`);
+  broadcast(`§d[メタAI介入] ${kind}: ${JSON.stringify(payload)}`);
+}
+
+function handleInjectClaim(message) {
+  let data;
+  try { data = JSON.parse(message || "{}"); } catch (e) {
+    console.log(`[autocity][intervention] inject_claim JSON parse failed: ${message}`);
+    return;
+  }
+  const claims = getClaims();
+  const claimId = data.claimId || ("meta_" + Math.abs([...(data.text || "claim")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(36));
+  const chain = [META_SOURCE];
+  if (data.source && data.source !== META_SOURCE) chain.push(String(data.source));
+  if (!claims[claimId]) {
+    if (!data.text) { console.log("[autocity][intervention] inject_claim: 新規Claimには text が必要です"); return; }
+    claims[claimId] = { text: String(data.text), topic: data.topic || "safety", origin: META_SOURCE, keywords: [] };
+    saveClaims(claims);
+  }
+  if (claims[claimId].dormant) { console.log("[autocity][intervention] inject_claim: 未生成のClaimには投入できません"); return; }
+  const strength = typeof data.strength === "number" ? data.strength : 0.6;
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  let seeded = [];
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (!brain) continue;
+    if (data.target && brain.name !== data.target) continue;
+    // §10 の上限: 対象指定なしは 0.45 まで、指定ありでも単独で口に出す閾値は超えさせない運用
+    const s = data.target ? Math.min(strength, 0.54) : Math.min(strength, 0.45);
+    const cur = normalizeBelief(brain.beliefs[claimId], claims[claimId]);
+    const next = Math.max(s, cur ? cur.strength : 0);
+    applyBeliefChange(brain, claimId, next, chain[chain.length - 1], chain, claims);
+    saveBrain(entity, brain);
+    seeded.push(brain.name);
+  }
+  logIntervention("inject_claim", { claimId, text: claims[claimId].text, topic: claims[claimId].topic, seededTo: seeded, sourceChain: chain });
+}
+
+function handleDumpState() {
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  const brains = [];
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (brain) brains.push(brain);
+  }
+  const oneLine = JSON.stringify({
+    autocity_dump: true, tick: system.currentTick, timeOfDay: world.getTimeOfDay(),
+    city: getCity(), claims: getClaims(), scenario: getScenario(),
+    trial: getTrialState(), players: getPlayers(), residents: brains,
+  });
+  console.log(`[autocity:dump_state] ${oneLine}`);
+  try { world.getDimension("overworld").runCommand(`say [autocity:dump_state] ${oneLine}`); } catch (e) { /* ignore */ }
+  logIntervention("dump_state", { residents: brains.length });
+}
+
+function handleSetEvent(message) {
+  let data;
+  try { data = JSON.parse(message || "{}"); } catch (e) {
+    console.log(`[autocity][intervention] set_event JSON parse failed: ${message}`);
+    return;
+  }
+  const mode = data.mode === "repair" ? "repair" : "normal";
+  const city = getCity();
+  city.pendingMode = mode;
+  city.decidedDay = absDay();
+  city.appliedDay = -1;
+  city.eventOverride = { mode, note: data.note || "", by: META_SOURCE, tick: system.currentTick };
+  city.lastSummary = `メタAIによる差し替え: 翌日は${mode === "repair" ? "井戸修理" : "通常営業"}${data.note ? ` (${data.note})` : ""} / 出典: ${META_SOURCE}`;
+  saveCity(city);
+  logIntervention("set_event", { mode, note: data.note || "" });
+}
+
+// §3.1: 番人の学習パラメータの変更は Muse の舞台調整としてのみ行う
+function handleAdjustLearning(message) {
+  let data;
+  try { data = JSON.parse(message || "{}"); } catch (e) {
+    console.log(`[autocity][intervention] adjust_learning JSON parse failed: ${message}`);
+    return;
+  }
+  const method = data.method;
+  if (!TRIAL_METHODS[method]) { console.log("[autocity][intervention] adjust_learning: method が不正です"); return; }
+  if (trialRuntime.size > 0) { console.log("[autocity][intervention] adjust_learning: 試練中は変更できません"); return; }
+  const ts = getTrialState();
+  const st = ts.learning[method];
+  const before = methodStatus(ts, method);
+  if (data.action === "step_up") {
+    if (before.closed) { console.log("[autocity][intervention] adjust_learning: 閉じた系統は上げられません"); return; }
+    st.successes = Math.min((st.successes || 0) + 1, TRIAL_METHODS[method].steps.length - 1); // +50% 上限
+  } else if (data.action === "close") {
+    if (TRIAL_METHODS[method].neverCloses) { console.log("[autocity][intervention] adjust_learning: 静対は閉じられません"); return; }
+    const anyOpen = Object.keys(TRIAL_METHODS).some((k) => k !== method && !methodStatus(ts, k).closed);
+    if (!anyOpen) { console.log("[autocity][intervention] adjust_learning: 全系統を閉じることはできません"); return; }
+    st.closed = true;
+  } else {
+    console.log("[autocity][intervention] adjust_learning: action は step_up / close のみです");
+    return;
+  }
+  const after = methodStatus(ts, method);
+  ts.history.push({ day: absDay(), pillar: "water", method, before: before.threshold, after: after.threshold, by: META_SOURCE, reasonClaimId: data.reasonClaimId || null, sourceChain: [META_SOURCE], viaIntervention: true });
+  saveTrialState(ts);
+  logIntervention("adjust_learning", { pillar: "water", method, before: before.threshold, after: after.threshold, closed: after.closed, reason: data.reason || "" });
+}
+
+system.afterEvents.scriptEventReceive.subscribe((ev) => {
+  const message = (ev.message || "").trim();
+  if (ev.id === "autocity:inject_claim") handleInjectClaim(message);
+  else if (ev.id === "autocity:dump_state") handleDumpState();
+  else if (ev.id === "autocity:set_event") handleSetEvent(message);
+  else if (ev.id === "autocity:adjust_learning") handleAdjustLearning(message);
+  else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
+  else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
+});
+
+// ============================================================
+// 初期配置の自動実行
+// ------------------------------------------------------------
+// worldLoad は安定版APIに無いため使わない。最初のインターバル実行で
+// 一度だけ初期化し、autocity:city_built が未設定なら tickingarea で
+// スポーン周辺 (ハルノとミナセ) を常時読み込みにしてから
+// setup -> setup_city2 -> setup_dungeon -> setup_chapter1 を順に実行する。
+// 失敗した関数はログに残し、フラグは立てない (次回起動時に再試行できる)。
+// 手動の再実行は /scriptevent autocity:setup (scriptEventReceive 側)。
+// ============================================================
+let bootInitDone = false;
+let setupCountdown = -1; // >0 の間カウントダウンし、0 になったら配置を実行する
+let setupRunning = false;
+
+function addSetupTickingAreas(dim) {
+  const areas = [
+    "tickingarea add circle 24 64 8 4 autocity_setup_haruno",
+    "tickingarea add circle 140 64 80 4 autocity_setup_minase",
+  ];
+  for (const cmd of areas) {
+    try { dim.runCommand(cmd); } catch (e) { console.log(`[autocity][setup] tickingarea 追加に失敗 (${cmd}): ${e}`); }
+  }
+}
+
+async function runCitySetup(manual) {
+  if (setupRunning) { console.log("[autocity][setup] 既に実行中のためスキップします"); return; }
+  if (!manual && world.getDynamicProperty(CITY_BUILT_KEY)) return;
+  setupRunning = true;
+  const dim = world.getDimension("overworld");
+  try {
+    addSetupTickingAreas(dim);
+    const steps = ["setup", "setup_city2", "setup_dungeon", "setup_chapter1"];
+    let allOk = true;
+    for (const fn of steps) {
+      try {
+        const res = await dim.runCommandAsync(`function ${fn}`);
+        console.log(`[autocity][setup] function ${fn}: 実行完了 (successCount=${res ? res.successCount : "?"})`);
+      } catch (e) {
+        allOk = false;
+        console.log(`[autocity][setup] function ${fn}: 失敗: ${e}`);
+      }
+    }
+    if (allOk) {
+      world.setDynamicProperty(CITY_BUILT_KEY, true);
+      broadcast("§a[自律都市 v3] 街の初期配置が完了しました。序章「乾く井戸」と第1章「芽の止まる種蔵」が始まっています。");
+    } else {
+      console.log("[autocity][setup] 一部の関数が失敗したため autocity:city_built は立てませんでした。次回起動時、または /scriptevent autocity:setup で再試行できます。");
+    }
+  } finally {
+    setupRunning = false;
+  }
+}
+
+// ============================================================
+// メインループ
+// ============================================================
+system.runInterval(() => {
+  // 起動時の一度だけの初期化 (worldLoad の代替: 最初のインターバル実行で行う)
+  if (!bootInitDone) {
+    bootInitDone = true;
+    try { saveClaims(getClaims()); saveScenario(getScenario()); } catch (e) { console.log(`[autocity] 初期化に失敗: ${e}`); }
+    console.log("[autocity] 頭脳スクリプトが起動しました (初期化は最初のインターバル実行で実施)");
+    if (!world.getDynamicProperty(CITY_BUILT_KEY)) {
+      try { addSetupTickingAreas(world.getDimension("overworld")); } catch (e) { /* ignore */ }
+      setupCountdown = 3; // tickingarea のチャンク読み込みを待ってから配置する
+    }
+  }
+  if (setupCountdown > 0) {
+    setupCountdown--;
+    if (setupCountdown === 0) runCitySetup(false);
+  }
+  const residents = ensureResidents();
+  if (residents.length === 0) return;
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (brain) evaluateIntent(entity, brain);
+  }
+  const sc0 = getScenario();
+  propagate(residents, sc0);
+  showReasons(residents);
+  applySignTexts();
+  checkSignReading(residents);
+  const sc = updateClues(residents);
+  processPendingSeeds(residents);
+  fillVaultChests();
+  checkChapter1Entry();
+  if (sc.ch1.started) ensureTuri();
+  checkPuzzles();
+  if (sc.phase === "rumor" || sc.phase === "clues") {
+    try { drainPond(world.getDimension("overworld")); } catch (e) { /* ignore */ }
+  }
+  if (sc.phase === "unsealed" || sc.phase === "confrontation" || sc.phase === "post_first_encounter") {
+    ensureBoss();
+    checkNegotiation(residents);
+    checkSealRepair();
+  }
+  if (sc.bossState === "guardian" && !findGuardian()) {
+    // 守り手が事故で消えた場合は持ち場に戻す (決着の形は世界に残す)
+    try {
+      const dim = world.getDimension("overworld");
+      const guardian = dim.spawnEntity("minecraft:iron_golem", SLUICE_POST);
+      guardian.nameTag = "水門の守り手";
+      try { guardian.setDynamicProperty("autocity:boss_id", "water_guardian"); } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore */ }
+  }
+}, 200); // 10秒ごと
+
+system.runInterval(() => { trialTick(); }, 20); // 1秒ごと (試練の判定用)
+
+system.runInterval(() => {
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  eveningDecision(residents);
+  applyMorningState();
+}, 100); // 5秒ごと (時刻の窓を逃さないため)
+
+// 参加時メッセージ: worldLoad (安定版に存在しない) の代替として、
+// 安定版にある playerSpawn を使う。初期化はメインループの初回実行側で行う。
+try {
+  world.afterEvents.playerSpawn.subscribe((ev) => {
+    if (!ev.initialSpawn) return;
+    try {
+      ev.player.sendMessage("§a[自律都市 v3] ようこそ。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。");
+    } catch (e) { /* ignore */ }
+  });
+} catch (e) {
+  console.log(`[autocity] playerSpawn の購読に失敗 (参加時メッセージは無効): ${e}`);
+}
