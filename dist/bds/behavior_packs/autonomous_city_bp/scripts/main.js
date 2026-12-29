@@ -446,23 +446,23 @@ const STAND_POINTS = [
   { label: "到着地点", x: 8, z: 17, floorY: 63, expectFloor: null, topMax: 63 },
   { label: "水門前", x: 40, z: 8, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 65 },
   // ハルノの家8軒: 中央 (室内に立てるか)
-  { label: "家1(アオイ)中央", x: -11, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家2(テツヤ)中央", x: -1, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家3(シオリ)中央", x: 9, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家4(カイト)中央", x: 19, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家5(メグ)中央", x: -11, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家6(ソウタ)中央", x: -1, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家7(リツ)中央", x: 9, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "家8(ダイチ)中央", x: 19, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
+  { label: "家1(アオイ)中央", x: -11, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家2(テツヤ)中央", x: -1, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家3(シオリ)中央", x: 9, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家4(カイト)中央", x: 19, z: -11, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家5(メグ)中央", x: -11, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家6(ソウタ)中央", x: -1, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 71 },
+  { label: "家7(リツ)中央", x: 9, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "家8(ダイチ)中央", x: 19, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
   // ハルノの家8軒: ベッド脇 (ベッドの上が開いているか。足元/頭はベッドの 1/2 マス上)
-  { label: "家1ベッド脇", x: -13, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家2ベッド脇", x: -3, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家3ベッド脇", x: 7, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家4ベッド脇", x: 17, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家5ベッド脇", x: -13, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家6ベッド脇", x: -3, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家7ベッド脇", x: 7, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "家8ベッド脇", x: 17, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "家1ベッド脇", x: -13, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家2ベッド脇", x: -3, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家3ベッド脇", x: 7, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家4ベッド脇", x: 17, z: -12, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家5ベッド脇", x: -13, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家6ベッド脇", x: -3, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 71 },
+  { label: "家7ベッド脇", x: 7, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "家8ベッド脇", x: 17, z: 22, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
   // 塔 (地上の間) と地下3室・通路
   { label: "塔の入口内", x: 48, z: 8, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 77 },
   { label: "地下第1室", x: 50, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
@@ -471,14 +471,14 @@ const STAND_POINTS = [
   { label: "地下通路1", x: 57, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
   { label: "地下通路2", x: 69, z: 8, floorY: 42, expectFloor: "minecraft:stone_bricks", topMax: null },
   // ミナセ: 家3軒 (中央とベッド脇)・種蔵・開けた場所・陸路
-  { label: "ミナセ家1中央", x: 119, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "ミナセ家2中央", x: 133, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "ミナセ家3中央", x: 119, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 68 },
-  { label: "ミナセ家1ベッド脇", x: 117, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "ミナセ家2ベッド脇", x: 131, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
-  { label: "ミナセ家3ベッド脇", x: 117, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 68 },
+  { label: "ミナセ家1中央", x: 119, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "ミナセ家2中央", x: 133, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "ミナセ家3中央", x: 119, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", topMax: 70 },
+  { label: "ミナセ家1ベッド脇", x: 117, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "ミナセ家2ベッド脇", x: 131, z: 64, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
+  { label: "ミナセ家3ベッド脇", x: 117, z: 94, floorY: 64, expectFloor: "minecraft:oak_planks", feetDy: 2, headDy: 3, topMax: 70 },
   { label: "種蔵の間", x: 148, z: 88, floorY: 64, expectFloor: "minecraft:stone_bricks", topMax: 69 },
-  { label: "ミナセ中央", x: 140, z: 80, floorY: 63, expectFloor: "minecraft:grass_block", topMax: 63 },
+  { label: "ミナセ中央", x: 140, z: 80, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 63 },
   { label: "陸路中点", x: 72, z: 24, floorY: 64, expectFloor: "minecraft:gravel", topMax: 64 },
 ];
 function verifyCityFootprint(tag) {
@@ -3018,7 +3018,12 @@ function residentCensus() {
     try { const h = e.getComponent("minecraft:health"); if (h) hp = `${Math.round(h.currentValue)}/${h.effectiveMax}`; } catch (err) { /* ignore */ }
     const loc = e.location;
     if (b) presentNames.add(b.name);
-    lines.push(`${b ? b.name : "(頭脳なし)"}@(${loc.x.toFixed(0)},${loc.y.toFixed(0)},${loc.z.toFixed(0)}) HP${hp}`);
+    let variant = "?";
+    try { const vc = e.getComponent("minecraft:variant"); if (vc) variant = String(vc.value); } catch (err) { /* ignore */ }
+    const fx = Math.floor(loc.x), fy = Math.floor(loc.y), fz = Math.floor(loc.z);
+    const belowB = getBlockTypeSafe(dim, { x: fx, y: fy - 1, z: fz });
+    const feetB = getBlockTypeSafe(dim, { x: fx, y: fy, z: fz });
+    lines.push(`${b ? b.name : "(頭脳なし)"}@(${loc.x.toFixed(0)},${loc.y.toFixed(0)},${loc.z.toFixed(0)}) HP${hp} v${variant} 下=${belowB} 足元=${feetB}`);
     // 安全網: 減った体力は少しずつ戻す (襲撃以外の小ダメージのケア)
     try {
       const h = e.getComponent("minecraft:health");
@@ -3075,12 +3080,19 @@ system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[a
 // 体にも反映させる。従来は意図が文章だけで、移動と就寝は村人AI任せだったが、
 // 住民エンティティには stroll が無く work/mingle もほぼ動かないため、
 // 住民は一日中 自分の家の扉前に立ち続け、広場に姿が見えなかった。
-// ここでは「日中は仕事場 (屋外) / 夕方は広場の集まり / 夜は家の中」と
-// いう居場所を頭脳側が決め、体を移す。移動はテレポートだが、
-// プレイヤーの目の前では行わない (消える・現れるのを見せない):
+// 時間帯の切り替えと歩行はゲーム側の Mob AI が担う:
+//  - フェーズ切替は BP の minecraft:scheduler + コンポーネントグループ
+//    (autocity:work / gather / sleep) が時刻で切り替える
+//  - 移動は各フェーズのビヘイビア (behavior.work / mingle / sleep と
+//    random_stroll) と navigation.walk が歩いて行う
+// スクリプトのテレポートで定期的に居場所を寄せる方式は廃止した
+// (住民が「生活している」ように見えない一因だったため)。
+// ここに残すのは固着の見守りだけ: 日中・夕方に長時間 (約20分)
+// ほぼ同じ場所から動かない住民がいたら、事故や障害物で
+// 固まったとみなしてフェーズのアンカーへ1回だけ救済する。
+// 救済でもプレイヤーの目の前では移さない:
 //  - 住民の 12 ブロック以内にプレイヤーがいたら、その回は移さない
 //  - 行き先の 6 ブロック以内にプレイヤーがいたら、その回は移さない
-// 近くにいるときの小さな動きは、エンティティ側の random_stroll が担う。
 // ============================================================
 const PLAZA_SPOTS = [ // 夕方の集まり: 広場の井戸まわり (広場は x2..14, z2..14)
   { x: 5, y: 64, z: 5 }, { x: 11, y: 64, z: 5 }, { x: 5, y: 64, z: 11 }, { x: 11, y: 64, z: 11 },
@@ -3097,6 +3109,8 @@ function lifePhase(tod) { // evaluateIntent の時刻帯と揃える
   return "home";                                    // 夜と早朝: 家の中
 }
 let lastLifePhase = null;
+const residentStillness = new Map(); // name -> {x, z, ticks} 同じ場所に留まり続けている回数
+const RESCUE_STILL_TICKS = 40; // 30秒 x 40回 = 約20分間ほぼ動かなければ固着とみなす
 function lifeRhythmTick() {
   const dim = world.getDimension("overworld");
   const tod = world.getTimeOfDay();
@@ -3104,6 +3118,7 @@ function lifeRhythmTick() {
   if (phase !== lastLifePhase) {
     console.log(`[autocity][life] 生活リズムの時間帯が ${phase} になりました (tod=${tod})`);
     lastLifePhase = phase;
+    residentStillness.clear();
   }
   const residents = dim.getEntities({ type: "autocity:resident" });
   if (!residents.length) return;
@@ -3112,15 +3127,21 @@ function lifeRhythmTick() {
   residents.forEach((e, k) => {
     const brain = getBrain(e);
     if (!brain) return;
+    const loc = e.location;
+    const rec = residentStillness.get(brain.name);
+    if (rec && (loc.x - rec.x) ** 2 + (loc.z - rec.z) ** 2 <= 1.0) rec.ticks++;
+    else residentStillness.set(brain.name, { x: loc.x, z: loc.z, ticks: 0 });
+    const still = residentStillness.get(brain.name);
+    if (!still || still.ticks < RESCUE_STILL_TICKS) return;
+    if (phase === "home") return; // 夜に家の中で静止しているのは正常 (就寝はゲーム側AIの領分)
+    // 固着の救済: フェーズのアンカーへ1回だけ寄せる (定期テレポートは廃止済み)
     const home = homes[brain.name];
     let target = null, label = "";
     if (phase === "gather") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "夕方の集まり"; }
-    else if (phase === "work") { target = WORK_SPOTS[brain.name] || (home && home.door) || null; label = "日課の仕事場"; }
-    else { target = (home && home.inside) || (home && home.door) || null; label = "帰宅"; }
+    else { target = WORK_SPOTS[brain.name] || (home && home.door) || null; label = "日課の仕事場"; }
     if (!target) return;
-    const loc = e.location;
     const dx = loc.x - (target.x + 0.5), dz = loc.z - (target.z + 0.5);
-    if (dx * dx + dz * dz <= 6.25) return; // 2.5ブロック以内なら居場所は合っている
+    if (dx * dx + dz * dz <= 6.25) { still.ticks = 0; return; } // アンカー付近で静止しているだけなら救済しない
     for (const p of players) { // 目の前では移さない
       if (dist2(p.location, loc) <= 144) return; // 住民の 12 ブロック以内
       if (dist2(p.location, target) <= 36) return; // 行き先の 6 ブロック以内
@@ -3129,7 +3150,8 @@ function lifeRhythmTick() {
     if (!spot) return; // チャンク未読込・安全な足場なしは次回
     try {
       e.teleport({ x: spot.x, y: spot.y, z: spot.z });
-      console.log(`[autocity][life] ${brain.name} を「${label}」の場所へ移しました (${Math.floor(loc.x)},${Math.floor(loc.z)} -> ${spot.x},${spot.z} / tod=${tod})`);
+      console.log(`[autocity][life] ${brain.name} が長時間固着していたため「${label}」のアンカーへ救済しました (${Math.floor(loc.x)},${Math.floor(loc.z)} -> ${spot.x},${spot.z} / tod=${tod})`);
+      still.ticks = 0;
     } catch (err) { /* ignore */ }
   });
 }

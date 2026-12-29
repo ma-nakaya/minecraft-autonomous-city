@@ -41,7 +41,8 @@ setblock 21 65 -7 lantern
 
 # --- F5: 南側の扉前 (z=18)。家5分は家畜小屋の柵の上のランタンのみ (柵自体が動線外)。
 # 家6・家8分は扉の正面を避けて横へずらす。到着点の既存2本と重ならない位置 ---
-setblock -11 65 18 lantern
+# 家5のランタンは住民の持ち場 (-11,65,18) と同じマスだったため 1 マス東へずらす
+setblock -10 65 18 lantern
 setblock 1 64 18 oak_fence
 setblock 1 65 18 lantern
 setblock 21 64 18 oak_fence

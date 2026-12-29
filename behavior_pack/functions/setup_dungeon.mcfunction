@@ -111,6 +111,26 @@ setblock 46 49 11 air
 # 階段の落ち口 (第1室の床): 落下を水で受ける
 setblock 46 42 11 water
 
+# --- 帰り道 (建築レビュー F1 の是正): 最終段の下の柱を床まで伸ばし、
+# その西面に梯子を付けて、第1室から塔へ上って戻れるようにする。
+# 柱 (46,43..46,11) の西面 (x=45) に梯子を y43..48 の6段。
+# 梯子の足元 (45,42,11) も水にして、最終段から西へ落ちても受けられるようにする。
+# あわせて2点を是正する:
+#  (1) 階段の生成順の都合で、最終段の1つ上 (46,48,11) が次の段の頭抜きで
+#      air に上書きされ、段が1つ欠けて上りが2段差になっていた。段を戻す。
+#  (2) 梯子の最上段 (45,48,11) の頭上 (45,49,11) は岩盤シェルの石が
+#      残っているため、頭が抜けるよう air にする ---
+setblock 46 48 11 stone_bricks
+setblock 45 49 11 air
+fill 46 43 11 46 46 11 stone_bricks
+setblock 45 42 11 water
+setblock 45 43 11 ladder ["facing_direction"=5]
+setblock 45 44 11 ladder ["facing_direction"=5]
+setblock 45 45 11 ladder ["facing_direction"=5]
+setblock 45 46 11 ladder ["facing_direction"=5]
+setblock 45 47 11 ladder ["facing_direction"=5]
+setblock 45 48 11 ladder ["facing_direction"=5]
+
 # --- 封印 (入口西面 x=44, z=8) ---
 setblock 44 64 8 obsidian
 setblock 44 65 8 obsidian
