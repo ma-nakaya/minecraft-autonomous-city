@@ -18,13 +18,15 @@ ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
 BP_VERSION = [1, 0, 1]
-RP_VERSION = [1, 0, 6]  # 2026-12-29: 住民8人の個体テクスチャと地形ブロック14種のテクスチャ差し替えを統合。サーバー側では RP 適用障害 (Boat) の切り分け用に 1.0.5 最小構成が別途載っているため、それより新しい版として採番 (デプロイは切り分け完了後)
+RP_VERSION = [1, 0, 6]  # 2026-12-29: 住民8人の個体テクスチャと地形ブロック14種のテクスチャ差し替えを統合
 
-# 2026-12-29 RP段階導入: 本人の端末で自作RPのダウンロード/適用が失敗し接続が落ちる障害の切り分け中。
-# dist の RP は当面「manifest.json + texts/ (表示名)」だけの最小構成にする。
-# entity/・blocks.json・textures/・render_controllers/ はリポジトリに残し、適用できることを
-# 実機で確認しながら段階に戻す。切り分けが終わったらこの集合を全ファイルに戻す。
-RP_KEEP = {"manifest.json", "texts"}
+# RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。
+# 経緯: 本人の端末で自作RPのダウンロード/適用が失敗し接続が落ちる障害 (Boat) の切り分けのため、
+# 2026-12-29 は dist の RP を「manifest.json + texts/ (表示名)」だけの最小構成 (1.0.5) に絞り、
+# 最小構成での参加成功まで確認した。その後、本人の指示で段階導入を取りやめ、全面適用に切り替えた。
+# RP_KEEP = None は「全ファイルを dist に出す」の意味。万一また接続で落ちる場合は、
+# サーバー側の退避 (最小RP 1.0.5) へ切り戻し、RP_KEEP を {"manifest.json", "texts"} に戻して再切り分けする。
+RP_KEEP = None
 
 
 def main() -> None:
@@ -35,13 +37,14 @@ def main() -> None:
     rp_dst = dist / "resource_packs" / "autonomous_city_rp"
     shutil.copytree(ROOT / "behavior_pack", bp_dst)
     shutil.copytree(ROOT / "resource_pack", rp_dst)
-    # RP段階導入: dist の RP を最小構成に絞る (RP_KEEP 以外を dist コピーから除く)
-    for child in rp_dst.iterdir():
-        if child.name not in RP_KEEP:
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
+    # RP_KEEP が集合のときだけ、dist の RP をその構成に絞る (None = 全ファイル)
+    if RP_KEEP is not None:
+        for child in rp_dst.iterdir():
+            if child.name not in RP_KEEP:
+                if child.is_dir():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
 
     worlds = dist / "worlds"
     worlds.mkdir(parents=True, exist_ok=True)

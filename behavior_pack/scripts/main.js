@@ -680,7 +680,11 @@ async function applyEntranceFixes(force) {
     const toType = typeAt(to.x, to.y, to.z);
     if (fromType === null || toType === null) { report(`${desc} (未読込のため見送り)`, false); return; }
     if (fromType === "minecraft:air" && toType !== "minecraft:air") { report(`${desc} (移動済み: ${toType})`, true); return; }
-    if (fromType === "minecraft:air") { report(`${desc} (移動元が空)`, false); return; }
+    // 移動元も移動先も空 = その備品はこのワールドに存在しない。動線に障害物が
+    // 無いことが目的で、入口監査 (auditEntrances) が実測で担保するため OK とする
+    // (2026-12-30 実ワールドで家6の醸造台がこれに当たり、是正完了フラグが
+    // 永遠に立たない不具合があった)
+    if (fromType === "minecraft:air") { report(`${desc} (備品なし: 動線に障害物なし)`, true); return; }
     if (toType !== "minecraft:air") { report(`${desc} (移動先が ${toType} で塞がっている)`, false); return; }
     setBlockSafe(dim, to, fromType);
     if (typeAt(to.x, to.y, to.z) !== fromType) { report(`${desc} (設置に失敗)`, false); return; }
@@ -690,8 +694,10 @@ async function applyEntranceFixes(force) {
   // (4) 試練の碑: 塔の入口正面 (43,8) から南 (43,11) へ
   moveFixture("試練の碑の柱", { x: 43, y: 64, z: 8 }, { x: 43, y: 64, z: 11 });
   moveFixture("試練の碑の看板", { x: 43, y: 65, z: 8 }, { x: 43, y: 65, z: 11 });
-  // 採掘ポイントの看板: 段の設置先 (44,-11) を空けるため (43,-11) へ
-  moveFixture("採掘ポイントの看板", { x: 44, y: 64, z: -11 }, { x: 43, y: 64, z: -11 });
+  // 採掘ポイントの看板は生成側 (setup_freedom) が (43,-11) に置く形に統一済みで、
+  // 実ワールドでも移動済み。(44,-11) は段 (oak_slab) の正規の場所になったため、
+  // ここで動かそうとすると毎回「移動先が塞がっている」NG になり是正完了フラグが
+  // 立たない。2026-12-30 に移動処理を外した (看板の文面は FREEDOM_SIGNS 側で管理)
   // (3) ランタン柱: 扉の正面から横へずらす (柵とランタンの組で移す)
   const POST_MOVES = [
     [{ x: -11, z: -7 }, { x: -9, z: -7 }], [{ x: -1, z: -7 }, { x: 1, z: -7 }],
@@ -2906,6 +2912,10 @@ try {
 } catch (e) { console.log(`[autocity][spawn-control] entitySpawn の購読に失敗: ${e}`); }
 
 // 定期スイープ: 抑止前に湧いていた個体や、迷い込んだ無名のバニラ敵性も除去する
+// 2026-12-30 負荷対処: 抑止の実効は entitySpawn (湧いた瞬間に除去) が担うため、
+// 全エンティティ走査のスイープは保険として 30 秒ごとに緩めた (5 秒ごとの全走査が
+// 参加直後の負荷警告の一因にならないようにする。本人の参加中は夜間の湧き除去が
+// 毎分 30〜50 体規模で発生していた)
 system.runInterval(() => {
   try {
     const dim = world.getDimension("overworld");
@@ -2915,7 +2925,7 @@ system.runInterval(() => {
       try { e.remove(); suppressedHostiles++; } catch (err) { /* ignore */ }
     }
   } catch (e) { /* ignore */ }
-}, 100); // 5秒ごと
+}, 600); // 30秒ごと
 
 // 住民の死亡をログに残す (切り分け用。これまで死亡が記録されず「消えた」原因を追えなかった)
 try {
@@ -3420,8 +3430,30 @@ function handleClaimPlotScriptevent(ev) {
 
 // --- 看板 ---
 let freedomSignsVerified = false; // 起動後に1回だけ、書き込んだ文面を読み戻してログで裏付ける
+let guideSignRepairTried = false; // 案内看板の置き直しは起動後に1回だけ試す
 function applyFreedomSignTexts() {
   const dim = world.getDimension("overworld");
+  // 案内看板 (キットの箱の隣) の実体確認と置き直し: 2026-12-29 の初回配置以来、
+  // このマスだけ sign コンポーネントが無い状態が続いた (読み戻しで判明)。
+  // initFreedom は FREEDOM_KEY 設定後は起動時に走らないため、30秒ごとの定期処理側で
+  // 実体を見て、看板でない／コンポーネントが無い場合は setblock コマンドで置き直す
+  // (コマンド配置の看板は block entity を持ち、他の5枚はこの経路で正常)
+  if (!guideSignRepairTried) {
+    try {
+      const gt = getBlockTypeSafe(dim, KIT_GUIDE_SIGN);
+      if (gt !== null) {
+        const blk = dim.getBlock(KIT_GUIDE_SIGN);
+        const comp = blk && blk.getComponent("minecraft:sign");
+        if (!comp) {
+          guideSignRepairTried = true;
+          console.log(`[autocity][freedom] 案内看板の場所 (${KIT_GUIDE_SIGN.x},${KIT_GUIDE_SIGN.y},${KIT_GUIDE_SIGN.z}) は ${gt} で sign コンポーネントがありません。setblock で置き直します`);
+          dim.runCommand(`setblock ${KIT_GUIDE_SIGN.x} ${KIT_GUIDE_SIGN.y} ${KIT_GUIDE_SIGN.z} standing_sign`);
+        } else {
+          guideSignRepairTried = true;
+        }
+      }
+    } catch (e) { /* チャンク未ロード等は次回 */ }
+  }
   const entries = [...FREEDOM_SIGNS];
   for (const p of PLOTS) {
     const owner = plotOwnerName(p);
@@ -3469,8 +3501,14 @@ async function initFreedom(manual, skipFunction) {
   for (const s of OUTCROP_SPOTS) {
     if (getBlockTypeSafe(dim, s) === "minecraft:air" && setBlockSafe(dim, s, "autocity:ore_rock")) orePlaced++;
   }
-  // キットの箱の隣の案内看板 (2枚目)。空のときだけ置く (冪等)
-  if (getBlockTypeSafe(dim, KIT_GUIDE_SIGN) === "minecraft:air") setBlockSafe(dim, KIT_GUIDE_SIGN, "minecraft:standing_sign");
+  // キットの箱の隣の案内看板 (2枚目)。看板でないものが居座っていると文面を
+  // 書けないため (2026-12-30 の読み戻しで sign コンポーネントなしが続いた)、
+  // 看板以外なら実体をログに残して置き直す
+  const guideType = getBlockTypeSafe(dim, KIT_GUIDE_SIGN);
+  if (guideType !== null && !guideType.endsWith("_sign")) {
+    console.log(`[autocity][freedom] 案内看板の場所 (${KIT_GUIDE_SIGN.x},${KIT_GUIDE_SIGN.y},${KIT_GUIDE_SIGN.z}) は ${guideType} でした。standing_sign に置き直します`);
+    setBlockSafe(dim, KIT_GUIDE_SIGN, "minecraft:standing_sign");
+  }
   applyFreedomSignTexts();
   stockKitChest();
   world.setDynamicProperty(FREEDOM_KEY, true);
