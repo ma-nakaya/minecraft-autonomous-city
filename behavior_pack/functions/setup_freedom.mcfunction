@@ -7,6 +7,7 @@
 setblock 12 63 15 stone_bricks
 setblock 12 64 15 chest
 setblock 11 64 15 standing_sign
+setblock 13 64 15 standing_sign
 
 # --- 建築区画A (x 25..32, z -14..-7): ハルノ北東。四隅の柵+ランタンが境界 ---
 setblock 25 64 -14 oak_fence

@@ -2712,15 +2712,54 @@ try {
 
 // 住民センサス (60秒ごと): 実数・名前・座標・体力をログに出す。
 // 欠けた住民は、街のチャンクが読めている状態が続く場合のみ持ち場へ復旧する
-const RESIDENT_POSTS = [ // setup.mcfunction の summon 位置 (RESIDENTS と同じ並び)
+const RESIDENT_POSTS = [ // setup.mcfunction の summon 位置 (家1..8 の扉前)
   { x: -11, y: 65, z: -8 }, { x: -1, y: 65, z: -8 }, { x: 9, y: 65, z: -8 }, { x: 19, y: 65, z: -8 },
   { x: -11, y: 65, z: 18 }, { x: -1, y: 65, z: 18 }, { x: 9, y: 65, z: 18 }, { x: 19, y: 65, z: 18 },
 ];
+// 各家の室内 (ベッド脇)。RESIDENT_POSTS と同じ並び (家1..8)
+const RESIDENT_INTERIORS = [
+  { x: -12, y: 65, z: -12 }, { x: -2, y: 65, z: -12 }, { x: 8, y: 65, z: -12 }, { x: 18, y: 65, z: -12 },
+  { x: -12, y: 65, z: 22 }, { x: -2, y: 65, z: 22 }, { x: 8, y: 65, z: 22 }, { x: 18, y: 65, z: 22 },
+];
+// 住民の「家」の記録 (名前 -> {post, door, inside})。
+// 頭脳の割り当てはエンティティの発見順で、RESIDENTS の並びとは一致しない
+// (名前と家の対応がずれる既知の状態)。そのため再配置や帰宅の行き先は、
+// RESIDENTS の添字ではなく「実際に立っている扉前」から確定した記録を使う。
+// (添字で戻すと別人の扉前に重ねて再配置してしまう: 2026-12-29 アオイの件)
+const HOMES_KEY = "autocity:homes";
+function getHomes() { return loadJson(HOMES_KEY, {}); }
+function ensureHomes(entities) {
+  const homes = getHomes();
+  const missing = [];
+  for (const e of entities) {
+    const b = getBrain(e);
+    if (b && !homes[b.name]) missing.push({ name: b.name, loc: e.location });
+  }
+  if (!missing.length) return homes;
+  const taken = new Set(Object.values(homes).map((h) => h.post));
+  const pairs = [];
+  for (const m of missing) {
+    RESIDENT_POSTS.forEach((p, i) => {
+      if (!taken.has(i)) pairs.push({ name: m.name, i, d: (p.x - m.loc.x) ** 2 + (p.z - m.loc.z) ** 2 });
+    });
+  }
+  pairs.sort((a, b) => a.d - b.d); // 近い組み合わせから順に確定させる (取り違えを最小化)
+  const usedNames = new Set();
+  for (const pr of pairs) {
+    if (usedNames.has(pr.name) || taken.has(pr.i)) continue;
+    usedNames.add(pr.name); taken.add(pr.i);
+    homes[pr.name] = { post: pr.i, door: RESIDENT_POSTS[pr.i], inside: RESIDENT_INTERIORS[pr.i] };
+    console.log(`[autocity][life] ${pr.name} の家を記録しました (扉前 ${RESIDENT_POSTS[pr.i].x},${RESIDENT_POSTS[pr.i].z})`);
+  }
+  saveJson(HOMES_KEY, homes);
+  return homes;
+}
 const residentMissingStreak = new Map(); // name -> 連続未確認回数
 let zeroResidentStreak = 0; // 全員不在の連続回数
 function residentCensus() {
   const dim = world.getDimension("overworld");
   const entities = dim.getEntities({ type: "autocity:resident" });
+  const homes = ensureHomes(entities); // 再配置の行き先 (実際の扉前) を先に確定させる
   const presentNames = new Set();
   const lines = [];
   for (const e of entities) {
@@ -2736,7 +2775,7 @@ function residentCensus() {
       if (h && h.currentValue > 0 && h.currentValue < h.effectiveMax) h.setValue(Math.min(h.currentValue + 4, h.effectiveMax));
     } catch (err) { /* ignore */ }
   }
-  console.log(`[autocity][census] 住民 ${entities.length} 体 / 頭脳 ${presentNames.size} 人 / 抑止したバニラ敵性 ${suppressedHostiles} 体 | ${lines.join(" / ") || "なし"}`);
+  console.log(`[autocity][census] 住民 ${entities.length} 体 / 頭脳 ${presentNames.size} 人 / 抑止したバニラ敵性 ${suppressedHostiles} 体 / tod=${world.getTimeOfDay()} | ${lines.join(" / ") || "なし"}`);
   suppressedHostiles = 0;
   // 全員不在の復旧: 街の実在が目印ブロックで確認できる (=チャンクが読めている) のに
   // 住民が1人もいない状態が続く場合は、事故 (襲撃等) で全員を失ったとみなして再配置する。
@@ -2749,6 +2788,7 @@ function residentCensus() {
       if (zeroResidentStreak >= 2) {
         try {
           saveJson(ASSIGN_KEY, []);
+          saveJson(HOMES_KEY, {}); // 家の記録も作り直す (新しい割り当てで再確定する)
           for (const post of RESIDENT_POSTS) { try { dim.spawnEntity("autocity:resident", post); } catch (e) { /* ignore */ } }
           console.log("[autocity][census] 街の実在が確認できるのに住民が全員不在の状態が続いたため、8人を各持ち場へ再配置しました (頭脳は次の評価ループで割り当て直し。信念は初期値から再開)");
           zeroResidentStreak = 0;
@@ -2769,13 +2809,81 @@ function residentCensus() {
     try {
       const assigned = loadJson(ASSIGN_KEY, []).filter((nm) => nm !== profile.name);
       saveJson(ASSIGN_KEY, assigned);
-      dim.spawnEntity("autocity:resident", RESIDENT_POSTS[i]);
-      console.log(`[autocity][census] 住民 ${profile.name} が ${n} 回連続で未確認のため、持ち場 (${RESIDENT_POSTS[i].x},${RESIDENT_POSTS[i].y},${RESIDENT_POSTS[i].z}) に再配置しました (頭脳は次の評価ループで再割り当て。信念は初期値から再開)`);
+      // 行き先は記録済みの「本人の扉前」。RESIDENTS の添字は頭脳の割り当て順と
+      // 一致しないため、添字の持ち場に戻すと別人の扉前に重なってしまう
+      const dest = (homes[profile.name] && homes[profile.name].door) || RESIDENT_POSTS[i];
+      dim.spawnEntity("autocity:resident", dest);
+      console.log(`[autocity][census] 住民 ${profile.name} が ${n} 回連続で未確認のため、持ち場 (${dest.x},${dest.y},${dest.z}) に再配置しました (頭脳は次の評価ループで再割り当て。信念は初期値から再開)`);
       residentMissingStreak.delete(profile.name);
     } catch (e) { console.log(`[autocity][census] 住民 ${profile.name} の再配置に失敗: ${e}`); }
   });
 }
 system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[autocity][census] 失敗: ${e}`); } }, 1200); // 60秒ごと
+
+// ============================================================
+// 生活リズム: 頭脳の意図 (evaluateIntent) と同じ時刻帯で、住民の居場所を
+// 体にも反映させる。従来は意図が文章だけで、移動と就寝は村人AI任せだったが、
+// 住民エンティティには stroll が無く work/mingle もほぼ動かないため、
+// 住民は一日中 自分の家の扉前に立ち続け、広場に姿が見えなかった。
+// ここでは「日中は仕事場 (屋外) / 夕方は広場の集まり / 夜は家の中」と
+// いう居場所を頭脳側が決め、体を移す。移動はテレポートだが、
+// プレイヤーの目の前では行わない (消える・現れるのを見せない):
+//  - 住民の 12 ブロック以内にプレイヤーがいたら、その回は移さない
+//  - 行き先の 6 ブロック以内にプレイヤーがいたら、その回は移さない
+// 近くにいるときの小さな動きは、エンティティ側の random_stroll が担う。
+// ============================================================
+const PLAZA_SPOTS = [ // 夕方の集まり: 広場の井戸まわり (広場は x2..14, z2..14)
+  { x: 5, y: 64, z: 5 }, { x: 11, y: 64, z: 5 }, { x: 5, y: 64, z: 11 }, { x: 11, y: 64, z: 11 },
+  { x: 8, y: 64, z: 3 }, { x: 8, y: 64, z: 13 }, { x: 3, y: 64, z: 8 }, { x: 13, y: 64, z: 8 },
+];
+const WORK_SPOTS = { // 仕事場の屋外スポット。無い住民は自分の家の扉前で働く
+  "アオイ": { x: -12, y: 64, z: 0 },  // 農地区画の中 (アオイの家の南)
+  "カイト": { x: 28, y: 64, z: 19 },  // 釣り池の北岸
+  "メグ": { x: -11, y: 64, z: 12 },   // 家畜小屋の北側
+};
+function lifePhase(tod) { // evaluateIntent の時刻帯と揃える
+  if (tod >= 9000 && tod < 12000) return "gather"; // 夕方: 広場で皆と過ごす
+  if (tod >= 2000 && tod < 9000) return "work";    // 日中: 持ち場で働く
+  return "home";                                    // 夜と早朝: 家の中
+}
+let lastLifePhase = null;
+function lifeRhythmTick() {
+  const dim = world.getDimension("overworld");
+  const tod = world.getTimeOfDay();
+  const phase = lifePhase(tod);
+  if (phase !== lastLifePhase) {
+    console.log(`[autocity][life] 生活リズムの時間帯が ${phase} になりました (tod=${tod})`);
+    lastLifePhase = phase;
+  }
+  const residents = dim.getEntities({ type: "autocity:resident" });
+  if (!residents.length) return;
+  const homes = ensureHomes(residents);
+  const players = world.getAllPlayers();
+  residents.forEach((e, k) => {
+    const brain = getBrain(e);
+    if (!brain) return;
+    const home = homes[brain.name];
+    let target = null, label = "";
+    if (phase === "gather") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "夕方の集まり"; }
+    else if (phase === "work") { target = WORK_SPOTS[brain.name] || (home && home.door) || null; label = "日課の仕事場"; }
+    else { target = (home && home.inside) || (home && home.door) || null; label = "帰宅"; }
+    if (!target) return;
+    const loc = e.location;
+    const dx = loc.x - (target.x + 0.5), dz = loc.z - (target.z + 0.5);
+    if (dx * dx + dz * dz <= 6.25) return; // 2.5ブロック以内なら居場所は合っている
+    for (const p of players) { // 目の前では移さない
+      if (dist2(p.location, loc) <= 144) return; // 住民の 12 ブロック以内
+      if (dist2(p.location, target) <= 36) return; // 行き先の 6 ブロック以内
+    }
+    const spot = findSafeStand(dim, target.x, target.z, target.y);
+    if (!spot) return; // チャンク未読込・安全な足場なしは次回
+    try {
+      e.teleport({ x: spot.x, y: spot.y, z: spot.z });
+      console.log(`[autocity][life] ${brain.name} を「${label}」の場所へ移しました (${Math.floor(loc.x)},${Math.floor(loc.z)} -> ${spot.x},${spot.z} / tod=${tod})`);
+    } catch (err) { /* ignore */ }
+  });
+}
+system.runInterval(() => { try { if (world.getDynamicProperty(CITY_BUILT_KEY)) lifeRhythmTick(); } catch (e) { console.log(`[autocity][life] 失敗: ${e}`); } }, 600); // 30秒ごと
 
 // ============================================================
 // アドベンチャーモード対応: ブロック設置ができないため、設置で解く
@@ -2971,10 +3079,12 @@ const WORK_PLACE_ON = [
   "minecraft:sand", "minecraft:gravel", "autocity:work_block",
 ];
 const FREEDOM_SIGNS = [
-  { pos: { x: 11, y: 64, z: 15 }, text: "工作キットの箱\n自由の道具は\nこちらから" },
+  { pos: { x: 11, y: 64, z: 15 }, text: "工作キットの箱\nつるはし→塔の手前の岩\nくわ→アオイの南の畑\n工作材→北東の区画" },
+  { pos: { x: 13, y: 64, z: 15 }, text: "区画の看板に触ると\n自分の場所になる\n工作材は区画の中で\nだけ置ける" },
   { pos: { x: -12, y: 64, z: 4 }, text: "農地区画\n工作くわで耕して\n種をまこう" },
-  { pos: { x: 44, y: 64, z: -11 }, text: "採掘ポイント\n工作つるはしで\n掘れる岩" },
+  { pos: { x: 44, y: 64, z: -11 }, text: "採掘ポイント\n工作つるはしで\n掘れる岩\n約10分で再生する" },
 ];
+const KIT_GUIDE_SIGN = { x: 13, y: 64, z: 15 }; // キットの箱の隣の案内看板 (setup_freedom 側にも同座標あり)
 
 function getPlots() { return loadJson(PLOTS_KEY, {}); }
 function savePlots(p) { saveJson(PLOTS_KEY, p); }
@@ -3069,6 +3179,7 @@ function handleClaimPlotScriptevent(ev) {
 }
 
 // --- 看板 ---
+let freedomSignsVerified = false; // 起動後に1回だけ、書き込んだ文面を読み戻してログで裏付ける
 function applyFreedomSignTexts() {
   const dim = world.getDimension("overworld");
   const entries = [...FREEDOM_SIGNS];
@@ -3082,6 +3193,20 @@ function applyFreedomSignTexts() {
       const comp = block && block.getComponent("minecraft:sign");
       if (comp) comp.setText(entry.text);
     } catch (e) { /* チャンク未ロード等は次回 */ }
+  }
+  if (!freedomSignsVerified) {
+    freedomSignsVerified = true;
+    for (const entry of entries) {
+      try {
+        const block = dim.getBlock(entry.pos);
+        const comp = block && block.getComponent("minecraft:sign");
+        let readBack = "(sign コンポーネントなし)";
+        if (comp) {
+          try { readBack = comp.getText(); } catch (e1) { try { readBack = comp.getText("front"); } catch (e2) { readBack = `(読み戻し不可: ${e2})`; } }
+        }
+        console.log(`[autocity][freedom] 看板の読み戻し (${entry.pos.x},${entry.pos.y},${entry.pos.z}): ${JSON.stringify(readBack)}`);
+      } catch (e) { console.log(`[autocity][freedom] 看板の読み戻しに失敗 (${entry.pos.x},${entry.pos.z}): ${e}`); }
+    }
   }
 }
 
@@ -3104,6 +3229,8 @@ async function initFreedom(manual, skipFunction) {
   for (const s of OUTCROP_SPOTS) {
     if (getBlockTypeSafe(dim, s) === "minecraft:air" && setBlockSafe(dim, s, "autocity:ore_rock")) orePlaced++;
   }
+  // キットの箱の隣の案内看板 (2枚目)。空のときだけ置く (冪等)
+  if (getBlockTypeSafe(dim, KIT_GUIDE_SIGN) === "minecraft:air") setBlockSafe(dim, KIT_GUIDE_SIGN, "minecraft:standing_sign");
   applyFreedomSignTexts();
   stockKitChest();
   world.setDynamicProperty(FREEDOM_KEY, true);
