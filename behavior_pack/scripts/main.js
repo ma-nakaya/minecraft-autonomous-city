@@ -2343,7 +2343,7 @@ function handleTellScriptevent(ev) {
 // ============================================================
 // Muse (メタAI) 介入インターフェース (§10)
 // ------------------------------------------------------------
-// BDS コンソール / MCSManager のコンソールから /scriptevent で叩く。
+// サーバーコンソールから /scriptevent で叩く。
 //   scriptevent autocity:inject_claim {"claimId":"...","text":"...","topic":"safety","target":"シオリ","strength":0.7}
 //   scriptevent autocity:dump_state
 //   scriptevent autocity:set_event {"mode":"repair","note":"明日は井戸修理"}
