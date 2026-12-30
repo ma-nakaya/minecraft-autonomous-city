@@ -5,7 +5,7 @@
 // Exhibits beyond the row: the magical beast (hanazuno), a maintenance
 // machine (hakari), a flying great bird (kiriwatari, script-steered orbit),
 // and a giant river lord (okawanushi, script-steered swim in a built pond).
-import { world, system } from "@minecraft/server";
+import { world, system, EntityDamageCause } from "@minecraft/server";
 
 const TESTS = [
   { type: "autocity_diag:test_a", tag: "A_prod" },
@@ -58,6 +58,634 @@ const RACES = [
   { type: "autocity_diag:dwarf", tag: "ドワーフ バルグ", dx: 10.5 },
 ];
 let raceHomes = null;
+
+// ==== HOMURABANE boss exhibit ====
+// A MonHun-grammar wyvern boss: script-steered state machine (charge / tail
+// spin / fireball / takeoff-dive / enrage roar). Part breaks are tracked
+// from the attacker's position at hurt time (front = head pool, back =
+// tail pool) with an HP-fraction polling fallback. Client visuals switch
+// via client_sync entity properties: autocity_diag:anim (int 0..7),
+// enraged, tail_cut, head_scar.
+const BOSS = { type: "autocity_diag:homurabane", tag: "焔翼飛竜 ほむらばね" };
+const FIREBALL_TYPE = "autocity_diag:homura_fireball";
+const TAILTIP_TYPE = "autocity_diag:homura_tailtip";
+const BOSS_MAX_HP = 320;
+const BOSS_HEAD_BREAK = 70;
+const BOSS_TAIL_BREAK = 70;
+const ANIM_FOR_MODE = {
+  idle: 0, chase: 1, return: 1, charge: 3, tailspin: 4,
+  fireball: 5, bite: 5, takeoff: 2, fly: 2, dive: 6, roar: 7,
+};
+let bossHome = null;
+let bossState = null;
+const fireballs = [];
+
+function newBossState() {
+  return {
+    mode: "idle", t: 0, cd: 80, attacks: 0,
+    enraged: false, scarred: false, tailCut: false,
+    headDmg: 0, tailDmg: 0,
+    dirX: 0, dirZ: 1, spinYaw: 0, flyAngle: 0,
+    diveTarget: null, hitDone: false, lastAnim: -1,
+    wanderX: 0, wanderZ: 0, wanderT: 0, deadAt: -1, lastTry: 0,
+  };
+}
+
+function setBossProp(e, name, value) {
+  try {
+    e.setProperty(name, value);
+  } catch (err) {
+    // property API guard: visuals degrade, logic continues
+  }
+}
+
+function setBossAnim(e, n) {
+  if (!bossState || bossState.lastAnim === n) return;
+  bossState.lastAnim = n;
+  setBossProp(e, "autocity_diag:anim", n);
+}
+
+function bossSay(text) {
+  try {
+    world.sendMessage(`§6【焔翼飛竜ほむらばね】§r ${text}`);
+  } catch (err) {
+    // ignore
+  }
+}
+
+function bossSound(dim, loc, id, pitch) {
+  try {
+    dim.runCommand(
+      `playsound ${id} @a ${loc.x.toFixed(1)} ${loc.y.toFixed(1)} ${loc.z.toFixed(1)} 1.0 ${pitch || 1.0}`
+    );
+  } catch (err) {
+    // sound is decorative only
+  }
+}
+
+function bossParticles(dim, loc, id, n, spread) {
+  for (let i = 0; i < n; i++) {
+    try {
+      dim.spawnParticle(id, {
+        x: loc.x + (Math.random() - 0.5) * spread,
+        y: loc.y + Math.random() * 1.5,
+        z: loc.z + (Math.random() - 0.5) * spread,
+      });
+    } catch (err) {
+      return;
+    }
+  }
+}
+
+function bossForward(e) {
+  const yaw = (e.getRotation().y * Math.PI) / 180;
+  return { x: -Math.sin(yaw), z: Math.cos(yaw) };
+}
+
+function faceBoss(e, tx, tz) {
+  const pos = e.location;
+  const dx = tx - pos.x;
+  const dz = tz - pos.z;
+  if (Math.abs(dx) + Math.abs(dz) < 0.01) return;
+  const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
+  try {
+    e.setRotation({ x: 0, y: yaw });
+  } catch (err) {
+    // ignore
+  }
+}
+
+function bossVel(e, tx, ty, tz, speed) {
+  const pos = e.location;
+  const dx = tx - pos.x;
+  const dy = ty - pos.y;
+  const dz = tz - pos.z;
+  const d = Math.hypot(dx, dy, dz);
+  if (d < 0.001) {
+    setVel(e, { x: 0, y: 0, z: 0 });
+    return 0;
+  }
+  setVel(e, { x: (dx / d) * speed, y: (dy / d) * speed, z: (dz / d) * speed });
+  return d;
+}
+
+function bossGroundVy(e) {
+  return clamp((bossHome.y - e.location.y) * 0.6, -0.55, 0.35);
+}
+
+function nearestPlayerTo(dim, loc, maxDist) {
+  let best = null;
+  let bestD = maxDist;
+  for (const p of dim.getPlayers()) {
+    const d = Math.hypot(p.location.x - loc.x, p.location.z - loc.z);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best ? { player: best, dist: bestD } : null;
+}
+
+function bossHitPlayer(p, amount, e, kb) {
+  try {
+    p.applyDamage(amount, {
+      cause: EntityDamageCause.entityAttack,
+      damagingEntity: e,
+    });
+  } catch (err) {
+    try {
+      p.applyDamage(amount);
+    } catch (err2) {
+      // creative players shrug it off; the hit still reads
+    }
+  }
+  if (kb) {
+    const pos = e.location;
+    const pp = p.location;
+    const dx = pp.x - pos.x;
+    const dz = pp.z - pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    try {
+      p.applyImpulse({ x: (dx / d) * kb, y: 0.38, z: (dz / d) * kb });
+    } catch (err) {
+      // ignore
+    }
+  }
+}
+
+function findBoss(dim) {
+  if (!bossHome) return null;
+  let found;
+  try {
+    found = dim.getEntities({
+      type: BOSS.type,
+      location: bossHome,
+      maxDistance: 90,
+    });
+  } catch (err) {
+    // Arena chunk not loaded/ticking: treat as "not observable", not dead.
+    return null;
+  }
+  return found.length ? found[0] : null;
+}
+
+function spawnBoss(dim) {
+  try {
+    const e = dim.spawnEntity(BOSS.type, bossHome);
+    e.nameTag = BOSS.tag;
+    bossState = newBossState();
+    setBossProp(e, "autocity_diag:anim", 0);
+    setBossProp(e, "autocity_diag:enraged", false);
+    setBossProp(e, "autocity_diag:tail_cut", false);
+    setBossProp(e, "autocity_diag:head_scar", false);
+    log(`spawned boss ${BOSS.tag} at ${bossHome.x},${bossHome.y},${bossHome.z}`);
+    return e;
+  } catch (err) {
+    log(`boss spawn failed: ${err}`);
+    return null;
+  }
+}
+
+function endBossAttack(st, next) {
+  st.mode = next;
+  st.t = 0;
+  st.cd = st.enraged ? 13 : 20;
+  st.attacks++;
+}
+
+function checkBossBreaks(dim, e) {
+  const st = bossState;
+  if (!st) return;
+  const pos = e.location;
+  if (!st.scarred && st.headDmg >= BOSS_HEAD_BREAK) {
+    st.scarred = true;
+    setBossProp(e, "autocity_diag:head_scar", true);
+    bossParticles(dim, { x: pos.x, y: pos.y + 3, z: pos.z },
+      "minecraft:basic_smoke_particle", 8, 2);
+    bossSound(dim, pos, "random.break", 0.8);
+    bossSay("頭部に傷が入った！（部位破壊：頭）");
+  }
+  if (!st.tailCut && st.tailDmg >= BOSS_TAIL_BREAK) {
+    st.tailCut = true;
+    setBossProp(e, "autocity_diag:tail_cut", true);
+    const fwd = bossForward(e);
+    try {
+      const tip = dim.spawnEntity(TAILTIP_TYPE, {
+        x: pos.x - fwd.x * 5.2,
+        y: bossHome ? bossHome.y : pos.y,
+        z: pos.z - fwd.z * 5.2,
+      });
+      tip.nameTag = "ほむらばねの尾";
+      try {
+        tip.setRotation({ x: 0, y: e.getRotation().y });
+      } catch (err) {
+        // ignore
+      }
+    } catch (err) {
+      log(`tailtip spawn failed: ${err}`);
+    }
+    bossParticles(dim, pos, "minecraft:basic_smoke_particle", 10, 3);
+    bossSound(dim, pos, "random.break", 0.7);
+    bossSay("尻尾が切れた！（部位破壊：尻尾）落ちた尾が剥ぎ取りの証になる。");
+  }
+}
+
+function spawnBossFireball(dim, e, target, spreadRad) {
+  const pos = e.location;
+  const fwd = bossForward(e);
+  const sx = pos.x + fwd.x * 3.4;
+  const sy = pos.y + 2.5;
+  const sz = pos.z + fwd.z * 3.4;
+  const tp = target.location;
+  let dx = tp.x - sx;
+  let dy = tp.y + 1.2 - sy;
+  let dz = tp.z - sz;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  dx /= d;
+  dy /= d;
+  dz /= d;
+  const cs = Math.cos(spreadRad);
+  const sn = Math.sin(spreadRad);
+  const rx = dx * cs - dz * sn;
+  const rz = dx * sn + dz * cs;
+  let fe;
+  try {
+    fe = dim.spawnEntity(FIREBALL_TYPE, { x: sx, y: sy, z: sz });
+  } catch (err) {
+    log(`fireball spawn failed: ${err}`);
+    return;
+  }
+  fireballs.push({ e: fe, vx: rx * 0.95, vy: dy * 0.95, vz: rz * 0.95, life: 0 });
+}
+
+function explodeFireball(dim, f) {
+  let pos;
+  try {
+    pos = f.e.location;
+  } catch (err) {
+    return;
+  }
+  const enraged = bossState && bossState.enraged;
+  for (const p of dim.getPlayers()) {
+    const pl = p.location;
+    const d = Math.hypot(pl.x - pos.x, pl.z - pos.z);
+    if (d < 3.4) {
+      const dmg = Math.max(
+        3,
+        Math.round(9 * (1 - d / 5) * (enraged ? 1.25 : 1))
+      );
+      try {
+        p.applyDamage(dmg);
+      } catch (err) {
+        // creative: no damage, explosion still reads
+      }
+    }
+  }
+  bossParticles(dim, pos, "minecraft:basic_flame_particle", 10, 2.5);
+  bossParticles(dim, pos, "minecraft:basic_smoke_particle", 6, 3);
+  bossSound(dim, pos, "random.explode", 1.15);
+  try {
+    const bx = Math.floor(pos.x);
+    const by = Math.floor(pos.y);
+    const bz = Math.floor(pos.z);
+    const at = dim.getBlock({ x: bx, y: by, z: bz });
+    const below = dim.getBlock({ x: bx, y: by - 1, z: bz });
+    if (at && at.isAir && below && !below.isAir) at.setType("minecraft:fire");
+  } catch (err) {
+    // scorch is decorative
+  }
+  try {
+    f.e.remove();
+  } catch (err) {
+    // already gone
+  }
+}
+
+function steerFireballs(dim) {
+  for (let i = fireballs.length - 1; i >= 0; i--) {
+    const f = fireballs[i];
+    let pos;
+    try {
+      pos = f.e.location;
+    } catch (err) {
+      fireballs.splice(i, 1);
+      continue;
+    }
+    f.life++;
+    setVel(f.e, { x: f.vx, y: f.vy, z: f.vz });
+    try {
+      dim.spawnParticle("minecraft:basic_flame_particle", pos);
+    } catch (err) {
+      // ignore
+    }
+    let boom = f.life > 80;
+    if (!boom) {
+      for (const p of dim.getPlayers()) {
+        const pl = p.location;
+        if (Math.hypot(pl.x - pos.x, pl.y + 1 - pos.y, pl.z - pos.z) < 1.8) {
+          boom = true;
+          break;
+        }
+      }
+    }
+    if (!boom) {
+      try {
+        const b = dim.getBlock({
+          x: Math.floor(pos.x),
+          y: Math.floor(pos.y),
+          z: Math.floor(pos.z),
+        });
+        if (b && !b.isAir) boom = true;
+      } catch (err) {
+        // ignore
+      }
+    }
+    if (boom) {
+      explodeFireball(dim, f);
+      fireballs.splice(i, 1);
+    }
+  }
+}
+
+function steerBoss(dim) {
+  if (!bossHome) return;
+  const e = findBoss(dim);
+  if (!e) return;
+  if (!bossState) bossState = newBossState();
+  const st = bossState;
+  const pos = e.location;
+  const hpComp = e.getComponent("minecraft:health");
+  const hp = hpComp ? hpComp.currentValue : BOSS_MAX_HP;
+  const near = nearestPlayerTo(dim, pos, 48);
+  const target = near ? near.player : null;
+  const tDist = near ? near.dist : Infinity;
+  const homeDist = Math.hypot(pos.x - bossHome.x, pos.z - bossHome.z);
+  st.t++;
+  if (st.cd > 0) st.cd--;
+  let animWanted = ANIM_FOR_MODE[st.mode] ?? 0;
+
+  // Enrage: at half HP the wyvern roars and turns faster / meaner.
+  if (
+    !st.enraged &&
+    hp <= BOSS_MAX_HP * 0.5 &&
+    st.mode !== "roar" &&
+    st.mode !== "dive" &&
+    st.mode !== "takeoff"
+  ) {
+    st.mode = "roar";
+    st.t = 0;
+    st.enraged = true;
+    setBossProp(e, "autocity_diag:enraged", true);
+    bossSound(dim, pos, "mob.enderdragon.growl", 0.8);
+    bossSay("ほむらばねが怒った！ 目が赤く燃え、動きが速くなった。");
+    animWanted = 7;
+  }
+
+  // Leash: never drag the fight away from the arena.
+  if (
+    homeDist > 30 &&
+    st.mode !== "return" &&
+    st.mode !== "fly" &&
+    st.mode !== "dive" &&
+    st.mode !== "takeoff"
+  ) {
+    st.mode = "return";
+    st.t = 0;
+  }
+
+  const spdMul = st.enraged ? 1.35 : 1.0;
+
+  switch (st.mode) {
+    case "idle": {
+      if (target && tDist <= 30) {
+        st.mode = "chase";
+        st.cd = Math.min(st.cd, 10);
+        bossSound(dim, pos, "mob.enderdragon.growl", 1.1);
+        break;
+      }
+      st.wanderT--;
+      if (st.wanderT <= 0) {
+        st.wanderT = 60 + Math.floor(Math.random() * 60);
+        const a = Math.random() * Math.PI * 2;
+        const r = 4 + Math.random() * 7;
+        st.wanderX = bossHome.x + Math.cos(a) * r;
+        st.wanderZ = bossHome.z + Math.sin(a) * r;
+      }
+      const wd = Math.hypot(st.wanderX - pos.x, st.wanderZ - pos.z);
+      if (wd > 1.2) {
+        bossVel(e, st.wanderX, bossHome.y, st.wanderZ, 0.1);
+        faceBoss(e, st.wanderX, st.wanderZ);
+        animWanted = 1;
+      } else {
+        setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+        animWanted = 0;
+      }
+      break;
+    }
+    case "chase": {
+      if (!target || tDist > 40) {
+        st.mode = "return";
+        st.t = 0;
+        break;
+      }
+      faceBoss(e, target.location.x, target.location.z);
+      if (tDist > 3.2) {
+        bossVel(e, target.location.x, bossHome.y, target.location.z, 0.26 * spdMul);
+        animWanted = 1;
+      } else {
+        setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+        animWanted = 0;
+      }
+      if (st.cd <= 0) {
+        const fwd = bossForward(e);
+        const dx = (target.location.x - pos.x) / (tDist || 1);
+        const dz = (target.location.z - pos.z) / (tDist || 1);
+        const dot = dx * fwd.x + dz * fwd.z;
+        if (st.attacks >= 3 && tDist >= 6) {
+          st.mode = "takeoff";
+          st.t = 0;
+          st.attacks = 0;
+        } else if (dot < -0.35 && tDist < 8.5) {
+          st.mode = "tailspin";
+          st.t = 0;
+          st.hitDone = false;
+          st.spinYaw = e.getRotation().y;
+        } else if (dot > 0.3 && tDist >= 9 && tDist <= 23) {
+          st.mode = "charge";
+          st.t = 0;
+          st.hitDone = false;
+          st.dirX = dx;
+          st.dirZ = dz;
+        } else if (tDist >= 4.5 && tDist <= 17 && dot > -0.2) {
+          st.mode = "fireball";
+          st.t = 0;
+          st.hitDone = false;
+        } else if (tDist < 4.5) {
+          st.mode = "bite";
+          st.t = 0;
+          st.hitDone = false;
+        } else {
+          st.cd = 6;
+        }
+      }
+      break;
+    }
+    case "charge": {
+      const sp = 0.85 * spdMul;
+      setVel(e, { x: st.dirX * sp, y: bossGroundVy(e), z: st.dirZ * sp });
+      faceBoss(e, pos.x + st.dirX * 4, pos.z + st.dirZ * 4);
+      if (!st.hitDone && target && tDist < 3.6) {
+        bossHitPlayer(target, st.enraged ? 12 : 9, e, 0.7);
+        st.hitDone = true;
+      }
+      if (st.t >= 11 || homeDist > 24) endBossAttack(st, "chase");
+      break;
+    }
+    case "bite": {
+      setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+      if (target) faceBoss(e, target.location.x, target.location.z);
+      if (st.t === 3 && target && tDist < 5.2) {
+        bossHitPlayer(target, 7, e, 0.4);
+      }
+      if (st.t >= 6) endBossAttack(st, "chase");
+      break;
+    }
+    case "tailspin": {
+      try {
+        e.setRotation({ x: 0, y: st.spinYaw + st.t * 40 });
+      } catch (err) {
+        // ignore
+      }
+      setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+      if (st.t === 4) {
+        const range = st.tailCut ? 4.2 : 5.8;
+        for (const p of dim.getPlayers()) {
+          const d = Math.hypot(p.location.x - pos.x, p.location.z - pos.z);
+          if (d < range) bossHitPlayer(p, st.tailCut ? 5 : 8, e, 0.55);
+        }
+        bossParticles(dim, pos, "minecraft:basic_smoke_particle", 6, 4);
+      }
+      if (st.t >= 9) endBossAttack(st, "chase");
+      break;
+    }
+    case "fireball": {
+      setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+      if (target) faceBoss(e, target.location.x, target.location.z);
+      if (st.t === 4 && target) {
+        const count = st.enraged ? 3 : 1;
+        for (let i = 0; i < count; i++) {
+          spawnBossFireball(dim, e, target, (i - (count - 1) / 2) * 0.18);
+        }
+        bossSound(dim, pos, "mob.blaze.shoot", 0.7);
+      }
+      if (st.t >= 9) endBossAttack(st, "chase");
+      break;
+    }
+    case "takeoff": {
+      setVel(e, {
+        x: clamp((bossHome.x - pos.x) * 0.05, -0.15, 0.15),
+        y: 0.55,
+        z: clamp((bossHome.z - pos.z) * 0.05, -0.15, 0.15),
+      });
+      if (st.t >= 10) {
+        st.mode = "fly";
+        st.t = 0;
+        st.flyAngle = Math.atan2(pos.z - bossHome.z, pos.x - bossHome.x);
+      }
+      break;
+    }
+    case "fly": {
+      st.flyAngle += st.enraged ? 0.055 : 0.042;
+      const R = 11;
+      const altY = bossHome.y + 11;
+      const tx = bossHome.x + Math.cos(st.flyAngle) * R;
+      const tz = bossHome.z + Math.sin(st.flyAngle) * R;
+      bossVel(e, tx, altY, tz, 0.62 * spdMul);
+      faceBoss(
+        e,
+        bossHome.x + Math.cos(st.flyAngle + 0.5) * R,
+        bossHome.z + Math.sin(st.flyAngle + 0.5) * R
+      );
+      if (st.t >= 30) {
+        st.mode = "dive";
+        st.t = 0;
+        const tp = target ? target.location : bossHome;
+        st.diveTarget = { x: tp.x, y: bossHome.y, z: tp.z };
+      }
+      break;
+    }
+    case "dive": {
+      const dt = st.diveTarget || bossHome;
+      const dNow = bossVel(e, dt.x, dt.y + 0.6, dt.z, 1.5 * spdMul);
+      const dh = Math.hypot(dt.x - pos.x, dt.z - pos.z);
+      const dy = dt.y + 0.6 - pos.y;
+      const pitch = clamp((Math.atan2(-dy, dh) * 180) / Math.PI, -40, 40);
+      const yaw = (Math.atan2(-(dt.x - pos.x), dt.z - pos.z) * 180) / Math.PI;
+      try {
+        e.setRotation({ x: pitch, y: yaw });
+      } catch (err) {
+        // ignore
+      }
+      if (pos.y <= bossHome.y + 1.3 || dNow < 2.0) {
+        for (const p of dim.getPlayers()) {
+          const d = Math.hypot(p.location.x - pos.x, p.location.z - pos.z);
+          if (d < 4.6) bossHitPlayer(p, st.enraged ? 13 : 10, e, 0.8);
+        }
+        bossParticles(dim, pos, "minecraft:basic_flame_particle", 10, 4);
+        bossParticles(dim, pos, "minecraft:basic_smoke_particle", 8, 5);
+        bossSound(dim, pos, "random.explode", 0.9);
+        try {
+          e.setRotation({ x: 0, y: e.getRotation().y });
+        } catch (err) {
+          // ignore
+        }
+        endBossAttack(st, "chase");
+        st.attacks = 0;
+      } else if (st.t > 40) {
+        endBossAttack(st, "chase");
+        st.attacks = 0;
+      }
+      break;
+    }
+    case "roar": {
+      setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
+      if (target) faceBoss(e, target.location.x, target.location.z);
+      if (st.t === 3) {
+        bossParticles(
+          dim,
+          { x: pos.x, y: pos.y + 2, z: pos.z },
+          "minecraft:basic_flame_particle",
+          12,
+          3
+        );
+      }
+      if (st.t >= 12) {
+        st.mode = "chase";
+        st.t = 0;
+        st.cd = 8;
+      }
+      break;
+    }
+    case "return": {
+      const d = bossVel(e, bossHome.x, bossHome.y, bossHome.z, 0.3);
+      faceBoss(e, bossHome.x, bossHome.z);
+      animWanted = 1;
+      if (target && tDist <= 26) {
+        st.mode = "chase";
+        st.t = 0;
+      } else if (d < 2.5) {
+        st.mode = "idle";
+        st.t = 0;
+      }
+      break;
+    }
+    default: {
+      st.mode = "idle";
+      st.t = 0;
+    }
+  }
+  setBossAnim(e, animWanted);
+}
 
 let slots = null; // [{type, tag, loc}]
 let setupDone = false;
@@ -265,6 +893,50 @@ function setup(player) {
     }
   } catch (err) {
     log(`hostile spawn failed: ${err}`);
+  }
+  // Boss arena north of the platform (clear of pond / races / territory).
+  const ax = startX + 6;
+  const az = rowZ - 42;
+  const arenaCmds = [
+    `fill ${ax - 18} ${baseY} ${az - 16} ${ax + 18} ${baseY} ${az + 16} minecraft:stone_bricks`,
+    `fill ${ax - 18} ${baseY + 1} ${az - 16} ${ax + 18} ${baseY + 2} ${az - 16} minecraft:obsidian`,
+    `fill ${ax - 18} ${baseY + 1} ${az + 16} ${ax + 18} ${baseY + 2} ${az + 16} minecraft:obsidian`,
+    `fill ${ax - 18} ${baseY + 1} ${az - 16} ${ax - 18} ${baseY + 2} ${az + 16} minecraft:obsidian`,
+    `fill ${ax + 18} ${baseY + 1} ${az - 16} ${ax + 18} ${baseY + 2} ${az + 16} minecraft:obsidian`,
+  ];
+  for (const [cx, cz] of [
+    [ax - 18, az - 16],
+    [ax + 18, az - 16],
+    [ax - 18, az + 16],
+    [ax + 18, az + 16],
+  ]) {
+    arenaCmds.push(
+      `fill ${cx} ${baseY + 3} ${cz} ${cx} ${baseY + 5} ${cz} minecraft:obsidian`
+    );
+    arenaCmds.push(`setblock ${cx} ${baseY + 6} ${cz} minecraft:magma`);
+  }
+  for (const [mx, mz] of [
+    [ax - 9, az - 7],
+    [ax + 7, az + 9],
+    [ax - 3, az - 12],
+  ]) {
+    arenaCmds.push(
+      `fill ${mx} ${baseY} ${mz} ${mx + 1} ${baseY} ${mz + 1} minecraft:magma`
+    );
+  }
+  for (const c of arenaCmds) {
+    try {
+      dim.runCommand(c);
+    } catch (err) {
+      log(`arena build failed (${c}): ${err}`);
+    }
+  }
+  bossHome = { x: ax + 0.5, y: baseY + 1, z: az + 0.5 };
+  if (findBoss(dim)) {
+    if (!bossState) bossState = newBossState();
+    log("boss already present, adopted");
+  } else {
+    spawnBoss(dim);
   }
   setupDone = true;
   log("setup complete");
@@ -605,6 +1277,10 @@ system.runInterval(() => {
   if (world.getAllPlayers().length === 0) return;
   try {
     const dim = world.getDimension("overworld");
+    // Boss first: the pond/flyer queries can throw on unloaded chunks,
+    // which must not starve the boss steering while a player is at the arena.
+    steerBoss(dim);
+    steerFireballs(dim);
     if (flyerCenter) steerFlyer(dim);
     steerSwimmer(dim);
     steerHostile(dim);
@@ -704,9 +1380,118 @@ system.runInterval(() => {
         log(`respawned hostile ${HOSTILE.tag}`);
       }
     }
+    if (bossHome) {
+      const bossEnt = findBoss(dim);
+      if (!bossEnt) {
+        if (!bossState) {
+          bossState = newBossState();
+          bossState.deadAt = system.currentTick;
+        }
+        if (bossState.deadAt < 0) bossState.deadAt = system.currentTick;
+        if (
+          system.currentTick - bossState.deadAt > 600 &&
+          system.currentTick - bossState.lastTry > 200
+        ) {
+          bossState.lastTry = system.currentTick;
+          try {
+            for (const tip of dim.getEntities({
+              type: TAILTIP_TYPE,
+              location: bossHome,
+              maxDistance: 60,
+            })) {
+              try {
+                tip.remove();
+              } catch (err) {
+                // ignore
+              }
+            }
+          } catch (err) {
+            // arena chunk unloaded; retry later
+          }
+          spawnBoss(dim);
+        }
+      } else {
+        if (!bossState) bossState = newBossState();
+        // Polling fallback for part breaks (in case hurt events are
+        // unavailable): breaks still land, just position-agnostic.
+        const hpC = bossEnt.getComponent("minecraft:health");
+        if (hpC) {
+          if (!bossState.scarred && hpC.currentValue <= BOSS_MAX_HP * 0.7) {
+            bossState.headDmg = BOSS_HEAD_BREAK;
+            checkBossBreaks(dim, bossEnt);
+          }
+          if (!bossState.tailCut && hpC.currentValue <= BOSS_MAX_HP * 0.42) {
+            bossState.tailDmg = BOSS_TAIL_BREAK;
+            checkBossBreaks(dim, bossEnt);
+          }
+        }
+      }
+    }
   } catch (err) {
     log(`guard failed: ${err}`);
   }
 }, 100);
+
+// Boss part-break accounting: where the attacker stood when the hit landed
+// decides which part pool takes the damage (front = head, back = tail).
+try {
+  world.afterEvents.entityHurt.subscribe((ev) => {
+    try {
+      const hurt = ev.hurtEntity;
+      if (!hurt || hurt.typeId !== BOSS.type) return;
+      if (!bossState) bossState = newBossState();
+      const src = ev.damageSource ? ev.damageSource.damagingEntity : null;
+      if (src && src.typeId === "minecraft:player") {
+        const bp = hurt.location;
+        const pp = src.location;
+        const fwd = bossForward(hurt);
+        const dx = pp.x - bp.x;
+        const dz = pp.z - bp.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const dot = (dx / d) * fwd.x + (dz / d) * fwd.z;
+        if (dot > 0.25) bossState.headDmg += ev.damage;
+        else if (dot < -0.25) bossState.tailDmg += ev.damage;
+        else {
+          bossState.headDmg += ev.damage / 2;
+          bossState.tailDmg += ev.damage / 2;
+        }
+        if (bossState.mode === "idle") {
+          bossState.mode = "chase";
+          bossState.cd = Math.min(bossState.cd, 8);
+        }
+        checkBossBreaks(world.getDimension("overworld"), hurt);
+      }
+    } catch (err) {
+      log(`boss hurt handler failed: ${err}`);
+    }
+  });
+  log("boss hurt hook ok");
+} catch (err) {
+  log(`boss hurt hook unavailable (polling fallback active): ${err}`);
+}
+
+try {
+  world.afterEvents.entityDie.subscribe((ev) => {
+    try {
+      if (ev.deadEntity && ev.deadEntity.typeId === BOSS.type) {
+        bossSay("焔翼飛竜ほむらばねを討伐した！ しばらくすると巣に戻ってくる。");
+        bossSound(
+          world.getDimension("overworld"),
+          ev.deadEntity.location,
+          "mob.enderdragon.death",
+          0.9
+        );
+        const keep = newBossState();
+        keep.deadAt = system.currentTick;
+        bossState = keep;
+      }
+    } catch (err) {
+      log(`boss die handler failed: ${err}`);
+    }
+  });
+  log("boss die hook ok");
+} catch (err) {
+  log(`boss die hook unavailable: ${err}`);
+}
 
 log("diag script loaded");

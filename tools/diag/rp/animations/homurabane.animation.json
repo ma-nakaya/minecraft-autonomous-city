@@ -1,0 +1,1048 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.autocity_diag.homurabane.state": {
+   "loop": true,
+   "bones": {
+    "tail_tip": {
+     "scale": [
+      "query.property('autocity_diag:tail_cut') ? 0.0 : 1.0",
+      "query.property('autocity_diag:tail_cut') ? 0.0 : 1.0",
+      "query.property('autocity_diag:tail_cut') ? 0.0 : 1.0"
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.idle": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "position": [
+      0,
+      "math.sin(query.life_time * 60) * 0.35",
+      0
+     ],
+     "rotation": [
+      "math.sin(query.life_time * 60) * 1.2",
+      0,
+      0
+     ]
+    },
+    "neck": {
+     "rotation": [
+      "math.sin(query.life_time * 45) * 3",
+      "math.sin(query.life_time * 30) * 5",
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "math.sin(query.life_time * 45 + 20) * 3",
+      "math.sin(query.life_time * 23) * 9",
+      0
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "math.sin(query.life_time * 60) * 2 + 1",
+      0,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      -16,
+      "30 + math.sin(query.life_time * 60) * 1.5"
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      -28,
+      16
+     ]
+    },
+    "wing_l_tip": {
+     "rotation": [
+      0,
+      -18,
+      8
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      16,
+      "-30 - math.sin(query.life_time * 60) * 1.5"
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      28,
+      -16
+     ]
+    },
+    "wing_r_tip": {
+     "rotation": [
+      0,
+      18,
+      -8
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 50) * 5",
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 50 - 25) * 7",
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 50 - 50) * 8",
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.walk": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "position": [
+      0,
+      "math.abs(math.sin(query.life_time * 330)) * 0.5",
+      0
+     ],
+     "rotation": [
+      "math.sin(query.life_time * 330) * 1.5",
+      0,
+      0
+     ]
+    },
+    "neck": {
+     "rotation": [
+      "math.sin(query.life_time * 330 + 30) * 3",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "math.sin(query.life_time * 330 + 55) * 3",
+      0,
+      0
+     ]
+    },
+    "leg_l": {
+     "rotation": [
+      "math.sin(query.life_time * 330) * 26",
+      0,
+      0
+     ]
+    },
+    "leg_r": {
+     "rotation": [
+      "math.sin(query.life_time * 330 + 180) * 26",
+      0,
+      0
+     ]
+    },
+    "leg_l_shin": {
+     "rotation": [
+      "math.max(0.0, math.sin(query.life_time * 330 - 40)) * 22",
+      0,
+      0
+     ]
+    },
+    "leg_r_shin": {
+     "rotation": [
+      "math.max(0.0, math.sin(query.life_time * 330 + 140)) * 22",
+      0,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      -16,
+      30
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      -28,
+      16
+     ]
+    },
+    "wing_l_tip": {
+     "rotation": [
+      0,
+      -18,
+      8
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      16,
+      -30
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      28,
+      -16
+     ]
+    },
+    "wing_r_tip": {
+     "rotation": [
+      0,
+      18,
+      -8
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 110) * 6",
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 110 - 25) * 8",
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      0,
+      "math.sin(query.life_time * 110 - 50) * 9",
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.fly": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "rotation": [
+      "math.sin(query.life_time * 150) * 1.5 - 2",
+      0,
+      0
+     ]
+    },
+    "neck": {
+     "rotation": [
+      3,
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      -3,
+      0,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0)) * 38 - 2"
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0) - 35) * 26 - 2"
+     ]
+    },
+    "wing_l_tip": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0) - 70) * 18"
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      0,
+      "-(math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0)) * 38 - 2)"
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      0,
+      "-(math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0) - 35) * 26 - 2)"
+     ]
+    },
+    "wing_r_tip": {
+     "rotation": [
+      0,
+      0,
+      "-(math.sin(query.life_time * (query.property('autocity_diag:enraged') ? 430.0 : 300.0) - 70) * 18)"
+     ]
+    },
+    "leg_l": {
+     "rotation": [
+      52,
+      0,
+      0
+     ]
+    },
+    "leg_r": {
+     "rotation": [
+      52,
+      0,
+      0
+     ]
+    },
+    "leg_l_shin": {
+     "rotation": [
+      -38,
+      0,
+      0
+     ]
+    },
+    "leg_r_shin": {
+     "rotation": [
+      -38,
+      0,
+      0
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      -4,
+      "math.sin(query.life_time * 130) * 4",
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      -3,
+      "math.sin(query.life_time * 130 - 25) * 5",
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      -2,
+      "math.sin(query.life_time * 130 - 50) * 6",
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.charge": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "position": [
+      0,
+      "math.abs(math.sin(query.life_time * 520)) * 0.6",
+      0
+     ],
+     "rotation": [
+      7,
+      0,
+      0
+     ]
+    },
+    "neck": {
+     "rotation": [
+      14,
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      8,
+      0,
+      0
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      10,
+      0,
+      0
+     ]
+    },
+    "leg_l": {
+     "rotation": [
+      "math.sin(query.life_time * 520) * 38",
+      0,
+      0
+     ]
+    },
+    "leg_r": {
+     "rotation": [
+      "math.sin(query.life_time * 520) * 38",
+      0,
+      0
+     ]
+    },
+    "leg_l_shin": {
+     "rotation": [
+      "math.max(0.0, math.sin(query.life_time * 520 - 40)) * 26",
+      0,
+      0
+     ]
+    },
+    "leg_r_shin": {
+     "rotation": [
+      "math.max(0.0, math.sin(query.life_time * 520 - 40)) * 26",
+      0,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      -8,
+      "18 + math.sin(query.life_time * 520) * 6"
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      -14,
+      10
+     ]
+    },
+    "wing_l_tip": {
+     "rotation": [
+      0,
+      -8,
+      4
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      8,
+      "-18 - math.sin(query.life_time * 520) * 6"
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      14,
+      -10
+     ]
+    },
+    "wing_r_tip": {
+     "rotation": [
+      0,
+      8,
+      -4
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      -8,
+      0,
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      -6,
+      0,
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      -4,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.tailspin": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "position": [
+      0,
+      -1.2,
+      0
+     ],
+     "rotation": [
+      3,
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      6,
+      34,
+      0
+     ]
+    },
+    "neck": {
+     "rotation": [
+      4,
+      18,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      -6,
+      24
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      -10,
+      12
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      6,
+      -24
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      10,
+      -12
+     ]
+    },
+    "leg_l": {
+     "rotation": [
+      10,
+      0,
+      0
+     ]
+    },
+    "leg_r": {
+     "rotation": [
+      -10,
+      0,
+      0
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      0,
+      -38,
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      0,
+      -34,
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      0,
+      -28,
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.fireball": {
+   "loop": "hold_on_last_frame",
+   "animation_length": 0.9,
+   "bones": {
+    "neck": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.28": [
+       -30,
+       0,
+       0
+      ],
+      "0.52": [
+       20,
+       0,
+       0
+      ],
+      "0.75": [
+       6,
+       0,
+       0
+      ],
+      "0.9": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "head": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.28": [
+       -16,
+       0,
+       0
+      ],
+      "0.52": [
+       24,
+       0,
+       0
+      ],
+      "0.75": [
+       8,
+       0,
+       0
+      ],
+      "0.9": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "jaw": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.28": [
+       6,
+       0,
+       0
+      ],
+      "0.45": [
+       40,
+       0,
+       0
+      ],
+      "0.7": [
+       26,
+       0,
+       0
+      ],
+      "0.9": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "body": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.28": [
+       -4,
+       0,
+       0
+      ],
+      "0.52": [
+       5,
+       0,
+       0
+      ],
+      "0.9": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "wing_l": {
+     "rotation": {
+      "0.0": [
+       0,
+       -16,
+       30
+      ],
+      "0.4": [
+       0,
+       -4,
+       20
+      ],
+      "0.9": [
+       0,
+       -16,
+       30
+      ]
+     }
+    },
+    "wing_r": {
+     "rotation": {
+      "0.0": [
+       0,
+       16,
+       -30
+      ],
+      "0.4": [
+       0,
+       4,
+       -20
+      ],
+      "0.9": [
+       0,
+       16,
+       -30
+      ]
+     }
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.dive": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "rotation": [
+      4,
+      0,
+      "math.sin(query.life_time * 900) * 0.6"
+     ]
+    },
+    "neck": {
+     "rotation": [
+      8,
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      6,
+      0,
+      0
+     ]
+    },
+    "wing_l": {
+     "rotation": [
+      0,
+      40,
+      -14
+     ]
+    },
+    "wing_l_mid": {
+     "rotation": [
+      0,
+      34,
+      -8
+     ]
+    },
+    "wing_l_tip": {
+     "rotation": [
+      0,
+      24,
+      -2
+     ]
+    },
+    "wing_r": {
+     "rotation": [
+      0,
+      -40,
+      14
+     ]
+    },
+    "wing_r_mid": {
+     "rotation": [
+      0,
+      -34,
+      8
+     ]
+    },
+    "wing_r_tip": {
+     "rotation": [
+      0,
+      -24,
+      2
+     ]
+    },
+    "leg_l": {
+     "rotation": [
+      52,
+      0,
+      0
+     ]
+    },
+    "leg_r": {
+     "rotation": [
+      52,
+      0,
+      0
+     ]
+    },
+    "leg_l_shin": {
+     "rotation": [
+      -38,
+      0,
+      0
+     ]
+    },
+    "leg_r_shin": {
+     "rotation": [
+      -38,
+      0,
+      0
+     ]
+    },
+    "tail_base": {
+     "rotation": [
+      -6,
+      0,
+      0
+     ]
+    },
+    "tail_mid": {
+     "rotation": [
+      -5,
+      0,
+      0
+     ]
+    },
+    "tail_tip": {
+     "rotation": [
+      -4,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "animation.autocity_diag.homurabane.roar": {
+   "loop": "hold_on_last_frame",
+   "animation_length": 1.25,
+   "bones": {
+    "neck": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.35": [
+       -18,
+       0,
+       0
+      ],
+      "1.25": [
+       -18,
+       0,
+       0
+      ]
+     }
+    },
+    "head": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.35": [
+       -34,
+       0,
+       0
+      ],
+      "1.25": [
+       -34,
+       0,
+       0
+      ]
+     }
+    },
+    "jaw": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.35": [
+       36,
+       0,
+       0
+      ],
+      "1.25": [
+       36,
+       0,
+       0
+      ]
+     }
+    },
+    "body": {
+     "position": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.35": [
+       0,
+       1.0,
+       0
+      ],
+      "1.25": [
+       0,
+       1.0,
+       0
+      ]
+     }
+    },
+    "wing_l": {
+     "rotation": {
+      "0.0": [
+       0,
+       -16,
+       30
+      ],
+      "0.35": [
+       0,
+       0,
+       58
+      ],
+      "1.25": [
+       0,
+       0,
+       58
+      ]
+     }
+    },
+    "wing_l_mid": {
+     "rotation": {
+      "0.0": [
+       0,
+       -28,
+       16
+      ],
+      "0.35": [
+       0,
+       0,
+       30
+      ],
+      "1.25": [
+       0,
+       0,
+       30
+      ]
+     }
+    },
+    "wing_l_tip": {
+     "rotation": {
+      "0.0": [
+       0,
+       -18,
+       8
+      ],
+      "0.35": [
+       0,
+       0,
+       16
+      ],
+      "1.25": [
+       0,
+       0,
+       16
+      ]
+     }
+    },
+    "wing_r": {
+     "rotation": {
+      "0.0": [
+       0,
+       16,
+       -30
+      ],
+      "0.35": [
+       0,
+       0,
+       -58
+      ],
+      "1.25": [
+       0,
+       0,
+       -58
+      ]
+     }
+    },
+    "wing_r_mid": {
+     "rotation": {
+      "0.0": [
+       0,
+       28,
+       -16
+      ],
+      "0.35": [
+       0,
+       0,
+       -30
+      ],
+      "1.25": [
+       0,
+       0,
+       -30
+      ]
+     }
+    },
+    "wing_r_tip": {
+     "rotation": {
+      "0.0": [
+       0,
+       18,
+       -8
+      ],
+      "0.35": [
+       0,
+       0,
+       -16
+      ],
+      "1.25": [
+       0,
+       0,
+       -16
+      ]
+     }
+    }
+   }
+  }
+ }
+}

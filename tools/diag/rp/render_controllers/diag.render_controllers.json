@@ -61,6 +61,27 @@
    "textures": [
     "Texture.default"
    ]
+  },
+  "controller.render.autocity_diag.homurabane": {
+   "arrays": {
+    "textures": {
+     "Array.boss_tex": [
+      "Texture.default",
+      "Texture.scar",
+      "Texture.enraged",
+      "Texture.enraged_scar"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.boss_tex[(query.property('autocity_diag:enraged') ? 2 : 0) + (query.property('autocity_diag:head_scar') ? 1 : 0)]"
+   ]
   }
  }
 }
