@@ -4955,10 +4955,12 @@ system.runInterval(() => {
     if (propTestStage === 2) return;
     const dim = world.getDimension("overworld");
     if (propTestStage === 0) {
-      if (world.getDynamicProperty("autocity:prop_test_108")) { propTestStage = 2; return; }
+      if (world.getDynamicProperty("autocity:prop_test_109")) { propTestStage = 2; return; }
       if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
-      world.setDynamicProperty("autocity:prop_test_108", true);
-      const fresh = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
+      let fresh;
+      try { fresh = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 }); }
+      catch (err) { return; } // チャンク未読込の間は次の tick で再試行する (完了印は成功後にだけ付ける)
+      world.setDynamicProperty("autocity:prop_test_109", true);
       propTestFreshId = fresh.id;
       fresh.setProperty("autocity:lying", true);
       for (const e of dim.getEntities({ type: "autocity:resident" })) {

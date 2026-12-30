@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 8]  # 2026-12-30: プロパティの遅延読み戻し診断 (新規個体と既存個体の両方)
+BP_VERSION = [1, 0, 9]  # 2026-12-30: プロパティ診断の再試行化 (チャンク未読込で失敗しないように)
 RP_VERSION = [1, 0, 13]  # 2026-12-30: 就寝の横臥アニメーション (animation.autocity.sleep + 専用コントローラー)。前版 1.0.12 は住民の小物の実ジオメトリ化
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。
