@@ -14,7 +14,15 @@ import { world, system, BlockPermutation } from "@minecraft/server";
 const LANES = [
   { key: "plan1", cx: 600, type: "navtest:plan1", name: "案1 コウタ（現行）", steer: false, custom: true, pillar: "minecraft:white_concrete" },
   { key: "plan2", cx: 760, type: "navtest:plan2", name: "案2 ソラ（操舵）", steer: true, custom: true, pillar: "minecraft:orange_concrete" },
-  { key: "plan3", cx: 920, type: "minecraft:villager_v2", name: "案3 ムラタ（村人）", steer: false, custom: false, pillar: "minecraft:lime_concrete" },
+  // plan3 の切り分け結果 (2026-12-30 実測, VERDICT cyc=0 x4):
+  //  (a) 家内ベッド + 時刻固定     → 不成立 (sleep minDist 33.1, 寝ない)
+  //  (b) 屋外ベッド + 時刻固定     → 不成立 (sleep 35.0, 寝ない)
+  //  (c) 屋外ベッド + 自然時刻進行 → 成立 (sleep 1.2 到達, slept=true, work 3.9 まで接近)
+  //  (d) 家内ベッド + 自然時刻進行 → 不成立 (sleep 20.6, 寝ない)
+  // つまり案3の POI 生活には「自然な時刻進行」と「確保できるベッド」の両方が要る。
+  // ドアつきの家の中のベッドは (スポーン位置から壁とドアの向こうにある限り)
+  // 単独の村人には確保されなかった。本人の観察用には成立条件 (c) で置く。
+  { key: "plan3", cx: 920, type: "minecraft:villager_v2", name: "案3 ムラタ（村人）", steer: false, custom: false, pillar: "minecraft:lime_concrete", bedOutside: true },
 ];
 
 const PHASES = [
@@ -66,12 +74,39 @@ function blockType(x, y, z) {
 }
 
 function placeBed(x, y, z) {
+  // 1.26 のベッドのブロック状態は head_piece_bit / occupied_bit (bool)。
+  // navtest ハーネスの head_piece 指定は resolve に失敗していた (実測)。
+  const attempts = [
+    { direction: 0, head_piece_bit: false, occupied_bit: false },
+    { direction: 0, head_piece: false, occupied: false },
+  ];
+  for (const st of attempts) {
+    try {
+      const headKey = "head_piece_bit" in st ? "head_piece_bit" : "head_piece";
+      const occKey = "occupied_bit" in st ? "occupied_bit" : "occupied";
+      const foot = BlockPermutation.resolve("minecraft:bed", st);
+      const head = BlockPermutation.resolve("minecraft:bed", { direction: 0, [headKey]: true, [occKey]: false });
+      dim().getBlock({ x, y, z }).setPermutation(foot);
+      dim().getBlock({ x, y, z: z + 1 }).setPermutation(head);
+      if (blockType(x, y, z) === "minecraft:bed" && blockType(x, y, z + 1) === "minecraft:bed") {
+        log(`bed placed @ ${x},${y},${z} states=${JSON.stringify(dim().getBlock({ x, y, z }).permutation.getAllStates())}`);
+        return true;
+      }
+    } catch (e) { /* try next state spelling */ }
+  }
+  // 最終手段: デフォルト permutation を読み、withState で head を作る
   try {
-    const foot = BlockPermutation.resolve("minecraft:bed", { direction: 0, head_piece: false, occupied: false });
-    const head = BlockPermutation.resolve("minecraft:bed", { direction: 0, head_piece: true, occupied: false });
-    dim().getBlock({ x, y, z }).setPermutation(foot);
+    const def = dim().getBlock({ x, y, z }).permutation; // current (air) is useless; resolve default instead
+    const base = BlockPermutation.resolve("minecraft:bed");
+    dim().getBlock({ x, y, z }).setPermutation(base);
+    let head = base;
+    for (const k of ["head_piece_bit", "head_piece"]) {
+      try { head = head.withState(k, true); } catch (e) { /* not this spelling */ }
+    }
     dim().getBlock({ x, y, z: z + 1 }).setPermutation(head);
-    return true;
+    const ok = blockType(x, y, z) === "minecraft:bed" && blockType(x, y, z + 1) === "minecraft:bed";
+    log(`bed placed (fallback) @ ${x},${y},${z} ok=${ok} states=${JSON.stringify(dim().getBlock({ x, y, z: z + 1 }).permutation.getAllStates())}`);
+    return ok;
   } catch (e) { log(`placeBed @ ${x},${y},${z} failed: ${e}`); return false; }
 }
 
@@ -79,8 +114,11 @@ const DOOR_IDS = ["minecraft:oak_door", "minecraft:wooden_door"];
 function placeDoor(x, y, z) {
   for (const id of DOOR_IDS) {
     try {
-      const lower = BlockPermutation.resolve(id, { direction: 1, door_hinge_bit: false, open_bit: false, upper_block_bit: false });
-      const upper = BlockPermutation.resolve(id, { direction: 1, door_hinge_bit: false, open_bit: false, upper_block_bit: true });
+      // direction=1 (南向き) で置くと開いても板が通路を塞ぎ、操舵個体が
+      // 通れなかった (2026-12-30 cycle1 実測)。東西に抜ける通路には
+      // direction=0 (東向き: 閉時の板が YZ 平面 = 壁と同一平面) が正しい。
+      const lower = BlockPermutation.resolve(id, { direction: 0, door_hinge_bit: false, open_bit: false, upper_block_bit: false });
+      const upper = BlockPermutation.resolve(id, { direction: 0, door_hinge_bit: false, open_bit: false, upper_block_bit: true });
       dim().getBlock({ x, y, z }).setPermutation(lower);
       dim().getBlock({ x, y: y + 1, z }).setPermutation(upper);
       const got = blockType(x, y, z);
@@ -130,7 +168,8 @@ function buildLane(def) {
   runCmd(`fill ${cx - 29} ${top + 3} -5 ${cx - 21} ${top + 3} 5 minecraft:stone_brick_slab`);
   setBlock(cx - 25, top + 2, 0, "minecraft:glowstone"); // ceiling lamp inside
   const door = placeDoor(cx - 22, top, 0);
-  placeBed(cx - 26, top, -1);
+  if (def.bedOutside) placeBed(cx - 19, top, -1);
+  else placeBed(cx - 26, top, -1);
   // jobsite + plaza
   setBlock(cx - 4, top, 0, "minecraft:composter");
   setBlock(cx + 16, top, 0, "minecraft:stone_bricks");
@@ -145,15 +184,20 @@ function buildLane(def) {
     targets: {
       job: { x: cx - 5.5, y: top, z: 0.5 },
       bell: { x: cx + 14.5, y: top, z: 0.5 },
-      bed: { x: cx - 25 + 0.5, y: top, z: 0.5 },
+      bed: def.bedOutside ? { x: cx - 17.5, y: top, z: 0.5 } : { x: cx - 25 + 0.5, y: top, z: 0.5 },
     },
     sub: null,
   };
-  log(`lane ${def.key} built @ cx=${cx} gy=${gy} bed=${blockType(cx - 26, top, -1)} job=${blockType(cx - 4, top, 0)} bell=${blockType(cx + 16, top + 1, 0)}`);
+  log(`lane ${def.key} built @ cx=${cx} gy=${gy} bedOutside=${!!def.bedOutside} bed=${blockType(def.bedOutside ? cx - 19 : cx - 26, top, -1)} job=${blockType(cx - 4, top, 0)} bell=${blockType(cx + 16, top + 1, 0)}`);
   return lane;
 }
 
-function spawnOrAdopt(lane) {
+function spawnOrAdopt(lane, fresh = false) {
+  if (fresh) {
+    // 実験の初期条件を揃える: レーン周辺の同種は一旦消してスポーンし直す
+    const stale = dim().getEntities({ type: lane.type, location: lane.spawn, maxDistance: 60 });
+    for (const s of stale) { try { s.remove(); } catch (err) { /* ignore */ } }
+  }
   const found = dim().getEntities({ type: lane.type, location: lane.spawn, maxDistance: 44 });
   let e = found[0] || null;
   for (let i = 1; i < found.length; i++) { try { found[i].remove(); } catch (err) { /* ignore */ } }
@@ -248,9 +292,15 @@ function phaseStats(sub, phaseName) {
   return bySub[phaseName] || (bySub[phaseName] = { minDist: Infinity, arrivedAt: null, stuck: 0, slept: false });
 }
 
-function resetPhaseStats() {
-  S.stats = {};
-  for (const lane of S.lanes) if (lane.sub) lane.sub.stillSamples = 0, lane.sub.stuckCounted = false;
+function resetPhaseStats(phaseName) {
+  // フェーズ開始時に消すのは「これから始まるフェーズ分」だけにする。
+  // 全消しすると VERDICT 時点で最後のフェーズしか残らない (cycle0 実測)。
+  for (const lane of S.lanes) {
+    if (!lane.sub) continue;
+    lane.sub.stillSamples = 0;
+    lane.sub.stuckCounted = false;
+    if (S.stats[lane.sub.id]) delete S.stats[lane.sub.id][phaseName];
+  }
 }
 
 function sample() {
@@ -303,7 +353,7 @@ function startPhase(idx) {
   S.phaseIdx = idx;
   const p = PHASES[idx];
   S.phaseEndsAt = elapsed + p.dur;
-  resetPhaseStats();
+  resetPhaseStats(p.name);
   steerState.hist = []; steerState.arrived = false;
   try { world.setTimeOfDay(p.tod); } catch (e) { /* ignore */ }
   for (const lane of S.lanes) {
@@ -319,8 +369,14 @@ system.runInterval(() => {
   try {
     elapsed++;
     if (S.stage === "ticking") {
-      for (const def of LANES) runCmd(`tickingarea add ${def.cx - 40} -64 -22 ${def.cx + 40} 96 22 exp3_${def.key} false`);
-      runCmd("gamerule dodaylightcycle false");
+      for (const def of LANES) {
+        runCmd(`tickingarea remove exp3_${def.key}`);
+        runCmd(`tickingarea add ${def.cx - 40} -64 -45 ${def.cx + 40} 96 45 exp3_${def.key} false`);
+      }
+      // 変数切り分け: ベッド屋外でも案3が成立しなかったため、残る差分である
+      // 「時刻固定 (dodaylightcycle=false)」を疑い、自然な時刻進行に戻す。
+      // ワールドに保存された false を上書きするため明示的に true を入れる。
+      runCmd("gamerule dodaylightcycle true");
       runCmd("weather clear 100000");
       S.stage = "build";
       S.waitUntil = elapsed + 5;
@@ -329,8 +385,25 @@ system.runInterval(() => {
     if (S.stage === "build") {
       if (elapsed < S.waitUntil) return;
       if (S.laneIdx < LANES.length) {
-        const lane = buildLane(LANES[S.laneIdx]);
-        if (lane) { S.lanes.push(lane); spawnOrAdopt(lane); }
+        const def = LANES[S.laneIdx];
+        const lane = buildLane(def);
+        if (!lane) {
+          // チャンク未読込などで地面が取れない場合は諦めずに再試行する
+          // (再起動直後に tickingarea を張り直すと読込が間に合わない。
+          //  2026-12-30 17:43 の run は全レーン未構築のまま空転した)
+          S.buildFails = (S.buildFails || 0) + 1;
+          if (S.buildFails % 10 === 1) {
+            log(`lane ${def.key}: build retry ${S.buildFails} (ground not ready)`);
+            runCmd(`tickingarea remove exp3_${def.key}`);
+            runCmd(`tickingarea add ${def.cx - 40} -64 -45 ${def.cx + 40} 96 45 exp3_${def.key} false`);
+          }
+          if (S.buildFails > 120) { log(`lane ${def.key}: build GIVEN UP after 120 retries`); S.laneIdx++; S.buildFails = 0; }
+          S.waitUntil = elapsed + 3;
+          return;
+        }
+        S.buildFails = 0;
+        S.lanes.push(lane);
+        spawnOrAdopt(lane, true);
         S.laneIdx++;
         return;
       }
@@ -344,8 +417,17 @@ system.runInterval(() => {
       if (S.phaseIdx + 1 < PHASES.length) { startPhase(S.phaseIdx + 1); return; }
       verdict();
       S.cycle++;
-      // re-adopt anyone who went missing, then loop the day
-      for (const lane of S.lanes) if (!lane.sub || !getSubEntity(lane.sub)) spawnOrAdopt(lane);
+      // re-adopt anyone who went missing; reset anyone who left the lane
+      // area entirely (that cycle's data is already recorded in the verdict)
+      for (const lane of S.lanes) {
+        if (!lane.sub || !getSubEntity(lane.sub)) { spawnOrAdopt(lane); continue; }
+        const e = getSubEntity(lane.sub);
+        const stray = Math.hypot(e.location.x - lane.spawn.x, e.location.z - lane.spawn.z);
+        if (stray > 40) {
+          try { e.teleport(lane.spawn); log(`RESET ${lane.name}: strayed ${stray.toFixed(1)} blocks from lane, returned to spawn pad`); }
+          catch (err) { log(`RESET ${lane.name} failed: ${err}`); }
+        }
+      }
       startPhase(0);
       return;
     }
