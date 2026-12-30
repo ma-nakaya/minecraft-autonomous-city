@@ -6063,15 +6063,18 @@ function wakeResident(e, name, why) {
   console.log(`[autocity][sleep] ${name} が起きました (${why} / 就寝 ${mins} 分 / 位置の固定し直し ${st ? st.corrections : 0} 回)`);
 }
 
-// ---------- 家のベッド片割れの自己修復 (起動ごと) ----------
+// ---------- 家のベッド欠けの自己修復 (起動ごと) ----------
 // 【2026-12-31 実測で確定した欠陥】家3 (シオリ) では生成時に本棚
-// (7,65,-13) がベッドの足側セルを上書きし、頭側セルだけが残っていた。
-// findHomeBed は「2セルちょうど」を要求するため特定できず、シオリだけが
-// 立ったまま休んでいた (本番ログ 2026-12-30 22:18 / 22:23、室内点 8,-12)。
+// (7,65,-13) がベッドの足側セルを上書きし、その後、対を失った頭側セルも
+// 消えて、ベッドが丸ごと無くなっていた (本番コピーのプローブ実測:
+// 家3だけベッドセル 0 件、頭側 (7,65,-12) は air、足側は bookshelf。
+// 他7軒は頭/足の2セルが揃っている)。findHomeBed は「2セルちょうど」を
+// 要求するため特定できず、シオリだけが立ったまま休んでいた
+// (本番ログ 2026-12-30 22:18 / 22:23、室内点 8,-12)。
 // 生成側 (gen_houses.py / setup.mcfunction) の本棚は除去済みだが、生成済みの
-// ワールドには片割れが残るため、起動ごとに「頭側はベッド・足側はベッドで
-// ない」という片割れパターンだけを検出し、setblock でベッドを置き直す
-// (冪等・読み戻し検証つき。他のパターンには触らない)。
+// ワールドには欠けが残るため、起動ごとに「ベッドが特定できない家」だけを
+// 対象に、頭側セルがベッドか空気のとき (想定外の固体ブロックは壊さない)
+// setblock でベッドを置き直す (冪等・findHomeBed の読み戻し検証つき)。
 const BED_HEAD_SPOTS = [ // 家1..8 のベッド頭側セル (生成時の setblock 位置)。足側は頭の -z
   { x: -13, y: 65, z: -12 }, { x: -3, y: 65, z: -12 }, { x: 7, y: 65, z: -12 }, { x: 17, y: 65, z: -12 },
   { x: -13, y: 65, z: 22 }, { x: -3, y: 65, z: 22 }, { x: 7, y: 65, z: 22 }, { x: 17, y: 65, z: 22 },
@@ -6081,14 +6084,17 @@ function repairHouseBeds(tag) {
   const note = (msg) => console.log(`[autocity][bed:repair:${tag}] ${msg}`);
   const isBed = (t) => !!t && t.indexOf("bed") >= 0 && t !== "minecraft:bedrock";
   for (let idx = 0; idx < BED_HEAD_SPOTS.length; idx++) {
+    const inside = RESIDENT_INTERIORS[idx];
+    if (findHomeBed(dim, idx, inside)) continue; // 特定できる家は健全。そのまま触らない
     const head = BED_HEAD_SPOTS[idx];
     const foot = { x: head.x, y: head.y, z: head.z - 1 };
     const ht = getBlockTypeSafe(dim, head);
     const ft = getBlockTypeSafe(dim, foot);
     if (ht === null || ft === null) continue; // 未読込は判定しない
-    if (!isBed(ht) || isBed(ft)) continue; // 片割れパターン以外は触らない
+    if (isBed(ht) && isBed(ft)) { note(`家${idx + 1}: 頭・足ともベッドなのに特定できません (状態の読み取り側の問題の可能性)`); continue; }
+    if (!isBed(ht) && ht !== "minecraft:air") { note(`家${idx + 1}: 頭側セルが想定外のブロック (${ht}) のため修復しません`); continue; }
     try { dim.runCommand(`setblock ${head.x} ${head.y} ${head.z} bed`); } catch (e) { /* 読み戻しで判定 */ }
-    if (findHomeBed(dim, idx, RESIDENT_INTERIORS[idx])) note(`家${idx + 1} のベッドを置き直しました (頭 ${head.x},${head.z} / 足側を埋めていたのは ${ft})`);
+    if (findHomeBed(dim, idx, inside)) note(`家${idx + 1} のベッドを置き直しました (頭 ${head.x},${head.z} / 元は 頭=${ht} 足=${ft})`);
     else note(`家${idx + 1} のベッド修復に失敗: 頭=${getBlockTypeSafe(dim, head)} 足=${getBlockTypeSafe(dim, foot)}`);
   }
 }
