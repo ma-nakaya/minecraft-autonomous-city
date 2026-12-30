@@ -4395,7 +4395,10 @@ function segDistToPoint(x1, z1, x2, z2, px, pz) {
 function isInsideHouse(idx, loc) {
   const door = HOUSE_DOORS[idx];
   if (!door) return false;
-  return (loc.z - door.z) * door.insideDir > 0.5 && Math.abs(loc.x - door.x) <= 4.0;
+  // 判定は扉セルの中央平面で行う。旧基準 (扉カラムから 0.5 内側) では、
+  // 扉の内側に張り付いた住民が「外側」と誤判定され、ドア開閉も退出の
+  // 回廊も働かなかった (navtest 実測 2026-12-30 朝の退出詰まり)
+  return (loc.z - (door.z + 0.5)) * door.insideDir > 0 && Math.abs(loc.x - (door.x + 0.5)) <= 3.5;
 }
 function doorFrontOf(idx) {
   const door = HOUSE_DOORS[idx];
@@ -4514,12 +4517,14 @@ function steerDoorAssist(dim, trip, pos) {
   if (!door) return;
   const dDoor = Math.hypot(pos.x - (door.x + 0.5), pos.z - (door.z + 0.5));
   if (dDoor < 2.2) {
-    // 開ける条件は「今いる側と最終目的地の側が違う」ことだけにする。
-    // 現在の中継点と比べる旧方式は、迂回中継点が同じ側にあると開かず、
-    // 閉じた扉に張り付く事故になった (navtest 実測 2026-12-30)
+    // 開ける条件は「今いる側と、最終目的地か現在の中継点のどちらかの側が
+    // 違う」こと。中継点だけと比べる旧方式は迂回中継点が同じ側だと開かず、
+    // 最終目的地だけと比べる方式は回廊の向きとずれる場合があるため併用する
     const residentInside = isInsideHouse(trip.dest.idx, pos);
     const finalInside = trip.dest.key === "home";
-    if (residentInside !== finalInside) {
+    const wp = trip.route[0];
+    const wpInside = wp ? ((wp.z - (door.z + 0.5)) * door.insideDir > 0) : residentInside;
+    if (residentInside !== finalInside || wpInside !== residentInside) {
       if (!trip.doorPos) {
         trip.doorPos = findDoorBlock(dim, door);
         if (!trip.doorPos && !trip.doorWarned) {
