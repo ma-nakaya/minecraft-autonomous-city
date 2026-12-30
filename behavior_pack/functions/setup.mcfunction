@@ -15,6 +15,15 @@
 # 外観に出るよう家ごとに変える。住宅セクションは tools/gen_houses.py で生成した
 # (仕様を変えるときは生成器側を直して再生成すること)。
 
+# --- 再実行時の住民退避 (2026-12-31 事故対策。最初の fill より前に置く) ---
+# 稼働中ワールドでこの関数を直接再実行しても、壁・扉の再配置が住民の頭位置へ
+# 及んで窒息させないよう、全住民を広場の到着点 (8,64,17) へ先に寄せる。
+# script 経由 (/scriptevent autocity:setup) では script 側が先に就寝を解いて
+# 広場の持ち場へ分散退避させる (この tp は分散先を到着点へ寄せ直すだけで、
+# 到着点まわりには頭位置へ及ぶ再配置が無いため安全)。
+# 新規ワールドでは住民がまだいないため無動作になる。
+tp @e[type=autocity:resident] 8 64 17
+
 # --- 整地: 空を抜き、地面を草ブロックにそろえる ---
 # 空抜き (y64..110) は x 方向に分割する (幅12の帯は各 31,020 <= 32,768、末尾の帯は 15,510)。
 # 上限 y110 は一帯の自然地形 (メサ) の上面 (実測 y97 以下) より高く取る。
@@ -482,14 +491,31 @@ setblock -1 64 19 oak_slab
 setblock 9 64 19 oak_slab
 setblock 19 64 19 oak_slab
 
-# --- 住民8人を召喚 (名前と頭脳は scripts/main.js が召喚順に割り当てる) ---
-summon autocity:resident -11 65 -8
-summon autocity:resident -1 65 -8
-summon autocity:resident 9 65 -8
-summon autocity:resident 19 65 -8
-summon autocity:resident -11 65 18
-summon autocity:resident -1 65 18
-summon autocity:resident 9 65 18
-summon autocity:resident 19 65 18
+# --- 住民の召喚 (不足分だけ。名前と頭脳は scripts/main.js が割り当てる) ---
+# 【2026-12-31 事故対策】無条件 summon は、稼働中ワールドでの再実行で住民を
+# 二重化させた (頭脳はエンティティ側の記録のため、二重化した体は頭脳なしで
+# 残り、センサスの復旧判定も狂わせる)。先に読み込まれている住民の数を
+# scoreboard で数え直し、8人に不足する分だけを扉前の並び順に召喚する。
+# 数え直しは街のチャンクが読み込まれている前提 (script 経由では tickingarea
+# が先に張られる。直接実行する場合も実行者が街にいること)。
+scoreboard objectives add autocity_setup dummy
+scoreboard players set setup_residents autocity_setup 0
+execute as @e[type=autocity:resident] run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident -11 65 -8
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident -1 65 -8
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident 9 65 -8
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident 19 65 -8
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident -11 65 18
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident -1 65 18
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident 9 65 18
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
+execute if score setup_residents autocity_setup matches ..7 run summon autocity:resident 19 65 18
+execute if score setup_residents autocity_setup matches ..7 run scoreboard players add setup_residents autocity_setup 1
 
 tellraw @a {"rawtext":[{"text":"[自律都市 v3] 街の初期配置が終わりました。続けて setup_city2 / setup_dungeon / setup_chapter1 を実行してください。住民に近づくと、今の意図と理由が見えます。"}]}

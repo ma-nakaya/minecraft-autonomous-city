@@ -4829,6 +4829,73 @@ function addSetupTickingAreas(dim) {
   }
 }
 
+// ============================================================
+// setup 再実行時の住民退避 (2026-12-31 事故の恒久対策)
+// ------------------------------------------------------------
+// 事故: §14 配置のため稼働中ワールドで setup を再実行したところ、
+//  (1) setup.mcfunction の無条件 summon で住民が二重化し、
+//  (2) 扉に詰まっていたソウタの頭位置へ壁の fill が及び窒息死、
+//      頭脳 (信念・履歴) が初期化された。
+// 対策は3層:
+//  1. setup.mcfunction 冒頭の tp で全住民を広場へ寄せる
+//     (関数を直接実行する経路でも効く)
+//  2. setup.mcfunction の summon を住民数の数え直しで条件付き化
+//     (重複召喚の根絶)
+//  3. ここでは関数実行の前に、就寝中の住民を起こし・操舵を中断して
+//     全員を広場の持ち場 (PLAZA_SPOTS) へ分散退避させ、実行中は
+//     操舵・生活リズム・就寝保持を止める (setupEvacuationActive)。
+//     完了後は各人の扉前へ戻す。就寝保持に引き戻されたり、歩いて
+//     工事中の家へ戻ったりする余地を残さないため。
+// ============================================================
+let setupEvacuationActive = false;
+
+function evacuateResidentsForSetup(tag) {
+  const dim = world.getDimension("overworld");
+  let moved = 0;
+  try {
+    const residents = dim.getEntities({ type: "autocity:resident" });
+    residents.forEach((e, i) => {
+      try {
+        const brain = getBrain(e);
+        const name = brain ? brain.name : null;
+        if (name && sleepStates.has(name)) wakeResident(e, name, "setup 再実行前の退避");
+        if (name && steerTrips.has(name)) {
+          steerTrips.delete(name);
+          try { setSteerVelocity(e, { x: 0, y: 0, z: 0 }); } catch (err) { /* ignore */ }
+          try { restoreLifeGroup(e, name); } catch (err) { /* ignore */ }
+        }
+        const spot = PLAZA_SPOTS[i % PLAZA_SPOTS.length];
+        e.teleport({ x: spot.x + 0.5, y: spot.y, z: spot.z + 0.5 });
+        moved++;
+      } catch (err) { /* 1人の退避失敗で全体を止めない */ }
+    });
+  } catch (err) { console.log(`[autocity][setup] 住民の退避に失敗: ${err}`); }
+  if (moved > 0) console.log(`[autocity][setup] 住民 ${moved} 人を広場へ退避しました (${tag})`);
+  return moved;
+}
+
+function releaseResidentsAfterSetup(tag) {
+  const dim = world.getDimension("overworld");
+  let back = 0;
+  try {
+    const homes = getHomes();
+    const residents = dim.getEntities({ type: "autocity:resident" });
+    for (const e of residents) {
+      try {
+        const brain = getBrain(e);
+        if (!brain) continue;
+        const idx = RESIDENTS.findIndex((r) => r.name === brain.name);
+        const dest = (homes[brain.name] && homes[brain.name].door) || (idx >= 0 ? RESIDENT_POSTS[idx] : null);
+        if (!dest) continue;
+        e.teleport({ x: dest.x + 0.5, y: dest.y, z: dest.z + 0.5 });
+        back++;
+      } catch (err) { /* ignore */ }
+    }
+  } catch (err) { console.log(`[autocity][setup] 住民の復帰に失敗: ${err}`); }
+  if (back > 0) console.log(`[autocity][setup] 退避していた住民 ${back} 人を持ち場 (扉前) へ戻しました (${tag})`);
+  return back;
+}
+
 async function runCitySetup(manual) {
   if (setupRunning) { console.log("[autocity][setup] 既に実行中のためスキップします"); return; }
   if (!manual && world.getDynamicProperty(CITY_BUILT_KEY)) return;
@@ -4836,6 +4903,9 @@ async function runCitySetup(manual) {
   const dim = world.getDimension("overworld");
   try {
     addSetupTickingAreas(dim);
+    // 配置の fill / setblock が住民へ及ぶ前に退避させる (上の節を参照)。
+    // 住民がいない新規ワールドでは 0 人で、フラグも立てない
+    if (evacuateResidentsForSetup(manual ? "手動再実行" : "起動時の再構築") > 0) setupEvacuationActive = true;
     const steps = ["setup", "setup_city2", "setup_dungeon", "setup_chapter1", "setup_freedom"];
     let allOk = true;
     for (const fn of steps) {
@@ -4865,6 +4935,11 @@ async function runCitySetup(manual) {
       console.log("[autocity][setup] 一部の関数が失敗したため autocity:city_built は立てませんでした。次回起動時、または /scriptevent autocity:setup で再試行できます。");
     }
   } finally {
+    // 退避した住民は、成否によらず必ず持ち場へ戻す (広場に置き去りにしない)
+    if (setupEvacuationActive) {
+      setupEvacuationActive = false;
+      releaseResidentsAfterSetup(manual ? "手動再実行" : "起動時の再構築");
+    }
     setupRunning = false;
   }
 }
@@ -5160,6 +5235,20 @@ function residentCensus() {
     return;
   }
   zeroResidentStreak = 0;
+  // 重複体の除去 (2026-12-31 事故の再発防止): 8人の頭脳が全員そろっているのに
+  // 頭脳のない住民がいる場合、それは二重にスポーンした余分な体なので取り除く。
+  // setup 側の summon 条件付き化と対の防御で、万一重複が生じても自己回復する。
+  // 「全員そろっている場合に限る」ため、頭脳の割り当て直前の体や、欠けた住民の
+  // 復旧で生まれた直後の体を誤って消すことはない
+  if (presentNames.size >= RESIDENTS.length) {
+    for (const e of entities) {
+      if (getBrain(e)) continue;
+      try {
+        e.remove();
+        console.log("[autocity][census] 頭脳のない重複した住民を取り除きました (8人の頭脳は全員そろっています)");
+      } catch (err) { /* ignore */ }
+    }
+  }
   // 復旧判定: 半数以上が確認できる (=街のチャンクが読めている) ときだけ欠けを数える。
   // チャンク未読込の「見えない」を死亡と誤認して二重スポーンさせないため
   if (presentNames.size < 4) return;
@@ -5304,6 +5393,7 @@ function logActivitySummary(phase) {
   activityStats.clear();
 }
 function lifeRhythmTick() {
+  if (setupEvacuationActive) return; // setup 退避中は救済テレポートやグループ切替で住民を動かさない
   const dim = world.getDimension("overworld");
   const tod = world.getTimeOfDay();
   const phase = lifePhase(tod);
@@ -5718,6 +5808,7 @@ function maybeExpandSteerRollout() {
 
 // ---------- 判断 → 出発の管理 (10秒ごと。意図評価と同じ周期) ----------
 function steerManagerTick() {
+  if (setupEvacuationActive) return; // setup 退避中は新規の出発を立てない
   if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
   const mode = steerMode();
   if (mode === "off") return;
@@ -5774,6 +5865,7 @@ system.runInterval(() => { try { steerManagerTick(); } catch (e) { console.log(`
 
 // ---------- 操舵の実行 (4 tick ごと。exp3 の実証周期) ----------
 function steerTick() {
+  if (setupEvacuationActive) return; // setup 退避中は操舵で動かさない
   if (!steerTrips.size) return;
   const dim = world.getDimension("overworld");
   const byId = new Map();
@@ -6004,6 +6096,7 @@ function repairHouseBeds(tag) {
 // ---------- 就寝の保持と起床 (1秒ごと) ----------
 let sleepZzzOk = true;
 function sleepTick() {
+  if (setupEvacuationActive) return; // setup 退避中はベッド位置へ引き戻さない (退避時に全員起こし済み)
   if (!sleepStates.size) return;
   const dim = world.getDimension("overworld");
   const byId = new Map();

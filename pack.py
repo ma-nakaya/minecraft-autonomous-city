@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 15]  # 2026-12-31: 家3ベッド片割れの自己修復 (repairHouseBeds) + findHomeBed の堅牢化。前版 1.0.14 は §14「創造の依頼」の有効化
+BP_VERSION = [1, 0, 16]  # 2026-12-31: setup 再実行の事故対策 (住民退避・summon 条件付き化・census 重複除去)。前版 1.0.15 は家3ベッド片割れの自己修復 (repairHouseBeds) + findHomeBed の堅牢化
 RP_VERSION = [1, 0, 14]  # 2026-12-31: クライアントの再取得を強制するための版上げ (中身の変更なし)。前版 1.0.13 は就寝の横臥アニメーション
 # 注意: RP の版は resource_pack/manifest.json の header/module と必ず同期させること。
 # 1.0.13 では pack.py 側 (world 一覧) だけを上げて manifest が 1.0.12 のまま残り、
