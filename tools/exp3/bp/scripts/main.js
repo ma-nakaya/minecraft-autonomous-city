@@ -9,7 +9,7 @@
 // 繰り返す。10秒ごとに目標までの距離を記録し、サイクル末に VERDICT を出す。
 // 時刻は dodaylightcycle=false で固定し、フェーズごとに setTimeOfDay する。
 // ============================================================
-import { world, system, BlockPermutation } from "@minecraft/server";
+import { world, system, BlockPermutation, BlockComponentTypes } from "@minecraft/server";
 
 const LANES = [
   { key: "plan1", cx: 600, type: "navtest:plan1", name: "案1 コウタ（現行）", steer: false, custom: true, pillar: "minecraft:white_concrete" },
@@ -36,6 +36,8 @@ let elapsed = 0; // seconds since script start
 const S = {
   stage: "ticking", // ticking -> build -> run
   laneIdx: 0,
+  view: null, // built viewpoint {x,y,z,floorY,signA,signB}
+  viewFails: 0,
   waitUntil: 0,
   lanes: [], // built lane records {…LANES, gy, top, door, targets, sub}
   phaseIdx: -1,
@@ -190,6 +192,60 @@ function buildLane(def) {
   };
   log(`lane ${def.key} built @ cx=${cx} gy=${gy} bedOutside=${!!def.bedOutside} bed=${blockType(def.bedOutside ? cx - 19 : cx - 26, top, -1)} job=${blockType(cx - 4, top, 0)} bell=${blockType(cx + 16, top + 1, 0)}`);
   return lane;
+}
+
+// ---------- viewpoint (本人が迷子になった対策, 2026-12-30) ----------
+// レーンは x=600/760/920 と点在し、ワールドスポーン (原点付近) からは
+// 見えない。本人が入った瞬間に3レーンを見渡せる観覧地点を中央レーン
+// (x=760) の南に作り、ワールドスポーンと参加時テレポートをそこへ寄せる。
+function setSignText(x, y, z, text, label) {
+  for (const id of ["minecraft:oak_standing_sign", "minecraft:standing_sign"]) {
+    try {
+      let perm = null;
+      try { perm = BlockPermutation.resolve(id, { ground_sign_direction: 0 }); }
+      catch (e) { perm = BlockPermutation.resolve(id); }
+      const b = dim().getBlock({ x, y, z });
+      b.setPermutation(perm);
+      const comp = b.getComponent(BlockComponentTypes.Sign);
+      if (!comp) { log(`sign ${label}: no sign component on ${id}`); continue; }
+      comp.setText(text);
+      try { comp.setWaxed(true); } catch (e) { /* ignore */ }
+      const back = comp.getText();
+      log(`sign ${label} set via ${id}: ${JSON.stringify(back)}`);
+      return back === text;
+    } catch (e) { log(`sign ${label} via ${id} failed: ${e}`); }
+  }
+  return false;
+}
+
+function buildViewpoint() {
+  const cx = 760, cz = 48; // 中央レーンの南。レーンは z=-15..15
+  const g = findGroundY(cx, cz);
+  if (g === null) return null;
+  const laneTop = S.lanes.length ? Math.max(...S.lanes.map((l) => l.top)) : g + 1;
+  const FY = Math.max(g + 1, laneTop) + 9; // 床面の高さ (この上に立つ)
+  runCmd(`fill 752 ${FY} 42 768 ${FY} 54 minecraft:stone_bricks`);
+  for (const [px, pz] of [[752, 42], [768, 42], [752, 54], [768, 54]]) {
+    const gy = findGroundY(px, pz);
+    if (gy !== null && gy < FY) runCmd(`fill ${px} ${gy} ${pz} ${px} ${FY - 1} ${pz} minecraft:stone_bricks`);
+  }
+  // 手すり (ガラス) と隅の明かり
+  for (let x = 752; x <= 768; x++) { setBlock(x, FY + 1, 42, "minecraft:glass"); setBlock(x, FY + 1, 54, "minecraft:glass"); }
+  for (let z = 43; z <= 53; z++) { setBlock(752, FY + 1, z, "minecraft:glass"); setBlock(768, FY + 1, z, "minecraft:glass"); }
+  setBlock(752, FY + 1, 42, "minecraft:glowstone");
+  setBlock(768, FY + 1, 42, "minecraft:glowstone");
+  // 方角を示す色柱: 北(正面)=橙 案2 / 西(左)=白 案1 / 東(右)=緑 案3
+  for (const [px, pz, mat] of [[760, 43, "minecraft:orange_concrete"], [753, 48, "minecraft:white_concrete"], [767, 48, "minecraft:lime_concrete"]]) {
+    setBlock(px, FY + 1, pz, mat);
+    setBlock(px, FY + 2, pz, mat);
+  }
+  const okA = setSignText(758, FY + 1, 44,
+    "3案実験 観覧地点\n正面=橙 案2ソラ(操舵)\n左=白 案1コウタ(現行)\n右=緑 案3ムラタ(村人)", "guide-main");
+  const okB = setSignText(762, FY + 1, 44,
+    "各レーンの並び\n西=家 中央=仕事場 東=鐘\n昼→仕事場 夕→鐘\n夜→ベッド 約11分で循環", "guide-lanes");
+  const view = { x: 760.5, y: FY + 1, z: 50.5, floorY: FY, signA: okA, signB: okB };
+  log(`viewpoint built @ (760,${FY},48) landing=(${view.x},${view.y},${view.z}) signs=${okA}/${okB}`);
+  return view;
 }
 
 function spawnOrAdopt(lane, fresh = false) {
@@ -373,6 +429,8 @@ system.runInterval(() => {
         runCmd(`tickingarea remove exp3_${def.key}`);
         runCmd(`tickingarea add ${def.cx - 40} -64 -45 ${def.cx + 40} 96 45 exp3_${def.key} false`);
       }
+      runCmd("tickingarea remove exp3_view");
+      runCmd("tickingarea add 720 -64 20 800 96 75 exp3_view false");
       // 変数切り分け: ベッド屋外でも案3が成立しなかったため、残る差分である
       // 「時刻固定 (dodaylightcycle=false)」を疑い、自然な時刻進行に戻す。
       // ワールドに保存された false を上書きするため明示的に true を入れる。
@@ -406,6 +464,20 @@ system.runInterval(() => {
         spawnOrAdopt(lane, true);
         S.laneIdx++;
         return;
+      }
+      if (!S.view) {
+        const v = buildViewpoint();
+        if (!v) {
+          S.viewFails++;
+          if (S.viewFails % 10 === 1) log(`viewpoint: build retry ${S.viewFails} (ground not ready)`);
+          if (S.viewFails <= 120) { S.waitUntil = elapsed + 3; return; }
+          log("viewpoint: build GIVEN UP after 120 retries; continuing without it");
+          S.view = { x: null }; // marker: do not retry forever
+        } else {
+          S.view = v;
+          runCmd(`setworldspawn 760 ${v.y} 50`);
+          log(`world spawn set to viewpoint (760,${v.y},50)`);
+        }
       }
       S.stage = "run";
       S.cycle = 0;
@@ -454,6 +526,25 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
       p.sendMessage("§7フェーズは 昼→夕→夜 の順に自動で巡ります（1周 約11分）。時刻は固定式なので /time set でも切り替わりますが、次のフェーズで自動に戻ります。");
     } catch (e) { /* ignore */ }
   });
+  // 観覧地点へご案内する。構築が済んでいない間は少し待って再試行する
+  // (サーバー再起動直後はレーン構築に数十秒かかる)。
+  let tries = 0;
+  const tryTeleport = () => {
+    tries++;
+    const v = S.view;
+    if (v && v.x !== null && v.x !== undefined) {
+      try {
+        p.teleport({ x: v.x, y: v.y, z: v.z }, { rotation: { x: 0, y: 180 } });
+        try { p.setSpawnPoint({ dimension: dim(), x: Math.floor(v.x), y: v.y, z: Math.floor(v.z) }); } catch (e) { /* ignore */ }
+        try { p.sendMessage("§e[3案実験] §f観覧地点にご案内しました。目の前（北）が案2レーン、左手（西）が案1、右手（東）が案3です。足元の看板もご覧ください。"); } catch (e) { /* ignore */ }
+        log(`player ${p.name} guided to viewpoint`);
+        return;
+      } catch (e) { /* チャンク未読込など。次回再試行 */ }
+    }
+    if (tries < 20) system.runTimeout(tryTeleport, 40);
+    else log(`player ${p.name}: viewpoint teleport gave up after ${tries} tries`);
+  };
+  system.runTimeout(tryTeleport, 40);
 });
 
 log("harness loaded");
