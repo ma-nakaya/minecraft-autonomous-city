@@ -4941,34 +4941,53 @@ function handleWakeNowScriptevent(message) {
   console.log(`[autocity][sleep] wake_now: 起床処理をしました (対象: ${target || "全員"})`);
 }
 
-// ---------- 一度だけの切り分け (BP 1.0.5): 新規スポーン個体で autocity:lying が
-// 使えるか。navtest 実測で、プロパティ追加前にスポーンした既存個体は
-// "Property does not exist" になったため、新規個体との差を確認する ----------
-let propTestDone = false;
+// ---------- 一度だけの切り分け (BP 1.0.5〜): autocity:lying の効き方。
+// 実測の経緯: 置き場所が誤り (minecraft:entity 直下) の間はスキーマ警告と
+// "does not exist" で全滅。description 内へ移すと例外は消えたが、同 tick の
+// 読み戻しでは false のままだったため、遅延読み戻しで確定させる。
+// あわせて既存個体 (プロパティ追加前からいる住民) でも効くかを確認する ----------
+let propTestStage = 0; // 0=未実施 1=設定済み・読み戻し待ち 2=完了
+let propTestAt = 0;
+let propTestFreshId = null;
+let propTestOldId = null;
 system.runInterval(() => {
-  if (propTestDone) return;
-  propTestDone = true;
   try {
-    if (world.getDynamicProperty("autocity:prop_test_107")) return;
-    world.setDynamicProperty("autocity:prop_test_107", true);
-    if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
+    if (propTestStage === 2) return;
     const dim = world.getDimension("overworld");
-    const e = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
-    try {
-      const before = e.getProperty("autocity:lying");
-      console.log(`[autocity][prop-test] setProperty 前: value=${String(before)} type=${typeof before}`);
-    } catch (err) { console.log(`[autocity][prop-test] getProperty (前) で例外: ${String(err).slice(0, 120)}`); }
-    try {
-      e.setProperty("autocity:lying", true);
-      console.log("[autocity][prop-test] setProperty は例外なしで完了");
-    } catch (err) { console.log(`[autocity][prop-test] setProperty で例外: ${String(err).slice(0, 120)}`); }
-    try {
-      const after = e.getProperty("autocity:lying");
-      console.log(`[autocity][prop-test] setProperty 後: value=${String(after)} type=${typeof after}`);
-    } catch (err) { console.log(`[autocity][prop-test] getProperty (後) で例外: ${String(err).slice(0, 120)}`); }
-    try { e.remove(); } catch (err) { /* ignore */ }
-  } catch (err) { console.log(`[autocity][prop-test] 実施に失敗: ${err}`); }
-}, 200);
+    if (propTestStage === 0) {
+      if (world.getDynamicProperty("autocity:prop_test_108")) { propTestStage = 2; return; }
+      if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
+      world.setDynamicProperty("autocity:prop_test_108", true);
+      const fresh = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
+      propTestFreshId = fresh.id;
+      fresh.setProperty("autocity:lying", true);
+      for (const e of dim.getEntities({ type: "autocity:resident" })) {
+        if (e.id === propTestFreshId) continue;
+        const b = getBrain(e);
+        if (!b) continue;
+        propTestOldId = e.id;
+        e.setProperty("autocity:lying", true);
+        console.log(`[autocity][prop-test] 既存個体 (${b.name}) にも autocity:lying=true を設定`);
+        break;
+      }
+      propTestAt = Date.now();
+      propTestStage = 1;
+      console.log("[autocity][prop-test] テスト個体をスポーンし autocity:lying=true を設定 (読み戻しは3秒後)");
+      return;
+    }
+    if (Date.now() - propTestAt < 3000) return;
+    propTestStage = 2;
+    for (const e of dim.getEntities({ type: "autocity:resident" })) {
+      if (e.id === propTestFreshId) {
+        console.log(`[autocity][prop-test] 新規個体の3秒後の読み戻し: value=${String(e.getProperty("autocity:lying"))}`);
+        e.remove();
+      } else if (e.id === propTestOldId) {
+        console.log(`[autocity][prop-test] 既存個体の3秒後の読み戻し: value=${String(e.getProperty("autocity:lying"))} (false へ戻します)`);
+        e.setProperty("autocity:lying", false);
+      }
+    }
+  } catch (err) { console.log(`[autocity][prop-test] 実施に失敗: ${String(err).slice(0, 120)}`); propTestStage = 2; }
+}, 20);
 
 // ============================================================
 // アドベンチャーモード対応: ブロック設置ができないため、設置で解く
