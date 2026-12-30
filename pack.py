@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 13]  # 2026-12-30: 扉の open_bit を上下両半分に書く (片半分だけだと残ったパネルが通路を塞ぐ)
+BP_VERSION = [1, 0, 14]  # 2026-12-31: §14「創造の依頼」を有効化 (PR #1 マージ)。前版 1.0.13 は扉の open_bit を上下両半分に書く是正
 RP_VERSION = [1, 0, 13]  # 2026-12-30: 就寝の横臥アニメーション (animation.autocity.sleep + 専用コントローラー)。前版 1.0.12 は住民の小物の実ジオメトリ化
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。
