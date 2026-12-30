@@ -17,12 +17,24 @@
 
 # --- 再実行時の住民退避 (2026-12-31 事故対策。最初の fill より前に置く) ---
 # 稼働中ワールドでこの関数を直接再実行しても、壁・扉の再配置が住民の頭位置へ
-# 及んで窒息させないよう、全住民を広場の到着点 (8,64,17) へ先に寄せる。
+# 及んで窒息させないよう、全住民を広場へ先に寄せる。
 # script 経由 (/scriptevent autocity:setup) では script 側が先に就寝を解いて
-# 広場の持ち場へ分散退避させる (この tp は分散先を到着点へ寄せ直すだけで、
-# 到着点まわりには頭位置へ及ぶ再配置が無いため安全)。
+# 広場の持ち場へ分散退避させる (下の名前別の tp は同じ持ち場へ寄せ直す)。
+# 【分散させる理由】1セルに全員を重ねると、再開後の押し合いで掲示板の柵
+# (上に笠のハーフブロックがある) へ押し上げられた住民が窒息した
+# (2026-12-31 navtest 検証で実測)。まず全員を到着点へ集め (名前のない
+# 住民の取りこぼし防止)、続けて名前別に広場の持ち場 (scripts/main.js の
+# PLAZA_SPOTS と同じ並び) へ分散させる。
 # 新規ワールドでは住民がまだいないため無動作になる。
 tp @e[type=autocity:resident] 8 64 17
+tp @e[type=autocity:resident,name="アオイ"] 5 64 5
+tp @e[type=autocity:resident,name="テツヤ"] 11 64 5
+tp @e[type=autocity:resident,name="シオリ"] 5 64 11
+tp @e[type=autocity:resident,name="カイト"] 11 64 11
+tp @e[type=autocity:resident,name="メグ"] 8 64 3
+tp @e[type=autocity:resident,name="ソウタ"] 8 64 13
+tp @e[type=autocity:resident,name="リツ"] 3 64 8
+tp @e[type=autocity:resident,name="ダイチ"] 13 64 8
 
 # --- 整地: 空を抜き、地面を草ブロックにそろえる ---
 # 空抜き (y64..110) は x 方向に分割する (幅12の帯は各 31,020 <= 32,768、末尾の帯は 15,510)。
