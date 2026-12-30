@@ -59,6 +59,17 @@ const RACES = [
 ];
 let raceHomes = null;
 
+// 3D-accessory residents (2026-12-30): production residents rebuilt on a
+// cloned villager_v2 geometry (geometry.autocity_resident) with real
+// geometry accessories (straw hat for Aoi, glasses for Shiori) and
+// 128x256 textures. Staged here first: if faces/skins break, production
+// is never touched. Spawn is check-first via ensureRace, same as races.
+const RES3D = [
+  { type: "autocity_diag:res3d_aoi", tag: "立体 アオイ", dx: 16.5 },
+  { type: "autocity_diag:res3d_shiori", tag: "立体 シオリ", dx: 20.5 },
+];
+let res3dHomes = null;
+
 // ==== HOMURABANE boss exhibit ====
 // A MonHun-grammar wyvern boss: script-steered state machine (charge / tail
 // spin / fireball / takeoff-dive / enrage roar). Part breaks are tracked
@@ -853,7 +864,7 @@ function setup(player) {
   // Race NPC plaza: stone extension south of the platform.
   try {
     dim.runCommand(
-      `fill ${startX - 2} ${baseY} ${rowZ + 10} ${startX + 14} ${baseY} ${rowZ + 15} minecraft:stone`
+      `fill ${startX - 2} ${baseY} ${rowZ + 10} ${startX + 24} ${baseY} ${rowZ + 15} minecraft:stone`
     );
   } catch (err) {
     log(`race plaza fill failed: ${err}`);
@@ -867,6 +878,18 @@ function setup(player) {
       ensureRace(dim, r);
     } catch (err) {
       log(`race spawn failed ${r.tag}: ${err}`);
+    }
+  }
+  // 3D-accessory residents stand east of the races on the same plaza.
+  res3dHomes = RES3D.map((r) => ({
+    ...r,
+    loc: { x: startX + r.dx, y: baseY + 1, z: rowZ + 12.5 },
+  }));
+  for (const r of res3dHomes) {
+    try {
+      ensureRace(dim, r);
+    } catch (err) {
+      log(`res3d spawn failed ${r.tag}: ${err}`);
     }
   }
   // Scorched territory + hostile beast to the east, clear of all exhibits.
@@ -1367,6 +1390,17 @@ system.runInterval(() => {
         }).length;
         ensureRace(dim, r);
         if (before === 0) log(`respawned race ${r.tag}`);
+      }
+    }
+    if (res3dHomes) {
+      for (const r of res3dHomes) {
+        const before = dim.getEntities({
+          type: r.type,
+          location: r.loc,
+          maxDistance: 24,
+        }).length;
+        ensureRace(dim, r);
+        if (before === 0) log(`respawned res3d ${r.tag}`);
       }
     }
     if (hostileHome) {

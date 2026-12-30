@@ -18,7 +18,7 @@ ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
 BP_VERSION = [1, 0, 2]
-RP_VERSION = [1, 0, 11]  # 2026-12-30: 品質引き上げ第1弾 (住民128x128 / 家畜2倍 / ブロック32x32化、夕影の平均色は維持)。生成は visual/prototypes/hires/generate_hires.py、検証は同 verify_hires.py
+RP_VERSION = [1, 0, 12]  # 2026-12-30: 住民の小物を実ジオメトリ化 (geometry.autocity_resident = 公式 villager_v2 の複製 + 小物骨、テクスチャ 128x256 化)。生成は visual/prototypes/resident3d/generate_resident3d.py。前版 1.0.11 は品質引き上げ第1弾 (住民128x128 / 家畜2倍 / ブロック32x32化)
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。
 # 経緯: 本人の端末で自作RPのダウンロード/適用が失敗し接続が落ちる障害 (Boat) の切り分けのため、
