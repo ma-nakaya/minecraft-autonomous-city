@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 10]  # 2026-12-30: 家の内側判定を扉セルの中央平面へ是正 (朝の退出詰まりの根本原因)
+BP_VERSION = [1, 0, 11]  # 2026-12-30: 水中の住民を陸へ戻す安全策を追加 (井戸での溺死・頭脳初期化の防止)
 RP_VERSION = [1, 0, 13]  # 2026-12-30: 就寝の横臥アニメーション (animation.autocity.sleep + 専用コントローラー)。前版 1.0.12 は住民の小物の実ジオメトリ化
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。

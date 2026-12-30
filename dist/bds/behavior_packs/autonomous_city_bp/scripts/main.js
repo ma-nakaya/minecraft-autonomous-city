@@ -4673,6 +4673,16 @@ function steerManagerTick() {
     if (!brain) continue;
     if (sleepStates.has(brain.name)) continue; // 就寝中は起こさない (起床は sleepTick 側が担う)
     if (mode === "subset" && !STEER_SUBSET.includes(brain.name)) continue;
+    // 水中にいる住民は、判断の行き先へ歩いて戻す (広場の井戸に落ちたまま
+    // 放置すると溺れて頭脳が初期化される事故が navtest で起きたため)
+    if (!steerTrips.has(brain.name)) {
+      const bodyBlock = getBlockTypeSafe(dim, { x: Math.floor(e.location.x), y: Math.floor(e.location.y + 0.5), z: Math.floor(e.location.z) });
+      if (bodyBlock === "minecraft:water") {
+        const destW = steerDestination(brain, phase, homes);
+        startSteerTrip(e, brain, destW, `${destW.key}:${destW.x.toFixed(1)},${destW.z.toFixed(1)}`, "水の中にいたため陸へ戻る");
+        continue;
+      }
+    }
     const dest = steerDestination(brain, phase, homes);
     const sig = `${dest.key}:${dest.x.toFixed(1)},${dest.z.toFixed(1)}`;
     const trip = steerTrips.get(brain.name);
