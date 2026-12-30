@@ -407,7 +407,7 @@ function setBlockSafe(dim, spot, type) {
 function getBlockTypeSafe(dim, spot) {
   try {
     const block = dim.getBlock({ x: spot.x, y: spot.y, z: spot.z });
-    return block ? block.typeId : null;
+    return block && typeof block.typeId === "string" ? block.typeId : null;
   } catch (e) { return null; }
 }
 function broadcast(msg) {
@@ -1395,7 +1395,7 @@ function willAssert(brain, claimId, sc) {
   const claim = claims[claimId];
   const b = brain.beliefs[claimId];
   if (!claim || !b || claim.dormant) return false;
-  const interest = brain.interests[claim.topic] ?? 0.3;
+  const interest = brain.interests?.[claim.topic] ?? 0.3;
   if (b.strength < 0.55) return false;
   if (!(interest >= 0.4 || b.strength >= 0.85)) return false;
   if (sc && CLUE_CLAIMS.includes(claimId) && brain.name !== claim.origin) {
@@ -1682,7 +1682,7 @@ function evaluateIntent(entity, brain) {
     add("plan", brain.intentPlan.action, brain.intentPlan.reason, inferDestFromText(brain.intentPlan.action), 0.86);
   }
   // 井戸の確認 (信念×関心)。行き先は井戸のある広場
-  if (well && well.strength >= 0.7 && (brain.interests.water ?? 0) >= 0.6) {
+  if (well && well.strength >= 0.7 && (brain.interests?.water ?? 0) >= 0.6) {
     add("well", "井戸の様子を確認しに行く",
       `「${claims.well_water_low.text}」を強く信じている (強度${round2(well.strength)}, 起点: ${well.origin}) し、水は自分の仕事に直結するから`,
       "plaza", 0.45 + 0.35 * ((well.strength - 0.7) / 0.3));
@@ -2039,6 +2039,9 @@ function eveningDecision(residents) {
   const tod = world.getTimeOfDay();
   if (tod < 11500 || tod > 13500) return;
   if (city.decidedDay === day) return;
+  try { recordCreationSettlementConsent(residents, day); } catch (error) {
+    console.log(`[autocity][creation] 集落同意の集計に失敗しました: ${error}`);
+  }
   const total = residents.filter((e) => getBrain(e)).length; // 母数は頭脳を持つ住民だけ (設計では8人)
   if (total === 0) return;
   const sc = getScenario();
@@ -3153,7 +3156,7 @@ function applyTell(sender, hit, text) {
   let matchedId = null;
   for (const [claimId, c] of Object.entries(claims)) {
     if (c.dormant) continue;
-    if ((c.keywords || []).some((k) => text.includes(k))) { matchedId = claimId; break; }
+    if ((c.keywords || []).some((k) => c.creationRequestId ? text === k : text.includes(k))) { matchedId = claimId; break; }
   }
   if (matchedId) { applyTellClaim(sender, hit, matchedId); return; }
   const claimId = "player_" + Math.abs([...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(36);
@@ -3563,6 +3566,1032 @@ function handleAdjustLearning(message) {
   logIntervention("adjust_learning", { pillar: "water", method, before: before.threshold, after: after.threshold, closed: after.closed, reason: data.reason || "" });
 }
 
+// 創造の依頼は介入履歴とは別に保存する。
+const CREATION_LEDGER_KEY = "autocity:creation_ledger";
+const CREATION_SIGN = { x: 2, y: 65, z: 15 };
+const CREATION_CHEST = { x: 1, y: 64, z: 15 };
+const CREATION_ITEM_CHEST = { x: 3, y: 64, z: 16 };
+// Evidence of a verified removal is valid only while this script instance lives.
+const creationPendingItemSaves = new Map();
+
+function isCreationItemChest(block) {
+  return block?.dimension?.id === "minecraft:overworld" &&
+    block.location.x === CREATION_ITEM_CHEST.x && block.location.y === CREATION_ITEM_CHEST.y && block.location.z === CREATION_ITEM_CHEST.z;
+}
+
+function creationItemUnchanged(before, after) {
+  return !!after && before.amount === after.amount && before.isStackableWith(after);
+}
+
+function creationItemMatchesRecord(item, record) {
+  return !!item && item.typeId === record.typeId && (item.nameTag || "") === record.name && item.amount === record.amount;
+}
+
+world.beforeEvents?.playerBreakBlock.subscribe((event) => {
+  if (isCreationItemChest(event.block)) event.cancel = true;
+});
+world.beforeEvents?.playerInteractWithBlock.subscribe((event) => {
+  if (isCreationItemChest(event.block)) event.cancel = true;
+});
+
+function creationLedger() {
+  const raw = world.getDynamicProperty(CREATION_LEDGER_KEY);
+  if (raw === undefined) return [];
+  if (typeof raw !== "string") throw new Error("創造の台帳を読み取れません");
+  const entries = JSON.parse(raw);
+  if (!Array.isArray(entries)) throw new Error("創造の台帳が不正です");
+  return entries;
+}
+
+function showCreationQuote(entry, page = 1) {
+  const block = world.getDimension("overworld").getBlock(CREATION_SIGN);
+  const sign = block && block.getComponent("minecraft:sign");
+  if (!sign) throw new Error("創造の台帳の看板がありません");
+  const text = entry.status === "取消" || entry.status === "完成" ? JSON.stringify(entry) : entry.status === "拒否" ? `拒否: ${entry.rejection.reason}` : JSON.stringify(entry.quote);
+  const pages = [];
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(start + 400, text.length);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end])) end--;
+    pages.push(text.slice(start, end));
+    start = end;
+  }
+  if (!Number.isSafeInteger(page) || page < 1 || page > pages.length) throw new Error("掲示するページ番号が不正です");
+  sign.setText(`創造の台帳 #${entry.id} ${entry.status} ${page}/${pages.length}\n${pages[page - 1]}`);
+}
+
+function creationReservedSkillSlots(entries, requester, excludeId) {
+  return entries.filter((item) => item.id !== excludeId && item.requester === requester && ["工事中", "納入処理中"].includes(item.status)).reduce((total, item) => {
+    const surrendered = [item.surrendered, item.surrenderedSkill].filter((record) => record?.skillId !== undefined &&
+      !item.cancellationRequest?.skillRefund?.skillIds?.includes(record.skillId)).length;
+    return total + Math.max(item.kind === "skill" ? 1 : 0, surrendered);
+  }, 0);
+}
+
+function validateCreationSkillSlot(entries, entry, selectedSkill = null, costSkill = null) {
+  if (entry.quote.shared || entry.quote.ownership.trim() !== entry.requester) throw new Error("スキルは依頼者本人の所有です");
+  const skills = entries.filter((item) => item.kind === "skill" && item.status === "完成" && item.owner === entry.requester);
+  if (skills.some((item) => typeof item.skillActive !== "boolean")) throw new Error("既存スキルの保有状態を確認できません");
+  const reserved = creationReservedSkillSlots(entries, entry.requester, entry.id);
+  const active = skills.filter((item) => item.skillActive === true && item !== selectedSkill && item !== costSkill).length;
+  const current = entry.status === "工事中" ? 1 : Math.max(1, Number(!!selectedSkill) + Number(!!costSkill));
+  if (active + reserved + current > 3) throw new Error("スキル枠が満杯です。本人がスキルを選択してください");
+}
+
+function validateCreationConsent(entry) {
+  const q = entry.quote;
+  if (!(q.scale >= 4 || (q.scale === 3 && q.shared))) return;
+  const claimId = `creation_consent_${entry.id}_${entry.quoteRevision}`;
+  const claim = getClaims()[claimId];
+  if (!claim || claim.creationRequestId !== entry.id || claim.quoteRevision !== entry.quoteRevision) throw new Error("この見積もりへの住民の同意を確認できません");
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  for (const name of q.residents) {
+    const resident = residentBrain(residents, name);
+    if (!resident || !(resident.brain.beliefs[claimId]?.strength >= 0.55)) throw new Error(`住民 ${name} の同意を確認できません`);
+  }
+}
+
+// Existing requests naming Haruno as their location predate the settlement field.
+function creationSettlement(entry) {
+  return entry.quote?.settlement ?? (entry.location === "ハルノ" ? "ハルノ" : undefined);
+}
+
+// §1.2 identifies the eight named residents with Haruno; other settlements have no roster here.
+function recordCreationSettlementConsent(residents, day) {
+  const entries = creationLedger();
+  const claims = getClaims();
+  let changed = false;
+  for (const entry of entries) {
+    if (entry.status !== "合意" || entry.quote?.scale !== 5 || creationSettlement(entry) !== "ハルノ") continue;
+    const claimId = `creation_settlement_consent_${entry.id}_${entry.quoteRevision}`;
+    const claim = claims[claimId];
+    if (!claim || claim.creationRequestId !== entry.id || claim.quoteRevision !== entry.quoteRevision || claim.settlement !== "ハルノ") continue;
+    const withdrawn = entry.settlementWithdrawals?.[claimId] || [];
+    const supporting = RESIDENTS.filter(({ name }) => !withdrawn.includes(name) && residentBrain(residents, name)?.brain.beliefs[claimId]?.strength >= 0.55).map(({ name }) => name);
+    if (supporting.length * 2 <= RESIDENTS.length ||
+        (entry.settlementConsent?.quoteRevision === entry.quoteRevision && JSON.stringify(entry.settlementConsent.supporting) === JSON.stringify(supporting))) continue;
+    entry.settlementConsent = { settlement: "ハルノ", quoteRevision: entry.quoteRevision, claimId, supporting, day };
+    changed = true;
+  }
+  if (changed) world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+}
+
+function validateCreationSettlementConsent(entry) {
+  if (entry.quote.scale !== 5) return;
+  const consent = entry.settlementConsent;
+  const claimId = `creation_settlement_consent_${entry.id}_${entry.quoteRevision}`;
+  const claim = getClaims()[claimId];
+  if (creationSettlement(entry) !== "ハルノ" || !claim || claim.creationRequestId !== entry.id || claim.quoteRevision !== entry.quoteRevision || claim.settlement !== "ハルノ" ||
+      !consent || consent.settlement !== "ハルノ" || consent.quoteRevision !== entry.quoteRevision || consent.claimId !== claimId ||
+      !Array.isArray(consent.supporting) || new Set(consent.supporting).size !== consent.supporting.length ||
+      consent.supporting.length * 2 <= RESIDENTS.length || !consent.supporting.every((name) => RESIDENTS.some((resident) => resident.name === name))) {
+    throw new Error("集落の同意はまだ確認できません");
+  }
+}
+
+function creationMaintenanceActor(entity) {
+  if (entity?.typeId === "minecraft:player") return entity.name;
+  if (entity?.typeId !== "autocity:resident") return null;
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  return residents.includes(entity) ? getBrain(entity)?.name : null;
+}
+
+function handleCreationRequest(ev) {
+  const player = ev.sourceEntity;
+  const reply = (text) => {
+    if (player && player.typeId === "minecraft:player") player.sendMessage(text);
+    else console.log(`[autocity:creation] ${text}`);
+  };
+  try {
+    const input = JSON.parse(ev.message || "{}");
+    const entries = creationLedger();
+    if (input.action === "remember_item") {
+      if (!player || player.typeId !== "minecraft:player") throw new Error("品物の記録はプレイヤー本人が行ってください");
+      if (typeof input.note !== "string" || !input.note.trim()) throw new Error("品物の記録内容が必要です");
+      const inventory = player.getComponent("minecraft:inventory");
+      const container = inventory && inventory.container;
+      if (!container || !Number.isInteger(input.slot) || input.slot < 0 || input.slot >= container.size) throw new Error("記録する持ち物のスロットが不正です");
+      const item = container.getItem(input.slot);
+      if (!item) throw new Error("記録する持ち物がありません");
+      const all = getPlayerState(player.name);
+      const state = all[player.name];
+      if (state.keepsakes !== undefined && !Array.isArray(state.keepsakes)) throw new Error("品物の記録を読み取れません");
+      const keepsakes = state.keepsakes || [];
+      const typeId = item.typeId;
+      const name = item.nameTag || "";
+      state.keepsakes = [...keepsakes.filter((record) => record.typeId !== typeId || record.name !== name), { typeId, name, note: input.note.trim() }];
+      putPlayerState(player.name, state);
+      reply("品物を本人の記録に残しました。持ち物は消費していません。");
+      return;
+    }
+    if (input.action === "view") {
+      const entry = entries.find((item) => item.id === input.id);
+      if (!entry) throw new Error("依頼が見つかりません");
+      reply(`§b[創造の台帳] ${JSON.stringify(entry)}`);
+      return;
+    }
+    const entry = entries.find((item) => item.id === input.id);
+    const pendingSave = creationPendingItemSaves.get(input.id);
+    if (pendingSave && input.action === pendingSave.action) {
+      const authorized = pendingSave.action === "complete"
+        ? !player && !ev.sourceBlock && !ev.initiator
+        : player?.typeId === "minecraft:player" && player.name === entry?.requester;
+      if (!authorized) throw new Error("処理を再開する権限がありません");
+      if (!entry || JSON.stringify(entry) !== pendingSave.before) {
+        creationPendingItemSaves.delete(input.id);
+        throw new Error("台帳が変更されたため品物の処理結果を確認できません");
+      }
+      const storage = world.getDimension("overworld").getBlock(CREATION_ITEM_CHEST)?.getComponent("minecraft:inventory")?.container;
+      if (!storage || pendingSave.slot < 0 || pendingSave.slot >= storage.size || storage.getItem(pendingSave.slot)) throw new Error("品物の処理結果を確認できません");
+      if (pendingSave.action === "complete") {
+        validateCreationConsent(entry);
+        validateCreationSettlementConsent(entry);
+        if (entry.kind === "skill") validateCreationSkillSlot(entries, entry);
+      }
+      entries[entries.indexOf(entry)] = pendingSave.after;
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      creationPendingItemSaves.delete(input.id);
+      if (pendingSave.action === "complete") {
+        broadcast(`§b[創造の台帳] 依頼 ${input.id} の完成を保存しました。`);
+        try { showCreationQuote(pendingSave.after); } catch (error) {
+          broadcast(`§c[創造の台帳] 依頼 ${input.id} の完成は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+        }
+      } else reply(`依頼 ${input.id} の使用済み品物を記録しました。`);
+      return;
+    }
+    if (input.action === "reject") {
+      if (player || ev.sourceBlock || ev.initiator) throw new Error("依頼の拒否は Muse がコンソールから報告します");
+      if (!entry || !["受付", "見積もり", "合意"].includes(entry.status)) throw new Error("着手前の依頼が必要です");
+      if (typeof input.reason !== "string" || !input.reason.trim()) throw new Error("拒否した理由が必要です");
+      entry.status = "拒否";
+      entry.rejection = { reason: input.reason.trim(), by: "Muse", tick: world.getAbsoluteTime() };
+      entry.agreement = null;
+      entry.surrenderSelection = null;
+      entry.slotSurrenderSelection = null;
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} は拒否されました: ${entry.rejection.reason}`);
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の拒否は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      return;
+    }
+    if (input.action === "confirm_maintenance") {
+      if (player || ev.sourceBlock || ev.initiator) throw new Error("維持担当の確認は Muse がコンソールから報告します");
+      if (!entry || entry.status !== "完成" || !entry.quote?.shared || !entry.quote.maintenance?.trim()) throw new Error("維持の対価がある完成済み共有物が必要です");
+      const keeper = entry.maintenanceKeeper || entry.requester;
+      if (input.keeper !== keeper || !["departure", "unable_to_pay"].includes(input.reason) || typeof input.note !== "string" || !input.note.trim()) throw new Error("現在の維持担当者と確認した事情が必要です");
+      if (entry.maintenanceOffer || entry.maintenanceConfirmation) throw new Error("引き継ぎの申し出または確認は既にあります");
+      entry.maintenanceConfirmation = { keeper, reason: input.reason, note: input.note.trim(), by: "Muse", tick: world.getAbsoluteTime() };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} の維持担当者の事情を Muse が確認しました。`);
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の確認は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      return;
+    }
+    if (input.action === "offer_maintenance") {
+      if (!entry || entry.status !== "完成" || !entry.quote?.shared || !entry.quote.maintenance?.trim()) throw new Error("維持の対価がある完成済み共有物が必要です");
+      const keeper = entry.maintenanceKeeper || entry.requester;
+      const actor = creationMaintenanceActor(player);
+      if (!actor || actor !== keeper) throw new Error("現在の維持担当者のみ申し出できます");
+      if (input.reason !== undefined && input.reason !== "departure" && input.reason !== "unable_to_pay") throw new Error("引き継ぎの理由が不正です");
+      entry.maintenanceOffer = { by: actor, tick: world.getAbsoluteTime(), reason: input.reason === "departure" ? "街を離れる申告" : "支払い不可の申告" };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の引き継ぎの申し出は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      reply(`依頼 ${entry.id} の維持担当の引き継ぎを申し出ました。`);
+      return;
+    }
+    if (input.action === "accept_maintenance") {
+      if (!entry || entry.status !== "完成" || !entry.quote?.shared || !entry.quote.maintenance?.trim() || (!entry.maintenanceOffer && !entry.maintenanceConfirmation)) throw new Error("引き継ぎの申し出または確認がありません");
+      const keeper = entry.maintenanceKeeper || entry.requester;
+      const acceptor = creationMaintenanceActor(player);
+      const offer = entry.maintenanceOffer;
+      const confirmation = entry.maintenanceConfirmation;
+      if (!acceptor || acceptor === keeper || (offer ? offer.by !== keeper : confirmation.keeper !== keeper)) throw new Error("別のプレイヤーまたは住民本人が引き受けてください");
+      if (!entry.maintenanceHandoffs) entry.maintenanceHandoffs = [];
+      entry.maintenanceHandoffs.push({ from: keeper, to: acceptor, tick: world.getAbsoluteTime(), reason: offer ? offer.reason : confirmation.reason, ...(confirmation ? { confirmation } : {}) });
+      entry.maintenanceKeeper = acceptor;
+      entry.maintenanceOffer = null;
+      delete entry.maintenanceConfirmation;
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} の維持担当を ${acceptor} が引き継ぎました。維持費の納入は別途必要です。`);
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の引き継ぎは保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      return;
+    }
+    if (input.action === "withdraw_consent") {
+      if (!entry || !["合意", "工事中"].includes(entry.status) || entry.cancellationRequest || !entry.quote || input.quoteRevision !== entry.quoteRevision || player?.typeId !== "autocity:resident") throw new Error("撤回できる同意がありません");
+      const actor = creationMaintenanceActor(player);
+      if (input.scope === "settlement") {
+        const consent = entry.settlementConsent;
+        const settlement = creationSettlement(entry);
+        const settlementClaimId = `creation_settlement_consent_${entry.id}_${entry.quoteRevision}`;
+        const settlementClaim = getClaims()[settlementClaimId];
+        if (!actor || entry.quote.scale !== 5 || settlement !== "ハルノ" || !consent || consent.claimId !== settlementClaimId || consent.quoteRevision !== entry.quoteRevision || consent.settlement !== settlement || !consent.supporting.includes(actor) || !settlementClaim || settlementClaim.creationRequestId !== entry.id || settlementClaim.quoteRevision !== entry.quoteRevision || settlementClaim.settlement !== settlement) throw new Error("対象の集落支持を確認できません");
+        if (!entry.settlementWithdrawals) entry.settlementWithdrawals = {};
+        if (!entry.settlementWithdrawals[settlementClaimId]) entry.settlementWithdrawals[settlementClaimId] = [];
+        entry.settlementWithdrawals[settlementClaimId].push(actor);
+        consent.supporting = consent.supporting.filter((name) => name !== actor);
+        if (consent.supporting.length * 2 <= RESIDENTS.length && entry.status === "工事中") {
+          entry.cancellationRequest = { by: actor, tick: world.getAbsoluteTime(), consentWithdrawal: { resident: actor, quoteRevision: entry.quoteRevision, claimId: settlementClaimId, settlement } };
+        }
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        broadcast(`§b[創造の台帳] 依頼 ${entry.id} の集落支持を ${actor} が撤回しました。`);
+        return;
+      }
+      if (input.scope !== undefined) throw new Error("撤回できる同意がありません");
+      const claimId = `creation_consent_${entry.id}_${entry.quoteRevision}`;
+      const claim = getClaims()[claimId];
+      if (!actor || !entry.quote.residents?.includes(actor) || !claim || claim.creationRequestId !== entry.id || claim.quoteRevision !== entry.quoteRevision) throw new Error("対象の住民の同意を確認できません");
+      if (entry.status === "合意") {
+        if (!(getBrain(player)?.beliefs?.[claimId]?.strength >= 0.55)) throw new Error("対象の住民の同意を確認できません");
+        if (!Array.isArray(entry.consentWithdrawalHistory)) entry.consentWithdrawalHistory = [];
+        entry.consentWithdrawalHistory.push({ consentWithdrawal: { resident: actor, quoteRevision: entry.quoteRevision, claimId }, tick: world.getAbsoluteTime() });
+        entry.status = "受付";
+        entry.agreement = null;
+        entry.surrenderSelection = null;
+        entry.slotSurrenderSelection = null;
+        delete entry.settlementConsent;
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        try {
+          const sign = world.getDimension("overworld").getBlock(CREATION_SIGN)?.getComponent("minecraft:sign");
+          if (!sign) throw new Error("創造の台帳の看板がありません");
+          sign.setText(`創造の台帳 #${entry.id}\n再見積もり待ち`);
+        } catch (error) {
+          broadcast(`§c[創造の台帳] 依頼 ${entry.id} は受付に戻りましたが、看板の更新に失敗しました: ${error}`);
+        }
+        broadcast(`§b[創造の台帳] 依頼 ${entry.id} の同意を ${actor} が撤回し、受付に戻しました。再見積もりが必要です。`);
+        return;
+      }
+      entry.cancellationRequest = { by: actor, tick: world.getAbsoluteTime(), consentWithdrawal: { resident: actor, quoteRevision: entry.quoteRevision, claimId } };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} の同意が撤回されました。返却の確認が必要です。`);
+      return;
+    }
+    if (input.action === "cancel") {
+      if (!entry || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !["受付", "見積もり", "合意", "工事中"].includes(entry.status)) throw new Error("依頼者本人が取り消してください");
+      if (entry.status === "工事中") {
+        if (entry.cancellationRequest) throw new Error("取消の確認は既に依頼されています");
+        entry.cancellationRequest = { by: player.name, tick: world.getAbsoluteTime() };
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        reply(`依頼 ${entry.id} の取消を受け付けました。使用量と返却は未確認です。`);
+        return;
+      }
+      entry.status = "取消";
+      entry.agreement = null;
+      entry.surrenderSelection = null;
+      entry.slotSurrenderSelection = null;
+      entry.cancelledAt = world.getAbsoluteTime();
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の取消は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      reply(`依頼 ${entry.id} を取り消しました。着手前のため納入箱からの消費はありません。`);
+      return;
+    }
+    if (input.action === "refund_cancel_materials" || input.action === "refund_complete_materials") {
+      const isCompletion = input.action === "refund_complete_materials";
+      const refundOwner = isCompletion ? entry?.completion : entry?.cancellationRequest;
+      if (!entry || entry.status !== (isCompletion ? "完成" : "工事中") || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !entry.payment || !refundOwner?.usageConfirmation || refundOwner.materialRefund) throw new Error("返却可能な材料の確認がありません");
+      const inventory = player.getComponent("minecraft:inventory");
+      if (!inventory || !inventory.container) throw new Error("依頼者の持ち物を確認できません");
+      const container = inventory.container;
+      const used = refundOwner.usageConfirmation.usedMaterials;
+      const returned = entry.payment.materials.map((item) => {
+        const confirmed = used.find((report) => report.typeId === item.typeId);
+        if (!confirmed || !Number.isSafeInteger(confirmed.amount) || confirmed.amount < 0 || confirmed.amount > item.amount) throw new Error("取消時の使用量を確認できません");
+        return { typeId: item.typeId, amount: item.amount - (!isCompletion && refundOwner.consentWithdrawal ? 0 : confirmed.amount) };
+      });
+      const emptySlots = [];
+      for (let slot = 0; slot < container.size; slot++) if (!container.getItem(slot)) emptySlots.push(slot);
+      const changes = [];
+      for (const item of returned) {
+        let remaining = item.amount;
+        while (remaining > 0) {
+          const stack = new ItemStack(item.typeId, 1);
+          const amount = Math.min(remaining, stack.maxAmount);
+          if (!Number.isSafeInteger(amount) || amount <= 0 || changes.length >= emptySlots.length) throw new Error("返却先の空きが足りません");
+          stack.amount = amount;
+          changes.push({ slot: emptySlots[changes.length], stack });
+          remaining -= amount;
+        }
+      }
+      refundOwner.materialRefund = { status: "返却処理中", materials: returned, tick: world.getAbsoluteTime() };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      const attempted = [];
+      try {
+        for (const change of changes) {
+          attempted.push(change);
+          container.setItem(change.slot, change.stack);
+          const received = container.getItem(change.slot);
+          if (!received || received.typeId !== change.stack.typeId || received.amount !== change.stack.amount) throw new Error("材料の返却を確認できません");
+        }
+        refundOwner.materialRefund.status = "返却済み";
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      } catch (error) {
+        const failures = [];
+        for (const change of attempted.reverse()) {
+          try {
+            const received = container.getItem(change.slot);
+            if (!received) continue;
+            if (received.typeId !== change.stack.typeId || received.amount !== change.stack.amount) throw new Error("返却先の内容が変わりました");
+            container.setItem(change.slot, undefined);
+            if (container.getItem(change.slot)) throw new Error("返却の取り消しを確認できません");
+          } catch (e) { failures.push(`スロット${change.slot}: ${e}`); }
+        }
+        if (failures.length) throw new Error(`材料返却の復旧を確認できません。台帳と持ち物を確認してください: ${failures.join(", ")}`);
+        delete refundOwner.materialRefund;
+        try { world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries)); } catch (e) {
+          throw new Error(`返却を取り消しましたが、台帳を復旧できません: ${e}`);
+        }
+        throw new Error(`材料返却に失敗し、再試行できます: ${error}`);
+      }
+      reply(`依頼 ${entry.id} の未使用材料を返却しました。`);
+      return;
+    }
+    if (input.action === "refund_cancel_payment") {
+      const confirmation = entry?.cancellationRequest?.usageConfirmation?.usedPayment;
+      if (!entry || entry.status !== "工事中" || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !entry.payment || !confirmation || entry.cancellationRequest.paymentRefund) throw new Error("返却可能な対価の確認がありません");
+      for (const key of ["emeralds", "experience"]) {
+        if (!Number.isSafeInteger(entry.payment[key]) || !Number.isSafeInteger(confirmation[key]) || confirmation[key] < 0 || confirmation[key] > entry.payment[key]) throw new Error("対価の使用量を確認できません");
+      }
+      const emeralds = entry.payment.emeralds - (entry.cancellationRequest.consentWithdrawal ? 0 : confirmation.emeralds);
+      const experience = entry.payment.experience - (entry.cancellationRequest.consentWithdrawal ? 0 : confirmation.experience);
+      const container = player.getComponent("minecraft:inventory")?.container;
+      if (!container) throw new Error("依頼者の持ち物を確認できません");
+      const changes = [];
+      let remaining = emeralds;
+      for (let slot = 0; slot < container.size && remaining > 0; slot++) {
+        if (container.getItem(slot)) continue;
+        const stack = new ItemStack("minecraft:emerald", 1);
+        stack.amount = Math.min(remaining, stack.maxAmount);
+        if (!Number.isSafeInteger(stack.amount) || stack.amount <= 0) throw new Error("返却量が不正です");
+        changes.push({ slot, stack });
+        remaining -= stack.amount;
+      }
+      if (remaining) throw new Error("返却先の空きが足りません");
+      const xpBefore = player.getTotalXp();
+      entry.cancellationRequest.paymentRefund = { status: "返却処理中", emeralds, experience, tick: world.getAbsoluteTime() };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      const attempted = [];
+      try {
+        for (const change of changes) {
+          attempted.push(change);
+          container.setItem(change.slot, change.stack);
+          const actual = container.getItem(change.slot);
+          if (!actual || actual.typeId !== change.stack.typeId || actual.amount !== change.stack.amount) throw new Error("エメラルドの返却を確認できません");
+        }
+        if (experience) player.addExperience(experience);
+        if (player.getTotalXp() !== xpBefore + experience) throw new Error("経験値の返却を確認できません");
+        entry.cancellationRequest.paymentRefund.status = "返却済み";
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      } catch (error) {
+        const failures = [];
+        try {
+          const difference = xpBefore - player.getTotalXp();
+          if (difference) player.addExperience(difference);
+          if (player.getTotalXp() !== xpBefore) throw new Error("経験値を復元できません");
+        } catch (e) { failures.push(`経験値: ${e}`); }
+        for (const change of attempted.reverse()) {
+          try {
+            const actual = container.getItem(change.slot);
+            if (!actual) continue;
+            if (actual.typeId !== change.stack.typeId || actual.amount !== change.stack.amount) throw new Error("返却先の内容が変わりました");
+            container.setItem(change.slot, undefined);
+            if (container.getItem(change.slot)) throw new Error("返却の取り消しを確認できません");
+          } catch (e) { failures.push(`スロット${change.slot}: ${e}`); }
+        }
+        if (failures.length) throw new Error(`対価返却の復旧を確認できません: ${failures.join(", ")}`);
+        delete entry.cancellationRequest.paymentRefund;
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        throw new Error(`対価返却に失敗し、再試行できます: ${error}`);
+      }
+      reply(`依頼 ${entry.id} の確認済み対価を返却しました。`);
+      return;
+    }
+    if (input.action === "confirm_cancel_skills") {
+      if (player || ev.sourceBlock || ev.initiator) throw new Error("使用量の確認は Muse がコンソールから送信します");
+      if (!entry || entry.status !== "工事中" || !entry.cancellationRequest?.usageConfirmation || entry.cancellationRequest.skillConfirmation || entry.cancellationRequest.skillRefund) throw new Error("確認できる取消要求がありません");
+      const records = [entry.surrendered, entry.surrenderedSkill].filter((record) => record && record.skillId !== undefined);
+      const unused = input.unusedSkillIds;
+      const used = input.usedSkillIds === undefined ? [] : input.usedSkillIds;
+      if (!records.length || !Array.isArray(unused) || !Array.isArray(used) || unused.length + used.length !== records.length ||
+          new Set([...unused, ...used]).size !== records.length ||
+          !records.every((record) => record.by === entry.requester && [...unused, ...used].includes(record.skillId))) throw new Error("返却対象のスキルを確認できません");
+      entry.cancellationRequest.skillConfirmation = { by: "Muse", tick: world.getAbsoluteTime(), unusedSkillIds: [...unused], usedSkillIds: [...used] };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} の未使用スキルを確認しました。返却は未確認です。`);
+      return;
+    }
+    if (input.action === "refund_cancel_skills") {
+      if (!entry || entry.status !== "工事中" || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !entry.cancellationRequest?.skillConfirmation || entry.cancellationRequest.skillRefund) throw new Error("返却可能なスキルの確認がありません");
+      const records = [entry.surrendered, entry.surrenderedSkill].filter((record) => record && record.skillId !== undefined);
+      const ids = entry.cancellationRequest.consentWithdrawal ? records.map((record) => record.skillId) : entry.cancellationRequest.skillConfirmation.unusedSkillIds;
+      const used = entry.cancellationRequest.skillConfirmation.usedSkillIds || [];
+      const reported = entry.cancellationRequest.skillConfirmation.unusedSkillIds;
+      if (!records.length || !Array.isArray(reported) || !Array.isArray(used) || reported.length + used.length !== records.length || new Set([...reported, ...used]).size !== records.length || !records.every((record) => record.by === player.name && [...reported, ...used].includes(record.skillId))) throw new Error("返却対象のスキルを確認できません");
+      const skills = entries.filter((item) => item.kind === "skill" && item.status === "完成" && item.owner === player.name);
+      if (skills.some((item) => typeof item.skillActive !== "boolean")) throw new Error("スキルの保有状態を確認できません");
+      const targets = ids.map((id) => skills.find((item) => item.id === id && item.requester === player.name && item.skillActive === false));
+      if (targets.some((item) => !item)) throw new Error("返却対象のスキルの保有状態を確認できません");
+      const reserved = creationReservedSkillSlots(entries, player.name, entry.id);
+      if (skills.filter((item) => item.skillActive).length + reserved + targets.length > 3) throw new Error("スキル枠が不足しています");
+      for (const target of targets) target.skillActive = true;
+      entry.cancellationRequest.skillRefund = { by: player.name, tick: world.getAbsoluteTime(), skillIds: [...ids] };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      reply(`依頼 ${entry.id} のスキルを台帳上で返却しました。`);
+      return;
+    }
+    if (input.action === "confirm_cancel_item") {
+      if (player || ev.sourceBlock || ev.initiator || !entry || entry.status !== "工事中" || !entry.cancellationRequest?.usageConfirmation || !entry.surrendered || entry.surrendered.skillId !== undefined || entry.cancellationRequest.itemConfirmation || typeof input.used !== "boolean") throw new Error("取消時の品物を確認できません");
+      entry.cancellationRequest.itemConfirmation = { by: "Muse", used: input.used, tick: world.getAbsoluteTime() };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      return;
+    }
+    if (input.action === "refund_cancel_item") {
+      const record = entry?.surrendered;
+      const cancellation = entry?.cancellationRequest;
+      if (!entry || entry.status !== "工事中" || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !record || record.by !== player.name || !Number.isInteger(record.storageSlot) || !cancellation?.itemConfirmation || cancellation.itemRefund) throw new Error("返却可能な品物を確認できません");
+      const storage = world.getDimension("overworld").getBlock(CREATION_ITEM_CHEST)?.getComponent("minecraft:inventory")?.container;
+      const destination = player.getComponent("minecraft:inventory")?.container;
+      if (!storage || !destination || record.storageSlot < 0 || record.storageSlot >= storage.size || !storage.getItem(record.storageSlot)) throw new Error("保管された品物を確認できません");
+      const before = storage.getItem(record.storageSlot);
+      if (!creationItemMatchesRecord(before, record)) throw new Error("保管された品物が台帳と一致しません");
+      if (cancellation.itemConfirmation.used && !cancellation.consentWithdrawal) {
+        cancellation.itemRefund = { status: "処理中", tick: world.getAbsoluteTime() };
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        const pendingEntry = JSON.stringify(entry);
+        try {
+          storage.setItem(record.storageSlot, undefined);
+          if (storage.getItem(record.storageSlot)) throw new Error("使用済み品物の処理を確認できません");
+        } catch (error) {
+          if (creationItemUnchanged(before, storage.getItem(record.storageSlot))) {
+            delete cancellation.itemRefund;
+            world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+          }
+          throw error;
+        }
+        cancellation.itemRefund.status = "使用済み";
+        try { world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries)); } catch (error) {
+          creationPendingItemSaves.set(entry.id, { action: input.action, slot: record.storageSlot, before: pendingEntry, after: entry });
+          throw error;
+        }
+        return;
+      }
+      let slot = -1;
+      for (let i = 0; i < destination.size; i++) if (!destination.getItem(i)) { slot = i; break; }
+      if (slot < 0) throw new Error("返却先の空きがありません");
+      cancellation.itemRefund = { status: "返却処理中", slot, tick: world.getAbsoluteTime() };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      try {
+        storage.moveItem(record.storageSlot, slot, destination);
+        if (storage.getItem(record.storageSlot) || !destination.getItem(slot)) throw new Error("品物の返却を確認できません");
+      } catch (error) {
+        if (!destination.getItem(slot) && creationItemUnchanged(before, storage.getItem(record.storageSlot))) {
+          delete cancellation.itemRefund;
+          world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        }
+        throw error;
+      }
+      cancellation.itemRefund.status = "返却済み";
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      return;
+    }
+    if (input.action === "finish_cancel") {
+      if (!entry || entry.status !== "工事中" || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || !entry.cancellationRequest?.usageConfirmation || entry.cancellationRequest.materialRefund?.status !== "返却済み" || !entry.payment) throw new Error("返却が確認された取消要求が必要です");
+      const hasSurrenderedSkills = entry.surrendered?.skillId !== undefined || entry.surrenderedSkill?.skillId !== undefined;
+      if (((entry.payment.emeralds !== 0 || entry.payment.experience !== 0) && entry.cancellationRequest.paymentRefund?.status !== "返却済み") || (entry.surrendered && entry.surrendered.skillId === undefined && !["返却済み", "使用済み"].includes(entry.cancellationRequest.itemRefund?.status)) || (hasSurrenderedSkills && !entry.cancellationRequest.skillRefund)) throw new Error("材料以外の対価の返却を確認できません");
+      if (entry.cancellationRequest.consentWithdrawal) {
+        const cancellation = entry.cancellationRequest;
+        if (!entry.payment.materials.every((item) => cancellation.materialRefund.materials?.some((returned) => returned.typeId === item.typeId && returned.amount === item.amount)) ||
+            ((entry.payment.emeralds !== 0 || entry.payment.experience !== 0) && (cancellation.paymentRefund.emeralds !== entry.payment.emeralds || cancellation.paymentRefund.experience !== entry.payment.experience)) ||
+            (entry.surrendered && entry.surrendered.skillId === undefined && cancellation.itemRefund?.status !== "返却済み") ||
+            (hasSurrenderedSkills && ![entry.surrendered, entry.surrenderedSkill].filter((record) => record?.skillId !== undefined).every((record) => cancellation.skillRefund.skillIds?.includes(record.skillId) && entries.some((skill) => skill.id === record.skillId && skill.owner === entry.requester && skill.skillActive === true)))) throw new Error("全額の返却を確認できません");
+        if (!Array.isArray(entry.consentWithdrawalHistory)) entry.consentWithdrawalHistory = [];
+        entry.consentWithdrawalHistory.push({ ...entry.cancellationRequest, payment: entry.payment, startedAt: entry.startedAt, surrendered: entry.surrendered, surrenderedSkill: entry.surrenderedSkill, finishedAt: world.getAbsoluteTime() });
+        entry.status = "受付";
+        entry.agreement = null;
+        entry.surrenderSelection = null;
+        entry.slotSurrenderSelection = null;
+        delete entry.cancellationRequest;
+        delete entry.payment;
+        delete entry.startedAt;
+        delete entry.progressStartIndex;
+        delete entry.surrendered;
+        delete entry.surrenderedSkill;
+      } else {
+        entry.status = "取消";
+        entry.cancelledAt = world.getAbsoluteTime();
+      }
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の取消は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+      }
+      reply(`依頼 ${entry.id} の${entry.status === "受付" ? "着手前扱いへの復帰" : "取消"}を完了しました。`);
+      return;
+    }
+    if (input.action === "request_consent") {
+      if (!entry || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || entry.status !== "合意" || !entry.quote || !Number.isSafeInteger(entry.quoteRevision)) throw new Error("依頼者本人の合意済み見積もりが必要です");
+      if (!(entry.quote.scale >= 4 || (entry.quote.scale === 3 && entry.quote.shared))) throw new Error("住民の同意は不要です");
+      const claimId = `creation_consent_${entry.id}_${entry.quoteRevision}`;
+      const token = `創造同意#${entry.id}:${entry.quoteRevision}`;
+      const claims = getClaims();
+      if (claims[claimId]) throw new Error("この見積もりの同意確認は既に始まっています");
+      claims[claimId] = { text: `依頼 ${entry.id} の見積もり ${entry.quoteRevision} を支持する`, topic: "safety", origin: `player:${player.name}`, keywords: [token], creationRequestId: entry.id, quoteRevision: entry.quoteRevision };
+      if (entry.quote.scale === 5 && creationSettlement(entry) === "ハルノ") {
+        const settlementClaimId = `creation_settlement_consent_${entry.id}_${entry.quoteRevision}`;
+        const settlementToken = `集落同意#${entry.id}:${entry.quoteRevision}`;
+        if (claims[settlementClaimId]) throw new Error("この見積もりの集落同意確認は既に始まっています");
+        claims[settlementClaimId] = { text: `ハルノが依頼 ${entry.id} の見積もり ${entry.quoteRevision} を支持する`, topic: "safety", origin: `player:${player.name}`, keywords: [settlementToken], creationRequestId: entry.id, quoteRevision: entry.quoteRevision, settlement: "ハルノ" };
+      }
+      world.setDynamicProperty(CLAIMS_KEY, JSON.stringify(claims));
+      reply(`関係住民に ${token} と伝えてください。住民の信念が閾値に届くまで同意は成立しません。`);
+      if (entry.quote.scale === 5 && creationSettlement(entry) === "ハルノ") reply(`集落同意には住民に 集落同意#${entry.id}:${entry.quoteRevision} と伝え、夕方の集計を待ってください。`);
+      else if (entry.quote.scale === 5) reply("対象集落の同意は確認できません。見積もりの集落を確認してください。");
+      return;
+    }
+    if (input.action === "start") {
+      if (!entry || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || entry.status !== "合意" || !entry.agreement || !entry.quote) throw new Error("依頼者の見積もりへの合意が必要です");
+      const q = entry.quote;
+      validateCreationSettlementConsent(entry);
+      validateCreationConsent(entry);
+      let selectedSkill = null;
+      let costSkill = null;
+      let costItem = null;
+      if (q.surrender) {
+        const selection = entry.surrenderSelection;
+        if (input.slot === undefined && selection?.skillId !== undefined && selection.by === player.name) {
+          costSkill = entries.find((item) => item.id === selection.skillId && item.kind === "skill" && item.status === "完成" && item.owner === player.name && item.requester === player.name && item.skillActive === true);
+          if (!costSkill) throw new Error("選択した対価のスキルを確認できません");
+        } else {
+          const inventory = player.getComponent("minecraft:inventory");
+          const container = inventory && inventory.container;
+          if (!container || !Number.isInteger(input.slot) || input.slot < 0 || input.slot >= container.size) throw new Error("着手時に手放す持ち物のスロットを指定してください");
+          const item = container.getItem(input.slot);
+          if (!item) throw new Error("指定したスロットに持ち物がありません。選び直してください");
+          const after = item.amount === 1 ? undefined : item.clone();
+          if (after) after.amount--;
+          const storage = world.getDimension("overworld").getBlock(CREATION_ITEM_CHEST)?.getComponent("minecraft:inventory")?.container;
+          if (!storage) throw new Error("手放す品物の保管箱を確認できません");
+          const reserved = new Set(entries.filter((record) => !["返却済み", "使用済み"].includes(record.cancellationRequest?.itemRefund?.status) && record.surrendered?.disposal !== "完了").map((record) => record.surrendered?.storageSlot).filter(Number.isInteger));
+          let storageSlot = -1;
+          for (let i = 0; i < storage.size; i++) {
+            if (!reserved.has(i) && !storage.getItem(i)) { storageSlot = i; break; }
+          }
+          if (storageSlot < 0) throw new Error("手放す品物の保管箱に空きがありません");
+          const stored = item.clone();
+          stored.amount = 1;
+          costItem = { container, slot: input.slot, before: item, after, storage, storageSlot, stored };
+        }
+      }
+      if (entry.kind === "skill") {
+        const slotSelection = q.surrender ? entry.slotSurrenderSelection : entry.surrenderSelection;
+        if (slotSelection?.skillId !== undefined) {
+          selectedSkill = entries.find((item) => item.id === slotSelection.skillId && item.kind === "skill" && item.status === "完成" && item.owner === player.name && item.requester === player.name && item.skillActive === true);
+          if (!selectedSkill || slotSelection.by !== player.name || selectedSkill === costSkill) throw new Error("枠のために選択した別のスキルを確認できません");
+        }
+        validateCreationSkillSlot(entries, entry, selectedSkill, costSkill);
+      }
+      const block = world.getDimension("overworld").getBlock(CREATION_CHEST);
+      const inventory = block && block.getComponent("minecraft:inventory");
+      if (!inventory || !inventory.container) throw new Error("納入箱を確認できません");
+      const container = inventory.container;
+      const required = [...q.materials.map((item) => ({ ...item }))];
+      if (q.emeralds) required.push({ typeId: "minecraft:emerald", amount: q.emeralds });
+      const changes = [];
+      for (const needed of required) {
+        let remaining = needed.amount;
+        for (let slot = 0; slot < container.size && remaining; slot++) {
+          const item = container.getItem(slot);
+          if (!item || item.typeId !== needed.typeId) continue;
+          const used = Math.min(remaining, item.amount);
+          const after = used === item.amount ? undefined : item.clone();
+          if (after) after.amount -= used;
+          changes.push({ slot, before: item, after });
+          remaining -= used;
+        }
+        if (remaining) throw new Error(`納入箱の ${needed.typeId} が不足しています`);
+      }
+      const experienceBefore = q.experience ? player.getTotalXp() : 0;
+      if (experienceBefore < q.experience) throw new Error("経験値が不足しています");
+      entry.status = "納入処理中";
+      if (costItem) entry.surrendered = { typeId: costItem.before.typeId, name: costItem.before.nameTag || "", amount: 1, by: player.name, storageSlot: costItem.storageSlot, tick: world.getAbsoluteTime() };
+      try { world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries)); } catch (error) {
+        throw new Error(`着手の準備の保存に失敗しました。対価は消費していません: ${error}`);
+      }
+      const applied = [];
+      let itemApplied = false;
+      let storageApplied = false;
+      try {
+        for (const change of changes) {
+          applied.push(change);
+          container.setItem(change.slot, change.after);
+          const remaining = container.getItem(change.slot);
+          if (change.after ? !remaining || remaining.typeId !== change.after.typeId || remaining.amount !== change.after.amount : !!remaining) {
+            throw new Error("材料の消費を確認できません");
+          }
+        }
+        if (q.experience) {
+          player.addExperience(-q.experience);
+          if (player.getTotalXp() !== experienceBefore - q.experience) throw new Error("経験値の消費を確認できません");
+        }
+        if (costItem) {
+          storageApplied = true;
+          costItem.storage.setItem(costItem.storageSlot, costItem.stored);
+          if (!costItem.storage.getItem(costItem.storageSlot)) throw new Error("保管した品物を確認できません");
+          itemApplied = true;
+          costItem.container.setItem(costItem.slot, costItem.after);
+          const remaining = costItem.container.getItem(costItem.slot);
+          if (costItem.after ? !remaining || remaining.typeId !== costItem.after.typeId || remaining.amount !== costItem.after.amount : !!remaining) throw new Error("手放した持ち物を確認できません");
+        }
+        if (costSkill) costSkill.skillActive = false;
+        if (q.surrender && costSkill) entry.surrendered = { skillId: costSkill.id, by: player.name, tick: world.getAbsoluteTime() };
+        if (selectedSkill) {
+          selectedSkill.skillActive = false;
+          entry.surrenderedSkill = { skillId: selectedSkill.id, by: player.name, tick: world.getAbsoluteTime() };
+        }
+        entry.payment = { materials: q.materials, emeralds: q.emeralds, experience: q.experience };
+        entry.startedAt = world.getAbsoluteTime();
+        entry.progressStartIndex = (entry.progress || []).length;
+        entry.status = "工事中";
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      } catch (error) {
+        const failures = [];
+        if (itemApplied) {
+          try {
+            costItem.container.setItem(costItem.slot, costItem.before);
+            const restored = costItem.container.getItem(costItem.slot);
+            if (!restored || restored.typeId !== costItem.before.typeId || restored.amount !== costItem.before.amount) throw new Error("持ち物の復元を確認できません");
+          } catch (e) { failures.push(`持ち物: ${e}`); }
+        }
+        if (storageApplied && !failures.length) {
+          try {
+            costItem.storage.setItem(costItem.storageSlot, undefined);
+            if (costItem.storage.getItem(costItem.storageSlot)) throw new Error("保管箱の復元を確認できません");
+          } catch (e) { failures.push(`保管箱: ${e}`); }
+        }
+        if (q.experience) {
+          try {
+            const difference = experienceBefore - player.getTotalXp();
+            if (difference) player.addExperience(difference);
+            if (player.getTotalXp() !== experienceBefore) throw new Error("経験値が元に戻っていません");
+          } catch (e) { failures.push(`経験値: ${e}`); }
+        }
+        for (const change of applied.reverse()) {
+          try {
+            container.setItem(change.slot, change.before);
+            const restored = container.getItem(change.slot);
+            if (!restored || restored.typeId !== change.before.typeId || restored.amount !== change.before.amount) {
+              throw new Error("材料の種類または数量が元に戻っていません");
+            }
+          } catch (e) { failures.push(`スロット${change.slot}: ${e}`); }
+        }
+        if (failures.length) throw new Error(`着手の保存または消費に失敗し、返却を確認できません。納入処理中の台帳と箱を確認してください: ${failures.join(", ")}`);
+        entry.status = "合意";
+        if (selectedSkill) selectedSkill.skillActive = true;
+        if (costSkill) costSkill.skillActive = true;
+        delete entry.surrendered;
+        delete entry.surrenderedSkill;
+        delete entry.payment;
+        delete entry.startedAt;
+        delete entry.progressStartIndex;
+        try { world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries)); } catch (e) {
+          throw new Error(`消費分は返却しましたが、台帳を復旧できません。納入処理中の台帳を確認してください: ${e}`);
+        }
+        throw new Error(`着手に失敗し、消費分を返却しました: ${error}`);
+      }
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} は納入を確認し着手しました。工事中です。`);
+      return;
+    }
+    if (input.action === "progress" || input.action === "complete" || input.action === "confirm_cancel_usage") {
+      if (player || ev.sourceBlock || ev.initiator) throw new Error("作業報告は Muse がコンソールから送信します");
+      if (!entry || entry.status !== "工事中" || !entry.payment || !Number.isFinite(entry.startedAt)) throw new Error("着手済みの依頼がありません");
+      const confirmingCancellation = input.action === "confirm_cancel_usage";
+      if (confirmingCancellation && !entry.cancellationRequest) throw new Error("確認できる取消要求がありません");
+      if (confirmingCancellation && entry.cancellationRequest.usageConfirmation) {
+        const confirmation = entry.cancellationRequest.usageConfirmation;
+        const usedPayment = input.usedPayment;
+        if (confirmation.usedPayment !== undefined || entry.cancellationRequest.paymentRefund || input.usedMaterials !== undefined ||
+            !usedPayment || typeof usedPayment !== "object" || Array.isArray(usedPayment) ||
+            Object.keys(usedPayment).some((key) => !["emeralds", "experience"].includes(key)) ||
+            !["emeralds", "experience"].every((key) => Number.isSafeInteger(entry.payment[key]) && entry.payment[key] >= 0 && Number.isSafeInteger(usedPayment[key]) && usedPayment[key] >= 0 && usedPayment[key] <= entry.payment[key])) throw new Error("取消時の対価の追加確認が不正です");
+        confirmation.usedPayment = { emeralds: usedPayment.emeralds, experience: usedPayment.experience };
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        broadcast(`§b[創造の台帳] 依頼 ${entry.id} の取消時の対価使用量を追加記録しました。`);
+        return;
+      }
+      if (!confirmingCancellation && entry.cancellationRequest) throw new Error("取消の確認中は作業報告できません");
+      if (typeof input.note !== "string" || !input.note.trim()) throw new Error("作業報告の内容が必要です");
+      if (confirmingCancellation && input.usedMaterials === undefined) throw new Error("取消時の使用済み材料が必要です");
+      if (input.action === "complete" && input.usedMaterials === undefined) throw new Error("完成時の使用済み材料が必要です");
+      if (input.action === "complete" && world.getAbsoluteTime() - entry.startedAt < entry.quote.days * 24000) throw new Error("完成予定までの時間が経過していません");
+      if (input.action === "complete") { validateCreationConsent(entry); validateCreationSettlementConsent(entry); }
+      if (input.action === "complete" && entry.kind === "skill") validateCreationSkillSlot(entries, entry);
+      if (input.action === "complete" && entry.surrendered && entry.surrendered.skillId === undefined && entry.surrendered.disposal) throw new Error("品物の処理状態を確認してください");
+      let usedMaterials;
+      if (input.usedMaterials !== undefined) {
+        const paid = entry.payment.materials;
+        if (!Array.isArray(paid) || !Array.isArray(input.usedMaterials) || input.usedMaterials.length !== paid.length ||
+            !paid.every((item) => item && typeof item.typeId === "string" && Number.isSafeInteger(item.amount) && item.amount > 0) ||
+            new Set(paid.map((item) => item.typeId)).size !== paid.length ||
+            !input.usedMaterials.every((item) => item && typeof item.typeId === "string" && Number.isSafeInteger(item.amount) && item.amount >= 0) ||
+            new Set(input.usedMaterials.map((item) => item.typeId)).size !== paid.length) throw new Error("使用済み材料の報告が不正です");
+        const previousReport = (entry.progress || []).slice(entry.progressStartIndex || 0).reverse().find((report) => report.usedMaterials);
+        const previous = previousReport && previousReport.usedMaterials;
+        usedMaterials = paid.map((item) => {
+          const used = input.usedMaterials.find((reported) => reported.typeId === item.typeId);
+          const prior = previous?.find((reported) => reported.typeId === item.typeId);
+          if (!used || used.amount > item.amount || (prior && used.amount < prior.amount)) throw new Error("使用済み材料の数量が不正です");
+          return { typeId: item.typeId, amount: used.amount };
+        });
+      }
+      if (confirmingCancellation) {
+        const usedPayment = input.usedPayment;
+        if (usedPayment !== undefined) {
+          if (!usedPayment || typeof usedPayment !== "object" || Array.isArray(usedPayment) || Object.keys(usedPayment).some((key) => !["emeralds", "experience"].includes(key)) ||
+              !["emeralds", "experience"].every((key) => Number.isSafeInteger(entry.payment[key]) && entry.payment[key] >= 0 && Number.isSafeInteger(usedPayment[key]) && usedPayment[key] >= 0 && usedPayment[key] <= entry.payment[key])) throw new Error("取消時の対価の使用量が不正です");
+        }
+        entry.cancellationRequest.usageConfirmation = { by: "Muse", tick: world.getAbsoluteTime(), note: input.note.trim(), usedMaterials, ...(usedPayment === undefined ? {} : { usedPayment: { emeralds: usedPayment.emeralds, experience: usedPayment.experience } }) };
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        broadcast(`§b[創造の台帳] 依頼 ${entry.id} の取消時の使用量を記録しました。返却は未確認です。`);
+        return;
+      }
+      if (!entry.progress) entry.progress = [];
+      entry.progress.push({ tick: world.getAbsoluteTime(), note: input.note.trim(), by: "Muse", ...(usedMaterials ? { usedMaterials } : {}) });
+      let pendingItemEntry;
+      if (input.action === "complete") {
+        entry.completion = { usageConfirmation: { by: "Muse", tick: world.getAbsoluteTime(), usedMaterials } };
+        if (entry.surrendered && entry.surrendered.skillId === undefined) {
+          const record = entry.surrendered;
+          const storage = world.getDimension("overworld").getBlock(CREATION_ITEM_CHEST)?.getComponent("minecraft:inventory")?.container;
+          if (!storage || !Number.isInteger(record.storageSlot) || record.storageSlot < 0 || record.storageSlot >= storage.size || !storage.getItem(record.storageSlot)) throw new Error("完成時の品物を確認できません");
+          const before = storage.getItem(record.storageSlot);
+          if (!creationItemMatchesRecord(before, record)) throw new Error("保管された品物が台帳と一致しません");
+          record.disposal = "処理中";
+          world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+          pendingItemEntry = JSON.stringify(entry);
+          try {
+            storage.setItem(record.storageSlot, undefined);
+            if (storage.getItem(record.storageSlot)) throw new Error("完成時の品物の処理を確認できません");
+          } catch (error) {
+            if (creationItemUnchanged(before, storage.getItem(record.storageSlot))) {
+              delete record.disposal;
+              world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+            }
+            throw error;
+          }
+          record.disposal = "完了";
+        }
+        entry.status = "完成";
+        entry.completedAt = world.getAbsoluteTime();
+        entry.owner = entry.quote.shared ? "街" : entry.requester;
+        if (entry.kind === "skill") entry.skillActive = true;
+        if (entry.quote.shared && entry.quote.maintenance.trim()) entry.maintenanceKeeper = entry.requester;
+      }
+      try { world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries)); } catch (error) {
+        if (pendingItemEntry !== undefined) creationPendingItemSaves.set(entry.id, { action: input.action, slot: entry.surrendered.storageSlot, before: pendingItemEntry, after: entry });
+        throw error;
+      }
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} の${input.action === "complete" ? "完成" : "進捗"}を Muse が報告しました: ${input.note.trim()}`);
+      if (input.action === "complete") {
+        try { showCreationQuote(entry); } catch (error) {
+          broadcast(`§c[創造の台帳] 依頼 ${entry.id} の完成は保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+        }
+      }
+      return;
+    }
+    if (input.action === "publish") {
+      if (!entry || !(["取消", "拒否", "完成"].includes(entry.status) || (entry.quote && ["見積もり", "合意"].includes(entry.status)))) throw new Error("掲示できる見積もりがありません");
+      showCreationQuote(entry, input.page === undefined ? 1 : input.page);
+      reply(`依頼 ${entry.id} の${["取消", "拒否", "完成"].includes(entry.status) ? entry.status : "見積もり"}を看板に掲示しました`);
+      return;
+    }
+    if (input.action === "quote") {
+      if (player || ev.sourceBlock || ev.initiator) throw new Error("見積もりは Muse がコンソールから提示します");
+      if (!entry || !["受付", "見積もり", "合意"].includes(entry.status)) throw new Error("見積もり可能な依頼がありません");
+      const q = input.quote;
+      if (!q || !Number.isInteger(q.scale) || q.scale < 1 || q.scale > 5 ||
+          !Array.isArray(q.axes) || !q.axes.length ||
+          !q.axes.every((axis) => axis && typeof axis.name === "string" && axis.name.trim() && Number.isInteger(axis.scale) && axis.scale >= 1 && axis.scale <= 5) ||
+          Math.max(...q.axes.map((axis) => axis.scale)) !== q.scale ||
+          !Array.isArray(q.materials) || !q.materials.length ||
+          !q.materials.every((item) => item && typeof item.typeId === "string" && item.typeId.startsWith("minecraft:") && Number.isSafeInteger(item.amount) && item.amount > 0) ||
+          !Number.isSafeInteger(q.emeralds) || q.emeralds < 0 || !Number.isSafeInteger(q.experience) || q.experience < 0 ||
+          typeof q.days !== "number" || !Number.isFinite(q.days) || q.days <= 0 ||
+          typeof q.maintenance !== "string" || typeof q.ownership !== "string" || !q.ownership.trim() ||
+          typeof q.shared !== "boolean" || typeof q.surrender !== "boolean") throw new Error("見積もりの規模・根拠・内訳が不正です");
+      if (Object.keys(q).some((key) => !["scale", "axes", "materials", "emeralds", "experience", "days", "maintenance", "ownership", "shared", "surrender", "residents", "occupation", "settlement"].includes(key))) throw new Error("未知の対価は指定できません");
+      if (q.settlement !== undefined && (q.scale !== 5 || typeof q.settlement !== "string" || !q.settlement.trim())) throw new Error("同意対象の集落が不正です");
+      if (q.settlement !== undefined) q.settlement = q.settlement.trim();
+      if (entry.repair && q.scale !== entry.repair.originalScale - 1) throw new Error("修理の規模は元の依頼より1段低くしてください");
+      if (q.materials.some((item) => item.typeId === "minecraft:emerald") || new Set(q.materials.map((item) => item.typeId)).size !== q.materials.length) throw new Error("材料の指定が重複しています");
+      if (q.scale === 1 && (q.experience || q.maintenance.trim() || q.surrender || q.days > 1)) throw new Error("第1規模の条件に合いません");
+      if (q.scale === 2 && (!q.emeralds || !q.experience || q.maintenance.trim() || q.surrender || q.days < 1 || q.days > 2)) throw new Error("第2規模の条件に合いません");
+      if (q.scale >= 3 && (!q.emeralds || !q.experience || (q.scale === 3 && q.days < 1))) throw new Error("対価または時間が不足しています");
+      if (q.scale === 3 && q.surrender) throw new Error("第3規模では手放すものを指定できません");
+      if (q.scale >= 4 && !q.maintenance.trim()) throw new Error("維持の対価が必要です");
+      if (q.scale === 5 && !q.surrender) throw new Error("第5規模では手放すものが必要です");
+      if ((q.scale >= 4 || (q.scale === 3 && q.shared)) && (!Array.isArray(q.residents) || !q.residents.length || !q.residents.every((name) => typeof name === "string" && name.trim()))) throw new Error("関係住民の指定が必要です");
+      if (q.shared && (typeof q.occupation !== "string" || !q.occupation.trim())) throw new Error("共有地の占有範囲と期間が必要です");
+      if (q.shared && q.ownership.trim() !== "街") throw new Error("共有地の所有者は街です");
+      if (entry.kind === "construction" && !q.shared && q.ownership.trim() !== entry.requester) throw new Error("私有地の所有者は依頼者本人です");
+      if (entry.previousQuote) {
+        const prior = entry.previousQuote;
+        const itemTypes = [...new Set([...prior.materials.map((item) => item.typeId), ...q.materials.map((item) => item.typeId)])];
+        q.difference = {
+          materials: itemTypes.map((typeId) => ({ typeId, amount: (q.materials.find((item) => item.typeId === typeId)?.amount || 0) - (prior.materials.find((item) => item.typeId === typeId)?.amount || 0) })),
+          emeralds: q.emeralds - prior.emeralds,
+          experience: q.experience - prior.experience,
+          days: q.days - prior.days,
+        };
+      }
+      entry.quoteRevision = (entry.quoteRevision || 0) + 1;
+      entry.quote = q;
+      delete entry.settlementConsent;
+      entry.agreement = null;
+      entry.surrenderSelection = null;
+      entry.slotSurrenderSelection = null;
+      entry.status = "見積もり";
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      broadcast(`§b[創造の台帳] 依頼 ${entry.id} 見積もり: ${JSON.stringify(q)}`);
+      if (q.scale === 4 || q.scale === 5) broadcast(`§b[創造の台帳] 期間の目安: ${q.scale === 4 ? "1週間規模" : "季節単位"}。規模の根拠と見積もり日数を確認してください。`);
+      try { showCreationQuote(entry); } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${entry.id} の見積もりは保存されましたが、看板の更新に失敗しました。publish で再掲してください: ${error}`);
+        return;
+      }
+      reply(`依頼 ${entry.id} の見積もりを保存しました`);
+      return;
+    }
+    if (input.action === "agree") {
+      if (!entry || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester || entry.status !== "見積もり") throw new Error("依頼者本人のみ見積もりに合意できます");
+      entry.agreement = { by: player.name, tick: system.currentTick };
+      entry.status = "合意";
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      reply(`依頼 ${entry.id} の見積もりに合意しました。納入は未確認です。`);
+      return;
+    }
+    if (input.action === "candidates" || input.action === "select_surrender") {
+      if (!entry || !player || player.typeId !== "minecraft:player" || player.name !== entry.requester ||
+          !["見積もり", "合意"].includes(entry.status) || !entry.quote) {
+        throw new Error("手放す候補は依頼者本人が対象の見積もりについて選んでください");
+      }
+      if (input.purpose !== undefined && input.purpose !== "skill_slot") throw new Error("手放す目的が不正です");
+      const slotOnly = !entry.quote.surrender || input.purpose === "skill_slot";
+      if (slotOnly) {
+        const skills = entries.filter((item) => item.kind === "skill" && item.status === "完成" && item.owner === player.name);
+        const reserved = creationReservedSkillSlots(entries, player.name, entry.id);
+        if (entry.kind !== "skill" || skills.some((item) => typeof item.skillActive !== "boolean") ||
+            skills.filter((item) => item.skillActive === true).length + reserved < 3) {
+          throw new Error("手放す候補が必要な見積もりではありません");
+        }
+      }
+      let container;
+      if (!slotOnly && (input.action === "candidates" || input.skillId === undefined)) {
+        const inventory = player.getComponent("minecraft:inventory");
+        if ((!inventory || !inventory.container) && input.action !== "candidates") throw new Error("持ち物を確認できません");
+        container = inventory && inventory.container;
+      }
+      if (input.action === "candidates") {
+        const candidates = [];
+        const playerState = getPlayers()[player.name];
+        const keepsakes = playerState?.keepsakes;
+        if (keepsakes !== undefined && !Array.isArray(keepsakes)) throw new Error("品物の記録を読み取れません");
+        if (container) {
+          for (let slot = 0; slot < container.size; slot++) {
+            const item = container.getItem(slot);
+            if (item) {
+              const name = item.nameTag || "";
+              const record = keepsakes?.find((saved) => saved.typeId === item.typeId && saved.name === name);
+              candidates.push({ slot, typeId: item.typeId, amount: item.amount, name, ...(record ? { memory: record.note } : {}) });
+            }
+          }
+        }
+        const skills = entries.filter((item) => item.kind === "skill" && item.status === "完成" && item.skillActive === true && item.requester === player.name && item.owner === player.name)
+          .map((item) => ({ skillId: item.id, description: item.description }));
+        const items = !slotOnly && !container ? "確認できません" : JSON.stringify(candidates);
+        reply(`手放す候補（持ち物）: ${items}\n手放す候補（台帳で保有中のスキル）: ${JSON.stringify(skills)}`);
+        return;
+      }
+      if (input.skillId !== undefined) {
+        const skill = entries.find((item) => item.id === input.skillId && item.kind === "skill" && item.status === "完成" && item.skillActive === true && item.requester === player.name && item.owner === player.name);
+        if (!skill) throw new Error("本人の完成済みスキルが見つかりません");
+        const selection = { skillId: skill.id, by: player.name, tick: system.currentTick };
+        if (entry.quote.surrender && slotOnly) entry.slotSurrenderSelection = selection;
+        else entry.surrenderSelection = selection;
+        world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+        reply("手放すスキルを選択しました。納入・消費はまだ行われていません。");
+        return;
+      }
+      if (slotOnly) throw new Error("スキル枠のために手放すスキルを選んでください");
+      if (!Number.isInteger(input.slot) || input.slot < 0 || input.slot >= container.size) throw new Error("持ち物のスロットが不正です");
+      const item = container.getItem(input.slot);
+      if (!item) throw new Error("選択した持ち物がありません");
+      entry.surrenderSelection = { slot: input.slot, typeId: item.typeId, name: item.nameTag || "", amount: item.amount, by: player.name, tick: system.currentTick };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      reply("手放す候補を選択しました。納入・消費はまだ行われていません。");
+      return;
+    }
+    if (input.action !== "request" || !player || player.typeId !== "minecraft:player") {
+      throw new Error("依頼はプレイヤー本人が送信してください");
+    }
+    if (!["skill", "construction"].includes(input.kind) ||
+        ![input.description, input.location, input.purpose, input.scope].every((value) => typeof value === "string" && value.trim().length > 0)) {
+      throw new Error("種別・内容・場所・目的・範囲を指定してください");
+    }
+    const location = input.location.trim();
+    const purpose = input.purpose.trim();
+    if (input.repairOf !== undefined) {
+      const original = entries.find((item) => item.id === input.repairOf);
+      if (!Number.isSafeInteger(input.repairOf) || !original || original.status !== "完成" || original.kind !== "construction" || input.kind !== "construction" || original.location !== location || original.purpose !== purpose || !["natural", "accident"].includes(input.damageCause) || !Number.isInteger(original.quote?.scale) || original.quote.scale < 2 || original.quote.scale > 5) throw new Error("修理元の完成記録または破損理由を確認できません");
+      if (original.requester !== player.name) throw new Error("修理元の依頼者本人が申請してください");
+      if (entries.some((item) => item.location === location && item.purpose === purpose && ["受付", "見積もり", "合意", "納入処理中", "工事中"].includes(item.status))) throw new Error("同じ目的の依頼が進行中です");
+      if (!entries.every((item) => Number.isSafeInteger(item.id) && item.id > 0) || new Set(entries.map((item) => item.id)).size !== entries.length) throw new Error("創造の台帳の番号が不正です");
+      const id = entries.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+      if (!Number.isSafeInteger(id)) throw new Error("創造の台帳の番号を採番できません");
+      const repair = { originalId: original.id, originalScale: original.quote.scale, damageCause: input.damageCause };
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify([...entries, { id, requester: player.name, kind: input.kind, description: input.description.trim(), location, purpose, scope: input.scope.trim(), status: "受付", repair }]));
+      reply(`§b[創造の台帳] 修理依頼 ${id} を受け付けました。残骸の材料も納入箱に納めてください。`);
+      return;
+    }
+    const existing = entries.find((item) => item.location === location && item.purpose === purpose && !["拒否", "取消"].includes(item.status));
+    if (existing) {
+      if (existing.requester !== player.name || existing.kind !== input.kind || !["受付", "見積もり", "合意"].includes(existing.status)) throw new Error("この依頼には追加できません");
+      if (!existing.parts) existing.parts = [{ description: existing.description, scope: existing.scope }];
+      existing.parts.push({ description: input.description.trim(), scope: input.scope.trim() });
+      if (existing.quote) existing.previousQuote = existing.quote;
+      existing.quote = null;
+      delete existing.settlementConsent;
+      existing.agreement = null;
+      existing.surrenderSelection = null;
+      existing.slotSurrenderSelection = null;
+      existing.status = "受付";
+      world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify(entries));
+      try {
+        const signBlock = world.getDimension("overworld").getBlock(CREATION_SIGN);
+        const sign = signBlock && signBlock.getComponent("minecraft:sign");
+        if (!sign) throw new Error("創造の台帳の看板がありません");
+        sign.setText(`創造の台帳 #${existing.id}\n再見積もり待ち`);
+      } catch (error) {
+        broadcast(`§c[創造の台帳] 依頼 ${existing.id} は追加されましたが、看板の更新に失敗しました。再見積もり後に publish で再掲してください: ${error}`);
+      }
+      reply(`§b[創造の台帳] 依頼 ${existing.id} に追加しました。再見積もりが必要です。`);
+      return;
+    }
+    if (!entries.every((entry) => Number.isSafeInteger(entry.id) && entry.id > 0) || new Set(entries.map((entry) => entry.id)).size !== entries.length) {
+      throw new Error("創造の台帳の番号が不正です");
+    }
+    const id = entries.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
+    if (!Number.isSafeInteger(id)) throw new Error("創造の台帳の番号を採番できません");
+    const newEntry = { id, requester: player.name, kind: input.kind, description: input.description.trim(), location, purpose, scope: input.scope.trim(), status: "受付" };
+    world.setDynamicProperty(CREATION_LEDGER_KEY, JSON.stringify([...entries, newEntry]));
+    reply(`§b[創造の台帳] 依頼 ${id} を受け付けました。見積もりは未提示です。`);
+  } catch (error) {
+    reply(`§c[創造の台帳] ${error}`);
+  }
+}
+
 // ============================================================
 // 脳サービス連携 (外付けLLM = 住民の「前頭葉」, §16 の判断委譲)
 // ------------------------------------------------------------
@@ -3746,7 +4775,8 @@ function pollBrain() {
 
 system.afterEvents.scriptEventReceive.subscribe((ev) => {
   const message = (ev.message || "").trim();
-  if (ev.id === "autocity:inject_claim") handleInjectClaim(message);
+  if (ev.id === "autocity:creation") handleCreationRequest(ev);
+  else if (ev.id === "autocity:inject_claim") handleInjectClaim(message);
   else if (ev.id === "autocity:dump_state") handleDumpState();
   else if (ev.id === "autocity:set_event") handleSetEvent(message);
   else if (ev.id === "autocity:adjust_learning") handleAdjustLearning(message);
