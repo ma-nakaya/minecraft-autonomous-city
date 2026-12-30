@@ -5712,6 +5712,8 @@ function restoreLifeGroup(e, name) {
 }
 
 function startSteerTrip(e, brain, dest, sig, why) {
+  // 就寝中の住民を動かすときは必ず先に起こす (横臥を付けたまま歩かせない)
+  if (sleepStates.has(brain.name)) wakeResident(e, brain.name, "移動の開始");
   const route = buildSteerRoute(brain.name, e.location, dest);
   const trip = {
     name: brain.name, id: e.id, sig, dest, route,
@@ -6024,6 +6026,9 @@ function bedPose(foot, head) {
 
 function tryEnterSleep(e, name, idx, forced) {
   if (lyingPropertyBroken) return false;
+  // 横臥は「夜・自宅のベッドの上」だけ。呼び出し側の時刻条件が将来崩れても、
+  // 昼間に寝かせないための本体側の歯止め (検証用の forced は除く)
+  if (!forced && !isNightForSleep(world.getTimeOfDay())) return false;
   const inside = RESIDENT_INTERIORS[idx];
   if (!inside) return false;
   const dim = world.getDimension("overworld");
@@ -6100,17 +6105,33 @@ function repairHouseBeds(tag) {
 }
 
 // ---------- 就寝の保持と起床 (1秒ごと) ----------
+// 【2026-12-31 実測で確定した漏れ】autocity:lying はワールドに保存される
+// エンティティプロパティだが、就寝状態 (sleepStates) はメモリ上だけにある。
+// 就寝中にサーバーが再起動すると状態だけが消え、解除の唯一の経路である
+// wakeResident が二度と呼ばれず、住民が昼間・屋外で横臥したまま残った
+// (2026-12-31 06:24 の §14 配置再起動で就寝中だったダイチとリツが被害。
+// 本人が 07:13 に町の草地と水門付近で横臥した姿を撮影して確定)。
+// チャンク外で状態を落とす経路も同種の漏れになる。対策は下の見張り:
+// 「状態が無いのに lying=true」は理由を問わず必ず解除する。
 let sleepZzzOk = true;
+let sleepTickCount = 0;
 function sleepTick() {
   if (setupEvacuationActive) return; // setup 退避中はベッド位置へ引き戻さない (退避時に全員起こし済み)
-  if (!sleepStates.size) return;
+  sleepTickCount++;
   const dim = world.getDimension("overworld");
   const byId = new Map();
   for (const e of dim.getEntities({ type: "autocity:resident" })) byId.set(e.id, e);
   const tod = world.getTimeOfDay();
   for (const [name, st] of [...sleepStates]) {
     const e = byId.get(st.id);
-    if (!e) { sleepStates.delete(name); continue; } // チャンク外。状態だけ落とし、戻れば通常の判断に委ねる
+    if (!e) {
+      // チャンク外。状態は即落とさず保持し (戻れば就寝を続ける)、長時間
+      // 見つからないときだけ落とす。プロパティ側の始末は見張りが担う
+      st.unseenSec = (st.unseenSec || 0) + 1;
+      if (st.unseenSec >= 300) sleepStates.delete(name);
+      continue;
+    }
+    st.unseenSec = 0;
     if (!st.forced && !isNightForSleep(tod)) { wakeResident(e, name, "朝になった"); continue; }
     const p = e.location;
     if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 0.35 || Math.abs(p.y - st.pos.y) > 0.4) {
@@ -6123,6 +6144,30 @@ function sleepTick() {
       try { dim.spawnParticle("minecraft:villager_sleeping", st.headPos); }
       catch (err) { sleepZzzOk = false; console.log(`[autocity][sleep] Zzz パーティクル (minecraft:villager_sleeping) は使えませんでした: ${err}`); }
     }
+  }
+  // 見張りは5秒ごと。就寝保持の本体と周期を分け、読み取りの頻度を抑える
+  if (sleepTickCount % 5 === 0) lyingWatchdog(dim);
+}
+
+// ---------- 横臥の見張り ----------
+// 就寝状態 (sleepStates) が無い住民に autocity:lying=true が残っていたら、
+// 理由を問わず解除する。再起動・チャンク外・手動起床の取りこぼしなど、
+// 「状態が消えてプロパティだけ残る」あらゆる経路の受け皿。
+// prop-test の実施中 (3秒だけ既存個体に true を立てる) は対象外にする。
+function lyingWatchdog(dim) {
+  if (lyingPropertyBroken) return;
+  if (typeof propTestStage === "number" && propTestStage < 2) return;
+  for (const e of dim.getEntities({ type: "autocity:resident" })) {
+    const brain = getBrain(e);
+    if (!brain) continue;
+    if (sleepStates.has(brain.name)) continue; // 就寝中は sleepTick 側が所有する
+    let lying = null;
+    try { lying = e.getProperty("autocity:lying"); } catch (err) { continue; }
+    if (lying !== true) continue;
+    try { e.setProperty("autocity:lying", false); } catch (err) { /* ignore */ }
+    restoreLifeGroup(e, brain.name); // sleep_pose グループも確実に外す
+    const p = e.location;
+    console.log(`[autocity][sleep][watchdog] ${brain.name} の横臥が就寝状態なしで残っていたため解除しました (位置 ${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)} / tod=${world.getTimeOfDay()})`);
   }
 }
 system.runInterval(() => { try { sleepTick(); } catch (e) { /* 就寝の保持は次の tick で再試行 */ } }, 20); // 1秒ごと
