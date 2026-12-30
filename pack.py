@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 BP_UUID = "ccf5e5cb-9bc4-4c46-bfd5-e7c785daa0b3"
 RP_UUID = "231f57a8-0ed8-4422-ac1b-29a6b0da4903"
-BP_VERSION = [1, 0, 3]  # 2026-12-30: スクリプト操舵 (案2) の正式採用 + スクリプト就寝 (sleep_pose グループ / autocity:lying プロパティ)
+BP_VERSION = [1, 0, 5]  # 2026-12-30: 就寝プロパティの切り分け診断 + 失敗時の無効化ガード (操舵の是正と就寝は 1.0.4)
 RP_VERSION = [1, 0, 13]  # 2026-12-30: 就寝の横臥アニメーション (animation.autocity.sleep + 専用コントローラー)。前版 1.0.12 は住民の小物の実ジオメトリ化
 
 # RP段階導入は終了 (2026-12-30 本人指示「保留してるものを全て適用して」)。

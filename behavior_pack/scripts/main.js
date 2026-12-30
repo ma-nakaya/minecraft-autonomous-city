@@ -4424,13 +4424,22 @@ function steerDestination(brain, phase, homes) {
 }
 
 // 現在地から目的地までの中継点列を組む (街並みの障害物への対処)
+// 扉の通過は「回廊」で組む: 扉の軸上に 寄せ (3.2先) → 扉前 (1.5先) →
+// 戸口の内側 (1.5内) と並べ、壁に対して垂直に抜ける。斜め進入でドア脇の
+// 壁に嵌る事故 (navtest 実測 2026-12-30) への是正。到着半径は小さめ (r)
+function doorCorridor(door, dir) {
+  const ax = door.x + 0.5;
+  const approach = { x: ax, z: door.z - door.insideDir * 3.2, label: "扉の寄せ", r: 0.9, corridor: true };
+  const front = { x: ax, z: door.z - door.insideDir * 1.5, label: "扉前", r: 0.9, corridor: true };
+  const insideP = { x: ax, z: door.z + door.insideDir * 1.5, label: "戸口の内側", r: 0.9, corridor: true };
+  return dir === "in" ? [approach, front, insideP] : [insideP, front, approach];
+}
 function buildSteerRoute(name, from, dest) {
   const route = [];
   const door = HOUSE_DOORS[dest.idx];
-  const front = doorFrontOf(dest.idx);
   const insideNow = door ? isInsideHouse(dest.idx, from) : false;
   const finalInside = dest.key === "home";
-  if (insideNow && !finalInside && front) route.push({ x: front.x, z: front.z, label: "扉前" });
+  if (door && insideNow && !finalInside) route.push(...doorCorridor(door, "out"));
   const cur = () => (route.length ? route[route.length - 1] : from);
   // 家畜小屋の囲いを横切る場合は、東西どちらか近い脇を回る
   {
@@ -4460,8 +4469,16 @@ function buildSteerRoute(name, from, dest) {
       route.push({ x: 8.5, z: c.z < 8.5 ? 2.0 : 15.0, label: "広場の縁" });
     }
   }
-  if (finalInside && !insideNow && front) route.push({ x: front.x, z: front.z, label: "扉前" });
-  route.push({ x: dest.x, z: dest.z, label: dest.label });
+  if (finalInside && door) {
+    // 家へ入る場合も回廊で垂直に抜ける (室内にいる扱いでも、目的地から
+    // 離れていれば回廊の内側点から組み直す)
+    const dFinal = Math.hypot(from.x - dest.x, from.z - dest.z);
+    if (!insideNow) route.push(...doorCorridor(door, "in"));
+    if (!insideNow || dFinal > 2.0) route.push({ x: dest.x, z: dest.z, label: dest.label });
+    if (!route.length) route.push({ x: dest.x, z: dest.z, label: dest.label });
+  } else {
+    route.push({ x: dest.x, z: dest.z, label: dest.label });
+  }
   return route;
 }
 
@@ -4495,13 +4512,23 @@ function setDoorOpen(dim, trip, open) {
 function steerDoorAssist(dim, trip, pos) {
   const door = HOUSE_DOORS[trip.dest.idx];
   if (!door) return;
-  const wp = trip.route[0];
-  if (!wp) return;
   const dDoor = Math.hypot(pos.x - (door.x + 0.5), pos.z - (door.z + 0.5));
   if (dDoor < 2.2) {
-    const resSide = (pos.z - door.z) * door.insideDir > 0 ? 1 : -1;
-    const wpSide = (wp.z - door.z) * door.insideDir > 0 ? 1 : -1;
-    if (resSide !== wpSide) setDoorOpen(dim, trip, true); // 扉の向こう側へ進むときだけ開ける
+    // 開ける条件は「今いる側と最終目的地の側が違う」ことだけにする。
+    // 現在の中継点と比べる旧方式は、迂回中継点が同じ側にあると開かず、
+    // 閉じた扉に張り付く事故になった (navtest 実測 2026-12-30)
+    const residentInside = isInsideHouse(trip.dest.idx, pos);
+    const finalInside = trip.dest.key === "home";
+    if (residentInside !== finalInside) {
+      if (!trip.doorPos) {
+        trip.doorPos = findDoorBlock(dim, door);
+        if (!trip.doorPos && !trip.doorWarned) {
+          trip.doorWarned = true;
+          console.log(`[autocity][steer][door] ${trip.name} の家の扉ブロックが見つかりません (${door.x},${door.z})`);
+        }
+      }
+      setDoorOpen(dim, trip, true);
+    }
   } else if (dDoor > 3.0) {
     setDoorOpen(dim, trip, false);
   }
@@ -4578,6 +4605,17 @@ function rerouteSteerTrip(e, trip, pos) {
   trip.reroutes++;
   if (trip.reroutes > 3) { giveUpSteerTrip(e, trip, "経路の組み直しが上限に達した"); return; }
   const wp = trip.route[0];
+  if (wp && wp.corridor) {
+    // 回廊 (扉の通過) で詰まったら横へ逃がさず、現在地から経路全体を
+    // 組み直す (寄せの点から入り方をやり直すのが正しい立て直し)
+    trip.route = buildSteerRoute(trip.name, pos, trip.dest);
+    trip.wpHops = 0;
+    trip.hist = [];
+    trip.deadline += 30000;
+    statFor(trip.name).repaths++;
+    console.log(`[autocity][steer][reroute] ${trip.name} の経路を組み直しました (${trip.reroutes} 回目: 扉の回廊から組み直し)`);
+    return;
+  }
   const dx = wp.x - pos.x, dz = wp.z - pos.z;
   const d = Math.hypot(dx, dz) || 1;
   const side = trip.reroutes % 2 === 1 ? 1 : -1; // 1回目は左、2回目は右、と交互に逃がす
@@ -4676,7 +4714,7 @@ function steerTick() {
     steerDoorAssist(dim, trip, pos);
     const dx = wp.x - pos.x, dz = wp.z - pos.z;
     const d = Math.hypot(dx, dz);
-    const arriveR = trip.route.length === 1 ? STEER_ARRIVE_FINAL : STEER_ARRIVE_WP;
+    const arriveR = wp.r || (trip.route.length === 1 ? STEER_ARRIVE_FINAL : STEER_ARRIVE_WP);
     if (d <= arriveR) {
       trip.route.shift();
       trip.wpHops = 0;
@@ -4699,19 +4737,27 @@ function steerTick() {
     const paceMax = profile && profile.pace === "brisk" ? 0.26 : profile && profile.pace === "slow" ? 0.20 : 0.23;
     const speed = clampN(d * 0.15, 0.07, paceMax);
     const vx = (dx / d) * speed, vz = (dz / d) * speed;
-    // 段差ホップ補助: 前に進めていないのに目的地が遠い場合は障害物とみなす
+    // 詰まり検出と段差ホップ補助: 一定時間ほぼ動けていなければ障害物とみなす。
+    // ホップは「頭の高さの前方ブロックが空気」のときだけ (1段の段差)。
+    // 頭の高さまで壁がある場合は登ろうとせず、経路の組み直しに数える
+    // (2段壁へのホップで壁の上に登ってしまう事故の是正: navtest 実測)
     trip.hist.push({ t: now / 1000, x: pos.x, z: pos.z });
     while (trip.hist.length && now / 1000 - trip.hist[0].t > 1.0) trip.hist.shift();
     let hop = false;
     if (trip.hist.length >= 3 && now - trip.lastHopAt > 1200) {
       const h0 = trip.hist[0];
-      if (Math.hypot(pos.x - h0.x, pos.z - h0.z) < 0.12 && d > 2.5) {
-        hop = true;
+      const stuckDist = wp.corridor ? 1.1 : 2.5; // 回廊の中継点は近いので閾値も近くする
+      if (Math.hypot(pos.x - h0.x, pos.z - h0.z) < 0.12 && d > stuckDist) {
         trip.lastHopAt = now;
-        trip.hops++;
-        trip.wpHops++;
         const fx = Math.floor(pos.x + (dx / d) * 0.9), fz = Math.floor(pos.z + (dz / d) * 0.9), fy = Math.floor(pos.y);
-        console.log(`[autocity][steer][stuck] ${name} が (${pos.x.toFixed(1)},${pos.z.toFixed(1)}) で足踏み: 前方 足元=${getBlockTypeSafe(dim, { x: fx, y: fy, z: fz })} 頭=${getBlockTypeSafe(dim, { x: fx, y: fy + 1, z: fz })} 目標=${wp.label || trip.label}`);
+        const feetB = getBlockTypeSafe(dim, { x: fx, y: fy, z: fz });
+        const headB = getBlockTypeSafe(dim, { x: fx, y: fy + 1, z: fz });
+        if (!trip.lastStuckLogAt || now - trip.lastStuckLogAt > 5000) {
+          trip.lastStuckLogAt = now;
+          console.log(`[autocity][steer][stuck] ${name} が (${pos.x.toFixed(1)},${pos.z.toFixed(1)}) で足踏み: 前方 足元=${feetB} 頭=${headB} 目標=${wp.label || trip.label}`);
+        }
+        if (headB === "minecraft:air") { hop = true; trip.hops++; }
+        trip.wpHops++;
         if (trip.wpHops >= 3) { rerouteSteerTrip(e, trip, pos); continue; }
       }
     }
@@ -4748,6 +4794,7 @@ system.runInterval(() => { try { steerTick(); } catch (e) { /* 操舵は次の t
 // 家の外の住民は操舵で帰宅してから寝る) / autocity:wake_now [名前]
 // ============================================================
 const SLEEP_Y_OFFSET = 0.78; // ベッドブロック上面 (0.5625) + 背の厚み (約0.22)。原点=足元ピボット
+let lyingPropertyBroken = false; // autocity:lying が使えない個体/環境では就寝を無効化する (失敗ログの連投防止)
 function isNightForSleep(tod) { return tod >= 12000 && tod < 22500; } // 就寝帯 (日没〜未明)。生活フェーズの sleep 意図とほぼ一致
 
 function findHomeBed(dim, idx, inside) {
@@ -4784,6 +4831,7 @@ function findHomeBed(dim, idx, inside) {
 }
 
 function tryEnterSleep(e, name, idx, forced) {
+  if (lyingPropertyBroken) return false;
   const inside = RESIDENT_INTERIORS[idx];
   if (!inside) return false;
   const dim = world.getDimension("overworld");
@@ -4797,7 +4845,11 @@ function tryEnterSleep(e, name, idx, forced) {
     return false;
   }
   try { e.setProperty("autocity:lying", true); }
-  catch (err) { console.log(`[autocity][sleep] ${name} の就寝プロパティ設定に失敗: ${err}`); return false; }
+  catch (err) {
+    lyingPropertyBroken = true; // この起動中は就寝を無効化する (10秒ごとの再試行とログ連投を防ぐ)
+    console.log(`[autocity][sleep] 就寝プロパティ autocity:lying が使えないため、この起動ではスクリプト就寝を無効化します: ${err}`);
+    return false;
+  }
   try { e.triggerEvent("autocity:start_sleep_pose"); } catch (err) { /* ignore */ }
   appliedGroupByName.set(name, "sleep_pose");
   try { setSteerVelocity(e, { x: 0, y: 0, z: 0 }); } catch (err) { /* ignore */ }
@@ -4888,6 +4940,27 @@ function handleWakeNowScriptevent(message) {
   if (target) pendingSleepForced.delete(target); else pendingSleepForced.clear();
   console.log(`[autocity][sleep] wake_now: 起床処理をしました (対象: ${target || "全員"})`);
 }
+
+// ---------- 一度だけの切り分け (BP 1.0.5): 新規スポーン個体で autocity:lying が
+// 使えるか。navtest 実測で、プロパティ追加前にスポーンした既存個体は
+// "Property does not exist" になったため、新規個体との差を確認する ----------
+let propTestDone = false;
+system.runInterval(() => {
+  if (propTestDone) return;
+  propTestDone = true;
+  try {
+    if (world.getDynamicProperty("autocity:prop_test_105")) return;
+    world.setDynamicProperty("autocity:prop_test_105", true);
+    if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
+    const dim = world.getDimension("overworld");
+    const e = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
+    let ok = false, msg = "";
+    try { e.setProperty("autocity:lying", true); ok = e.getProperty("autocity:lying") === true; }
+    catch (err) { msg = String(err); }
+    console.log(`[autocity][prop-test] 新規スポーン個体での autocity:lying 設定: ${ok ? "成功" : "失敗"} ${msg}`);
+    try { e.remove(); } catch (err) { /* ignore */ }
+  } catch (err) { console.log(`[autocity][prop-test] 実施に失敗: ${err}`); }
+}, 200);
 
 // ============================================================
 // アドベンチャーモード対応: ブロック設置ができないため、設置で解く
