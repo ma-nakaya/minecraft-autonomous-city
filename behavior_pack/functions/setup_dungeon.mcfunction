@@ -120,16 +120,25 @@ setblock 46 42 11 water
 #      air に上書きされ、段が1つ欠けて上りが2段差になっていた。段を戻す。
 #  (2) 梯子の最上段 (45,48,11) の頭上 (45,49,11) は岩盤シェルの石が
 #      残っているため、頭が抜けるよう air にする ---
+# 【2026-12-30 実測是正】梯子の facing_direction と頭抜き:
+#  facing_direction=5 は支持体として西 (44,y,11) を要求する。設計の柱は
+#  東 (46,y,11) で西は第1室の空気のため、5 で置いた梯子は無支持になり、
+#  チャンクが tick し始めた時点で y43..47 が剥がれ落ちた (生成直後の監査は
+#  tick 前の保存データを読んで合格になっていた)。支持体=東の柱には
+#  facing_direction=4 を使うこと (検証用BDSで持続を実測済み)。
+#  頭抜きは足元 (45,49,11) だけでなく頭 (45,50,11) も空けること。y50 が
+#  天然石のままだと、最終段からシャフトへ入る動きが頭で塞がれる。
 setblock 46 48 11 stone_bricks
 setblock 45 49 11 air
+setblock 45 50 11 air
 fill 46 43 11 46 46 11 stone_bricks
 setblock 45 42 11 water
-setblock 45 43 11 ladder ["facing_direction"=5]
-setblock 45 44 11 ladder ["facing_direction"=5]
-setblock 45 45 11 ladder ["facing_direction"=5]
-setblock 45 46 11 ladder ["facing_direction"=5]
-setblock 45 47 11 ladder ["facing_direction"=5]
-setblock 45 48 11 ladder ["facing_direction"=5]
+setblock 45 43 11 ladder ["facing_direction"=4]
+setblock 45 44 11 ladder ["facing_direction"=4]
+setblock 45 45 11 ladder ["facing_direction"=4]
+setblock 45 46 11 ladder ["facing_direction"=4]
+setblock 45 47 11 ladder ["facing_direction"=4]
+setblock 45 48 11 ladder ["facing_direction"=4]
 
 # --- 封印 (入口西面 x=44, z=8) ---
 setblock 44 64 8 obsidian

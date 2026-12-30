@@ -502,19 +502,144 @@ const STAND_POINTS = [
   { label: "ミナセ中央", x: 140, z: 80, floorY: 63, expectFloor: "minecraft:stone_bricks", topMax: 63 },
   { label: "陸路中点", x: 72, z: 24, floorY: 64, expectFloor: "minecraft:gravel", topMax: 64 },
 ];
-// 塔の地下階段 (往路・復路) の実測監査。STAND_POINTS は各室の代表カラムしか
-// 見ないため、階段の段・梯子・落ち口の水はここで個別に読み戻す。
+// 塔の地下階段 (往路・復路) の実測監査と自己修復。STAND_POINTS は各室の代表
+// カラムしか見ないため、階段の段・梯子・落ち口の水はここで個別に読み戻す。
 // 設計 (setup_dungeon.mcfunction):
-//  往路: 塔の間の床 (y63) から段を下り、最終段 (46,47,11) から西の
+//  往路: 塔の間の床 (y63) から段を下り、最終段 (46,48,11) から西の
 //        梯子シャフトへ落ち、水 (45,42,11) で受ける
-//  復路: 梯子 (45,43..48,11) を上り、最上段の頭抜き (45,49,11) を抜けて
+//  復路: 梯子 (45,43..48,11) を上り、頭抜き (45,49..50,11) を抜けて
 //        東の段 (46,48,11) へ移り、階段を上る。梯子の背後は柱 (46,43..47,11)。
 //        (46,47,11) は最終段の下の柱の一部であり、段ではない (段は (46,48,11) まで)
+//
+// 【2026-12-30 実測で確定した2つの欠陥と、旧監査が見逃した理由】
+//  (1) 梯子の facing_direction: 5 は「支持体が西 (44,y,11)」を要求するが、
+//      設計の柱は東 (46,y,11) で西は第1室の空気だった。無支持の梯子は保存
+//      データ上は残り、チャンクが tick し始めた時点で剥がれ落ちる (実測:
+//      facing=5 で置くと 40 tick 以内に y43..47 が全て air に戻る。y48 だけは
+//      西隣 (44,48,11) が岩盤シェルの石で偶然支持され残った)。生成直後の
+//      監査は tick 前の保存データを読むため 62/62 合格になり、実プレイヤーは
+//      帰り道を失っていた。正しくは facing_direction=4 (支持体が東の柱)。
+//  (2) 頭抜きの off-by-one: シャフト最上部でプレイヤーの頭が入るのは
+//      (45,50,11) であり、(45,49,11) は足元。旧設計・旧監査は y49 しか空けて
+//      おらず、(45,50,11) の天然石が最終段からシャフトへ入る動き自体を
+//      頭で塞いでいた (往路の「降りれない」の直接原因)。
+//  旧監査の欠陥はこの2点に加え、(a) 梯子は型しか見ず facing を見なかった、
+//  (b) ブロック単体しか見ず「段→シャフト入口→梯子→水→第1室」という接続した
+//  経路をプレイヤーの足と頭で通していなかった、(c) 起動時に走らないため
+//  生成後の喪失を再検出できなかった。本監査は経路トレースを持ち、起動時に
+//  repairTowerShaft と対で毎回走る。
 const STAIR_TREADS = [
   [45, 63, 5], [46, 62, 5], [47, 61, 5], [48, 60, 5], [49, 59, 5], [50, 58, 5],
   [50, 57, 6], [50, 56, 7], [50, 55, 8], [50, 54, 9], [50, 53, 10], [50, 52, 11],
   [49, 51, 11], [48, 50, 11], [47, 49, 11], [46, 48, 11],
 ];
+function getBlockStatesSafe(dim, spot) {
+  try {
+    const block = dim.getBlock({ x: spot.x, y: spot.y, z: spot.z });
+    return block ? block.permutation.getAllStates() : null;
+  } catch (e) { return null; }
+}
+// 梯子シャフトの自己修復 (冪等・読み戻し検証つき)。起動ごとに走り、直した
+// 箇所は必ずログに残す (再発した場合は「いつ見つけたか」が証拠になる)。
+function repairTowerShaft(tag) {
+  const dim = world.getDimension("overworld");
+  const typeAt = (x, y, z) => getBlockTypeSafe(dim, { x, y, z });
+  let fixed = 0, checked = 0, unknown = 0;
+  const note = (msg) => console.log(`[autocity][shaft:repair:${tag}] ${msg}`);
+  // 梯子: 型と facing (支持体=東の柱 なら 4) の両方を見る
+  for (let y = 43; y <= 48; y++) {
+    checked++;
+    const t = typeAt(45, y, 11);
+    if (t === null) { unknown++; continue; }
+    const st = getBlockStatesSafe(dim, { x: 45, y, z: 11 });
+    if (t === "minecraft:ladder" && st && st.facing_direction === 4) continue;
+    try { dim.runCommand(`setblock 45 ${y} 11 ladder ["facing_direction"=4]`); } catch (e) { /* 読み戻しで判定 */ }
+    const t2 = typeAt(45, y, 11);
+    const st2 = getBlockStatesSafe(dim, { x: 45, y, z: 11 });
+    if (t2 === "minecraft:ladder" && st2 && st2.facing_direction === 4) { fixed++; note(`梯子 (45,${y},11) を facing=4 で置き直しました (元: ${t} / facing=${st ? st.facing_direction : "?"})`); }
+    else note(`梯子 (45,${y},11) の修復に失敗: 現在 ${t2} / facing=${st2 ? st2.facing_direction : "?"}`);
+  }
+  // 頭抜き: 足元 (45,49,11) と頭 (45,50,11) の両方を空ける
+  for (const y of [49, 50]) {
+    checked++;
+    const t = typeAt(45, y, 11);
+    if (t === null) { unknown++; continue; }
+    if (PASSABLE_TYPES.has(t)) continue;
+    if (setBlockSafe(dim, { x: 45, y, z: 11 }, "minecraft:air") && typeAt(45, y, 11) === "minecraft:air") { fixed++; note(`頭抜き (45,${y},11) の ${t} を除去しました`); }
+    else note(`頭抜き (45,${y},11) の除去に失敗: 現在 ${typeAt(45, y, 11)}`);
+  }
+  // 梯子の支持体 (柱) と最終段
+  for (let y = 43; y <= 48; y++) {
+    checked++;
+    const t = typeAt(46, y, 11);
+    if (t === null) { unknown++; continue; }
+    if (t === "minecraft:stone_bricks") continue;
+    if (setBlockSafe(dim, { x: 46, y, z: 11 }, "minecraft:stone_bricks") && typeAt(46, y, 11) === "minecraft:stone_bricks") { fixed++; note(`柱/段 (46,${y},11) を stone_bricks に戻しました (元: ${t})`); }
+    else note(`柱/段 (46,${y},11) の修復に失敗: 現在 ${typeAt(46, y, 11)}`);
+  }
+  // 落ち口の水
+  for (const x of [45, 46]) {
+    checked++;
+    const t = typeAt(x, 42, 11);
+    if (t === null) { unknown++; continue; }
+    if (t === "minecraft:water" || t === "minecraft:flowing_water") continue;
+    if (setBlockSafe(dim, { x, y: 42, z: 11 }, "minecraft:water") && typeAt(x, 42, 11) === "minecraft:water") { fixed++; note(`落ち口の水 (${x},42,11) を戻しました (元: ${t})`); }
+    else note(`落ち口の水 (${x},42,11) の修復に失敗: 現在 ${typeAt(x, 42, 11)}`);
+  }
+  console.log(`[autocity][shaft:repair:${tag}] 梯子シャフト修復: 対象 ${checked} 件 / 修復 ${fixed} 件 / 判定不可 ${unknown} 件`);
+  return { fixed, checked, unknown };
+}
+// プレイヤーの実経路トレース: 足元+頭の2マスで、往路 (塔の間→第1室) と
+// 復路 (第1室→梯子→塔の間) の全ステップを通す。ブロック単体の監査では
+// 「接続部」(最終段→シャフト入口、梯子の連続、退出) を見られないため。
+const ROUTE_BODY_PASSABLE = new Set([...PASSABLE_TYPES, ...LIQUID_TYPES, "minecraft:ladder"]);
+function traceTowerRoute(dim, tag) {
+  const typeAt = (x, y, z) => getBlockTypeSafe(dim, { x, y, z });
+  const trace = (name, steps) => {
+    let fails = 0;
+    for (const s of steps) {
+      const [x, y, z] = s.p;
+      const feet = typeAt(x, y, z), head = typeAt(x, y + 1, z), below = typeAt(x, y - 1, z);
+      const problems = [];
+      if (feet === null || head === null || below === null) problems.push("未読込のため判定不可");
+      else if (s.mode === "ladder") {
+        if (feet !== "minecraft:ladder" && below !== "minecraft:ladder") problems.push(`梯子なし (足元=${feet} / 下=${below})`);
+        if (!ROUTE_BODY_PASSABLE.has(head)) problems.push(`頭=${head}`);
+        const wall = typeAt(x + 1, y, z);
+        if (wall === null || ROUTE_BODY_PASSABLE.has(wall)) problems.push(`背後の壁(東)=${wall}`);
+      } else if (s.mode === "water") {
+        if (!LIQUID_TYPES.has(feet) && !LIQUID_TYPES.has(below)) problems.push(`水なし (足元=${feet} / 下=${below})`);
+        if (!ROUTE_BODY_PASSABLE.has(head)) problems.push(`頭=${head}`);
+      } else {
+        if (!ROUTE_BODY_PASSABLE.has(feet)) problems.push(`足元=${feet}`);
+        if (!ROUTE_BODY_PASSABLE.has(head)) problems.push(`頭=${head}`);
+        if (ROUTE_BODY_PASSABLE.has(below) && below !== "minecraft:ladder") problems.push(`支持なし (下=${below})`);
+      }
+      if (problems.length) { fails++; console.log(`[autocity][verify:${tag}] 経路NG ${name} ${s.label || ""} 足元(${x},${y},${z}): ${problems.join(" / ")}`); }
+    }
+    console.log(`[autocity][verify:${tag}] 塔の経路監査 (${name}): 合格 ${steps.length - fails}/${steps.length}`);
+    return fails;
+  };
+  const down = [
+    { p: [48, 64, 8], mode: "stand", label: "塔の間" },
+    { p: [46, 64, 6], mode: "stand", label: "階段寄り" },
+    ...STAIR_TREADS.map(([x, y, z]) => ({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` })),
+    { p: [45, 49, 11], mode: "stand", label: "シャフト入口" },
+  ];
+  for (let y = 48; y >= 44; y--) down.push({ p: [45, y, 11], mode: "ladder", label: `梯子下降 y${y}` });
+  down.push({ p: [45, 43, 11], mode: "ladder", label: "梯子最下段" });
+  down.push({ p: [45, 42, 11], mode: "water", label: "落ち口の水" });
+  down.push({ p: [47, 43, 11], mode: "stand", label: "第1室の床" });
+  const up = [
+    { p: [47, 43, 11], mode: "stand", label: "第1室の床" },
+    { p: [45, 42, 11], mode: "water", label: "落ち口の水" },
+  ];
+  for (let y = 43; y <= 48; y++) up.push({ p: [45, y, 11], mode: "ladder", label: `梯子上行 y${y}` });
+  up.push({ p: [46, 49, 11], mode: "stand", label: "最終段へ退出" });
+  for (let i = STAIR_TREADS.length - 2; i >= 0; i--) { const [x, y, z] = STAIR_TREADS[i]; up.push({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` }); }
+  up.push({ p: [48, 64, 8], mode: "stand", label: "塔の間" });
+  return trace("往路", down) + trace("復路", up);
+}
 function auditTowerStairs(tag) {
   const dim = world.getDimension("overworld");
   let pass = 0, total = 0;
@@ -532,14 +657,22 @@ function auditTowerStairs(tag) {
     check("段の足元", x, y + 1, z, "PASSABLE");
     check("段の頭上", x, y + 2, z, "PASSABLE");
   }
-  for (let y = 43; y <= 48; y++) check("帰り道の梯子", 45, y, 11, "minecraft:ladder");
-  check("梯子の頭抜き", 45, 49, 11, "PASSABLE");
+  for (let y = 43; y <= 48; y++) {
+    check("帰り道の梯子", 45, y, 11, "minecraft:ladder");
+    total++;
+    const st = getBlockStatesSafe(dim, { x: 45, y, z: 11 });
+    if (st && st.facing_direction === 4) pass++;
+    else fails.push(`帰り道の梯子の向き (45,${y},11): facing_direction=${st ? st.facing_direction : "判定不可"} (期待 4 = 支持体は東の柱)`);
+  }
+  check("梯子の頭抜き(足元)", 45, 49, 11, "PASSABLE");
+  check("梯子の頭抜き(頭)", 45, 50, 11, "PASSABLE");
   for (let y = 43; y <= 47; y++) check("梯子の背後の柱", 46, y, 11, "minecraft:stone_bricks");
   check("落ち口の水(梯子足元)", 45, 42, 11, "minecraft:water");
   check("落ち口の水(最終段下)", 46, 42, 11, "minecraft:water");
   console.log(`[autocity][verify:${tag}] 塔の階段監査: 合格 ${pass}/${total} (往路の段 ${STAIR_TREADS.length} 段 / 復路の梯子 6 段)`);
   for (const f of fails) console.log(`[autocity][verify:${tag}] 階段NG: ${f}`);
-  return { pass, total };
+  const routeFails = traceTowerRoute(dim, tag);
+  return { pass, total, routeFails };
 }
 
 function verifyCityFootprint(tag) {
@@ -573,7 +706,7 @@ function verifyCityFootprint(tag) {
   const withBrain = ensureResidents();
   const names = withBrain.map((e) => { const b = getBrain(e); return b ? b.name : "?"; });
   console.log(`[autocity][verify:${tag}] 住民スポーン: エンティティ ${allResidents.length} 体 / 頭脳割当 ${withBrain.length} 人 [${names.join(", ")}]`);
-  try { auditTowerStairs(tag); } catch (e) { console.log(`[autocity][verify:${tag}] 塔の階段監査に失敗: ${e}`); }
+  try { repairTowerShaft(tag); auditTowerStairs(tag); } catch (e) { console.log(`[autocity][verify:${tag}] 塔の階段監査に失敗: ${e}`); }
   return { pass, fail, unknown, residents: withBrain.length };
 }
 // ============================================================
@@ -812,6 +945,7 @@ async function applyEntranceFixes(force) {
 // ============================================================
 const PORCH_KEY = "autocity:porch_v1";
 let porchCountdown = -1; // >0 の間カウントダウンし、0 でポーチの是正と持ち場監査を実行する
+let towerShaftCountdown = -1; // >0 の間カウントダウンし、0 で梯子シャフトの修復と階段監査を実行する (起動ごとに毎回)
 const PORCHES = [
   { label: "家1のポーチ", z: -8, doorX: -11, oldX: [-12, -10], newX: [-13, -9], fence: "minecraft:oak_fence", slab: "minecraft:spruce_slab" },
   { label: "家5のポーチ", z: 19, doorX: -11, oldX: [-12, -10], newX: [-13, -9], fence: "minecraft:oak_fence", slab: "minecraft:spruce_slab" },
@@ -3556,6 +3690,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:audit_entrances") { logIntervention("audit_entrances", { manual: true }); auditEntrances("manual"); }
   else if (ev.id === "autocity:fix_entrances") { logIntervention("fix_entrances", { manual: true }); applyEntranceFixes(true); }
   else if (ev.id === "autocity:fix_porch") { logIntervention("fix_porch", { manual: true }); applyPorchFixes(true); }
+  else if (ev.id === "autocity:fix_tower_shaft") { logIntervention("fix_tower_shaft", { manual: true }); repairTowerShaft("manual"); auditTowerStairs("manual"); }
   else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
   else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
   else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
@@ -3639,6 +3774,7 @@ system.runInterval(async () => {
     if (world.getDynamicProperty(CITY_BUILT_KEY)) await applyRepairs();
     if (world.getDynamicProperty(CITY_BUILT_KEY)) entranceCountdown = 6; // 入口の是正と監査 (チャンク読み込みを待ってから)
     if (world.getDynamicProperty(CITY_BUILT_KEY)) porchCountdown = 9; // ポーチの是正と持ち場監査 (入口の是正の後)
+    if (world.getDynamicProperty(CITY_BUILT_KEY)) towerShaftCountdown = 12; // 梯子シャフトの修復と階段監査 (生成後の喪失を起動ごとに再検出する)
     logCityDiagnostics("boot");
     if (world.getDynamicProperty(CITY_BUILT_KEY) && cityConfirmedAbsent()) {
       // フラグはあるのに街が無い (別ワールドに建った等) → フラグを倒して再構築する
@@ -3678,6 +3814,10 @@ system.runInterval(async () => {
   if (porchCountdown > 0) {
     porchCountdown--;
     if (porchCountdown === 0) applyPorchFixes(false);
+  }
+  if (towerShaftCountdown > 0) {
+    towerShaftCountdown--;
+    if (towerShaftCountdown === 0) { try { repairTowerShaft("boot"); auditTowerStairs("boot"); } catch (e) { console.log(`[autocity][shaft:boot] 梯子シャフトの修復/監査に失敗: ${e}`); } }
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
