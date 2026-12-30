@@ -2546,28 +2546,17 @@ world.afterEvents.itemUse.subscribe((ev) => {
 });
 
 // ============================================================
-// 表示・チャット入力 (!tell / !count / !cancel_resolution)
+// 住民の発話 (プレイヤー向け) と内部状態 (管理用) の分離
+// ------------------------------------------------------------
+// プレイヤーが目にするのは住民の言葉だけにする。強度・起点・経路・
+// 「口に出す」フラグといった内部値は residentStatusLines に閉じ、
+// 管理用経路 (/scriptevent autocity:status → コンソールログ、
+// autocity:dump_state) からだけ出す。会話と近接の挨拶は、信念・
+// 意図・欲望を一人称の発話に変換して見せる。
 // ============================================================
-const shownCooldown = new Map();
-function showReasons(residents) {
-  const now = system.currentTick;
-  const claims = getClaims();
-  for (const player of world.getAllPlayers()) {
-    for (const entity of residents) {
-      const brain = getBrain(entity);
-      if (!brain) continue;
-      if (dist2(entity.location, player.location) > 9) continue;
-      const key = player.id + ":" + brain.name;
-      if (now - (shownCooldown.get(key) || -10000) < 600) continue;
-      shownCooldown.set(key, now);
-      const sc = getScenario();
-      player.sendMessage(residentStatusLines(brain, claims, sc).join("\n"));
-    }
-  }
-}
 
-// 住民1人の「様子」(意図・理由・信念) を行配列で返す。近接表示と会話メニューの
-// 「様子を聞く」で共用する
+// 管理用: 住民1人の内部状態 (意図・理由・信念の数値と出典連鎖)。
+// プレイヤー向け画面には出さないこと
 function residentStatusLines(brain, claims, sc) {
   const lines = [`§b${brain.name}（${brain.job}）`, `  今の意図: ${brain.intent.action}`, `  理由: ${brain.intent.reason}`];
   for (const [claimId, raw] of Object.entries(brain.beliefs)) {
@@ -2577,6 +2566,190 @@ function residentStatusLines(brain, claims, sc) {
     lines.push(`  信念「${c.text}」: 強度${round2(b.strength)} / 起点 ${b.origin} / 経路 ${b.sourceChain.join("→") || "なし"} / 口に出す: ${willAssert(brain, claimId, sc) ? "する" : "しない"}`);
   }
   return lines;
+}
+
+// 住民の人物像 (STORY_BIBLE §4.3: 仕事・家族・望み)。会話の言葉の材料。
+// 物語の必須条件にはしない (暮らし層の情報としてだけ使う)
+const RESIDENT_PERSONA = {
+  "アオイ": {
+    work: "畑の作物を育てて、住民や旅人に売っているんだ",
+    family: "夫と子供が2人いるの。下の子はまだ小さくてね",
+    desire: "貯えができたら、子供たちを連れて川下ミナセの親戚の家へ、家族旅行に行きたいんだ",
+  },
+  "テツヤ": {
+    work: "道具の販売と修理の注文を受けている。注文がある日は忙しいよ",
+    family: "独身でね。街の外に住む老いた親に、仕送りを続けているんだ",
+    desire: "親の家の屋根を直す材料を買って、自分の手で直しに行くのが目標だよ",
+  },
+  "シオリ": {
+    work: "記録の代筆や本の貸し出し、解読の謝礼で暮らしているの。薄給だけど安定しているわ",
+    family: "一人暮らしよ。養う家族はいないから、貯えは自分のために使えるの",
+    desire: "遠くの都の大きな図書館へ、本を見て買う旅行に行くのが夢なの",
+  },
+  "カイト": {
+    work: "魚を売って暮らしている。漁は天候と水位で毎日変わるよ",
+    family: "妻と、生まれたばかりの子供がいるんだ。新米の父親だよ",
+    desire: "子供が育つ前に、古くなった舟を安全な新しい舟に買い替えたいんだ",
+  },
+  "メグ": {
+    work: "羊毛と乳を売っているの。家畜の健康がそのまま暮らしに響くわ",
+    family: "足腰の弱い祖母と2人暮らしなの。祖母の世話が生活の中心よ",
+    desire: "祖母を、温泉のある隣町へ連れて行ってやりたいの",
+  },
+  "ソウタ": {
+    work: "祭祀や立会い、記録の謝礼で暮らしている。収入は行事のある時期に寄るな",
+    family: "妻とは死別してね。成人した子供は1人、街を出て旅暮らしをしている",
+    desire: "旅に出た子供に、会いに行きたいと思っているよ",
+  },
+  "リツ": {
+    work: "地図の販売と測量の依頼を受けている。単価は高いけど仕事は不定期だよ",
+    family: "独身だよ。兄夫婦の子供、甥っ子をよく預かっている",
+    desire: "まだ描けていない土地を歩く、遠征旅行に出るのが目標だよ",
+  },
+  "ダイチ": {
+    work: "石材の切り出しと建築の注文を受けている。単価は高いけど体には堪える仕事だ",
+    family: "妻と子供が3人いる。一番上の子は就職を控えているんだ",
+    desire: "子供が増えて狭くなった家を、石造りに増築してやりたいんだ",
+  },
+};
+
+// Claim を住民の自然な発話 (一人称の一文) に変換する対応表。
+// 数値や出典連鎖は含めない。表に無い Claim は本文からの汎用変換で受ける
+const CLAIM_SPEECH = {
+  well_water_low: "井戸の水位が、日に日に下がってる気がするんだ",
+  tower_seals_water: "古い記録じゃ、塔は昔、水を封じるために建てられたって話だよ",
+  well_wall_crack: "井戸の壁に新しい亀裂があるんだ。下から掘られた跡みたいでね",
+  animals_avoid_tower: "うちの家畜たち、最近は塔の方角を避けてるの。何か感じるのかも",
+  sound_below_well: "井戸の底で、水音とは違う音がするんだ。耳を澄ますと聞こえるよ",
+  cause_below_tower: "井戸が乾く原因は、塔の地下にあるんじゃないかと思うんだ",
+  seal_was_sluice: "古記録によればね、封印はもともと水門だったそうだよ",
+  lord_not_hostile: "主は、殺す気がないらしいよ",
+  lord_protects_downstream: "主は下流の人々が渇かないよう、水を抱えて守ってるんだって",
+  lord_starves_downstream: "主は下流を枯らすために水を奪ってる、なんて話もあるけど…",
+  sprout_stopped: "ミナセでは芽の育ちが止まったり、巻き戻ったりしてるらしいよ",
+  minase_distrust: "ハルノが水を取り戻した代わりに、ミナセの芽が止まったんじゃないかって話もあるの",
+  share_seed_water: "ハルノとミナセで、種と水を分け合えたらいいのにね",
+  black_streak_minase: "ミナセの田に、黒い筋が入ってるんだって",
+};
+function claimSpeech(claimId, claim) {
+  if (CLAIM_SPEECH[claimId]) return CLAIM_SPEECH[claimId];
+  return `${claim.text}って話を聞いたよ`;
+}
+
+// 「口に出す」信念を強い順に返す (発話の材料)
+function assertedClaims(brain, claims, sc) {
+  const out = [];
+  for (const [claimId, raw] of Object.entries(brain.beliefs || {})) {
+    const c = claims[claimId];
+    if (!c || c.dormant) continue;
+    const b = normalizeBelief(raw, c);
+    if (!b) continue;
+    if (willAssert(brain, claimId, sc)) out.push({ claimId, claim: c, strength: b.strength });
+  }
+  out.sort((x, y) => y.strength - x.strength);
+  return out;
+}
+
+// 時間帯の挨拶
+function greetingWord() {
+  const tod = world.getTimeOfDay();
+  if (tod < 4500) return "おはよう";
+  if (tod < 9500) return "こんにちは";
+  if (tod < 12000) return "もう夕方だね";
+  if (tod < 17000) return "こんばんは";
+  return "こんな時間まで起きてるの？";
+}
+
+// 意図 (内部の行動ラベル) を、そのまま口に出せる一文に変換する。
+// 理由 (reason) には内部数値が混ざるため発話には使わない
+function intentSpeech(brain) {
+  const a = (brain.intent && brain.intent.action) || "持ち場で働く";
+  if (a.includes("井戸の様子を確認しに行く")) return "今は井戸の様子を見に行くところだよ";
+  if (a.includes("広場で井戸の話をする")) return "今は広場で、井戸のことを皆と話してたところだよ";
+  if (a.includes("塔の地下の話を確かめたがる")) return "塔の地下のことが気になってね。確かめてみたいんだ";
+  if (a.includes("井戸の音が気になって眠れない")) return "井戸の底の音が気になって、昨夜はよく眠れなかったよ";
+  if (a.includes("寝る支度")) return "そろそろ寝る支度をするところだよ";
+  if (a.includes("広場で皆と過ごす")) return "夕方は広場で皆と過ごすのが楽しみでね";
+  if (a.includes("結末の後の街で暮らす")) return "いろいろあったけど、街の暮らしは続いていくよ";
+  if (a.includes("持ち場で働く")) return `今は${brain.job}の仕事をしているところだよ`;
+  return `今は${a}ところだよ`;
+}
+
+// 脳サービス (外付けLLM) が生成した台詞の保管。会話では、生成済みの
+// 自然な台詞を優先して使い、無い場面は上の定型生成で受ける (会話の
+// 途中で脳の応答を待たせない)
+const BRAIN_LINES_KEY = "autocity:brain_lines";
+function getBrainLines() { return loadJson(BRAIN_LINES_KEY, {}); }
+function storeBrainLines(lineList) {
+  if (!Array.isArray(lineList) || !lineList.length) return;
+  const store = getBrainLines();
+  for (const ln of lineList) {
+    if (!ln || !RESIDENTS.some((r) => r.name === ln.resident) || !ln.text) continue;
+    store[ln.resident] = { text: String(ln.text), day: absDay(), tick: system.currentTick };
+  }
+  saveJson(BRAIN_LINES_KEY, store);
+}
+function freshBrainLine(name) {
+  const rec = getBrainLines()[name];
+  if (!rec || typeof rec.text !== "string") return null;
+  if (absDay() - rec.day > 1) return null; // 2日以上前の台詞は使わない
+  return rec.text;
+}
+
+// 会話のついでに、脳サービスへ台詞生成を後追いで依頼する (kind=talk)。
+// 応答は保管され、次の会話から自然な台詞として使われる。判断待ちが
+// ある間と、短時間の連打では依頼しない。失敗しても会話は止まらない
+function maybeRequestTalkLines(residentName) {
+  try {
+    const st = getBrainSvcState();
+    if (st.pending) return;
+    const now = system.currentTick;
+    if (now - (st.lastTalkTick || -100000) < 6000) return; // 5分に1回まで
+    st.lastTalkTick = now;
+    saveBrainSvcState(st);
+    requestBrainDeliberation("talk", residentName);
+  } catch (e) { /* 会話を止めない */ }
+}
+
+// 短い一言の表示先: アクションバー優先、使えない環境ではチャットへ
+let actionBarOk = null; // null=未確認
+function showShortLine(player, text) {
+  if (actionBarOk !== false) {
+    try {
+      player.onScreenDisplay.setActionBar(text);
+      actionBarOk = true;
+      return;
+    } catch (e) { actionBarOk = false; }
+  }
+  try { player.sendMessage(text); } catch (e) { /* ignore */ }
+}
+
+// 近接の挨拶: 住民の近く (3ブロック) に入ったとき、名前と短い一言を
+// 画面に出す。ウィンドウは開かない (開くのはタップしたときだけ)。
+// 一言は挨拶か、その住民が口に出す信念のどちらか
+const shownCooldown = new Map();
+function showGreetings(residents) {
+  const now = system.currentTick;
+  const claims = getClaims();
+  const sc = getScenario();
+  for (const player of world.getAllPlayers()) {
+    for (const entity of residents) {
+      const brain = getBrain(entity);
+      if (!brain) continue;
+      if (dist2(entity.location, player.location) > 9) continue;
+      const key = player.id + ":" + brain.name;
+      if (now - (shownCooldown.get(key) || -10000) < 1200) continue; // 60秒に1回まで
+      shownCooldown.set(key, now);
+      const asserted = assertedClaims(brain, claims, sc);
+      let speech;
+      if (asserted.length && (now / 1200 + brain.name.charCodeAt(0)) % 3 !== 0) {
+        speech = claimSpeech(asserted[0].claimId, asserted[0].claim);
+      } else {
+        speech = greetingWord();
+      }
+      showShortLine(player, `§a${brain.name}§f「${speech}」`);
+    }
+  }
 }
 
 // 既存Claimへの「言及」を対象住民へ適用する共通処理。
@@ -2656,13 +2829,14 @@ function handleNearbyChat(sender, text) {
 }
 
 // ============================================================
-// 会話メニュー (実プレイ用の話しかけ方、本命経路)
+// 会話ウィンドウ (実プレイ用の話しかけ方、本命経路)
 // ------------------------------------------------------------
 // 住民へのインタラクト (タップ / 右クリック相当) を安定版API
 // playerInteractWithEntity で検知し、@minecraft/server-ui の
-// ActionFormData でその住民専用のメニューを開く。
+// ActionFormData で会話ウィンドウを開く。住民は一人称で喋り、
+// プレイヤーは話題ボタンで掘り下げる。内部状態の数値は出さない。
 // NPCダイアログ (dialogue/*.json) は静的シーン+コマンド実行のみで、
-// 動的な様子表示・動的な話題リスト・handleTell への確実な受け渡しが
+// 動的な発話生成・動的な話題リスト・handleTell への確実な受け渡しが
 // できないため採用しなかった (点検記録は story/FEASIBILITY_TALK.md)。
 // ============================================================
 const TALK_TOPIC_ORDER = [
@@ -2672,32 +2846,116 @@ const TALK_TOPIC_ORDER = [
   "sprout_stopped", "minase_distrust", "share_seed_water", "black_streak_minase",
 ];
 const talkCooldown = new Map(); // playerId -> tick (インタラクトの二重発火防止)
-const talkOpen = new Set();      // playerId (メニュー表示中の再入防止)
+const talkOpen = new Set();      // playerId (会話表示中の再入防止)
 
 async function openTalkMenu(player, entity) {
   if (talkOpen.has(player.id)) return;
-  const brain = getBrain(entity);
-  if (!brain) return;
+  const brain0 = getBrain(entity);
+  if (!brain0) return;
   talkOpen.add(player.id);
   try {
-    const form = new ActionFormData()
-      .title(`${brain.name}（${brain.job}）`)
-      .body("何をしますか？")
-      .button("噂を伝える")
-      .button("様子を聞く")
-      .button("閉じる");
-    const res = await form.show(player);
-    if (res.canceled) return;
-    if (res.selection === 0) await openTopicMenu(player, entity);
-    else if (res.selection === 1) {
-      const b2 = getBrain(entity);
-      if (b2) player.sendMessage(residentStatusLines(b2, getClaims(), getScenario()).join("\n"));
+    // 脳サービスへ台詞生成を後追いで依頼 (応答は次の会話から使われる)
+    maybeRequestTalkLines(brain0.name);
+    let view = "main";
+    while (view) {
+      const brain = getBrain(entity);
+      if (!brain) return;
+      if (view === "main") {
+        view = await showTalkMain(player, brain);
+        if (view === "tell") { await openTopicMenu(player, entity); return; }
+      } else {
+        const back = await showTalkReply(player, entity, view);
+        view = back ? "main" : null;
+      }
     }
   } catch (e) {
-    console.log(`[autocity] 会話メニューの表示に失敗: ${e}`);
+    console.log(`[autocity] 会話の表示に失敗: ${e}`);
   } finally {
     talkOpen.delete(player.id);
   }
+}
+
+// 会話の冒頭: 挨拶 + 今していること + (脳の台詞があればそれ、
+// 無ければ口に出す信念の一言)
+async function showTalkMain(player, brain) {
+  const claims = getClaims();
+  const sc = getScenario();
+  let body = `「${greetingWord()}。${intentSpeech(brain)}」`;
+  let extra = freshBrainLine(brain.name);
+  if (!extra) {
+    const asserted = assertedClaims(brain, claims, sc);
+    if (asserted.length) extra = claimSpeech(asserted[0].claimId, asserted[0].claim);
+  }
+  if (extra) body += `\n「${extra}」`;
+  const form = new ActionFormData()
+    .title(`${brain.name}（${brain.job}）`)
+    .body(body)
+    .button("近況を聞く")
+    .button("噂を聞く")
+    .button("仕事と暮らしの話")
+    .button("噂を伝える")
+    .button("閉じる");
+  const res = await form.show(player);
+  if (res.canceled || res.selection === undefined) return null;
+  return ["status", "rumor", "life", "tell", null][res.selection] ?? null;
+}
+
+// 話題への返答: 信念・意図・欲望から、その場の言葉を生成する
+async function showTalkReply(player, entity, topic) {
+  const brain = getBrain(entity);
+  if (!brain) return false;
+  const claims = getClaims();
+  const sc = getScenario();
+  const persona = RESIDENT_PERSONA[brain.name];
+  const lines = [];
+  if (topic === "status") {
+    lines.push(intentSpeech(brain));
+    if (sc.phase === "resolved") lines.push("一件落着して、街もほっとしているよ");
+    else if (sc.phase === "unsealed" || sc.phase === "confrontation" || sc.phase === "post_first_encounter") lines.push("塔の封印が解けてから、街はそわそわしているよ");
+    else lines.push("井戸のことがあって、街は少し落ち着かないよ");
+    if (sc.ch1 && sc.ch1.started && !sc.ch1.resolution) lines.push("ミナセの種蔵のことも気になっているんだ");
+    if (persona) lines.push(persona.desire);
+    const bl = freshBrainLine(brain.name);
+    if (bl) lines.push(bl);
+  } else if (topic === "rumor") {
+    const asserted = assertedClaims(brain, claims, sc);
+    if (asserted.length) {
+      const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+      let shared = false;
+      for (const a of asserted.slice(0, 3)) {
+        lines.push(claimSpeech(a.claimId, a.claim));
+        if (!shared && countBelievers(residents, a.claimId) >= 3) shared = true;
+      }
+      if (shared) lines.push("広場でも皆、その話をしているよ");
+    } else {
+      // 口には出さないが気にしている話は、確かさの弱い言い方で出す
+      let best = null;
+      for (const [claimId, raw] of Object.entries(brain.beliefs || {})) {
+        const c = claims[claimId];
+        if (!c || c.dormant) continue;
+        const b = normalizeBelief(raw, c);
+        if (!b) continue;
+        if (!best || b.strength > best.strength) best = { claim: c, strength: b.strength };
+      }
+      if (best && best.strength >= 0.35) lines.push(`${best.claim.text}って話も聞いたけど、本当かどうかはまだ分からないな`);
+      else lines.push("特に変わった話は聞いていないよ。静かなものだね");
+    }
+  } else if (topic === "life") {
+    if (persona) {
+      lines.push(persona.work);
+      lines.push(persona.family);
+      lines.push(persona.desire);
+    } else {
+      lines.push(`${brain.job}として、持ち場で暮らしているよ`);
+    }
+  }
+  const form = new ActionFormData()
+    .title(`${brain.name}（${brain.job}）`)
+    .body(lines.map((l) => `「${l}」`).join("\n"))
+    .button("戻る")
+    .button("閉じる");
+  const res = await form.show(player);
+  return !res.canceled && res.selection === 0;
 }
 
 async function openTopicMenu(player, entity) {
@@ -2863,6 +3121,24 @@ function handleDumpState() {
   logIntervention("dump_state", { residents: brains.length });
 }
 
+// 管理用: 住民の内部状態 (数値・出典連鎖つき) をコンソールログへ出す。
+// プレイヤー向け画面には出さない。/scriptevent autocity:status [住民名]
+function handleStatusScriptevent(message) {
+  const name = (message || "").trim();
+  const claims = getClaims();
+  const sc = getScenario();
+  const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
+  let found = false;
+  for (const entity of residents) {
+    const brain = getBrain(entity);
+    if (!brain) continue;
+    if (name && brain.name !== name) continue;
+    found = true;
+    for (const line of residentStatusLines(brain, claims, sc)) console.log(`[autocity][status] ${line}`);
+  }
+  if (!found) console.log(`[autocity][status] 住民「${name}」が見つかりません`);
+}
+
 function handleSetEvent(message) {
   let data;
   try { data = JSON.parse(message || "{}"); } catch (e) {
@@ -2930,7 +3206,7 @@ const BRAIN_SOURCE = "脳サービス";
 function getBrainSvcState() { return loadJson(BRAIN_STATE_KEY, { pending: null, lastEveningDay: -1, lastPollTick: 0 }); }
 function saveBrainSvcState(s) { saveJson(BRAIN_STATE_KEY, s); }
 
-function buildBrainSnapshot(kind, residents) {
+function buildBrainSnapshot(kind, residents, focusResident) {
   const claims = getClaims();
   const sc = getScenario();
   const city = getCity();
@@ -2956,7 +3232,7 @@ function buildBrainSnapshot(kind, residents) {
     });
   }
   return {
-    kind, day: absDay(), timeOfDay: world.getTimeOfDay(),
+    kind, focusResident: focusResident || null, day: absDay(), timeOfDay: world.getTimeOfDay(),
     city: { pendingMode: city.pendingMode, lastSummary: city.lastSummary || "" },
     scenario: {
       phase: sc.phase, resolution: sc.resolution || null,
@@ -2979,11 +3255,11 @@ async function brainHttp(method, path, body) {
   return await http.request(req);
 }
 
-function requestBrainDeliberation(kind) {
+function requestBrainDeliberation(kind, focusResident) {
   const st = getBrainSvcState();
   if (st.pending) { console.log(`[autocity][brain] 既に判断待ち (${st.pending.cycleId}) のため ${kind} はスキップします`); return; }
   const residents = world.getDimension("overworld").getEntities({ type: "autocity:resident" });
-  const snapshot = buildBrainSnapshot(kind, residents);
+  const snapshot = buildBrainSnapshot(kind, residents, focusResident);
   if (snapshot.residents.length === 0) { console.log("[autocity][brain] 住民の頭脳が無いため判断を依頼しません"); return; }
   const cycleId = `d${snapshot.day}-${kind}-${system.currentTick}`;
   st.pending = { cycleId, kind, requestedTick: system.currentTick, day: snapshot.day };
@@ -3007,6 +3283,17 @@ function applyBrainDecision(decision, cycleId, kind) {
   const planDay = kind === "evening" ? absDay() + 1 : absDay();
   const applied = { claims: 0, intents: 0, lines: 0 };
   logIntervention("brain_cycle", { cycleId, kind, summary: decision.summary || "" });
+  // 会話用の判断 (kind=talk): 台詞だけを保管し、会話ウィンドウで使う。
+  // Claim 注入と意図プランの適用は、夕方/手動の判断に限る
+  if (kind === "talk") {
+    const talkLines = Array.isArray(decision.lines) ? decision.lines.slice(0, 3) : [];
+    storeBrainLines(talkLines);
+    applied.lines = talkLines.filter((l) => l && l.resident && l.text).length;
+    if (applied.lines) logIntervention("brain_lines", { cycleId, lines: talkLines.filter((l) => l && l.text).map((l) => ({ resident: l.resident, text: l.text })) });
+    console.log(`[autocity][brain] 会話用台詞を保管しました cycle=${cycleId} lines=${applied.lines}`);
+    brainHttp(HttpRequestMethod.Post, "/applied", { cycleId, applied }).catch(() => { /* ack は best effort */ });
+    return;
+  }
   // Claim: 既存の介入経路 (強さ上限・出典連鎖つき) をそのまま使う
   for (const c of (Array.isArray(decision.claims) ? decision.claims.slice(0, 3) : [])) {
     if (!c || typeof c.text !== "string" || !c.text) continue;
@@ -3036,8 +3323,9 @@ function applyBrainDecision(decision, cycleId, kind) {
     }
     if (done.length) logIntervention("brain_intents", { cycleId, planDay, residents: done });
   }
-  // 会話の一言: その場で住民の台詞として流す
+  // 会話の一言: その場で住民の台詞として流し、会話用にも保管する
   const lineList = Array.isArray(decision.lines) ? decision.lines.slice(0, 3) : [];
+  storeBrainLines(lineList);
   for (const ln of lineList) {
     if (!ln || !RESIDENTS.some((r) => r.name === ln.resident) || !ln.text) continue;
     broadcast(`§a${ln.resident}§f: 「${String(ln.text)}」`);
@@ -3082,6 +3370,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:set_event") handleSetEvent(message);
   else if (ev.id === "autocity:adjust_learning") handleAdjustLearning(message);
   else if (ev.id === "autocity:brain_now") { logIntervention("brain_now", { manual: true }); requestBrainDeliberation("manual"); }
+  else if (ev.id === "autocity:status") handleStatusScriptevent(message);
   else if (ev.id === "autocity:tell") handleTellScriptevent(ev);
   else if (ev.id === "autocity:setup") { logIntervention("setup", { manual: true }); runCitySetup(true); }
   else if (ev.id === "autocity:verify") { logIntervention("verify", { manual: true }); verifyCityFootprint("manual"); }
@@ -3219,7 +3508,7 @@ system.runInterval(async () => {
   }
   const sc0 = getScenario();
   propagate(residents, sc0);
-  showReasons(residents);
+  showGreetings(residents);
   applySignTexts();
   checkSignReading(residents);
   const sc = updateClues(residents);
@@ -3713,7 +4002,7 @@ try {
       }
     }
     try {
-      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと、今の意図と理由が見えます。話しかけるときは住民をタップ (使う/右クリック) すると会話メニューが開きます。\n§7この世界はアドベンチャーモードです。ブロックは壊せませんが、修理などの設置は「材料を手に持って対象に触れる」と代わりに設置されます。\n§7自由に遊ぶための道具は、広場の「工作キットの箱」にあります。建築区画・農地区画・採掘ポイントで使えます。");
+      player.sendMessage("§a[自律都市 v3] ようこそ。ここは広場です。住民に近づくと挨拶してくれます。話しかけるときは住民をタップ (使う/右クリック) すると会話が始まります。\n§7この世界はアドベンチャーモードです。ブロックは壊せませんが、修理などの設置は「材料を手に持って対象に触れる」と代わりに設置されます。\n§7自由に遊ぶための道具は、広場の「工作キットの箱」にあります。建築区画・農地区画・採掘ポイントで使えます。");
     } catch (e) { /* ignore */ }
   });
 } catch (e) {
