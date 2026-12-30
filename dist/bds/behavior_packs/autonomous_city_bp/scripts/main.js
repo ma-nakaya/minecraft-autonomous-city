@@ -2742,7 +2742,7 @@ function showGreetings(residents) {
       shownCooldown.set(key, now);
       const asserted = assertedClaims(brain, claims, sc);
       let speech;
-      if (asserted.length && (now / 1200 + brain.name.charCodeAt(0)) % 3 !== 0) {
+      if (asserted.length && (Math.floor(now / 1200) + brain.name.charCodeAt(0)) % 3 !== 0) {
         speech = claimSpeech(asserted[0].claimId, asserted[0].claim);
       } else {
         speech = greetingWord();
