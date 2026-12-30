@@ -77,3 +77,12 @@
 - POI の無い行き先への歩行：安定版に手段が無い。診断リグでの実測が先
 - GOAP による計画：日常行動には過剰。戦闘・修理手順の需要が出たら再検討
 - よどみがり／魔獣の体の本番実装：造形パイプライン側の別作業。設計（態度・テレグラフ・leash）は本メモで確定
+
+## 7. 歩行の根本原因と実測結果（2026-12-30、検証サーバー C:\bds-navtest で7ラウンド実測）
+
+「住民が歩かず、再経路で回復せず、テレポート救済に依存する」問題を切り分けた結果：
+
+1. **根本原因（特定・修正済み）**：住民エンティティの base コンポーネントに `minecraft:behavior.celebrate`（priority 5、`on_celebration_end_event: {}`）が常駐していた。celebrate はバニラ村人では「襲撃勝利時だけイベントで付け外しする」もので、常駐させるとゴール実行を占有し続け、priority が下位の work／mingle／sleep／random_stroll が一切動かなくなる。検証では、動く最小構成に celebrate だけを足すと完全停止（150秒で移動 0.0 ブロック）、他の base コンポーネント（dweller／trade_interest／panic／float／mount_pathing／look 系）は単独では無害だった。**本番から celebrate を除去済み**（commit 2ed9221、2026-12-30 14:15 デプロイ）。これで stroll・panic・float・look_at_player 等の全 locomotion が復活する。
+2. **POI 指向ビヘイビアはカスタムエンティティでは発動しない（BDS 1.26.71.1 実測）**：celebrate 除去後も、`behavior.work`／`behavior.sleep`／`behavior.mingle` はカスタム住民では目的地へ向かわない。隔離テスト（最小構成＋dweller、POI は8ブロック先、他ビヘイビア無し）でも work／sleep／`behavior.move_to_block` は移動ゼロだった。preferred_profession、type_family への職業追加、バニラ準拠パラメータ、can_migrate 無効化、move_towards_dwelling_restriction、バニラ村人と同一アリーナ（村の創設済み環境）でも変わらない。対照の素の `minecraft:villager_v2` は同じ世界で work 到達・睡眠接近・mingle 合流が起きる。つまり dweller の POI 登録〜指向移動は villager_v2 専用に近い実装で、§16.2 の「脊髄反射（Mob AI）が POI 生活を担う」前提はカスタム体では成立しない。
+3. **帰結**：住民の歩行は random_stroll 系が唯一の実働 locomotion。フェーズごとの居場所づけは、従来どおりスクリプト側アンカー＋詰まり検出（静止ベース）が担い、救済は「歩けないから」ではなく「居場所の再配置」として残る。ベッドで眠る／仕事場で働く所作はカスタム体のままでは実現できない。実現するなら体を villager_v2 本体に替える判断が要る（見た目の自由度とのトレードオフ。未決定）。
+4. **検出器の注意**：詰まり検出は「スクリプト側アンカーからの距離＋静止」で判定するため、Mob AI が自律的に動いている住民を「詰まり」と誤認しうる構造は残っている。celebrate 除去後は stroll で静止が解けやすく、誤救済は減る見込み。活動サマリで救済頻度を観測して判定する。
