@@ -1,0 +1,46 @@
+{
+ "dependencies": [
+  {
+   "module_name": "@minecraft/server",
+   "version": "1.16.0"
+  }
+ ],
+ "format_version": 2,
+ "header": {
+  "description": "3-plan resident locomotion comparison experiment (plan1 current / plan2 script-steered / plan3 villager_v2)",
+  "min_engine_version": [
+   1,
+   21,
+   0
+  ],
+  "name": "Autocity Exp3 BP",
+  "uuid": "a56e6112-35a9-48bf-8736-e049f3e9fdca",
+  "version": [
+   1,
+   0,
+   0
+  ]
+ },
+ "modules": [
+  {
+   "type": "data",
+   "uuid": "207e8a62-c81b-427a-b76f-64dd5ac967c0",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "entry": "scripts/main.js",
+   "language": "javascript",
+   "type": "script",
+   "uuid": "e04451ec-7596-41bf-9952-96b79bea3d7a",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  }
+ ]
+}
