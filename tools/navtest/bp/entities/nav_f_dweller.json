@@ -1,0 +1,161 @@
+{
+ "format_version": "1.21.0",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "navtest:f_dweller",
+   "is_spawnable": true,
+   "is_summonable": true
+  },
+  "component_groups": {
+   "autocity:work": {
+    "minecraft:behavior.random_stroll": {
+     "priority": 8,
+     "speed_multiplier": 0.7,
+     "xz_dist": 12,
+     "y_dist": 3
+    }
+   },
+   "autocity:gather": {
+    "minecraft:behavior.random_stroll": {
+     "priority": 8,
+     "speed_multiplier": 0.7,
+     "xz_dist": 12,
+     "y_dist": 3
+    }
+   },
+   "autocity:sleep": {
+    "minecraft:behavior.random_stroll": {
+     "priority": 8,
+     "speed_multiplier": 0.7,
+     "xz_dist": 12,
+     "y_dist": 3
+    }
+   },
+   "autocity:home_stay": {
+    "minecraft:behavior.random_stroll": {
+     "priority": 8,
+     "speed_multiplier": 0.7,
+     "xz_dist": 12,
+     "y_dist": 3
+    }
+   }
+  },
+  "components": {
+   "minecraft:collision_box": {
+    "height": 1.9,
+    "width": 0.6
+   },
+   "minecraft:health": {
+    "max": 20,
+    "value": 20
+   },
+   "minecraft:jump.static": {},
+   "minecraft:movement": {
+    "value": 0.25
+   },
+   "minecraft:movement.basic": {},
+   "minecraft:nameable": {
+    "allow_name_tag_renaming": true,
+    "always_show": true
+   },
+   "minecraft:navigation.walk": {
+    "avoid_damage_blocks": true,
+    "avoid_water": true,
+    "can_open_doors": true,
+    "can_open_iron_doors": false,
+    "can_pass_doors": true,
+    "can_path_over_water": true
+   },
+   "minecraft:physics": {},
+   "minecraft:pushable": {
+    "is_pushable": true,
+    "is_pushable_by_piston": true
+   },
+   "minecraft:persistent": {},
+   "minecraft:variant": {
+    "value": 0
+   },
+   "minecraft:type_family": {
+    "family": [
+     "villager",
+     "navtest_resident",
+     "mob"
+    ]
+   },
+   "minecraft:dweller": {
+    "can_find_poi": true,
+    "can_migrate": true,
+    "dweller_role": "inhabitant",
+    "dwelling_type": "village",
+    "first_founding_reward": 0,
+    "update_interval_base": 60,
+    "update_interval_variant": 40
+   }
+  },
+  "events": {
+   "autocity:start_gather": {
+    "add": {
+     "component_groups": [
+      "autocity:gather"
+     ]
+    },
+    "remove": {
+     "component_groups": [
+      "autocity:work",
+      "autocity:sleep",
+      "autocity:home_stay"
+     ]
+    }
+   },
+   "autocity:start_sleep": {
+    "add": {
+     "component_groups": [
+      "autocity:sleep"
+     ]
+    },
+    "remove": {
+     "component_groups": [
+      "autocity:work",
+      "autocity:gather",
+      "autocity:home_stay"
+     ]
+    }
+   },
+   "autocity:start_work": {
+    "add": {
+     "component_groups": [
+      "autocity:work"
+     ]
+    },
+    "remove": {
+     "component_groups": [
+      "autocity:gather",
+      "autocity:sleep",
+      "autocity:home_stay"
+     ]
+    }
+   },
+   "autocity:start_home_stay": {
+    "add": {
+     "component_groups": [
+      "autocity:home_stay"
+     ]
+    },
+    "remove": {
+     "component_groups": [
+      "autocity:work",
+      "autocity:gather",
+      "autocity:sleep"
+     ]
+    }
+   },
+   "minecraft:entity_spawned": {
+    "add": {
+     "component_groups": [
+      "autocity:work"
+     ]
+    }
+   }
+  }
+ }
+}
