@@ -4365,7 +4365,7 @@ system.runInterval(() => { try { if (world.getDynamicProperty(CITY_BUILT_KEY)) l
 // ============================================================
 const HOUSE_DOORS = [ // 家1..8 の扉カラム (x,z) と内側の向き (ENTRANCES の実測と一致)。insideDir: 内側が -z なら -1、+z なら +1
   { x: -11, z: -9, insideDir: -1 }, { x: -1, z: -9, insideDir: -1 }, { x: 9, z: -9, insideDir: -1 }, { x: 19, z: -9, insideDir: -1 },
-  { x: -11, z: 20, insideDir: 1 }, { x: -1, z: 20, insideDir: 1 }, { x: 9, z: 20, insideDir: 1 }, { x: 19, z: 20, insideDir: 1 },
+  { x: -11, z: 20, insideDir: 1, ap: 1.2 }, { x: -1, z: 20, insideDir: 1 }, { x: 9, z: 20, insideDir: 1 }, { x: 19, z: 20, insideDir: 1 }, // 家5だけ ap (寄せの距離) が短い: 前が家畜小屋の囲いで、3.2 先は囲いの中になるため
 ];
 const PEN_RECT = { x1: -16.5, x2: -5.5, z1: 13.5, z2: 18.5 }; // 家畜小屋の囲い (setup_city2 の柵の範囲)
 const TOWER_FRONT = { x: 43.5, z: 8.5 }; // 塔の入口前 (封印セル 44,8 の西)
@@ -4432,7 +4432,7 @@ function steerDestination(brain, phase, homes) {
 // 壁に嵌る事故 (navtest 実測 2026-12-30) への是正。到着半径は小さめ (r)
 function doorCorridor(door, dir) {
   const ax = door.x + 0.5;
-  const approach = { x: ax, z: door.z - door.insideDir * 3.2, label: "扉の寄せ", r: 0.9, corridor: true };
+  const approach = { x: ax, z: door.z - door.insideDir * (door.ap || 3.2), label: "扉の寄せ", r: 0.9, corridor: true };
   const front = { x: ax, z: door.z - door.insideDir * 1.5, label: "扉前", r: 0.9, corridor: true };
   const insideP = { x: ax, z: door.z + door.insideDir * 1.5, label: "戸口の内側", r: 0.9, corridor: true };
   return dir === "in" ? [approach, front, insideP] : [insideP, front, approach];
@@ -4444,16 +4444,19 @@ function buildSteerRoute(name, from, dest) {
   const finalInside = dest.key === "home";
   if (door && insideNow && !finalInside) route.push(...doorCorridor(door, "out"));
   const cur = () => (route.length ? route[route.length - 1] : from);
-  // 家畜小屋の囲いを横切る場合は、東西どちらか近い脇を回る
+  // 家畜小屋の囲いを横切る場合は、東西どちらか近い側の「角2点」で回る。
+  // 1点だけの迂回は、その点への斜め移動が囲いの角の柵を横切って詰まった
+  // (本番実測 2026-12-30: メグが東の柵に張り付いた)。角は南の小路 (z=19.2)
+  // と北の外側 (z=12.0) に置き、進行方向の順に並べる
   {
     const c = cur();
     const startInPen = c.x > PEN_RECT.x1 && c.x < PEN_RECT.x2 && c.z > PEN_RECT.z1 && c.z < PEN_RECT.z2;
     if (!startInPen && segCrossesRect(c.x, c.z, dest.x, dest.z, PEN_RECT)) {
-      const west = { x: -17.5, z: 16.0, label: "家畜小屋の脇" };
-      const east = { x: -4.5, z: 16.0, label: "家畜小屋の脇" };
-      const dw = Math.hypot(c.x - west.x, c.z - west.z) + Math.hypot(dest.x - west.x, dest.z - west.z);
-      const de = Math.hypot(c.x - east.x, c.z - east.z) + Math.hypot(dest.x - east.x, dest.z - east.z);
-      route.push(dw <= de ? west : east);
+      const mkSide = (x) => [{ x, z: 19.2, label: "家畜小屋の脇" }, { x, z: 12.0, label: "家畜小屋の脇" }];
+      const order = (pts) => (c.z >= dest.z ? pts : [pts[1], pts[0]]); // 南→北なら小路側が先、北→南なら北側が先
+      const pathLen = (pts) => { let L = 0, px = c.x, pz = c.z; for (const p of pts) { L += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; } return L + Math.hypot(dest.x - px, dest.z - pz); };
+      const wPts = order(mkSide(-17.5)), ePts = order(mkSide(-4.5));
+      route.push(...(pathLen(wPts) <= pathLen(ePts) ? wPts : ePts));
     }
   }
   // 農地 (アオイの仕事場) は柵の無い南の入口から入る
@@ -4510,12 +4513,22 @@ function setDoorOpen(dim, trip, open) {
     if (b.permutation.getState("open_bit") === open) { trip.doorOpen = open; return; }
     b.setPermutation(b.permutation.withState("open_bit", open));
     trip.doorOpen = open;
+    console.log(`[autocity][steer][door] ${trip.name} の扉を${open ? "開け" : "閉め"}ました (${trip.doorPos.x},${trip.doorPos.z})`);
   } catch (e) { trip.doorPos = null; /* 次回に探し直す */ }
 }
 function steerDoorAssist(dim, trip, pos) {
   const door = HOUSE_DOORS[trip.dest.idx];
   if (!door) return;
   const dDoor = Math.hypot(pos.x - (door.x + 0.5), pos.z - (door.z + 0.5));
+  if (dDoor < 2.6 && !trip.doorLogged) {
+    // 切り分け用: 扉に近づいた移動ごとに1回、扉の実状態を記録する
+    trip.doorLogged = true;
+    const dp = findDoorBlock(dim, door);
+    if (dp) {
+      const st = getBlockStatesSafe(dim, dp);
+      console.log(`[autocity][steer][door] ${trip.name} の扉 (${dp.x},${dp.y},${dp.z}) 状態: open_bit=${st ? st.open_bit : "?"} direction=${st ? st.direction : "?"} cardinal=${st ? st.cardinal_direction : "?"}`);
+    } else console.log(`[autocity][steer][door] ${trip.name} の扉ブロックが範囲内に見つかりません (${door.x},${door.z})`);
+  }
   if (dDoor < 2.2) {
     // 開ける条件は「今いる側と、最終目的地か現在の中継点のどちらかの側が
     // 違う」こと。中継点だけと比べる旧方式は迂回中継点が同じ側だと開かず、
