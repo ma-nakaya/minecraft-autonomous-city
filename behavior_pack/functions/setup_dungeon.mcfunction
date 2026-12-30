@@ -56,7 +56,8 @@ fill 43 64 12 43 66 12 stone_bricks
 fill 43 67 4 43 67 12 spruce_slab
 setblock 43 66 4 lantern
 
-# --- 階段 (入口 -> 地下): 南壁沿いの折り返し。段の上2マスは空ける ---
+# --- 階段 (入口 -> 地下): 南壁沿いの折り返し。段の上3マスは空ける ---
+# (上2マスだけでは足りない。理由は末尾の「段の遷移頭上」の注記を参照)
 setblock 45 63 5 stone_bricks
 setblock 45 64 5 air
 setblock 45 65 5 air
@@ -139,6 +140,30 @@ setblock 45 45 11 ladder ["facing_direction"=4]
 setblock 45 46 11 ladder ["facing_direction"=4]
 setblock 45 47 11 ladder ["facing_direction"=4]
 setblock 45 48 11 ladder ["facing_direction"=4]
+
+# --- 段の遷移頭上 (2026-12-30 実測是正3): 全ての段の y+3 も空ける。
+# プレイヤーは身長1.8。1段下りる遷移の間、体は上の段の高さのまま隣の
+# 列へ入るため、頭は入る列の y+3 のセルを掃く。段の上2マスしか空けて
+# いないと (48,63,5) の石が頭に当たって物理的に降りられない (本番の
+# 実ブロック全量ダンプで確定。本人報告3回目)。上りのジャンプでも
+# 各段の y+3 が頭上の必要量になる。自己修復 repairTowerShaft と監査
+# auditTowerStairs も同じ標準 (全段 y+1/y+2/y+3) で揃えてある ---
+setblock 45 66 5 air
+setblock 46 65 5 air
+setblock 47 64 5 air
+setblock 48 63 5 air
+setblock 49 62 5 air
+setblock 50 61 5 air
+setblock 50 60 6 air
+setblock 50 59 7 air
+setblock 50 58 8 air
+setblock 50 57 9 air
+setblock 50 56 10 air
+setblock 50 55 11 air
+setblock 49 54 11 air
+setblock 48 53 11 air
+setblock 47 52 11 air
+setblock 46 51 11 air
 
 # --- 封印 (入口西面 x=44, z=8) ---
 setblock 44 64 8 obsidian

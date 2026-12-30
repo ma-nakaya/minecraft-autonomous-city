@@ -528,6 +528,21 @@ const STAND_POINTS = [
 //  経路をプレイヤーの足と頭で通していなかった、(c) 起動時に走らないため
 //  生成後の喪失を再検出できなかった。本監査は経路トレースを持ち、起動時に
 //  repairTowerShaft と対で毎回走る。
+//
+// 【2026-12-30 実測で確定した第3の欠陥: 段の遷移頭上 (y+3)】
+//  上記是正後も本人は「頭の位置にブロックがある。降りれない」と再報告した
+//  (3回目)。本番ワールドの実ブロックを全量ダンプして測ると、全16段とも
+//  足元 (y+1) と頭 (y+2) は空いており (だから監査 69/69・経路 27/27 が
+//  合格した)、しかし 13 段で y+3 が固体だった。プレイヤーは身長 1.8 で、
+//  1 段下りる遷移の間は「上の段の高さのまま」隣の列へ体が入るため、頭は
+//  入る列の y+3 のセルを掃く。y+2 までしか空いていない設計 (生成側の
+//  「段の上2マスは空ける」) では、頭が石に当たって物理的に前へ進めない。
+//  往路の最初の障害は (48,63,5) の stone_bricks (段 (47,61,5) から
+//  段 (48,60,5) へ移る遷移)。上りも同じで、ジャンプの頭上として各段の
+//  y+3 が必要になる。旧トレースは「段の上に立った姿勢」しか通しておらず、
+//  段から段への遷移 (跨ぎ) の姿勢を通していなかったのが見逃しの理由。
+//  是正: 生成・修復・監査の全てで各段の y+3 まで空けることを標準とし、
+//  トレースに遷移ステップ (straddle) を追加した。
 const STAIR_TREADS = [
   [45, 63, 5], [46, 62, 5], [47, 61, 5], [48, 60, 5], [49, 59, 5], [50, 58, 5],
   [50, 57, 6], [50, 56, 7], [50, 55, 8], [50, 54, 9], [50, 53, 10], [50, 52, 11],
@@ -568,6 +583,18 @@ function repairTowerShaft(tag) {
     if (setBlockSafe(dim, { x: 45, y, z: 11 }, "minecraft:air") && typeAt(45, y, 11) === "minecraft:air") { fixed++; note(`頭抜き (45,${y},11) の ${t} を除去しました`); }
     else note(`頭抜き (45,${y},11) の除去に失敗: 現在 ${typeAt(45, y, 11)}`);
   }
+  // 段の遷移頭上: 全ての段について y+3 も空ける (第3の欠陥の是正)。
+  // 立った姿勢の頭 (y+2) だけでは足りず、段を移る遷移の間に頭が掃く
+  // y+3 が固体だと物理的に進めない。生成側 setup_dungeon と同じ標準。
+  for (const [tx, ty, tz] of STAIR_TREADS) {
+    checked++;
+    const hy = ty + 3;
+    const t = typeAt(tx, hy, tz);
+    if (t === null) { unknown++; continue; }
+    if (PASSABLE_TYPES.has(t)) continue;
+    if (setBlockSafe(dim, { x: tx, y: hy, z: tz }, "minecraft:air") && typeAt(tx, hy, tz) === "minecraft:air") { fixed++; note(`段の遷移頭上 (${tx},${hy},${tz}) の ${t} を除去しました (段 (${tx},${ty},${tz}) の y+3)`); }
+    else note(`段の遷移頭上 (${tx},${hy},${tz}) の除去に失敗: 現在 ${typeAt(tx, hy, tz)}`);
+  }
   // 梯子の支持体 (柱) と最終段
   for (let y = 43; y <= 48; y++) {
     checked++;
@@ -603,6 +630,13 @@ function traceTowerRoute(dim, tag) {
       const feet = typeAt(x, y, z), head = typeAt(x, y + 1, z), below = typeAt(x, y - 1, z);
       const problems = [];
       if (feet === null || head === null || below === null) problems.push("未読込のため判定不可");
+      else if (s.mode === "straddle") {
+        // 段から段へ移る遷移の途中: 体は出発側の高さのまま入る列にある。
+        // 入る列の「出発側の足元の高さ」と「その1つ上 (頭)」の2セルだけを見る
+        // (支持の有無は見ない。下は入る段の頭上などで、空いているのが正常)
+        if (!ROUTE_BODY_PASSABLE.has(feet)) problems.push(`足元=${feet}`);
+        if (!ROUTE_BODY_PASSABLE.has(head)) problems.push(`頭=${head}`);
+      }
       else if (s.mode === "ladder") {
         if (feet !== "minecraft:ladder" && below !== "minecraft:ladder") problems.push(`梯子なし (足元=${feet} / 下=${below})`);
         if (!ROUTE_BODY_PASSABLE.has(head)) problems.push(`頭=${head}`);
@@ -624,9 +658,13 @@ function traceTowerRoute(dim, tag) {
   const down = [
     { p: [48, 64, 8], mode: "stand", label: "塔の間" },
     { p: [46, 64, 6], mode: "stand", label: "階段寄り" },
-    ...STAIR_TREADS.map(([x, y, z]) => ({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` })),
-    { p: [45, 49, 11], mode: "stand", label: "シャフト入口" },
   ];
+  STAIR_TREADS.forEach(([x, y, z], i) => {
+    if (i > 0) { const a = STAIR_TREADS[i - 1]; down.push({ p: [x, a[1] + 1, z], mode: "straddle", label: `遷移 段(${a[0]},${a[1]},${a[2]})→段(${x},${y},${z})` }); }
+    down.push({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` });
+  });
+  down.push({ p: [45, 49, 11], mode: "straddle", label: "遷移 最終段→シャフト" });
+  down.push({ p: [45, 49, 11], mode: "stand", label: "シャフト入口" });
   for (let y = 48; y >= 44; y--) down.push({ p: [45, y, 11], mode: "ladder", label: `梯子下降 y${y}` });
   down.push({ p: [45, 43, 11], mode: "ladder", label: "梯子最下段" });
   down.push({ p: [45, 42, 11], mode: "water", label: "落ち口の水" });
@@ -636,8 +674,13 @@ function traceTowerRoute(dim, tag) {
     { p: [45, 42, 11], mode: "water", label: "落ち口の水" },
   ];
   for (let y = 43; y <= 48; y++) up.push({ p: [45, y, 11], mode: "ladder", label: `梯子上行 y${y}` });
+  up.push({ p: [46, 49, 11], mode: "straddle", label: "遷移 梯子→最終段" });
   up.push({ p: [46, 49, 11], mode: "stand", label: "最終段へ退出" });
-  for (let i = STAIR_TREADS.length - 2; i >= 0; i--) { const [x, y, z] = STAIR_TREADS[i]; up.push({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` }); }
+  for (let i = STAIR_TREADS.length - 2; i >= 0; i--) {
+    const [x, y, z] = STAIR_TREADS[i]; const b = STAIR_TREADS[i + 1];
+    up.push({ p: [b[0], b[1] + 2, b[2]], mode: "straddle", label: `遷移(上り) 段(${b[0]},${b[1]},${b[2]})→段(${x},${y},${z})` });
+    up.push({ p: [x, y + 1, z], mode: "stand", label: `段(${x},${y},${z})` });
+  }
   up.push({ p: [48, 64, 8], mode: "stand", label: "塔の間" });
   return trace("往路", down) + trace("復路", up);
 }
@@ -657,6 +700,7 @@ function auditTowerStairs(tag) {
     check("階段の段", x, y, z, "minecraft:stone_bricks");
     check("段の足元", x, y + 1, z, "PASSABLE");
     check("段の頭上", x, y + 2, z, "PASSABLE");
+    check("段の頭上(遷移)", x, y + 3, z, "PASSABLE");
   }
   for (let y = 43; y <= 48; y++) {
     check("帰り道の梯子", 45, y, 11, "minecraft:ladder");
