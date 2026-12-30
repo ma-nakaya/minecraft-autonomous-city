@@ -1564,6 +1564,23 @@ function reconcileResidentAssignments(residents) {
 }
 
 // ============================================================
+// 天気の追跡: Utility の配慮事項の1つとして使う (雨の間は屋外より
+// 家を選ぶ分岐)。安定版 API に天気の取得手段は無いため、変化イベントで
+// 保持する。購読できない版では Clear のまま (天気の配慮だけが無効化され、
+// 他の判断は従来どおり動く)
+// ============================================================
+let currentWeather = "Clear";
+try {
+  world.afterEvents.weatherChange.subscribe((ev) => {
+    try {
+      currentWeather = String(ev.newWeather || "Clear");
+      console.log(`[autocity][weather] 天気が ${currentWeather} になりました`);
+    } catch (e) { /* ignore */ }
+  });
+} catch (e) { console.log(`[autocity][weather] weatherChange の購読に失敗しました (天気の配慮は無効): ${e}`); }
+function isRaining() { return currentWeather === "Rain" || currentWeather === "Thunder"; }
+
+// ============================================================
 // needs の動態と意図選択 (NPC_AI_DESIGN §2)
 // - needs は The Sims 型: 時間で不足が増え、合う行動で下がる。増減の速さは
 //   住民ごとの needsRate で変える (個人差)
@@ -1678,9 +1695,15 @@ function evaluateIntent(entity, brain) {
   if (tod >= 9000 && tod < 12000) {
     add("gather", "広場で皆と過ごす", "夕方の集まりの時間だから", "plaza", 0.50 + 0.40 * needs.social);
   }
+  // 雨宿り (天気の配慮): 雨の間は屋外の仕事 (0.42) より家にいることを
+  // 選びやすくする。物語ゲートと脳プラン (0.86) よりは弱く置き、
+  // 判断の分岐としてログの reason に残る
+  if (isRaining() && tod >= 2000 && tod < 12000) {
+    add("shelter", "家で雨宿りをする", "雨が降っているから", "home", 0.58);
+  }
   // 就寝 (夜、または疲労が限界)
   if (tod >= 12000 && tod < 22000) {
-    add("sleep", "寝る支度をする", "夜になったから (移動と就寝は村人AI側が担う)", "home", 0.92);
+    add("sleep", "寝る支度をする", "夜になったから", "home", 0.92);
   } else if (needs.fatigue >= 0.85) {
     add("sleep", "寝る支度をする", `疲れが限界に近いから (疲労${round2(needs.fatigue)})`, "home", 0.30 + 0.55 * needs.fatigue);
   }
@@ -3739,6 +3762,16 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
   else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
   else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
+  else if (ev.id === "autocity:steer_rollout") {
+    const m = message.toLowerCase();
+    if (m === "off" || m === "subset" || m === "all") {
+      try { world.setDynamicProperty("autocity:steer_rollout", m); } catch (err) { console.log(`[autocity][steer] rollout の保存に失敗: ${err}`); }
+      logIntervention("steer_rollout", { mode: m });
+      console.log(`[autocity][steer] 操舵の導入範囲を "${m}" に設定しました`);
+    } else console.log(`[autocity][steer] steer_rollout の引数は off / subset / all のいずれかです (受信: "${message}")`);
+  }
+  else if (ev.id === "autocity:sleep_now") { logIntervention("sleep_now", { manual: true }); handleSleepNowScriptevent(message); }
+  else if (ev.id === "autocity:wake_now") { logIntervention("wake_now", { manual: true }); handleWakeNowScriptevent(message); }
 });
 
 // ============================================================
@@ -4119,6 +4152,21 @@ function residentCensus() {
 system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[autocity][census] 失敗: ${e}`); } }, 1200); // 60秒ごと
 
 // ============================================================
+// スクリプト操舵の状態 (案2の正式採用。本体は生活リズム節の後に置く。
+// ここで宣言だけ先に置くのは、生活リズム側の関数が実行時に参照するため)
+// ============================================================
+const STEER_ROLLOUT_KEY = "autocity:steer_rollout"; // 上書き用 world プロパティ ("off"/"subset"/"all")
+const STEER_SUBSET = ["アオイ", "カイト", "メグ"]; // 段階導入の少数 cohort (北の家・南の家・長距離の仕事を持つ3人)
+const steerTrips = new Map(); // name -> 進行中の移動 (route/期限/詰まり情報)
+const steerSettled = new Map(); // name -> {sig, at, failed} 到着済みの行き先シグネチャ
+const steerTotals = { subsetTrips: 0, subsetArrivals: 0 }; // 段階導入の拡大判定用 (時間帯で消えない累計)
+const steerBootAt = Date.now();
+let steerExpanded = false; // 少数 cohort の実測が基準を超えたら全住民へ自動拡大する
+const sleepStates = new Map(); // name -> {id, pos, yaw, headPos, forced, since, corrections} スクリプト就寝中の住民
+const pendingSleepForced = new Set(); // 帰宅したら時刻によらず寝かせる予約 (検証用 scriptevent)
+const sleepFailLogAt = new Map(); // name -> ベッド未発見ログの最終時刻 (連投防止)
+
+// ============================================================
 // 生活リズム: 頭脳の意図 (evaluateIntent) と同じ時刻帯で、住民の居場所を
 // 体にも反映させる。従来は意図が文章だけで、移動と就寝は村人AI任せだったが、
 // 住民エンティティには stroll が無く work/mingle もほぼ動かないため、
@@ -4186,6 +4234,8 @@ function applyLifeGroups(phase, residents) {
   for (const e of residents) {
     const brain = getBrain(e);
     if (!brain) continue;
+    if (steerTrips.has(brain.name)) continue; // 操舵中はグループを切り替えない (移動は操舵側が所有する)
+    if (sleepStates.has(brain.name)) continue; // 就寝中はグループを切り替えない (姿勢は就寝側が所有する)
     const grp = desiredGroupFor(brain, phase);
     if (appliedGroupByName.get(brain.name) === grp) continue;
     try { e.triggerEvent(GROUP_EVENTS[grp]); appliedGroupByName.set(brain.name, grp); applied++; } catch (err) { /* ignore */ }
@@ -4198,7 +4248,7 @@ const activityStats = new Map(); // name -> {dist, intents:Set, repaths, rescues
 const lastPosByName = new Map(); // name -> {x, z}
 function statFor(name) {
   let s = activityStats.get(name);
-  if (!s) { s = { dist: 0, intents: new Set(), repaths: 0, rescues: 0 }; activityStats.set(name, s); }
+  if (!s) { s = { dist: 0, intents: new Set(), repaths: 0, rescues: 0, trips: 0, arrivals: 0, steerFails: 0 }; activityStats.set(name, s); }
   return s;
 }
 function trackActivity(name, loc, intent) {
@@ -4217,7 +4267,7 @@ function logActivitySummary(phase) {
   for (const r of RESIDENTS) {
     const s = activityStats.get(r.name);
     if (!s) continue;
-    parts.push(`${r.name}: 移動${Math.round(s.dist)}m/意図${s.intents.size}種/再経路${s.repaths}/救済${s.rescues}`);
+    parts.push(`${r.name}: 移動${Math.round(s.dist)}m/意図${s.intents.size}種/再経路${s.repaths}/救済${s.rescues}/操舵到達${s.arrivals || 0}/${s.trips || 0}`);
   }
   if (parts.length) console.log(`[autocity][life] 時間帯まとめ (${phase} 終了): ${parts.join(" | ")}`);
   activityStats.clear();
@@ -4242,6 +4292,8 @@ function lifeRhythmTick() {
     if (!brain) return;
     const loc = e.location;
     trackActivity(brain.name, loc, brain.intent);
+    if (steerTrips.has(brain.name)) return; // 操舵中は詰まり判定と救済を操舵側に委ねる (操舵が諦めた後は通常の見守りに戻る)
+    if (sleepStates.has(brain.name)) return; // 就寝中は静止が正常なので、静止検出と救済の対象にしない
     const rec = residentStillness.get(brain.name);
     if (rec && (loc.x - rec.x) ** 2 + (loc.z - rec.z) ** 2 <= 1.0) rec.ticks++;
     else residentStillness.set(brain.name, { x: loc.x, z: loc.z, ticks: 0, repathed: false });
@@ -4284,6 +4336,558 @@ function lifeRhythmTick() {
   });
 }
 system.runInterval(() => { try { if (world.getDynamicProperty(CITY_BUILT_KEY)) lifeRhythmTick(); } catch (e) { console.log(`[autocity][life] 失敗: ${e}`); } }, 600); // 30秒ごと
+
+// ============================================================
+// スクリプト操舵 (案2の正式採用、2026-12-30 本人決定)
+// ------------------------------------------------------------
+// 経緯: POI 指向ビヘイビア (behavior.work/sleep/mingle) はカスタム体では
+// 発動しないことを navtest で実測し (NPC_AI_DESIGN §7)、3案比較実験
+// (tools/exp3) で「スクリプト操舵だけが全目的地へ毎回到達した」ため、
+// 本人が案2の採用を決めた。§16.3 の「スクリプトは座標を書き換えない」
+// 原則は、目的地への歩行に限って本人の決定で置き換える (テレポートは
+// 引き続き外傷治療だけに使う)。
+// 設計:
+//  - 行き先は固定スケジュールでなく、その時点の判断 (evaluateIntent の
+//    Utility: 物語ゲート > 脳プラン > 信念・needs・天気) が決めた
+//    brain.intent.dest を、住民ごとの具体座標へ解決して歩かせる。
+//    判断の reason は出発ログに残し、「なぜそこへ行くか」を追えるようにする
+//  - 操舵中は autocity:steer グループで生活グループの移動系ビヘイビアを
+//    外し、移動はスクリプトの速度操舵が所有する (exp3 の実証方式:
+//    setVelocity、段差はホップ補助、扉は開けて閉める)。
+//    到着したら生活グループへ戻し、目的地では Mob AI の stroll 等で過ごす
+//  - 経路は中継点つきで組む: 家の出入りは扉前経由、家畜小屋の囲いは脇を
+//    回る、農地は南の入口から、塔は水門の北を回る、井戸を横切る場合は
+//    広場の縁を通る。詰まったら左右への迂回で経路を組み直し (最大3回)、
+//    それでも駄目なら諦めて従来の見守り (静止検出→救済) に委ねる
+//  - 段階導入: まず少数 cohort (STEER_SUBSET) で走らせ、到達率の実測が
+//    基準 (6回以上の移動で到達率 70% 以上) を超えたら全住民へ自動拡大
+//    する。/scriptevent autocity:steer_rollout <off|subset|all> で上書き可
+// ============================================================
+const HOUSE_DOORS = [ // 家1..8 の扉カラム (x,z) と内側の向き (ENTRANCES の実測と一致)。insideDir: 内側が -z なら -1、+z なら +1
+  { x: -11, z: -9, insideDir: -1 }, { x: -1, z: -9, insideDir: -1 }, { x: 9, z: -9, insideDir: -1 }, { x: 19, z: -9, insideDir: -1 },
+  { x: -11, z: 20, insideDir: 1 }, { x: -1, z: 20, insideDir: 1 }, { x: 9, z: 20, insideDir: 1 }, { x: 19, z: 20, insideDir: 1 },
+];
+const PEN_RECT = { x1: -16.5, x2: -5.5, z1: 13.5, z2: 18.5 }; // 家畜小屋の囲い (setup_city2 の柵の範囲)
+const TOWER_FRONT = { x: 43.5, z: 8.5 }; // 塔の入口前 (封印セル 44,8 の西)
+const STEER_ARRIVE_FINAL = 1.8; // 最終目的地への到着半径
+const STEER_ARRIVE_WP = 1.3;    // 中継点への到着半径
+const STEER_DRIFT_RADIUS = 10;  // 到着後にこれ以上離れたら (かつ2分経過で) 持ち場へ歩いて戻る
+const STEER_SETTLE_COOLDOWN_MS = 120000;
+const STEER_FAILED_BACKOFF_MS = 300000; // 諦めた行き先は5分間は再挑戦しない
+
+function clampN(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function segCrossesRect(x1, z1, x2, z2, r) {
+  const dx = x2 - x1, dz = z2 - z1;
+  let tmin = 0, tmax = 1;
+  if (Math.abs(dx) < 1e-9) { if (x1 < r.x1 || x1 > r.x2) return false; }
+  else { let a = (r.x1 - x1) / dx, b = (r.x2 - x1) / dx; if (a > b) { const t = a; a = b; b = t; } tmin = Math.max(tmin, a); tmax = Math.min(tmax, b); if (tmin > tmax) return false; }
+  if (Math.abs(dz) < 1e-9) { if (z1 < r.z1 || z1 > r.z2) return false; }
+  else { let a = (r.z1 - z1) / dz, b = (r.z2 - z1) / dz; if (a > b) { const t = a; a = b; b = t; } tmin = Math.max(tmin, a); tmax = Math.min(tmax, b); if (tmin > tmax) return false; }
+  return true;
+}
+function segDistToPoint(x1, z1, x2, z2, px, pz) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len2 = dx * dx + dz * dz;
+  let t = len2 > 0 ? ((px - x1) * dx + (pz - z1) * dz) / len2 : 0;
+  t = clampN(t, 0, 1);
+  return Math.hypot(px - (x1 + dx * t), pz - (z1 + dz * t));
+}
+function isInsideHouse(idx, loc) {
+  const door = HOUSE_DOORS[idx];
+  if (!door) return false;
+  return (loc.z - door.z) * door.insideDir > 0.5 && Math.abs(loc.x - door.x) <= 4.0;
+}
+function doorFrontOf(idx) {
+  const door = HOUSE_DOORS[idx];
+  if (!door) return null;
+  return { x: door.x + 0.5, z: door.z - door.insideDir * 1.5 }; // 扉の外側 1.5 マス (扉前の帯)
+}
+
+// 判断 (brain.intent) を具体的な行き先座標へ解決する。夜 (home フェーズ) は
+// 意図によらず帰宅が優先 (従来の生活グループと同じ整理)
+function steerDestination(brain, phase, homes) {
+  const home = homes[brain.name];
+  const idx = home && Number.isInteger(home.post) ? home.post : RESIDENTS.findIndex((r) => r.name === brain.name);
+  const inside = (home && home.inside) || RESIDENT_INTERIORS[idx] || { x: 0, z: 0 };
+  const front = doorFrontOf(idx);
+  const dest = brain.intent ? brain.intent.dest : null;
+  const base = { idx, action: brain.intent ? brain.intent.action : "", reason: brain.intent ? brain.intent.reason : "" };
+  if (phase === "home" || dest === "home") return { ...base, key: "home", label: "家", x: inside.x + 0.5, z: inside.z + 0.5 };
+  if (dest === "tower") return { ...base, key: "tower", label: "塔の前", x: TOWER_FRONT.x, z: TOWER_FRONT.z };
+  if (dest === "plaza" || dest === "town") {
+    const s = PLAZA_SPOTS[(idx >= 0 ? idx : 0) % PLAZA_SPOTS.length];
+    return { ...base, key: "plaza", label: "広場", x: s.x + 0.5, z: s.z + 0.5 };
+  }
+  const ws = WORK_SPOTS[brain.name];
+  if (ws) return { ...base, key: "work", label: "仕事場", x: ws.x + 0.5, z: ws.z + 0.5 };
+  return { ...base, key: "work", label: "持ち場", x: front ? front.x : inside.x + 0.5, z: front ? front.z : inside.z + 0.5 };
+}
+
+// 現在地から目的地までの中継点列を組む (街並みの障害物への対処)
+function buildSteerRoute(name, from, dest) {
+  const route = [];
+  const door = HOUSE_DOORS[dest.idx];
+  const front = doorFrontOf(dest.idx);
+  const insideNow = door ? isInsideHouse(dest.idx, from) : false;
+  const finalInside = dest.key === "home";
+  if (insideNow && !finalInside && front) route.push({ x: front.x, z: front.z, label: "扉前" });
+  const cur = () => (route.length ? route[route.length - 1] : from);
+  // 家畜小屋の囲いを横切る場合は、東西どちらか近い脇を回る
+  {
+    const c = cur();
+    const startInPen = c.x > PEN_RECT.x1 && c.x < PEN_RECT.x2 && c.z > PEN_RECT.z1 && c.z < PEN_RECT.z2;
+    if (!startInPen && segCrossesRect(c.x, c.z, dest.x, dest.z, PEN_RECT)) {
+      const west = { x: -17.5, z: 16.0, label: "家畜小屋の脇" };
+      const east = { x: -4.5, z: 16.0, label: "家畜小屋の脇" };
+      const dw = Math.hypot(c.x - west.x, c.z - west.z) + Math.hypot(dest.x - west.x, dest.z - west.z);
+      const de = Math.hypot(c.x - east.x, c.z - east.z) + Math.hypot(dest.x - east.x, dest.z - east.z);
+      route.push(dw <= de ? west : east);
+    }
+  }
+  // 農地 (アオイの仕事場) は柵の無い南の入口から入る
+  if (name === "アオイ" && dest.key === "work" && cur().z < 3.5) {
+    route.push({ x: -11.5, z: 4.5, label: "農地の入口" });
+  }
+  // 塔へは水門 (x38/42 の壁) の北を回ってから入口前へ
+  if (dest.key === "tower" && from.x < 38) {
+    route.push({ x: 40.5, z: 4.5, label: "水門の北" });
+    route.push({ x: 43.5, z: 5.0, label: "塔の北西" });
+  }
+  // 広場の井戸 (中心 8.5,8.5) を横切る場合は広場の縁を通る
+  if (dest.key === "plaza") {
+    const c = cur();
+    if (segDistToPoint(c.x, c.z, dest.x, dest.z, 8.5, 8.5) < 2.6) {
+      route.push({ x: 8.5, z: c.z < 8.5 ? 2.0 : 15.0, label: "広場の縁" });
+    }
+  }
+  if (finalInside && !insideNow && front) route.push({ x: front.x, z: front.z, label: "扉前" });
+  route.push({ x: dest.x, z: dest.z, label: dest.label });
+  return route;
+}
+
+// ---------- 扉の開閉 (自分の家の扉だけを扱う) ----------
+function findDoorBlock(dim, door) {
+  let fallback = null;
+  for (let y = 63; y <= 67; y++) {
+    const t = getBlockTypeSafe(dim, { x: door.x, y, z: door.z });
+    if (!t || !t.includes("door") || t.includes("trapdoor")) continue;
+    const pos = { x: door.x, y, z: door.z };
+    if (!fallback) fallback = pos;
+    try {
+      const b = dim.getBlock(pos);
+      if (b && b.permutation && b.permutation.getState("upper_block_bit") === false) return pos; // 下半分が正
+    } catch (e) { /* 状態が取れなければ最下の扉ブロックで代用 */ }
+  }
+  return fallback;
+}
+function setDoorOpen(dim, trip, open) {
+  if (trip.doorOpen === open) return;
+  if (!trip.doorPos) trip.doorPos = findDoorBlock(dim, HOUSE_DOORS[trip.dest.idx]);
+  if (!trip.doorPos) return;
+  try {
+    const b = dim.getBlock(trip.doorPos);
+    if (!b || !b.permutation) return;
+    if (b.permutation.getState("open_bit") === open) { trip.doorOpen = open; return; }
+    b.setPermutation(b.permutation.withState("open_bit", open));
+    trip.doorOpen = open;
+  } catch (e) { trip.doorPos = null; /* 次回に探し直す */ }
+}
+function steerDoorAssist(dim, trip, pos) {
+  const door = HOUSE_DOORS[trip.dest.idx];
+  if (!door) return;
+  const wp = trip.route[0];
+  if (!wp) return;
+  const dDoor = Math.hypot(pos.x - (door.x + 0.5), pos.z - (door.z + 0.5));
+  if (dDoor < 2.2) {
+    const resSide = (pos.z - door.z) * door.insideDir > 0 ? 1 : -1;
+    const wpSide = (wp.z - door.z) * door.insideDir > 0 ? 1 : -1;
+    if (resSide !== wpSide) setDoorOpen(dim, trip, true); // 扉の向こう側へ進むときだけ開ける
+  } else if (dDoor > 3.0) {
+    setDoorOpen(dim, trip, false);
+  }
+}
+
+// ---------- 速度操舵 (exp3 で実証した方式) ----------
+function setSteerVelocity(e, v) {
+  try { e.setVelocity(v); return; } catch (err) { /* fall through */ }
+  try {
+    const c = e.getVelocity();
+    e.applyImpulse({ x: v.x - c.x, y: v.y - c.y, z: v.z - c.z });
+  } catch (err) { /* チャンク外など。次の tick で再試行 */ }
+}
+
+function steerDeadline(from, route) {
+  let total = 0, px = from.x, pz = from.z;
+  for (const w of route) { total += Math.hypot(w.x - px, w.z - pz); px = w.x; pz = w.z; }
+  return Date.now() + Math.min(300000, 45000 + total * 2500);
+}
+
+function restoreLifeGroup(e, name) {
+  const brain = getBrain(e);
+  if (!brain) return;
+  const grp = desiredGroupFor(brain, lifePhase(world.getTimeOfDay()));
+  try { e.triggerEvent(GROUP_EVENTS[grp]); } catch (err) { /* ignore */ }
+  appliedGroupByName.set(name, grp);
+}
+
+function startSteerTrip(e, brain, dest, sig, why) {
+  const route = buildSteerRoute(brain.name, e.location, dest);
+  const trip = {
+    name: brain.name, id: e.id, sig, dest, route,
+    startedAt: Date.now(), deadline: steerDeadline(e.location, route),
+    hist: [], lastHopAt: 0, hops: 0, wpHops: 0, reroutes: 0, timeouts: 0,
+    doorPos: null, doorOpen: false, label: dest.label,
+  };
+  steerTrips.set(brain.name, trip);
+  try { e.triggerEvent("autocity:start_steer"); } catch (err) { /* ignore */ }
+  appliedGroupByName.set(brain.name, "steer");
+  statFor(brain.name).trips++;
+  if (STEER_SUBSET.includes(brain.name) && !steerExpanded) steerTotals.subsetTrips++;
+  console.log(`[autocity][steer] ${brain.name} が「${dest.label}」へ出発 (判断: 「${dest.action}」理由: ${dest.reason} / 経路 ${route.length} 点 / ${why})`);
+  return trip;
+}
+
+function completeSteerTrip(e, trip) {
+  steerTrips.delete(trip.name);
+  const secs = Math.round((Date.now() - trip.startedAt) / 1000);
+  statFor(trip.name).arrivals++;
+  if (STEER_SUBSET.includes(trip.name) && !steerExpanded) steerTotals.subsetArrivals++;
+  try { const vy = e.getVelocity().y; setSteerVelocity(e, { x: 0, y: vy, z: 0 }); } catch (err) { /* ignore */ }
+  steerSettled.set(trip.name, { sig: trip.sig, at: Date.now(), failed: false });
+  console.log(`[autocity][steer] ${trip.name} が「${trip.label}」へ到着 (${secs} 秒 / ホップ ${trip.hops} / 経路再構成 ${trip.reroutes})`);
+  // 夜に家へ着いたら、そのままベッドに入る (スクリプト就寝。本体は操舵節の後)
+  const forcedSleep = pendingSleepForced.has(trip.name);
+  if (trip.dest.key === "home" && (forcedSleep || isNightForSleep(world.getTimeOfDay()))) {
+    pendingSleepForced.delete(trip.name);
+    if (tryEnterSleep(e, trip.name, trip.dest.idx, forcedSleep)) { maybeExpandSteerRollout(); return; }
+  }
+  restoreLifeGroup(e, trip.name);
+  maybeExpandSteerRollout();
+}
+
+function giveUpSteerTrip(e, trip, why) {
+  steerTrips.delete(trip.name);
+  statFor(trip.name).steerFails++;
+  try { const vy = e.getVelocity().y; setSteerVelocity(e, { x: 0, y: vy, z: 0 }); } catch (err) { /* ignore */ }
+  restoreLifeGroup(e, trip.name);
+  steerSettled.set(trip.name, { sig: trip.sig, at: Date.now(), failed: true });
+  console.log(`[autocity][steer][giveup] ${trip.name} の「${trip.label}」への移動を諦めました (${why})。従来の見守り (静止検出→救済) に委ねます`);
+}
+
+function rerouteSteerTrip(e, trip, pos) {
+  trip.reroutes++;
+  if (trip.reroutes > 3) { giveUpSteerTrip(e, trip, "経路の組み直しが上限に達した"); return; }
+  const wp = trip.route[0];
+  const dx = wp.x - pos.x, dz = wp.z - pos.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const side = trip.reroutes % 2 === 1 ? 1 : -1; // 1回目は左、2回目は右、と交互に逃がす
+  const detour = {
+    x: pos.x + (-dz / d) * side * 3.5 + (dx / d) * 1.5,
+    z: pos.z + (dx / d) * side * 3.5 + (dz / d) * 1.5,
+    label: "迂回",
+  };
+  trip.route.unshift(detour);
+  trip.wpHops = 0;
+  trip.hist = [];
+  trip.deadline += 30000;
+  statFor(trip.name).repaths++;
+  console.log(`[autocity][steer][reroute] ${trip.name} の経路を組み直しました (${trip.reroutes} 回目: ${side > 0 ? "左" : "右"}へ迂回)`);
+}
+
+// ---------- 段階導入 ----------
+function steerMode() {
+  let forced = null;
+  try { forced = world.getDynamicProperty(STEER_ROLLOUT_KEY); } catch (e) { /* ignore */ }
+  if (forced === "off" || forced === "subset" || forced === "all") return forced;
+  return steerExpanded ? "all" : "subset";
+}
+function maybeExpandSteerRollout() {
+  if (steerExpanded) return;
+  let forced = null;
+  try { forced = world.getDynamicProperty(STEER_ROLLOUT_KEY); } catch (e) { /* ignore */ }
+  if (forced) return; // 明示指定があるときは自動拡大しない
+  if (Date.now() - steerBootAt < 900000) return; // 起動から15分は様子を見る
+  const t = steerTotals.subsetTrips, a = steerTotals.subsetArrivals;
+  if (t >= 6 && a / t >= 0.7) {
+    steerExpanded = true;
+    console.log(`[autocity][steer] 段階導入: 少数住民の操舵が ${a}/${t} 到達 (到達率 ${Math.round((a / t) * 100)}%) のため、全住民へ拡大しました`);
+  }
+}
+
+// ---------- 判断 → 出発の管理 (10秒ごと。意図評価と同じ周期) ----------
+function steerManagerTick() {
+  if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
+  const mode = steerMode();
+  if (mode === "off") return;
+  const dim = world.getDimension("overworld");
+  const residents = dim.getEntities({ type: "autocity:resident" });
+  if (!residents.length) return;
+  const homes = ensureHomes(residents);
+  const tod = world.getTimeOfDay();
+  const phase = lifePhase(tod);
+  for (const e of residents) {
+    const brain = getBrain(e);
+    if (!brain) continue;
+    if (sleepStates.has(brain.name)) continue; // 就寝中は起こさない (起床は sleepTick 側が担う)
+    if (mode === "subset" && !STEER_SUBSET.includes(brain.name)) continue;
+    const dest = steerDestination(brain, phase, homes);
+    const sig = `${dest.key}:${dest.x.toFixed(1)},${dest.z.toFixed(1)}`;
+    const trip = steerTrips.get(brain.name);
+    if (trip) {
+      if (trip.sig !== sig) startSteerTrip(e, brain, dest, sig, "意図が変わったため経路を作り直し");
+      continue;
+    }
+    const d = Math.hypot(e.location.x - dest.x, e.location.z - dest.z);
+    if (d <= STEER_ARRIVE_FINAL) { // 既に目的地にいる
+      // 夜に家にいる住民は、その場からベッドに入る (歩行済みの扱い)
+      if (dest.key === "home" && (pendingSleepForced.has(brain.name) || isNightForSleep(tod))) {
+        const forcedSleep = pendingSleepForced.has(brain.name);
+        pendingSleepForced.delete(brain.name);
+        tryEnterSleep(e, brain.name, dest.idx, forcedSleep);
+      }
+      steerSettled.set(brain.name, { sig, at: Date.now(), failed: false });
+      continue;
+    }
+    const settled = steerSettled.get(brain.name);
+    if (settled && settled.sig === sig) {
+      if (settled.failed) { if (Date.now() - settled.at < STEER_FAILED_BACKOFF_MS) continue; }
+      else if (d <= STEER_DRIFT_RADIUS || Date.now() - settled.at < STEER_SETTLE_COOLDOWN_MS) continue; // 到着後の散歩の範囲は邪魔しない
+      startSteerTrip(e, brain, dest, sig, "持ち場から離れたため復帰");
+      continue;
+    }
+    startSteerTrip(e, brain, dest, sig, "判断による出発");
+  }
+}
+system.runInterval(() => { try { steerManagerTick(); } catch (e) { console.log(`[autocity][steer] 管理 tick に失敗: ${e}`); } }, 200); // 10秒ごと
+
+// ---------- 操舵の実行 (4 tick ごと。exp3 の実証周期) ----------
+function steerTick() {
+  if (!steerTrips.size) return;
+  const dim = world.getDimension("overworld");
+  const byId = new Map();
+  for (const e of dim.getEntities({ type: "autocity:resident" })) byId.set(e.id, e);
+  const now = Date.now();
+  for (const [name, trip] of [...steerTrips]) {
+    const e = byId.get(trip.id);
+    if (!e) { steerTrips.delete(name); continue; } // チャンク外に出た。グループは生活側が戻し、必要なら管理 tick が立て直す
+    const wp = trip.route[0];
+    if (!wp) { completeSteerTrip(e, trip); continue; }
+    const pos = e.location;
+    steerDoorAssist(dim, trip, pos);
+    const dx = wp.x - pos.x, dz = wp.z - pos.z;
+    const d = Math.hypot(dx, dz);
+    const arriveR = trip.route.length === 1 ? STEER_ARRIVE_FINAL : STEER_ARRIVE_WP;
+    if (d <= arriveR) {
+      trip.route.shift();
+      trip.wpHops = 0;
+      trip.hist = [];
+      if (!trip.route.length) completeSteerTrip(e, trip);
+      continue;
+    }
+    if (now > trip.deadline) {
+      trip.timeouts++;
+      if (trip.timeouts >= 2) { giveUpSteerTrip(e, trip, "制限時間を超過した"); continue; }
+      trip.route = buildSteerRoute(name, pos, trip.dest);
+      trip.deadline = steerDeadline(pos, trip.route);
+      trip.wpHops = 0;
+      trip.hist = [];
+      statFor(name).repaths++;
+      console.log(`[autocity][steer][reroute] ${name} が制限時間を超えたため、現在地から経路を引き直しました`);
+      continue;
+    }
+    const profile = RESIDENTS.find((r) => r.name === name);
+    const paceMax = profile && profile.pace === "brisk" ? 0.26 : profile && profile.pace === "slow" ? 0.20 : 0.23;
+    const speed = clampN(d * 0.15, 0.07, paceMax);
+    const vx = (dx / d) * speed, vz = (dz / d) * speed;
+    // 段差ホップ補助: 前に進めていないのに目的地が遠い場合は障害物とみなす
+    trip.hist.push({ t: now / 1000, x: pos.x, z: pos.z });
+    while (trip.hist.length && now / 1000 - trip.hist[0].t > 1.0) trip.hist.shift();
+    let hop = false;
+    if (trip.hist.length >= 3 && now - trip.lastHopAt > 1200) {
+      const h0 = trip.hist[0];
+      if (Math.hypot(pos.x - h0.x, pos.z - h0.z) < 0.12 && d > 2.5) {
+        hop = true;
+        trip.lastHopAt = now;
+        trip.hops++;
+        trip.wpHops++;
+        const fx = Math.floor(pos.x + (dx / d) * 0.9), fz = Math.floor(pos.z + (dz / d) * 0.9), fy = Math.floor(pos.y);
+        console.log(`[autocity][steer][stuck] ${name} が (${pos.x.toFixed(1)},${pos.z.toFixed(1)}) で足踏み: 前方 足元=${getBlockTypeSafe(dim, { x: fx, y: fy, z: fz })} 頭=${getBlockTypeSafe(dim, { x: fx, y: fy + 1, z: fz })} 目標=${wp.label || trip.label}`);
+        if (trip.wpHops >= 3) { rerouteSteerTrip(e, trip, pos); continue; }
+      }
+    }
+    let vy = 0;
+    try { vy = e.getVelocity().y; } catch (err) { /* ignore */ }
+    setSteerVelocity(e, { x: vx, y: hop ? 0.45 : vy, z: vz });
+    const yaw = (Math.atan2(-vx, vz) * 180) / Math.PI;
+    try { e.setRotation({ x: 0, y: yaw }); } catch (err) { /* ignore */ }
+  }
+}
+system.runInterval(() => { try { steerTick(); } catch (e) { /* 操舵は次の tick で再試行 */ } }, 4);
+
+// ============================================================
+// スクリプト就寝 (2026-12-30 本人指示「ベッドは何とかならない？
+// スクリプトやプログラムで」への対応)
+// ------------------------------------------------------------
+// ネイティブの behavior.sleep はカスタム体では発動しない (NPC_AI_DESIGN
+// §7 の実測どおり) ため、「寝る」をスクリプトとアニメーションで作る:
+//  1. 夜の判断で家に着いた住民は、操舵の到着処理から tryEnterSleep へ進む
+//     (既に家にいる住民は管理 tick の到着済み分岐から入る)
+//  2. ベッドは homes の室内点 (ベッド脇) の周辺を走査して実物から特定し、
+//     head_piece_bit で頭側セルを決める。位置と向きは実測ベースなので、
+//     家ごとのベッドの向きが変わっても追従する
+//  3. 横臥の見た目は RP 側: プロパティ autocity:lying (client_sync) を
+//     立てると、専用コントローラーが body ボーンを -90° 回す
+//     animation.autocity.sleep に切り替える (仰向け・頭は枕側)
+//  4. 姿勢グループ autocity:sleep_pose で移動 0・重力オフにし、原点を
+//     ベッド上面 (足側セル中心+頭方向へ 0.15、上面+背の厚み分) に置く。
+//     sleepTick (1秒ごと) が位置と向きを保持し直し、頭の上に Zzz
+//     (minecraft:villager_sleeping) を出す
+//  5. 朝 (tod が就寝帯を抜ける) に sleepTick が起こす: プロパティを戻し、
+//     生活グループへ復帰させる。以後の行動は通常の判断と操舵に戻る
+// 検証用: /scriptevent autocity:sleep_now [名前] (時刻によらず就寝。
+// 家の外の住民は操舵で帰宅してから寝る) / autocity:wake_now [名前]
+// ============================================================
+const SLEEP_Y_OFFSET = 0.78; // ベッドブロック上面 (0.5625) + 背の厚み (約0.22)。原点=足元ピボット
+function isNightForSleep(tod) { return tod >= 12000 && tod < 22500; } // 就寝帯 (日没〜未明)。生活フェーズの sleep 意図とほぼ一致
+
+function findHomeBed(dim, idx, inside) {
+  const cells = [];
+  for (let x = inside.x - 3; x <= inside.x + 3; x++)
+    for (let z = inside.z - 3; z <= inside.z + 3; z++)
+      for (let y = 64; y <= 66; y++) {
+        const t = getBlockTypeSafe(dim, { x, y, z });
+        if (t && t.indexOf("bed") >= 0 && t !== "minecraft:bedrock") cells.push({ x, y, z });
+      }
+  if (cells.length !== 2) return null; // ベッドは2セルちょうど。曖昧な場合は安全側に倒して諦める
+  let head = null, foot = null;
+  for (const c of cells) {
+    const st = getBlockStatesSafe(dim, c);
+    if (st && st.head_piece_bit === true) head = c;
+    else if (st && st.head_piece_bit === false) foot = c;
+  }
+  if (!head || !foot) { // 状態が取れない場合は、扉から遠い側を頭とする
+    const door = HOUSE_DOORS[idx] || { x: inside.x, z: inside.z };
+    const byDist = cells.slice().sort((a, b) => (Math.hypot(b.x - door.x, b.z - door.z) - Math.hypot(a.x - door.x, a.z - door.z)));
+    head = byDist[0]; foot = byDist[1];
+  }
+  const dx = head.x - foot.x, dz = head.z - foot.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len, uz = dz / len; // 足側→頭側の単位ベクトル
+  return {
+    foot, head,
+    // 横臥の原点: 足側セル中心から頭方向へ少し入れ、上面に背の厚み分を足す
+    pos: { x: foot.x + 0.5 + ux * 0.15, y: foot.y + SLEEP_Y_OFFSET, z: foot.z + 0.5 + uz * 0.15 },
+    // 横臥アニメーションは頭をローカル +Z へ倒すため、+Z が頭方向を向くヨーにする
+    yaw: (Math.atan2(ux, -uz) * 180) / Math.PI,
+    headPos: { x: foot.x + 0.5 + ux * 1.65, y: foot.y + 1.0, z: foot.z + 0.5 + uz * 1.65 },
+  };
+}
+
+function tryEnterSleep(e, name, idx, forced) {
+  const inside = RESIDENT_INTERIORS[idx];
+  if (!inside) return false;
+  const dim = world.getDimension("overworld");
+  const bed = findHomeBed(dim, idx, inside);
+  if (!bed) {
+    const last = sleepFailLogAt.get(name) || 0;
+    if (Date.now() - last > 300000) { // 失敗ログは5分に1回まで
+      sleepFailLogAt.set(name, Date.now());
+      console.log(`[autocity][sleep] ${name} の家のベッドが特定できず、立ったまま休みます (室内点 ${inside.x},${inside.z} 周辺)`);
+    }
+    return false;
+  }
+  try { e.setProperty("autocity:lying", true); }
+  catch (err) { console.log(`[autocity][sleep] ${name} の就寝プロパティ設定に失敗: ${err}`); return false; }
+  try { e.triggerEvent("autocity:start_sleep_pose"); } catch (err) { /* ignore */ }
+  appliedGroupByName.set(name, "sleep_pose");
+  try { setSteerVelocity(e, { x: 0, y: 0, z: 0 }); } catch (err) { /* ignore */ }
+  try { e.teleport(bed.pos, { rotation: { x: 0, y: bed.yaw } }); }
+  catch (err) { console.log(`[autocity][sleep] ${name} をベッドへ載せるのに失敗: ${err}`); }
+  sleepStates.set(name, { id: e.id, pos: bed.pos, yaw: bed.yaw, headPos: bed.headPos, forced: !!forced, since: Date.now(), corrections: 0 });
+  console.log(`[autocity][sleep] ${name} がベッドで寝ました (ベッド足側 ${bed.foot.x},${bed.foot.z} / 頭側 ${bed.head.x},${bed.head.z} / 向き ${Math.round(bed.yaw)}°)`);
+  return true;
+}
+
+function wakeResident(e, name, why) {
+  const st = sleepStates.get(name);
+  sleepStates.delete(name);
+  pendingSleepForced.delete(name);
+  try { e.setProperty("autocity:lying", false); } catch (err) { /* ignore */ }
+  restoreLifeGroup(e, name);
+  const mins = st ? Math.max(0, Math.round((Date.now() - st.since) / 60000)) : 0;
+  console.log(`[autocity][sleep] ${name} が起きました (${why} / 就寝 ${mins} 分 / 位置の固定し直し ${st ? st.corrections : 0} 回)`);
+}
+
+// ---------- 就寝の保持と起床 (1秒ごと) ----------
+let sleepZzzOk = true;
+function sleepTick() {
+  if (!sleepStates.size) return;
+  const dim = world.getDimension("overworld");
+  const byId = new Map();
+  for (const e of dim.getEntities({ type: "autocity:resident" })) byId.set(e.id, e);
+  const tod = world.getTimeOfDay();
+  for (const [name, st] of [...sleepStates]) {
+    const e = byId.get(st.id);
+    if (!e) { sleepStates.delete(name); continue; } // チャンク外。状態だけ落とし、戻れば通常の判断に委ねる
+    if (!st.forced && !isNightForSleep(tod)) { wakeResident(e, name, "朝になった"); continue; }
+    const p = e.location;
+    if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 0.35 || Math.abs(p.y - st.pos.y) > 0.4) {
+      try { e.teleport(st.pos, { rotation: { x: 0, y: st.yaw } }); st.corrections++; } catch (err) { /* ignore */ }
+    } else {
+      try { e.setRotation({ x: 0, y: st.yaw }); } catch (err) { /* ignore */ }
+    }
+    try { e.setProperty("autocity:lying", true); } catch (err) { /* ignore */ }
+    if (sleepZzzOk) {
+      try { dim.spawnParticle("minecraft:villager_sleeping", st.headPos); }
+      catch (err) { sleepZzzOk = false; console.log(`[autocity][sleep] Zzz パーティクル (minecraft:villager_sleeping) は使えませんでした: ${err}`); }
+    }
+  }
+}
+system.runInterval(() => { try { sleepTick(); } catch (e) { /* 就寝の保持は次の tick で再試行 */ } }, 20); // 1秒ごと
+
+// ---------- 検証用 scriptevent のハンドラ ----------
+function handleSleepNowScriptevent(message) {
+  const dim = world.getDimension("overworld");
+  const residents = dim.getEntities({ type: "autocity:resident" });
+  const homes = ensureHomes(residents);
+  const target = (message || "").trim();
+  let acted = 0;
+  for (const e of residents) {
+    const brain = getBrain(e);
+    if (!brain) continue;
+    if (target && brain.name !== target) continue;
+    if (sleepStates.has(brain.name)) continue;
+    const home = homes[brain.name];
+    const idx = home && Number.isInteger(home.post) ? home.post : RESIDENTS.findIndex((r) => r.name === brain.name);
+    if (idx < 0) continue;
+    if (isInsideHouse(idx, e.location)) {
+      if (tryEnterSleep(e, brain.name, idx, true)) acted++;
+    } else {
+      // 家の外にいる住民は、操舵で帰宅させてから寝かせる (到着処理が予約を見る)
+      pendingSleepForced.add(brain.name);
+      if (!steerTrips.has(brain.name)) {
+        const dest = steerDestination(brain, "home", homes);
+        startSteerTrip(e, brain, dest, `${dest.key}:${dest.x.toFixed(1)},${dest.z.toFixed(1)}`, "就寝の検証のため帰宅");
+      }
+      acted++;
+    }
+  }
+  console.log(`[autocity][sleep] sleep_now: ${acted} 人に就寝を指示しました (対象: ${target || "全員"})`);
+}
+function handleWakeNowScriptevent(message) {
+  const target = (message || "").trim();
+  const dim = world.getDimension("overworld");
+  const byName = new Map();
+  for (const e of dim.getEntities({ type: "autocity:resident" })) { const b = getBrain(e); if (b) byName.set(b.name, e); }
+  for (const [name] of [...sleepStates]) {
+    if (target && name !== target) continue;
+    const e = byName.get(name);
+    if (e) wakeResident(e, name, "手動の起床指示");
+    else sleepStates.delete(name);
+  }
+  if (target) pendingSleepForced.delete(target); else pendingSleepForced.clear();
+  console.log(`[autocity][sleep] wake_now: 起床処理をしました (対象: ${target || "全員"})`);
+}
 
 // ============================================================
 // アドベンチャーモード対応: ブロック設置ができないため、設置で解く

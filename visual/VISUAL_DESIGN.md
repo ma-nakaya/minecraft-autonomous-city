@@ -253,3 +253,11 @@ HOME-SERVER の BDS 1.26 ではバニラ素材が `__brarchive` 形式で格納�
 - マーマンの魚尾は移動アニメーションとセットでないと陸上で破綻する。実装は「水辺・水路の住人」に寄せるのが現実的。
 - テクスチャの画素数（16x16／64x64）の制約上、計器の文字盤や記録の文字など細密な表現はできない。記号化（目盛・紋様）で代替する。
 - 試作テクスチャは UV シート上での目視確認までで、実機（BDS＋クライアント）での見え方は未検証。組み込み工程の最初に1体だけ通して確認するのが安全。
+
+## 10. 制作ノウハウの正本（2026-12-30 追加）
+
+制作で得た知見（PNG の書き出し形式、実ジオメトリからの UV 転記、回転の符号規約、skin_id 経路、段階診断リグ、BDS 1.26 の接続方式、server-net の脳接続の成立条件）は、Wiki を正本として育てる。
+
+- 正本：会話 Wiki の [マイクラ自律都市とカスタムモブ制作ノウハウ](~/.conversation-llm-wiki/repository/wiki/projects/minecraft-autonomous-city.md)（`wiki/projects/minecraft-autonomous-city.md`）
+- 手順書：カスタムスキル `bedrock_custom_mob_craft`（`~/workspace/custom-skills/bedrock_custom_mob_craft/SKILL.md`）。モブ・テクスチャ制作の作業は、着手前にこのスキルと Wiki のノウハウ節を読む
+- 新しい知見が実証できたら、まず Wiki 側へ追記し、チェックリストに落ちるものはスキル側へも反映する
