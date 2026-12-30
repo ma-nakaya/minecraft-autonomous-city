@@ -271,9 +271,9 @@ function checkBossBreaks(dim, e) {
     const fwd = bossForward(e);
     try {
       const tip = dim.spawnEntity(TAILTIP_TYPE, {
-        x: pos.x - fwd.x * 5.2,
+        x: pos.x - fwd.x * 6.4,
         y: bossHome ? bossHome.y : pos.y,
-        z: pos.z - fwd.z * 5.2,
+        z: pos.z - fwd.z * 6.4,
       });
       tip.nameTag = "ほむらばねの尾";
       try {
@@ -293,9 +293,9 @@ function checkBossBreaks(dim, e) {
 function spawnBossFireball(dim, e, target, spreadRad) {
   const pos = e.location;
   const fwd = bossForward(e);
-  const sx = pos.x + fwd.x * 3.4;
+  const sx = pos.x + fwd.x * 5.9;
   const sy = pos.y + 2.5;
-  const sz = pos.z + fwd.z * 3.4;
+  const sz = pos.z + fwd.z * 5.9;
   const tp = target.location;
   let dx = tp.x - sx;
   let dy = tp.y + 1.2 - sy;
@@ -516,11 +516,11 @@ function steerBoss(dim) {
           st.hitDone = false;
           st.dirX = dx;
           st.dirZ = dz;
-        } else if (tDist >= 4.5 && tDist <= 17 && dot > -0.2) {
+        } else if (tDist >= 5.2 && tDist <= 17 && dot > -0.2) {
           st.mode = "fireball";
           st.t = 0;
           st.hitDone = false;
-        } else if (tDist < 4.5) {
+        } else if (tDist < 5.2) {
           st.mode = "bite";
           st.t = 0;
           st.hitDone = false;
@@ -534,7 +534,7 @@ function steerBoss(dim) {
       const sp = 0.85 * spdMul;
       setVel(e, { x: st.dirX * sp, y: bossGroundVy(e), z: st.dirZ * sp });
       faceBoss(e, pos.x + st.dirX * 4, pos.z + st.dirZ * 4);
-      if (!st.hitDone && target && tDist < 3.6) {
+      if (!st.hitDone && target && tDist < 4.4) {
         bossHitPlayer(target, st.enraged ? 12 : 9, e, 0.7);
         st.hitDone = true;
       }
@@ -544,7 +544,7 @@ function steerBoss(dim) {
     case "bite": {
       setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
       if (target) faceBoss(e, target.location.x, target.location.z);
-      if (st.t === 3 && target && tDist < 5.2) {
+      if (st.t === 3 && target && tDist < 6.2) {
         bossHitPlayer(target, 7, e, 0.4);
       }
       if (st.t >= 6) endBossAttack(st, "chase");
@@ -558,7 +558,7 @@ function steerBoss(dim) {
       }
       setVel(e, { x: 0, y: bossGroundVy(e), z: 0 });
       if (st.t === 4) {
-        const range = st.tailCut ? 4.2 : 5.8;
+        const range = st.tailCut ? 4.6 : 6.6;
         for (const p of dim.getPlayers()) {
           const d = Math.hypot(p.location.x - pos.x, p.location.z - pos.z);
           if (d < range) bossHitPlayer(p, st.tailCut ? 5 : 8, e, 0.55);
