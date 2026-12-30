@@ -229,8 +229,10 @@ def build_geometry():
             ],
         },
         {
+            # 首の付け根の前傾。Bedrock では -Z 正面のモデルは +X 回転で前方へ倒れる
+            # (バニラ sniffer の dig=+65° が頭を地面へ向ける向き)。-30 だと後ろへ反る。
             "name": "neck_base", "parent": "body", "pivot": [0, 17, -6],
-            "rotation": [-30, 0, 0],
+            "rotation": [30, 0, 0],
         },
         {
             "name": "neck", "parent": "neck_base", "pivot": [0, 17, -6],
