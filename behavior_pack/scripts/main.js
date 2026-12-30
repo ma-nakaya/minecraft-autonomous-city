@@ -592,8 +592,9 @@ function repairTowerShaft(tag) {
 // プレイヤーの実経路トレース: 足元+頭の2マスで、往路 (塔の間→第1室) と
 // 復路 (第1室→梯子→塔の間) の全ステップを通す。ブロック単体の監査では
 // 「接続部」(最終段→シャフト入口、梯子の連続、退出) を見られないため。
-const ROUTE_BODY_PASSABLE = new Set([...PASSABLE_TYPES, ...LIQUID_TYPES, "minecraft:ladder"]);
 function traceTowerRoute(dim, tag) {
+  // PASSABLE_TYPES はファイル後方で宣言されるため、集合は実行時に組み立てる
+  const ROUTE_BODY_PASSABLE = new Set([...PASSABLE_TYPES, ...LIQUID_TYPES, "minecraft:ladder"]);
   const typeAt = (x, y, z) => getBlockTypeSafe(dim, { x, y, z });
   const trace = (name, steps) => {
     let fails = 0;
