@@ -4067,7 +4067,7 @@ function lifeRhythmTick() {
     const home = homes[brain.name];
     let target = null, label = "";
     const dest = brain.intent ? brain.intent.dest : null;
-    if (phase === "gather" || dest === "plaza") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "夕方の集まり"; }
+    if (phase === "gather" || dest === "plaza") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "広場"; }
     else { target = WORK_SPOTS[brain.name] || (home && home.door) || null; label = "日課の仕事場"; }
     if (!target) return;
     const dx = loc.x - (target.x + 0.5), dz = loc.z - (target.z + 0.5);
