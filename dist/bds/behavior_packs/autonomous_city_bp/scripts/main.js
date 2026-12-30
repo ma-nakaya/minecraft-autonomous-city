@@ -4865,7 +4865,10 @@ function evacuateResidentsForSetup(tag) {
           try { restoreLifeGroup(e, name); } catch (err) { /* ignore */ }
         }
         const spot = PLAZA_SPOTS[i % PLAZA_SPOTS.length];
-        e.teleport({ x: spot.x + 0.5, y: spot.y, z: spot.z + 0.5 });
+        // 置く前に行き先を検証する (塞がっていれば近くの安全なセルへ。
+        // 検証できない場合は従来どおり広場の持ち場へ寄せる)
+        const safe = findResidentSafeSpot(dim, { x: spot.x + 0.5, y: spot.y, z: spot.z + 0.5 }, name);
+        e.teleport(safe ? { x: safe.x, y: safe.y, z: safe.z } : { x: spot.x + 0.5, y: spot.y, z: spot.z + 0.5 });
         moved++;
       } catch (err) { /* 1人の退避失敗で全体を止めない */ }
     });
@@ -4887,7 +4890,10 @@ function releaseResidentsAfterSetup(tag) {
         const idx = RESIDENTS.findIndex((r) => r.name === brain.name);
         const dest = (homes[brain.name] && homes[brain.name].door) || (idx >= 0 ? RESIDENT_POSTS[idx] : null);
         if (!dest) continue;
-        e.teleport({ x: dest.x + 0.5, y: dest.y, z: dest.z + 0.5 });
+        // 置く前に行き先を検証する (setup の fill で持ち場が塞がっていたら
+        // 近くの安全なセルへ。検証できない場合は従来どおり扉前へ戻す)
+        const safe = findResidentSafeSpot(dim, { x: dest.x + 0.5, y: dest.y, z: dest.z + 0.5 }, brain.name);
+        e.teleport(safe ? { x: safe.x, y: safe.y, z: safe.z } : { x: dest.x + 0.5, y: dest.y, z: dest.z + 0.5 });
         back++;
       } catch (err) { /* ignore */ }
     }
@@ -5005,6 +5011,9 @@ system.runInterval(async () => {
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
+  // 起動時の配置安全: 生活グループの初回適用 (約30秒後) より前に、
+  // 壁際セルに保存された住民を安全なセルへ寄せておく (詳細は配置安全の節)
+  try { bootPositionSafetySweep(); } catch (e) { console.log(`[autocity][safety] 起動時の保存位置の検査に失敗: ${e}`); }
   for (const entity of residents) {
     const brain = getBrain(entity);
     if (brain) { updateNeeds(entity, brain, residents); evaluateIntent(entity, brain); }
@@ -5226,7 +5235,7 @@ function residentCensus() {
         try {
           saveJson(ASSIGN_KEY, []);
           saveJson(HOMES_KEY, {}); // 家の記録も作り直す (新しい割り当てで再確定する)
-          for (const post of RESIDENT_POSTS) { try { dim.spawnEntity("autocity:resident", post); } catch (e) { /* ignore */ } }
+          for (const post of RESIDENT_POSTS) { try { dim.spawnEntity("autocity:resident", verifiedSpawnSpot(dim, post)); } catch (e) { /* ignore */ } }
           console.log("[autocity][census] 街の実在が確認できるのに住民が全員不在の状態が続いたため、8人を各持ち場へ再配置しました (頭脳は次の評価ループで割り当て直し。信念は初期値から再開)");
           zeroResidentStreak = 0;
         } catch (e) { console.log(`[autocity][census] 全員再配置に失敗: ${e}`); }
@@ -5263,13 +5272,172 @@ function residentCensus() {
       // 行き先は記録済みの「本人の扉前」。RESIDENTS の添字は頭脳の割り当て順と
       // 一致しないため、添字の持ち場に戻すと別人の扉前に重なってしまう
       const dest = (homes[profile.name] && homes[profile.name].door) || RESIDENT_POSTS[i];
-      dim.spawnEntity("autocity:resident", dest);
-      console.log(`[autocity][census] 住民 ${profile.name} が ${n} 回連続で未確認のため、持ち場 (${dest.x},${dest.y},${dest.z}) に再配置しました (頭脳は次の評価ループで再割り当て。信念は初期値から再開)`);
+      // 置く前に行き先を検証する (持ち場セルが塞がっていれば安全なセルへ)
+      const at = verifiedSpawnSpot(dim, dest);
+      dim.spawnEntity("autocity:resident", at);
+      console.log(`[autocity][census] 住民 ${profile.name} が ${n} 回連続で未確認のため、持ち場 (${at.x},${at.y},${at.z}) に再配置しました (頭脳は次の評価ループで再割り当て。信念は初期値から再開)`);
       residentMissingStreak.delete(profile.name);
     } catch (e) { console.log(`[autocity][census] 住民 ${profile.name} の再配置に失敗: ${e}`); }
   });
 }
 system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[autocity][census] 失敗: ${e}`); } }, 1200); // 60秒ごと
+
+// ============================================================
+// 住民の配置安全 (2026-12-31 setup 検証ラウンド3の実測への恒久対策)
+// ------------------------------------------------------------
+// 【実測された事故】住民が壁際のセルに立ったまま保存されると、起動後の
+// 生活グループ適用で壁へ押し込まれ窒息しうる。本番コピーでソウタが
+// 家6の壁際 (-2,64,20) の保存位置から起動約40秒後に窒息死したのを
+// ラウンド3で実測した (本番では未発生。本番のソウタは野外にいた)。
+// 06:31 のソウタ事故の前提 (扉に詰まっていた) と同族のリスクで、
+// 根本は「衝突箱が固体ブロックと重なりうる位置から、生活グループの
+// 適用 (=移動の開始) がかかる」ことにある。
+// 対策は「住民を置く・動かし始める前に、衝突箱が固体と重なっていない
+// ことを実測で確かめる」ことに統一する:
+//  - 起動時: 生活グループの初回適用の前に全住民を検査し、危険なら
+//    最寄りの安全なセル中心へ寄せてから適用する (bootPositionSafetySweep
+//    と applyLifeGroups の初回ゲート)
+//  - restoreLifeGroup (操舵の到着・起床・見張りからの復帰) でも、
+//    グループ適用の直前に同じ検査を通す
+//  - census の復旧・setup の退避/復帰・就寝の載せ先は、置く前に
+//    findSafeStand 系で検証し、塞がっていれば周囲の安全セルを探す
+// ============================================================
+
+// ブロックがそのセルの中で占める上面の高さ (セル底面からのオフセット)。
+// 足元行の「上に立っているだけ」を重なりと誤判定しないために使う
+function blockTopOffset(dim, spot, typeId) {
+  if (typeId.endsWith("_slab") && !typeId.endsWith("_double_slab")) {
+    const st = getBlockStatesSafe(dim, spot);
+    return st && st.top_slot_bit === true ? 1 : 0.5;
+  }
+  if (typeId.indexOf("bed") >= 0 && typeId !== "minecraft:bedrock") return 0.5625;
+  if (typeId.endsWith("carpet")) return 0.0625;
+  if (typeId.indexOf("pressure_plate") >= 0) return 0.0625;
+  if (typeId === "minecraft:grass_path" || typeId === "minecraft:farmland") return 0.9375;
+  if (typeId === "minecraft:soul_sand") return 0.875;
+  if (typeId.endsWith("_fence") || typeId.endsWith("_wall")) return 1.5;
+  return 1;
+}
+
+// 住民の衝突箱 (幅0.6・高さ1.9) が固体ブロックと重なっていないかを実測する。
+// 立ち位置の列だけでなく、箱がはみ出す隣接列も見る (壁際セルで中心が
+// 壁側へ寄っていると、箱が壁の列へはみ出すため)。
+// 戻り値: 重なっているブロック {x,y,z,type} / 安全なら false /
+//         範囲内に未読込セルがあれば null (判定しない)
+// 足元行については、上面が足元以下にあるブロック (ハーフブロック・
+// ベッド・カーペット・土の道等の上に立っているだけ) は重なりとみなさない。
+function residentAabbHazard(dim, loc) {
+  const HW = 0.3, HEIGHT = 1.9, EPS = 0.001;
+  const minX = Math.floor(loc.x - HW + EPS), maxX = Math.floor(loc.x + HW - EPS);
+  const minZ = Math.floor(loc.z - HW + EPS), maxZ = Math.floor(loc.z + HW - EPS);
+  const y0 = Math.floor(loc.y);
+  const y1 = Math.floor(loc.y + HEIGHT - EPS);
+  for (let x = minX; x <= maxX; x++) {
+    for (let z = minZ; z <= maxZ; z++) {
+      for (let y = y0; y <= y1; y++) {
+        const t = getBlockTypeSafe(dim, { x, y, z });
+        if (t === null) return null;
+        if (isWalkableCellType(t)) continue;
+        if (y === y0 && y + blockTopOffset(dim, { x, y, z }, t) <= loc.y + 0.01) continue; // 上に立っているだけ
+        return { x, y, z, type: t };
+      }
+    }
+  }
+  return false;
+}
+
+// 安全な立ち位置を探す: 現在セルを第一候補に、近いセルから順に
+// findSafeStand (下が固体・足元と頭が通過可能なセル中心) を試す。
+// セル中心に立てば衝突箱 (半幅0.3) はセルの内側に収まり、壁へはみ出さない。
+// 周囲に無ければ既知の安全点 (本人の扉前→広場) を同じ検証で試す。
+function findResidentSafeSpot(dim, loc, name) {
+  const fx = Math.floor(loc.x), fy = Math.floor(loc.y), fz = Math.floor(loc.z);
+  const seen = new Set();
+  const tryCell = (cx, cz) => {
+    const key = `${cx},${cz}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    return findSafeStand(dim, cx, cz, fy);
+  };
+  let spot = tryCell(fx, fz);
+  for (let r = 1; r <= 3 && !spot; r++) {
+    const ring = [];
+    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      ring.push({ x: fx + dx, z: fz + dz, d: dx * dx + dz * dz });
+    }
+    ring.sort((a, b) => a.d - b.d);
+    for (const c of ring) { spot = tryCell(c.x, c.z); if (spot) break; }
+  }
+  if (spot) return spot;
+  const fallbacks = [];
+  if (name) {
+    const homes = getHomes();
+    const idx = RESIDENTS.findIndex((r) => r.name === name);
+    const door = (homes[name] && homes[name].door) || (idx >= 0 ? RESIDENT_POSTS[idx] : null);
+    if (door) fallbacks.push(door);
+    if (idx >= 0 && PLAZA_SPOTS[idx]) fallbacks.push(PLAZA_SPOTS[idx]);
+  }
+  for (const p of fallbacks) {
+    const s = findSafeStand(dim, p.x, p.z, p.y);
+    if (s) return s;
+  }
+  return null;
+}
+
+// 住民の現在位置が危険 (衝突箱が固体と重なっている) なら、最寄りの
+// 安全なセル中心へ寄せる。
+// 戻り値: true=寄せた / false=安全だった (寄せる先が無い場合も含む) /
+//         null=判定できなかった (未読込。呼び出し側は次回に回せる)
+function ensureResidentPositionSafe(e, name, reason) {
+  const dim = world.getDimension("overworld");
+  const hazard = residentAabbHazard(dim, e.location);
+  if (hazard === null) return null;
+  if (hazard === false) return false;
+  const from = e.location;
+  const spot = findResidentSafeSpot(dim, from, name);
+  if (!spot) {
+    console.log(`[autocity][safety] ${name} の周囲に安全なセルが見つからず、その場に留めます (${reason} / 重なり: ${hazard.type} @ ${hazard.x},${hazard.y},${hazard.z})`);
+    return false;
+  }
+  try {
+    e.teleport({ x: spot.x, y: spot.y, z: spot.z });
+    console.log(`[autocity][safety] ${name} が壁に押し込まれうる位置にいたため、安全なセルへ寄せました (${reason} / 重なり: ${hazard.type} @ ${hazard.x},${hazard.y},${hazard.z} / (${from.x.toFixed(1)},${from.y.toFixed(1)},${from.z.toFixed(1)}) -> (${spot.x},${spot.y},${spot.z}))`);
+    return true;
+  } catch (err) {
+    console.log(`[autocity][safety] ${name} を安全なセルへ寄せるのに失敗: ${err} (${reason})`);
+    return false;
+  }
+}
+
+// 再配置 (census 復旧) の行き先を検証する: 持ち場セルが塞がっていれば
+// 安全なセル中心を返し、検証できない・見つからない場合は元の持ち場を
+// そのまま返す (復旧そのものは止めない)
+function verifiedSpawnSpot(dim, post) {
+  const spot = findSafeStand(dim, post.x, post.z, post.y);
+  if (spot) return { x: spot.x, y: spot.y, z: spot.z };
+  const near = findResidentSafeSpot(dim, { x: post.x + 0.5, y: post.y, z: post.z + 0.5 }, null);
+  return near ? { x: near.x, y: near.y, z: near.z } : post;
+}
+
+// 起動時の配置安全: 生活グループの初回適用 (起動後 約30秒の生活 tick)
+// より前に、全住民の保存位置を検査する。10秒ごとのメインループから
+// 呼ばれ、判定を終えた住民から bootPositionChecked に入る。
+// 判定できない (未読込) 住民は次回に回す。就寝中・操舵中の住民は
+// 位置の所有者が別にいるため対象外 (起動直後はどちらも存在しない)
+const bootPositionChecked = new Set(); // name -> 起動後の配置安全の検査を終えた
+function bootPositionSafetySweep() {
+  if (setupEvacuationActive) return; // setup 退避中は退避側が位置を所有する
+  const dim = world.getDimension("overworld");
+  for (const e of dim.getEntities({ type: "autocity:resident" })) {
+    const brain = getBrain(e);
+    if (!brain) continue;
+    if (bootPositionChecked.has(brain.name)) continue;
+    if (sleepStates.has(brain.name) || steerTrips.has(brain.name)) { bootPositionChecked.add(brain.name); continue; }
+    const r = ensureResidentPositionSafe(e, brain.name, "起動時の保存位置の検査");
+    if (r !== null) bootPositionChecked.add(brain.name);
+  }
+}
 
 // ============================================================
 // スクリプト操舵の状態 (案2の正式採用。本体は生活リズム節の後に置く。
@@ -5358,6 +5526,13 @@ function applyLifeGroups(phase, residents) {
     if (sleepStates.has(brain.name)) continue; // 就寝中はグループを切り替えない (姿勢は就寝側が所有する)
     const grp = desiredGroupFor(brain, phase);
     if (appliedGroupByName.get(brain.name) === grp) continue;
+    // 起動後の初回適用では、先に保存位置の安全を確かめる (壁際セルに
+    // 保存された住民へそのまま適用すると、壁へ押し込まれて窒息しうる。
+    // ラウンド3で実測。検査の本体は配置安全の節)
+    if (!bootPositionChecked.has(brain.name)) {
+      const r = ensureResidentPositionSafe(e, brain.name, "生活グループ初回適用前の検査");
+      if (r !== null) bootPositionChecked.add(brain.name);
+    }
     try { e.triggerEvent(GROUP_EVENTS[grp]); appliedGroupByName.set(brain.name, grp); applied++; } catch (err) { /* ignore */ }
   }
   if (applied) console.log(`[autocity][life] 生活グループを ${applied} 人に適用しました (時間帯 ${phase})`);
@@ -5706,6 +5881,12 @@ function steerDeadline(from, route) {
 function restoreLifeGroup(e, name) {
   const brain = getBrain(e);
   if (!brain) return;
+  // グループを戻す前に配置の安全を確かめる (操舵の到着・起床など、移動の
+  // 終わりに壁へ押し込まれた姿勢のまま適用されると窒息しうるため。
+  // 就寝中は位置の所有者が就寝側なので対象外)
+  if (!sleepStates.has(name)) {
+    try { ensureResidentPositionSafe(e, name, "生活グループ再適用前の検査"); } catch (err) { /* ignore */ }
+  }
   const grp = desiredGroupFor(brain, lifePhase(world.getTimeOfDay()));
   try { e.triggerEvent(GROUP_EVENTS[grp]); } catch (err) { /* ignore */ }
   appliedGroupByName.set(name, grp);
@@ -6042,6 +6223,19 @@ function tryEnterSleep(e, name, idx, forced) {
     }
     return false;
   }
+  // 載せる前に、横臥位置で衝突箱が壁などの固体と重ならないことを確かめる
+  // (ベッドの上に載る分は足元行の判定で免除される。重なりがある・
+  // 判定できないときは載せず、立ったまま休む側に倒す)
+  const sleepHazard = residentAabbHazard(dim, bed.pos);
+  if (sleepHazard !== false) {
+    const last = sleepFailLogAt.get(name) || 0;
+    if (Date.now() - last > 300000) { // 失敗ログは5分に1回まで
+      sleepFailLogAt.set(name, Date.now());
+      if (sleepHazard) console.log(`[autocity][sleep] ${name} のベッドの上に障害物 (${sleepHazard.type} @ ${sleepHazard.x},${sleepHazard.y},${sleepHazard.z}) があるため、今夜は立ったまま休みます`);
+      else console.log(`[autocity][sleep] ${name} のベッド周辺が読み込めないため、今夜は立ったまま休みます`);
+    }
+    return false;
+  }
   try { e.setProperty("autocity:lying", true); }
   catch (err) {
     lyingPropertyBroken = true; // この起動中は就寝を無効化する (10秒ごとの再試行とログ連投を防ぐ)
@@ -6134,6 +6328,9 @@ function sleepTick() {
     st.unseenSec = 0;
     if (!st.forced && !isNightForSleep(tod)) { wakeResident(e, name, "朝になった"); continue; }
     const p = e.location;
+    // 引き戻し先 (st.pos) は就寝に入るときに衝突箱の重なりを検証済み。
+    // 就寝中に周囲のブロックが変わるのは setup 再実行だけで、その経路は
+    // 先に全員を起こすため、保持側で再検証はしない
     if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 0.35 || Math.abs(p.y - st.pos.y) > 0.4) {
       try { e.teleport(st.pos, { rotation: { x: 0, y: st.yaw } }); st.corrections++; } catch (err) { /* ignore */ }
     } else {
