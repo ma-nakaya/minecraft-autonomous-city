@@ -19,7 +19,13 @@
 # 空抜き (y64..110) は x 方向に分割する (幅12の帯は各 31,020 <= 32,768、末尾の帯は 15,510)。
 # 上限 y110 は一帯の自然地形 (メサ) の上面 (実測 y97 以下) より高く取る。
 fill -18 64 -18 -7 110 36 air
-fill -6 64 -18 5 110 36 air
+# 創造の依頼の保管樽 (3,64,16) だけは再セットアップで消さないよう、
+# この帯だけ z と y で切り分けて空抜きし、当該セルを外す (§14)
+fill -6 64 -18 5 110 15 air
+fill -6 64 16 2 110 16 air
+fill 4 64 16 5 110 16 air
+fill 3 65 16 3 110 16 air
+fill -6 64 17 5 110 36 air
 fill 6 64 -18 17 110 36 air
 fill 18 64 -18 29 110 36 air
 fill 30 64 -18 41 110 36 air
@@ -53,6 +59,8 @@ setblock 3 65 15 oak_fence
 setblock 5 65 15 oak_fence
 setblock 4 65 15 standing_sign
 fill 3 66 15 5 66 15 spruce_slab
+# 創造の依頼: 台帳看板・納入箱・保管樽 (空きブロックのみ配置。§14)
+function setup_creation
 # 交易台の敷石 (F22: 樽と箱は script が y64 に並べる。その下を石レンガにする)
 setblock 18 63 15 stone_bricks
 setblock 19 63 15 stone_bricks
