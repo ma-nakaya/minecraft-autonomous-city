@@ -1,0 +1,34 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "autocity_diag:hanazuno",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/hanazuno"
+   },
+   "geometry": {
+    "default": "geometry.autocity_diag.hanazuno"
+   },
+   "animations": {
+    "idle": "animation.autocity_diag.hanazuno.idle",
+    "walk": "animation.autocity_diag.hanazuno.walk",
+    "general": "controller.animation.autocity_diag.hanazuno"
+   },
+   "scripts": {
+    "animate": [
+     "general"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.autocity_diag.direct"
+   ],
+   "spawn_egg": {
+    "base_color": "#8A6844",
+    "overlay_color": "#E58BB1"
+   }
+  }
+ }
+}
