@@ -28,15 +28,35 @@ import { http, HttpRequest, HttpRequestMethod } from "@minecraft/server-net";
 
 // ---------- 定数: 住民8人の初期データ ----------
 // H-2: cause_below_tower は初期 belief に入れない (伏線回収で生成される)
+// pace: 歩行速度の個人差 (BP の autocity:set_pace_* イベントで movement を切り替える)
+// needsRate: needs (空腹・疲労・社交) の増え方の個人差 (倍率)
+// desire: §4.3 の「お金のかかる欲求」。prep は準備の行動 (意図の文)、dest は行き先。
+//   欲求の実行 (旅行等の不在) は未実装 (NPC_AI_DESIGN §6)。ここでは準備の進行まで
 const RESIDENTS = [
-  { name: "アオイ", job: "農民",   interests: { water: 0.9, food: 0.8, trade: 0.3, safety: 0.5 }, initialBeliefs: { well_water_low: 0.75 } },
-  { name: "テツヤ", job: "鍛冶屋", interests: { water: 0.4, food: 0.4, trade: 0.8, safety: 0.6 }, initialBeliefs: { well_water_low: 0.30, well_wall_crack: 0.40 } },
-  { name: "シオリ", job: "司書",   interests: { water: 0.3, food: 0.3, trade: 0.4, safety: 0.4 }, initialBeliefs: { well_water_low: 0.20, tower_seals_water: 0.80 } },
-  { name: "カイト", job: "漁師",   interests: { water: 1.0, food: 0.6, trade: 0.4, safety: 0.5 }, initialBeliefs: { well_water_low: 0.85, sound_below_well: 0.85 } },
-  { name: "メグ",   job: "羊飼い", interests: { water: 0.6, food: 0.7, trade: 0.5, safety: 0.5 }, initialBeliefs: { well_water_low: 0.45, animals_avoid_tower: 0.80 } },
-  { name: "ソウタ", job: "聖職者", interests: { water: 0.5, food: 0.4, trade: 0.2, safety: 0.9 }, initialBeliefs: { well_water_low: 0.50, tower_seals_water: 0.40 } },
-  { name: "リツ",   job: "製図家", interests: { water: 0.3, food: 0.3, trade: 0.6, safety: 0.4 }, initialBeliefs: { well_water_low: 0.10 } },
-  { name: "ダイチ", job: "石工",   interests: { water: 0.5, food: 0.4, trade: 0.6, safety: 0.7 }, initialBeliefs: { well_water_low: 0.35, well_wall_crack: 0.85 } },
+  { name: "アオイ", job: "農民",   interests: { water: 0.9, food: 0.8, trade: 0.3, safety: 0.5 }, initialBeliefs: { well_water_low: 0.75 },
+    pace: "normal", needsRate: { hunger: 1.1, fatigue: 1.0, social: 1.1 },
+    desire: { text: "子供たちを連れて、川下ミナセの親戚の家へ家族旅行に行く", prep: "家族旅行のために、旅の食料を少しずつ蓄える", dest: "home" } },
+  { name: "テツヤ", job: "鍛冶屋", interests: { water: 0.4, food: 0.4, trade: 0.8, safety: 0.6 }, initialBeliefs: { well_water_low: 0.30, well_wall_crack: 0.40 },
+    pace: "brisk", needsRate: { hunger: 1.2, fatigue: 1.1, social: 0.8 },
+    desire: { text: "街の外に住む親の家の屋根を、自分の手で直しに行く", prep: "親の家の屋根材の費用を、仕送りを続けながら貯める", dest: "work" } },
+  { name: "シオリ", job: "司書",   interests: { water: 0.3, food: 0.3, trade: 0.4, safety: 0.4 }, initialBeliefs: { well_water_low: 0.20, tower_seals_water: 0.80 },
+    pace: "slow", needsRate: { hunger: 0.9, fatigue: 0.9, social: 0.7 },
+    desire: { text: "遠くの都の大きな図書館へ、本を見て買う旅行に行く", prep: "図書館への旅のために、本代と旅費を貯める", dest: "home" } },
+  { name: "カイト", job: "漁師",   interests: { water: 1.0, food: 0.6, trade: 0.4, safety: 0.5 }, initialBeliefs: { well_water_low: 0.85, sound_below_well: 0.85 },
+    pace: "brisk", needsRate: { hunger: 1.2, fatigue: 1.0, social: 1.0 },
+    desire: { text: "子供が育つ前に、古くなった舟を安全な新しい舟に買い替える", prep: "新しい舟の代金を、漁の稼ぎから少しずつ貯める", dest: "work" } },
+  { name: "メグ",   job: "羊飼い", interests: { water: 0.6, food: 0.7, trade: 0.5, safety: 0.5 }, initialBeliefs: { well_water_low: 0.45, animals_avoid_tower: 0.80 },
+    pace: "slow", needsRate: { hunger: 1.0, fatigue: 1.1, social: 1.2 },
+    desire: { text: "祖母を、温泉のある隣町へ連れて行ってやる", prep: "祖母との温泉旅行のために、旅費と留守中の家畜の世話代を貯める", dest: "home" } },
+  { name: "ソウタ", job: "聖職者", interests: { water: 0.5, food: 0.4, trade: 0.2, safety: 0.9 }, initialBeliefs: { well_water_low: 0.50, tower_seals_water: 0.40 },
+    pace: "normal", needsRate: { hunger: 0.9, fatigue: 0.9, social: 1.1 },
+    desire: { text: "旅に出た子供に会いに行く", prep: "子供に会いに行くために、行き先を探す費用と旅費を貯める", dest: "home" } },
+  { name: "リツ",   job: "製図家", interests: { water: 0.3, food: 0.3, trade: 0.6, safety: 0.4 }, initialBeliefs: { well_water_low: 0.10 },
+    pace: "normal", needsRate: { hunger: 1.0, fatigue: 1.0, social: 0.9 },
+    desire: { text: "まだ描けていない土地を歩く遠征旅行に出る", prep: "遠征のために、道具一式と旅費を揃える", dest: "work" } },
+  { name: "ダイチ", job: "石工",   interests: { water: 0.5, food: 0.4, trade: 0.6, safety: 0.7 }, initialBeliefs: { well_water_low: 0.35, well_wall_crack: 0.85 },
+    pace: "slow", needsRate: { hunger: 1.3, fatigue: 1.2, social: 1.0 },
+    desire: { text: "子供が増えて狭くなった家を、石造りに増築する", prep: "家の増築のために、石材を家の脇へ少しずつ積む", dest: "work" } },
 ];
 
 // ---------- 定数: Claim レジストリ ----------
@@ -1218,6 +1238,31 @@ function applyResidentSkin(entity, name) {
   if (skinAppliedTo.size > 128) skinAppliedTo.clear(); // 肥大化防止 (再適用は無害)
 }
 
+// 歩行速度の個人差: RESIDENTS の pace を BP のコンポーネントグループで切り替える
+const paceAppliedTo = new Map(); // entity.id -> 適用済み pace
+function applyResidentPace(entity, name) {
+  const profile = RESIDENTS.find((r) => r.name === name);
+  if (!profile || !profile.pace) return;
+  if (paceAppliedTo.get(entity.id) === profile.pace) return;
+  try { entity.triggerEvent(`autocity:set_pace_${profile.pace}`); } catch (e) { /* ignore */ }
+  paceAppliedTo.set(entity.id, profile.pace);
+  if (paceAppliedTo.size > 128) paceAppliedTo.clear();
+}
+
+// 頭脳の項目の移行: 行動AIの作り込み (NPC_AI_DESIGN) で増えた項目を、
+// 既存ワールドの頭脳へ既定値で補う (信念や意図などの既存状態は壊さない)
+function migrateBrainFields(entity, brain) {
+  let changed = false;
+  if (typeof brain.savingsStage !== "number") { brain.savingsStage = 1; changed = true; }
+  if (typeof brain.desireProgress !== "number") { brain.desireProgress = 0; changed = true; }
+  if (typeof brain.desireDay !== "number") { brain.desireDay = -1; changed = true; }
+  if (!Array.isArray(brain.intentLog)) { brain.intentLog = []; changed = true; }
+  if (typeof brain.intentLogDay !== "number") { brain.intentLogDay = absDay(); changed = true; }
+  if (!brain.needs) { brain.needs = { hunger: 0.3, fatigue: 0.2, social: 0.5 }; changed = true; }
+  if (changed) saveBrain(entity, brain);
+  return brain;
+}
+
 // 頭脳の割り当て先を「最も近い扉前 (持ち場)」で決めるための対応表。
 // 住民は setup.mcfunction が各家の扉前 (RESIDENT_POSTS の並び = 家1..8) に
 // summon するため、スポーン位置がそのまま「誰の家の住民か」を決める。
@@ -1242,7 +1287,12 @@ function ensureResidents() {
   }
   for (const entity of residents) {
     const existingBrain = getBrain(entity);
-    if (existingBrain) { applyResidentSkin(entity, existingBrain.name); continue; }
+    if (existingBrain) {
+      migrateBrainFields(entity, existingBrain);
+      applyResidentSkin(entity, existingBrain.name);
+      applyResidentPace(entity, existingBrain.name);
+      continue;
+    }
     const profile = profileForLocation(entity.location, assigned);
     if (!profile) continue;
     assigned.push(profile.name);
@@ -1262,11 +1312,17 @@ function ensureResidents() {
       interests: { ...profile.interests },
       beliefs,
       needs: { hunger: 0.3, fatigue: 0.2, social: 0.5 },
-      intent: { action: "持ち場で働く", reason: "朝の決まりごと" },
+      intent: { action: "持ち場で働く", reason: "朝の決まりごと", dest: "work" },
+      savingsStage: 1,      // 貯え段階 (0=苦しい / 1=普通 / 2=余裕)。§4.4 の導出値
+      desireProgress: 0,    // 欲求の準備が進んだ日数
+      desireDay: -1,        // 最後に欲求の準備をした日
+      intentLog: [],        // 今日の意図の履歴 (軽量な memory stream。脳サービスへ渡す)
+      intentLogDay: absDay(),
     };
     saveBrain(entity, brain);
     try { entity.nameTag = profile.name; } catch (e) { /* ignore */ }
     applyResidentSkin(entity, profile.name);
+    applyResidentPace(entity, profile.name);
   }
   saveJson(ASSIGN_KEY, assigned);
   reconcileResidentAssignments(residents);
@@ -1316,6 +1372,8 @@ function reconcileResidentAssignments(residents) {
     try { e.nameTag = target.name; } catch (err) { /* ignore */ }
     skinAppliedTo.delete(e.id);
     applyResidentSkin(e, target.name);
+    paceAppliedTo.delete(e.id);
+    applyResidentPace(e, target.name);
     console.log(`[autocity][assign] 「${b.name}」と表示されていた住民は家${postOf.get(e.id) + 1}の住民でした。頭脳を「${target.name}」に是正しました`);
     changed = true;
   }
@@ -1326,6 +1384,62 @@ function reconcileResidentAssignments(residents) {
   if (changed) console.log("[autocity][assign] 名前と家の対応を是正しました (家1=アオイ/家2=テツヤ/家3=シオリ/家4=カイト/家5=メグ/家6=ソウタ/家7=リツ/家8=ダイチ)");
 }
 
+// ============================================================
+// needs の動態と意図選択 (NPC_AI_DESIGN §2)
+// - needs は The Sims 型: 時間で不足が増え、合う行動で下がる。増減の速さは
+//   住民ごとの needsRate で変える (個人差)
+// - 意図選択は Utility 型: 候補 (広告) に配慮事項 (時刻・needs・信念×関心・
+//   貯え段階・欲求) のスコアを付け、最大のものを選ぶ。意図には行き先 (dest)
+//   を持たせ、生活リズム側が POI で実現できる範囲で体へ結びつける
+// - 物語のゲート (決着後・T6・結論 Claim) は Utility より上に残し、
+//   スコアでは覆らないようにする
+// ============================================================
+function updateNeeds(entity, brain, residents) {
+  const profile = RESIDENTS.find((r) => r.name === brain.name);
+  const rate = (profile && profile.needsRate) || { hunger: 1.0, fatigue: 1.0, social: 1.0 };
+  if (!brain.needs) brain.needs = { hunger: 0.3, fatigue: 0.2, social: 0.5 };
+  const n = brain.needs;
+  const tod = world.getTimeOfDay();
+  const phase = lifePhase(tod);
+  // 空腹: 日中に増える (仕事中は速い)。食事の意図と夜で下がる
+  n.hunger = clamp01(n.hunger + 0.006 * rate.hunger * (phase === "work" ? 1.3 : 1.0));
+  if (brain.intent && brain.intent.action === "家で食事をとる") n.hunger = clamp01(n.hunger - 0.06);
+  if (phase === "home") n.hunger = Math.max(0.2, n.hunger - 0.01);
+  // 疲労: 起きている間に増え、夜 (就寝フェーズ) に戻る
+  if (phase === "home") n.fatigue = clamp01(n.fatigue - 0.07);
+  else n.fatigue = clamp01(n.fatigue + 0.005 * rate.fatigue);
+  // 社交: 一人でいる時間に増え、他の住民の近くにいると下がる
+  let near = 0;
+  for (const other of residents) {
+    if (other.id !== entity.id && dist2(other.location, entity.location) <= 64) near++;
+  }
+  if (near > 0) n.social = clamp01(n.social - 0.035);
+  else n.social = clamp01(n.social + 0.004 * rate.social);
+  n.hunger = round2(n.hunger); n.fatigue = round2(n.fatigue); n.social = round2(n.social);
+}
+
+// 意図の履歴 (軽量な memory stream): 意図が変わったときだけ記録し、
+// 夕方の脳サービスへ「今日どう過ごしたか」として渡す
+function recordIntentLog(brain) {
+  const today = absDay();
+  if (brain.intentLogDay !== today) { brain.intentLog = []; brain.intentLogDay = today; }
+  if (!Array.isArray(brain.intentLog)) brain.intentLog = [];
+  const last = brain.intentLog[brain.intentLog.length - 1];
+  if (!last || last.action !== brain.intent.action) {
+    brain.intentLog.push({ tod: world.getTimeOfDay(), action: brain.intent.action });
+    if (brain.intentLog.length > 14) brain.intentLog.splice(0, brain.intentLog.length - 14);
+  }
+}
+
+// 脳プランの文章から行き先を推定する (プランには dest が無いため)
+function inferDestFromText(text) {
+  const t = String(text || "");
+  if (/井戸|広場|皆と|集ま/.test(t)) return "plaza";
+  if (/家で|自宅|休|食事|寝/.test(t)) return "home";
+  if (/塔/.test(t)) return "tower";
+  return "work";
+}
+
 function evaluateIntent(entity, brain) {
   const claims = getClaims();
   const tod = world.getTimeOfDay();
@@ -1333,38 +1447,98 @@ function evaluateIntent(entity, brain) {
   const cause = brain.beliefs["cause_below_tower"];
   const sc = getScenario();
 
-  // 脳サービス (外付けLLM) の意図プラン: 対象日の日中はルール判定より優先する
-  // (シナリオ決着後の状態だけはプランで上書きしない)
-  if (sc.phase !== "resolved" && brain.intentPlan && brain.intentPlan.day === absDay() && tod < 11000) {
-    brain.intent = { action: brain.intentPlan.action, reason: brain.intentPlan.reason };
-  } else if (sc.phase === "resolved") {
+  // --- 物語のゲート (Utility の上。スコアでは覆らない) ---
+  if (sc.phase === "resolved") {
     const label = { A: "戦いで主を倒した", B: "主と約束を結んだ", C: "封印を直して主を眠らせた" }[sc.resolution] || "";
-    brain.intent = { action: "結末の後の街で暮らす", reason: `シナリオは ${label} ことで閉じた (街の状態は翌朝の変化で反映済み)` };
-  } else if (sc.t6Fired && tod >= 13000 && (brain.beliefs["sound_below_well"]?.strength ?? 0) >= 0.5
+    brain.intent = { action: "結末の後の街で暮らす", reason: `シナリオは ${label} ことで閉じた (街の状態は翌朝の変化で反映済み)`, dest: "town" };
+    recordIntentLog(brain);
+    saveBrain(entity, brain);
+    return;
+  }
+  if (sc.t6Fired && tod >= 13000 && (brain.beliefs["sound_below_well"]?.strength ?? 0) >= 0.5
       && dist2(entity.location, WELL) <= 144) {
-    brain.intent = { action: "井戸の音が気になって眠れない", reason: "封印が解けた後も、井戸の底の音が続いているから (T6)" };
-  } else if ((sc.phase === "clues" || sc.phase === "unsealed" || sc.phase === "confrontation") && cause && cause.strength >= 0.6) {
+    brain.intent = { action: "井戸の音が気になって眠れない", reason: "封印が解けた後も、井戸の底の音が続いているから (T6)", dest: "plaza" };
+    recordIntentLog(brain);
+    saveBrain(entity, brain);
+    return;
+  }
+  if ((sc.phase === "clues" || sc.phase === "unsealed" || sc.phase === "confrontation") && cause && cause.strength >= 0.6) {
     brain.intent = {
       action: "塔の地下の話を確かめたがる",
       reason: `結論「${claims.cause_below_tower.text}」を強く信じている (強度${round2(cause.strength)}, 起点: ${cause.origin}, 経路: ${cause.sourceChain.join("→")}) から`,
+      dest: "tower",
     };
-  } else if (well && well.strength >= 0.7 && (brain.interests.water ?? 0) >= 0.6) {
-    brain.intent = {
-      action: "井戸の様子を確認しに行く",
-      reason: `「${claims.well_water_low.text}」を強く信じている (強度${round2(well.strength)}, 起点: ${well.origin}) し、水は自分の仕事に直結するから`,
-    };
-  } else if (well && well.strength >= 0.55) {
-    brain.intent = {
-      action: "広場で井戸の話をする",
-      reason: `「${claims.well_water_low.text}」をそれなりに信じている (強度${round2(well.strength)}, 起点: ${well.origin}) から様子を聞きたい`,
-    };
-  } else if (tod >= 12000 && tod < 22000) {
-    brain.intent = { action: "寝る支度をする", reason: "夜になったから (移動と就寝は村人AI側が担う)" };
-  } else if (tod >= 9000 && tod < 12000) {
-    brain.intent = { action: "広場で皆と過ごす", reason: "夕方の集まりの時間だから" };
-  } else {
-    brain.intent = { action: `${brain.job}として持ち場で働く`, reason: "日課の時間帯だから" };
+    recordIntentLog(brain);
+    saveBrain(entity, brain);
+    return;
   }
+
+  // --- 日常: Utility で選ぶ ---
+  const profile = RESIDENTS.find((r) => r.name === brain.name) || {};
+  const needs = brain.needs || { hunger: 0.3, fatigue: 0.2, social: 0.5 };
+  const prevAction = brain.intent ? brain.intent.action : "";
+  const cands = [];
+  const add = (key, action, reason, dest, score) => { if (score > 0) cands.push({ key, action, reason, dest, score }); };
+
+  // 脳サービス (外付けLLM) の意図プラン: 物語ゲートの次に強い候補として入る
+  // (従来は日中無条件で優先。体の都合が限界のときだけ日常側が勝つ余地を残す)
+  if (brain.intentPlan && brain.intentPlan.day === absDay() && tod < 11000) {
+    add("plan", brain.intentPlan.action, brain.intentPlan.reason, inferDestFromText(brain.intentPlan.action), 0.86);
+  }
+  // 井戸の確認 (信念×関心)。行き先は井戸のある広場
+  if (well && well.strength >= 0.7 && (brain.interests.water ?? 0) >= 0.6) {
+    add("well", "井戸の様子を確認しに行く",
+      `「${claims.well_water_low.text}」を強く信じている (強度${round2(well.strength)}, 起点: ${well.origin}) し、水は自分の仕事に直結するから`,
+      "plaza", 0.45 + 0.35 * ((well.strength - 0.7) / 0.3));
+  } else if (well && well.strength >= 0.55) {
+    add("talk", "広場で井戸の話をする",
+      `「${claims.well_water_low.text}」をそれなりに信じている (強度${round2(well.strength)}, 起点: ${well.origin}) から様子を聞きたい`,
+      "plaza", 0.35 + 0.30 * needs.social + 0.20 * ((well.strength - 0.55) / 0.45));
+  }
+  // 夕方の集まり (社交の不足で強まる)
+  if (tod >= 9000 && tod < 12000) {
+    add("gather", "広場で皆と過ごす", "夕方の集まりの時間だから", "plaza", 0.50 + 0.40 * needs.social);
+  }
+  // 就寝 (夜、または疲労が限界)
+  if (tod >= 12000 && tod < 22000) {
+    add("sleep", "寝る支度をする", "夜になったから (移動と就寝は村人AI側が担う)", "home", 0.92);
+  } else if (needs.fatigue >= 0.85) {
+    add("sleep", "寝る支度をする", `疲れが限界に近いから (疲労${round2(needs.fatigue)})`, "home", 0.30 + 0.55 * needs.fatigue);
+  }
+  // 食事・休息 (体の都合)
+  if (needs.hunger >= 0.5) {
+    add("eat", "家で食事をとる", `空腹が進んでいるから (空腹${round2(needs.hunger)})`, "home", 0.25 + 0.50 * needs.hunger);
+  }
+  if (needs.fatigue >= 0.55 && tod < 12000) {
+    add("rest", "家で少し休む", `疲れがたまっているから (疲労${round2(needs.fatigue)})`, "home", 0.20 + 0.45 * needs.fatigue);
+  }
+  // 欲求の準備 (§4.3)。日中のみ。選ばれた日は準備が1日進む
+  if (profile.desire && tod >= 2000 && tod < 9000) {
+    add("desire", profile.desire.prep,
+      `欲求「${profile.desire.text}」のため (貯え段階${brain.savingsStage ?? 1} / 準備${brain.desireProgress ?? 0}日)`,
+      profile.desire.dest, 0.22 + 0.13 * (brain.savingsStage ?? 1));
+  }
+  // 仕事 (既定の候補)
+  add("work", `${brain.job}として持ち場で働く`, "日課の時間帯だから", "work", (tod >= 2000 && tod < 9000) ? 0.42 : 0.26);
+
+  // commitment (BDI): 前回と同じ行動には小さな固執ボーナス
+  for (const c of cands) if (c.action === prevAction) c.score += 0.04;
+  cands.sort((a, b) => b.score - a.score);
+  const win = cands[0];
+  brain.intent = { action: win.action, reason: win.reason, dest: win.dest };
+
+  // 欲求の進行: 準備の意図が選ばれた日は準備が進み、3日ごとに貯え段階が
+  // 上がりうる (物語の危機の間は上がらない)。段階は導出値 (§4.4)
+  if (win.key === "desire" && brain.desireDay !== absDay()) {
+    brain.desireDay = absDay();
+    brain.desireProgress = (brain.desireProgress ?? 0) + 1;
+    const crisis = sc.phase === "rumor" || sc.phase === "clues";
+    if (!crisis && brain.desireProgress % 3 === 0 && (brain.savingsStage ?? 1) < 2) {
+      brain.savingsStage = (brain.savingsStage ?? 1) + 1;
+      console.log(`[autocity][life] ${brain.name} の貯え段階が ${brain.savingsStage} になりました (欲求の準備 ${brain.desireProgress} 日)`);
+    }
+  }
+  recordIntentLog(brain);
   saveBrain(entity, brain);
 }
 
@@ -3226,9 +3400,14 @@ function buildBrainSnapshot(kind, residents, focusResident) {
       beliefs.push({ id: cid, text: claims[cid].text, strength: round2(b.strength), origin: b.origin, sourceChain: b.sourceChain });
     }
     beliefs.sort((a, b) => b.strength - a.strength);
+    const profile = RESIDENTS.find((r) => r.name === brain.name);
     residentList.push({
       name: brain.name, job: brain.job, interests: brain.interests, needs: brain.needs,
       intent: brain.intent, beliefs: beliefs.slice(0, 6),
+      // 行動AIの作り込み: 貯え段階・欲求の進み・今日の意図履歴 (reflection の材料)
+      savingsStage: brain.savingsStage ?? 1,
+      desire: profile && profile.desire ? { text: profile.desire.text, progressDays: brain.desireProgress ?? 0 } : null,
+      intentHistory: Array.isArray(brain.intentLog) ? brain.intentLog.slice(-8) : [],
     });
   }
   return {
@@ -3504,7 +3683,7 @@ system.runInterval(async () => {
   if (residents.length === 0) return;
   for (const entity of residents) {
     const brain = getBrain(entity);
-    if (brain) evaluateIntent(entity, brain);
+    if (brain) { updateNeeds(entity, brain, residents); evaluateIntent(entity, brain); }
   }
   const sc0 = getScenario();
   propagate(residents, sc0);
@@ -3763,15 +3942,18 @@ system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[a
 //  - フェーズ切替は BP の minecraft:scheduler + コンポーネントグループ
 //    (autocity:work / gather / sleep) が時刻で切り替えるのが本来の設計。
 //    ただし再生成後の実測で scheduler の発火が確認できなかったため、
-//    スクリプトからも同じイベントを発火させて確実にする (applyPhaseEvents)。
+//    スクリプトからもイベントを発火させて確実にする (applyLifeGroups)。
 //    切り替えるのは行動グループだけで、移動そのものは Mob AI が行う
-//  - 移動は各フェーズのビヘイビア (behavior.work / mingle / sleep と
-//    random_stroll) と navigation.walk が歩いて行う
+//  - グループは時間帯を土台に、頭脳の意図の行き先 (dest) で住民ごとに
+//    変える (NPC_AI_DESIGN §3 の実現表: POI で動ける行き先に限る)
+//  - 移動は各フェーズのビヘイビア (behavior.work / mingle / sleep /
+//    move_indoors と random_stroll) と navigation.walk が歩いて行う
 // スクリプトのテレポートで定期的に居場所を寄せる方式は廃止した
 // (住民が「生活している」ように見えない一因だったため)。
-// ここに残すのは固着の見守りだけ: 日中・夕方に長時間 (約20分)
-// ほぼ同じ場所から動かない住民がいたら、事故や障害物で
-// 固まったとみなしてフェーズのアンカーへ1回だけ救済する。
+// 固着の見守りは2段構え: 日中・夕方に行き先へ近づけないまま約2.5分
+// 止まっていたら、まず行き先イベントの再発火で経路を引き直す (第1段)。
+// それでも解消しない場合だけ、事故や障害物で固まったとみなして
+// フェーズのアンカーへ1回だけ救済する (第2段・外傷治療のテレポート)。
 // 救済でもプレイヤーの目の前では移さない:
 //  - 住民の 12 ブロック以内にプレイヤーがいたら、その回は移さない
 //  - 行き先の 6 ブロック以内にプレイヤーがいたら、その回は移さない
@@ -3791,61 +3973,116 @@ function lifePhase(tod) { // evaluateIntent の時刻帯と揃える
   return "home";                                    // 夜と早朝: 家の中
 }
 let lastLifePhase = null;
-const residentStillness = new Map(); // name -> {x, z, ticks} 同じ場所に留まり続けている回数
-const RESCUE_STILL_TICKS = 10; // 30秒 x 10回 = 約5分。時間帯 (最短の gather が約2.5分実時間ではなく
-// work でも約5.8分) の長さを超える閾値だと、時間帯が変わるたびに数え直されて
-// 永遠に発火しないため、時間帯内に収まる値にする
-const PHASE_EVENTS = { work: "autocity:start_work", gather: "autocity:start_gather", home: "autocity:start_sleep" };
-const appliedPhaseByName = new Map(); // name -> 最後にスクリプトが適用した時間帯
+const residentStillness = new Map(); // name -> {x, z, ticks, repathed} 同じ場所に留まり続けている回数
+const REPATH_STILL_TICKS = 5; // 30秒 x 5回 = 約2.5分。まず経路の引き直し (第1段)、
+// 解消しなければ従来の救済 (第2段) へ。時間帯の長さを超える閾値だと、時間帯が
+// 変わるたびに数え直されて永遠に発火しないため、時間帯内に収まる値にする
+// 行き先グループ: 時間帯 (フェーズ) を土台に、頭脳の意図の行き先 (dest) で
+// 住民ごとに行き先を変える。実現できる行き先は Bedrock の POI で動く範囲に
+// 限る (NPC_AI_DESIGN §3): work=職場POI / gather=鐘POI (広場・井戸) /
+// sleep=ベッドPOI / home_stay=家の中 (食事・休息)
+const GROUP_EVENTS = { work: "autocity:start_work", gather: "autocity:start_gather", sleep: "autocity:start_sleep", home_stay: "autocity:start_home_stay" };
+const appliedGroupByName = new Map(); // name -> 最後にスクリプトが適用したグループ
+function desiredGroupFor(brain, phase) {
+  if (phase === "home") return "sleep";
+  const dest = brain.intent ? brain.intent.dest : null;
+  if (dest === "home") return "home_stay";
+  if (dest === "plaza") return "gather";
+  if (phase === "gather") return "gather";
+  return "work";
+}
 // フェーズ切替はエンティティ JSON の minecraft:scheduler に委ねていたが、
 // 再生成後の実測 (2026-12-30 朝) では work/gather/home の全時間帯で住民が
 // 扉前から動かず、scheduler のイベントが発火していない疑いが濃い。
-// 切り分けと確実化のため、スクリプトからも同じイベントを発火させる
+// 切り分けと確実化のため、スクリプトからもイベントを発火させる
 // (切り替えるのは行動グループだけで、移動そのものは Mob AI が担う)。
-function applyPhaseEvents(phase, residents) {
-  const ev = PHASE_EVENTS[phase];
-  if (!ev) return;
+function applyLifeGroups(phase, residents) {
   let applied = 0;
   for (const e of residents) {
     const brain = getBrain(e);
     if (!brain) continue;
-    if (appliedPhaseByName.get(brain.name) === phase) continue;
-    try { e.triggerEvent(ev); appliedPhaseByName.set(brain.name, phase); applied++; } catch (err) { /* ignore */ }
+    const grp = desiredGroupFor(brain, phase);
+    if (appliedGroupByName.get(brain.name) === grp) continue;
+    try { e.triggerEvent(GROUP_EVENTS[grp]); appliedGroupByName.set(brain.name, grp); applied++; } catch (err) { /* ignore */ }
   }
-  if (applied) console.log(`[autocity][life] フェーズ ${phase} のイベント ${ev} を ${applied} 人に適用しました`);
+  if (applied) console.log(`[autocity][life] 生活グループを ${applied} 人に適用しました (時間帯 ${phase})`);
+}
+// 活動の計測: 時間帯ごとの移動距離・意図の種類・再経路・救済を数え、
+// 時間帯の切り替わりにまとめてログへ出す (作り込みの効果判定用)
+const activityStats = new Map(); // name -> {dist, intents:Set, repaths, rescues}
+const lastPosByName = new Map(); // name -> {x, z}
+function statFor(name) {
+  let s = activityStats.get(name);
+  if (!s) { s = { dist: 0, intents: new Set(), repaths: 0, rescues: 0 }; activityStats.set(name, s); }
+  return s;
+}
+function trackActivity(name, loc, intent) {
+  const s = statFor(name);
+  const prev = lastPosByName.get(name);
+  if (prev) {
+    const d = Math.hypot(loc.x - prev.x, loc.z - prev.z);
+    if (d <= 40) s.dist += d; // テレポート救済などの跳躍は数えない
+  }
+  lastPosByName.set(name, { x: loc.x, z: loc.z });
+  if (intent && intent.action) s.intents.add(intent.action);
+}
+function logActivitySummary(phase) {
+  if (!activityStats.size) return;
+  const parts = [];
+  for (const r of RESIDENTS) {
+    const s = activityStats.get(r.name);
+    if (!s) continue;
+    parts.push(`${r.name}: 移動${Math.round(s.dist)}m/意図${s.intents.size}種/再経路${s.repaths}/救済${s.rescues}`);
+  }
+  if (parts.length) console.log(`[autocity][life] 時間帯まとめ (${phase} 終了): ${parts.join(" | ")}`);
+  activityStats.clear();
 }
 function lifeRhythmTick() {
   const dim = world.getDimension("overworld");
   const tod = world.getTimeOfDay();
   const phase = lifePhase(tod);
   if (phase !== lastLifePhase) {
+    if (lastLifePhase) logActivitySummary(lastLifePhase);
     console.log(`[autocity][life] 生活リズムの時間帯が ${phase} になりました (tod=${tod})`);
     lastLifePhase = phase;
     residentStillness.clear();
   }
   const residents = dim.getEntities({ type: "autocity:resident" });
   if (!residents.length) return;
-  applyPhaseEvents(phase, residents);
+  applyLifeGroups(phase, residents);
   const homes = ensureHomes(residents);
   const players = world.getAllPlayers();
   residents.forEach((e, k) => {
     const brain = getBrain(e);
     if (!brain) return;
     const loc = e.location;
+    trackActivity(brain.name, loc, brain.intent);
     const rec = residentStillness.get(brain.name);
     if (rec && (loc.x - rec.x) ** 2 + (loc.z - rec.z) ** 2 <= 1.0) rec.ticks++;
-    else residentStillness.set(brain.name, { x: loc.x, z: loc.z, ticks: 0 });
+    else residentStillness.set(brain.name, { x: loc.x, z: loc.z, ticks: 0, repathed: false });
     const still = residentStillness.get(brain.name);
-    if (!still || still.ticks < RESCUE_STILL_TICKS) return;
+    if (!still || still.ticks < REPATH_STILL_TICKS) return;
     if (phase === "home") return; // 夜に家の中で静止しているのは正常 (就寝はゲーム側AIの領分)
-    // 固着の救済: フェーズのアンカーへ1回だけ寄せる (定期テレポートは廃止済み)
+    // 行き先アンカー: 意図の行き先 (広場) か、時間帯のアンカーで判定する
     const home = homes[brain.name];
     let target = null, label = "";
-    if (phase === "gather") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "夕方の集まり"; }
+    const dest = brain.intent ? brain.intent.dest : null;
+    if (phase === "gather" || dest === "plaza") { const ri = RESIDENTS.findIndex((r) => r.name === brain.name); target = PLAZA_SPOTS[(ri >= 0 ? ri : k) % PLAZA_SPOTS.length]; label = "夕方の集まり"; }
     else { target = WORK_SPOTS[brain.name] || (home && home.door) || null; label = "日課の仕事場"; }
     if (!target) return;
     const dx = loc.x - (target.x + 0.5), dz = loc.z - (target.z + 0.5);
-    if (dx * dx + dz * dz <= 6.25) { still.ticks = 0; return; } // アンカー付近で静止しているだけなら救済しない
+    if (dx * dx + dz * dz <= 6.25) { still.ticks = 0; still.repathed = false; return; } // アンカー付近で静止しているだけなら何もしない
+    if (!still.repathed) {
+      // 第1段: 行き先イベントを再発火して経路を引き直す (テレポートはしない)
+      const grp = desiredGroupFor(brain, phase);
+      try { e.triggerEvent(GROUP_EVENTS[grp]); } catch (err) { /* ignore */ }
+      console.log(`[autocity][life][stall] ${brain.name} が「${label}」へ向かう途中で止まっているため、行き先イベント ${GROUP_EVENTS[grp]} を再発火して経路を引き直しました (${Math.floor(loc.x)},${Math.floor(loc.z)} / tod=${tod})`);
+      statFor(brain.name).repaths++;
+      still.ticks = 0;
+      still.repathed = true;
+      return;
+    }
+    // 第2段: 再経路でも解消しない場合だけ、従来の救済 (外傷治療のテレポート)
     for (const p of players) { // 目の前では移さない
       if (dist2(p.location, loc) <= 144) return; // 住民の 12 ブロック以内
       if (dist2(p.location, target) <= 36) return; // 行き先の 6 ブロック以内
@@ -3854,8 +4091,10 @@ function lifeRhythmTick() {
     if (!spot) return; // チャンク未読込・安全な足場なしは次回
     try {
       e.teleport({ x: spot.x, y: spot.y, z: spot.z });
-      console.log(`[autocity][life] ${brain.name} が長時間固着していたため「${label}」のアンカーへ救済しました (${Math.floor(loc.x)},${Math.floor(loc.z)} -> ${spot.x},${spot.z} / tod=${tod})`);
+      console.log(`[autocity][life] ${brain.name} が再経路でも解消せず長時間固着していたため「${label}」のアンカーへ救済しました (${Math.floor(loc.x)},${Math.floor(loc.z)} -> ${spot.x},${spot.z} / tod=${tod})`);
+      statFor(brain.name).rescues++;
       still.ticks = 0;
+      still.repathed = false;
     } catch (err) { /* ignore */ }
   });
 }
