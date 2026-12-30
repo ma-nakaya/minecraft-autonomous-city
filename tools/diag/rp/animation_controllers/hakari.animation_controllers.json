@@ -1,0 +1,1 @@
+{"animation_controllers":{"controller.animation.autocity_diag.hakari":{"initial_state":"idle","states":{"idle":{"animations":["idle","mech"],"blend_transition":0.2,"transitions":[{"walk":"query.ground_speed > 0.1"}]},"walk":{"animations":["walk","mech"],"blend_transition":0.2,"transitions":[{"idle":"query.ground_speed <= 0.1"}]}}}},"format_version":"1.10.0"}
