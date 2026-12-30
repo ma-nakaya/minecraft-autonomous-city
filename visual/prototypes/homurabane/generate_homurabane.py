@@ -3,7 +3,15 @@
 
 モンスターハンターの文法（大型飛竜・部位・攻撃パターン・怒り・部位破壊）を
 持つ独自デザインのボス飛竜。カプコンの素材は使わず、造形・配色は全て新規。
-石板色の鱗、銅色の腹板、燃える喉、後ろへ反る一対の角、棘の尾扇が特徴。
+
+造形 (2026-12-30 作り直し): 本人の指摘「鳥みたい」を受け、シルエットを
+大鳥/グライダーから飛竜 (ワイバーン) へ寄せた。
+- 体幹は太く筋肉質に (胸を厚く下げ、首は太く短く、頭は大きく幅広い吻)
+- 脚は太い後脚 + 大きな黒爪。二脚 + 翼腕の構成が読めるプロポーション
+- 翼は平らな一枚板にせず、腕の骨格・指の筋・翼爪を持たせ、
+  静止/歩行では上に折り畳む (アニメーション側の fold 値と対)
+- 背棘は黒く密に並べ、尾は重く棘と尾扇の質量を上げた
+- 色は赤い鱗 + 生成りの腹板・翼膜。喉の燃える橙は固有要素として残す
 
 頭部の傷・怒りはテクスチャ4種（通常／傷／怒り／怒り+傷）を
 レンダーコントローラーの配列で切り替える。尻尾の切断は tail_tip ボーンの
@@ -28,18 +36,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEX_W, TEX_H = 256, 128
 
 # ---- パレット ----
-SCALE = (74, 90, 99, 255)        # 石板色の鱗
-SCALE_D = (50, 64, 74, 255)
-SCALE_DD = (36, 47, 55, 255)
-SCALE_L = (99, 116, 124, 255)
-BELLY = (176, 113, 60, 255)      # 銅色の腹板
-BELLY_D = (138, 84, 42, 255)
-THROAT = (216, 132, 52, 255)     # 燃える喉
+SCALE = (158, 44, 36, 255)       # 赤い鱗
+SCALE_D = (116, 30, 26, 255)
+SCALE_DD = (82, 21, 19, 255)
+SCALE_L = (188, 76, 54, 255)
+BELLY = (232, 220, 192, 255)     # 生成りの腹板
+BELLY_D = (196, 180, 146, 255)
+THROAT = (216, 132, 52, 255)     # 燃える喉 (固有要素)
 THROAT_D = (178, 96, 34, 255)
-MEMBRANE = (124, 90, 84, 255)    # 翼膜: くすんだ茜
-MEMBRANE_D = (92, 62, 60, 255)
-HORN = (216, 205, 180, 255)      # 角・棘: 象牙
-HORN_D = (176, 164, 138, 255)
+MEMBRANE = (226, 214, 188, 255)  # 翼膜: 生成り
+MEMBRANE_D = (186, 168, 138, 255)
+STRUT = (122, 46, 34, 255)       # 翼の指の筋: 赤茶
+HORN = (52, 40, 34, 255)         # 角: 暗い炭茶
+HORN_D = (30, 23, 20, 255)
+SPIKE = (34, 30, 32, 255)        # 背棘・尾棘: 黒
+CLAW = (26, 23, 23, 255)         # 爪: 黒
 EYE = (255, 186, 64, 255)        # 琥珀の目
 EYE_D = (24, 16, 10, 255)
 EYE_RAGE = (255, 46, 24, 255)
@@ -126,24 +137,26 @@ def belly_plates(t, rect, base, dark):
 
 # UV 配置 (build_geometry と一致させること)
 UV = {
-    "body": ((0, 0), (16, 14, 26)),
-    "chest": ((88, 0), (14, 13, 10)),
-    "hips": ((140, 0), (14, 12, 10)),
-    "neck": ((192, 0), (8, 9, 12)),
-    "head": ((0, 44), (11, 10, 14)),
-    "jaw": ((54, 44), (9, 3, 12)),
-    "horn": ((100, 44), (3, 3, 14)),
-    "spike": ((138, 44), (2, 6, 2)),
-    "wing_arm": ((0, 72), (22, 3, 8)),
-    "wing_fore": ((64, 72), (20, 2, 6)),
-    "membrane": ((120, 72), (18, 1, 12)),
-    "thigh": ((184, 72), (6, 12, 7)),
-    "shin": ((214, 72), (5, 11, 5)),
-    "foot": ((0, 88), (6, 3, 9)),
-    "tail_base": ((36, 88), (10, 9, 16)),
-    "tail_mid": ((92, 88), (8, 7, 16)),
-    "tail_tip": ((144, 88), (4, 10, 14)),
-    "spine": ((184, 92), (3, 7, 3)),
+    "body": ((0, 0), (18, 15, 24)),
+    "chest": ((88, 0), (16, 16, 11)),
+    "hips": ((146, 0), (15, 13, 10)),
+    "neck": ((200, 0), (10, 11, 10)),
+    "head": ((0, 44), (13, 11, 15)),
+    "snout": ((60, 44), (10, 7, 7)),
+    "jaw": ((98, 44), (11, 4, 13)),
+    "horn": ((150, 44), (4, 4, 19)),
+    "spike_blk": ((200, 44), (2, 6, 2)),
+    "fang": ((214, 44), (2, 3, 2)),
+    "wing_arm": ((0, 76), (20, 4, 9)),
+    "wing_fore": ((62, 76), (18, 3, 7)),
+    "membrane": ((116, 76), (17, 1, 13)),
+    "thigh": ((180, 76), (8, 14, 10)),
+    "shin": ((220, 76), (6, 9, 6)),
+    "foot": ((0, 104), (7, 3, 11)),
+    "claw": ((40, 104), (2, 2, 5)),
+    "tail_base": ((58, 100), (11, 10, 18)),
+    "tail_mid": ((120, 100), (9, 8, 18)),
+    "tail_tip": ((178, 100), (5, 12, 16)),
 }
 
 
@@ -157,14 +170,16 @@ def build_base_texture():
     scale_rows(t, f["west"], SCALE, SCALE_D)
     scale_rows(t, f["east"], SCALE, SCALE_D)
     belly_plates(t, f["down"], BELLY, BELLY_D)
+    t.rect(*f["north"], SCALE_D)
     t.rect(*f["south"], SCALE_D)
-    # 胸
+    # 胸 (前面は燃える喉、下面は生成り)
     uv, size = UV["chest"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE)
     scale_rows(t, f["west"], SCALE, SCALE_D)
     scale_rows(t, f["east"], SCALE, SCALE_D)
-    belly_plates(t, f["north"], THROAT, THROAT_D)   # 前面は燃える喉
+    scale_rows(t, f["up"], SCALE_D, SCALE_DD)
+    belly_plates(t, f["north"], THROAT, THROAT_D)
     belly_plates(t, f["down"], BELLY, BELLY_D)
     # 腰
     uv, size = UV["hips"]
@@ -173,24 +188,25 @@ def build_base_texture():
     scale_rows(t, f["up"], SCALE, SCALE_D)
     scale_rows(t, f["west"], SCALE, SCALE_D)
     scale_rows(t, f["east"], SCALE, SCALE_D)
-    # 首
+    t.rect(*f["down"], BELLY_D)
+    # 首 (前面は燃える喉)
     uv, size = UV["neck"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE)
     scale_rows(t, f["west"], SCALE, SCALE_D)
     scale_rows(t, f["east"], SCALE, SCALE_D)
-    belly_plates(t, f["north"], THROAT, THROAT_D)   # 喉の前面
+    belly_plates(t, f["north"], THROAT, THROAT_D)
     t.rect(*f["down"], SCALE_D)
     # 頭
     uv, size = UV["head"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE)
     scale_rows(t, f["up"], SCALE_D, SCALE_DD, rows=3)
-    t.rect(*f["north"], SCALE)                       # 顔面
+    t.rect(*f["north"], SCALE_L)                     # 顔面は明るい赤
     u, v, w, h = f["north"]
-    t.rect(u, v, w, 2, SCALE_D)                      # 眉の張り出し
-    t.rect(u + 2, v + h - 3, 2, 2, SCALE_DD)         # 鼻孔
-    t.rect(u + w - 4, v + h - 3, 2, 2, SCALE_DD)
+    t.rect(u, v, w, 3, SCALE_DD)                      # 重い眉の張り出し
+    t.rect(u + 1, v + h - 2, 2, 1, SCALE_DD)          # 鼻孔 (吻側と合わせて)
+    t.rect(u + w - 3, v + h - 2, 2, 1, SCALE_DD)
     for side in ("west", "east"):
         u, v, w, h = f[side]
         scale_rows(t, f[side], SCALE, SCALE_D, rows=3)
@@ -203,6 +219,17 @@ def build_base_texture():
         t.dot(ex + 1, v + 2, EYE_D)
         t.rect(ex - 1 if side == "west" else ex + 3, v + 1, 1, 1, SCALE_DD)  # 眉角
     t.rect(*f["down"], SCALE_DD)
+    # 吻 (幅広い口先。嘴にしない)
+    uv, size = UV["snout"]
+    f = faces(uv, size)
+    paint_all(t, uv, size, SCALE)
+    scale_rows(t, f["up"], SCALE_D, SCALE_DD, rows=2)
+    t.rect(*f["north"], SCALE_L)
+    u, v, w, h = f["north"]
+    t.rect(u + 1, v + h - 3, 2, 2, SCALE_DD)          # 鼻孔
+    t.rect(u + w - 3, v + h - 3, 2, 2, SCALE_DD)
+    t.rect(u, v + h - 1, w, 1, SCALE_D)               # 口の線
+    t.rect(*f["down"], SCALE_D)
     # 顎
     uv, size = UV["jaw"]
     f = faces(uv, size)
@@ -213,48 +240,51 @@ def build_base_texture():
             t.dot(u + x, v, TEETH)
             t.dot(u + x, v + 1, TEETH)
     t.rect(*f["down"], SCALE_DD)
-    # 角・棘 (象牙 + 輪)
-    for key in ("horn", "spike"):
-        uv, size = UV[key]
-        paint_all(t, uv, size, HORN)
-        for name, r in faces(uv, size).items():
-            u, v, w, h = r
-            if name in ("west", "east", "north", "south"):
-                for y in range(3, h, 4):
-                    t.rect(u, v + y, w, 1, HORN_D)
-    # 翼の腕・前腕
+    # 角 (暗い炭茶 + 輪)
+    uv, size = UV["horn"]
+    paint_all(t, uv, size, HORN)
+    for name, r in faces(uv, size).items():
+        u, v, w, h = r
+        if name in ("west", "east", "north", "south"):
+            for y in range(3, h, 4):
+                t.rect(u, v + y, w, 1, HORN_D)
+    # 黒棘・牙・爪
+    paint_all(t, *UV["spike_blk"], SPIKE)
+    paint_all(t, *UV["fang"], TEETH)
+    paint_all(t, *UV["claw"], CLAW)
+    # 翼の腕・前腕 (暗い赤の鱗)
     uv, size = UV["wing_arm"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE_D)
     scale_rows(t, f["up"], SCALE_D, SCALE_DD, rows=2)
     uv, size = UV["wing_fore"]
+    f = faces(uv, size)
     paint_all(t, uv, size, SCALE_D)
-    # 翼膜: 放射状の指の筋
+    scale_rows(t, f["up"], SCALE_D, SCALE_DD, rows=2)
+    # 翼膜: 生成り + 放射状の指の筋 + 後縁の影
     uv, size = UV["membrane"]
     f = faces(uv, size)
     for name in ("up", "down"):
         u, v, w, h = f[name]
         t.rect(u, v, w, h, MEMBRANE)
-        for i, x in enumerate(range(0, w, 3)):
-            t.rect(u + x, v, 1, h, MEMBRANE_D)
-        t.rect(u, v + h - 1, w, 1, MEMBRANE_D)
+        for x in range(0, w, 3):
+            t.rect(u + x, v, 1, h, STRUT)
+        for i in range(3):
+            t.rect(u, v + h - 1 - i, w, 1, MEMBRANE_D if i < 2 else STRUT)
         t.rect(u, v, w, 1, SCALE_D)
     for name in ("west", "east", "north", "south"):
-        t.rect(*f[name], MEMBRANE_D)
-    # 脚
+        t.rect(*f[name], STRUT)
+    # 脚 (太い腿は赤い鱗、脛は暗く、足は赤茶)
     uv, size = UV["thigh"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE)
     scale_rows(t, f["west"], SCALE, SCALE_D)
     scale_rows(t, f["east"], SCALE, SCALE_D)
+    scale_rows(t, f["north"], SCALE, SCALE_D)
     uv, size = UV["shin"]
     paint_all(t, uv, size, SCALE_D)
     uv, size = UV["foot"]
-    f = faces(uv, size)
     paint_all(t, uv, size, SCALE_D)
-    u, v, w, h = f["north"]                          # 爪: 前面下に3本
-    for i in range(3):
-        t.rect(u + 1 + i * 2, v + h - 2, 1, 2, HORN)
     # 尾
     for key in ("tail_base", "tail_mid"):
         uv, size = UV[key]
@@ -263,22 +293,19 @@ def build_base_texture():
         scale_rows(t, f["up"], SCALE, SCALE_D, rows=3)
         scale_rows(t, f["west"], SCALE, SCALE_D, rows=3)
         scale_rows(t, f["east"], SCALE, SCALE_D, rows=3)
-        t.rect(*f["down"], BELLY_D)
+        belly_plates(t, f["down"], BELLY, BELLY_D)
     uv, size = UV["tail_tip"]
     f = faces(uv, size)
     paint_all(t, uv, size, SCALE_D)
-    u, v, w, h = f["west"]                           # 尾扇: 膜 + 骨の縁
-    t.rect(u, v, w, h, MEMBRANE)
-    t.rect(u, v, 2, h, HORN_D)
-    t.rect(u + w - 2, v, 2, h, HORN_D)
-    u, v, w, h = f["east"]
-    t.rect(u, v, w, h, MEMBRANE)
-    t.rect(u, v, 2, h, HORN_D)
-    t.rect(u + w - 2, v, 2, h, HORN_D)
-    t.rect(*f["up"], HORN_D)
-    # 背棘
-    uv, size = UV["spine"]
-    paint_all(t, uv, size, HORN_D)
+    for side in ("west", "east"):                     # 尾扇: 生成りの膜 + 黒い縁
+        u, v, w, h = f[side]
+        t.rect(u, v, w, h, MEMBRANE)
+        t.rect(u, v, 2, h, SPIKE)
+        t.rect(u + w - 2, v, 2, h, SPIKE)
+        t.rect(u, v, w, 1, STRUT)
+        t.rect(u, v + h - 1, w, 1, STRUT)
+    t.rect(*f["up"], SCALE_DD)
+    t.rect(*f["down"], SCALE_DD)
     return t.img
 
 
@@ -302,14 +329,14 @@ def draw_scar(img):
 
 
 def apply_enrage(img):
-    """全体を赤黒く + 目を赤く発光 + 首と胴に燃える亀裂。"""
+    """全体を焦げ赤く + 目を赤く発光 + 首と胴に燃える亀裂。"""
     px = img.load()
     w, h = img.size
     for y in range(h):
         for x in range(w):
             r, g, b, a = px[x, y]
             if a:
-                px[x, y] = (min(255, int(r * 1.10)), int(g * 0.80), int(b * 0.76), a)
+                px[x, y] = (min(255, int(r * 1.06)), int(g * 0.74), int(b * 0.70), a)
     t = Tex()
     t.img = img
     t.px = img.load()
@@ -365,123 +392,168 @@ def cube(origin, size, uv, pivot=None, rotation=None):
     return c
 
 
+def spine_cube(x, y, z, lean=-22):
+    """背棘: 黒い小棘を後ろへ倒して置く。"""
+    return cube([x, y, z], [2, 6, 2], UV["spike_blk"][0],
+                pivot=[x + 1, y, z + 1], rotation=[lean, 0, 0])
+
+
+def mirror_x(c):
+    """+X 側キューブを -X 側へ鏡像化する。"""
+    o = list(c["origin"])
+    s = c["size"]
+    o[0] = -(o[0] + s[0])
+    m = {"origin": o, "size": list(s), "uv": c["uv"]}
+    if "pivot" in c:
+        p = list(c["pivot"])
+        p[0] = -p[0]
+        m["pivot"] = p
+    if "rotation" in c:
+        r = list(c["rotation"])
+        r[1] = -r[1]
+        r[2] = -r[2]
+        m["rotation"] = r
+    return m
+
+
 def build_geometry():
+    # ---- 翼 (左 = +X 側を定義し、右は鏡像) ----
+    wing_l_cubes = [
+        cube([5, 25, -11], [7, 7, 11], UV["wing_arm"][0]),      # 肩の筋肉
+        cube([8, 27, -10], [20, 4, 9], UV["wing_arm"][0]),      # 腕
+    ]
+    wing_l_mid_cubes = [
+        cube([28, 27, -9], [18, 3, 7], UV["wing_fore"][0]),     # 前腕
+        cube([26, 26, -2], [17, 1, 13], UV["membrane"][0]),     # 膜
+        cube([28, 27, 2], [16, 1, 2], UV["wing_fore"][0]),      # 指の筋
+        cube([28, 27, 7], [16, 1, 2], UV["wing_fore"][0]),      # 指の筋
+        cube([26, 21, -8], [3, 6, 3], UV["claw"][0],            # 翼爪 (黒)
+             pivot=[28, 27, -7], rotation=[24, 0, -12]),
+    ]
+    wing_l_tip_cubes = [
+        cube([46, 27, -8], [14, 2, 5], UV["wing_fore"][0]),     # 先端の腕
+        cube([44, 26, -3], [14, 1, 11], UV["membrane"][0]),     # 先端の膜
+        cube([46, 27, 4], [12, 1, 2], UV["wing_fore"][0]),      # 指の筋
+    ]
+    # ---- 脚 (左 = +X 側) ----
+    thigh_l = [cube([3, 6, 4], [8, 14, 10], UV["thigh"][0])]
+    shin_l = [
+        cube([4, 1, 7], [6, 9, 6], UV["shin"][0]),
+        cube([3.5, 0, -2], [7, 3, 11], UV["foot"][0]),
+        cube([3.8, 0, -6.5], [2, 2, 5], UV["claw"][0], pivot=[4.8, 2, -2], rotation=[10, 0, 0]),
+        cube([6.2, 0, -6.5], [2, 2, 5], UV["claw"][0], pivot=[7.2, 2, -2], rotation=[10, 0, 0]),
+        cube([8.6, 0, -6.5], [2, 2, 5], UV["claw"][0], pivot=[9.6, 2, -2], rotation=[10, 0, 0]),
+    ]
+
     bones = [
         {"name": "root", "pivot": [0, 0, 0]},
         {
-            "name": "body", "parent": "root", "pivot": [0, 20, 0],
+            "name": "body", "parent": "root", "pivot": [0, 21, 0],
             "cubes": [
-                cube([-8, 14, -9], [16, 14, 26], UV["body"][0]),
-                cube([-7, 15, -17], [14, 13, 10], UV["chest"][0]),
-                cube([-7, 15, 13], [14, 12, 10], UV["hips"][0]),
-                cube([-1.5, 28, -5], [3, 7, 3], UV["spine"][0], pivot=[0, 28, -3.5], rotation=[-14, 0, 0]),
-                cube([-1.5, 28, 2], [3, 7, 3], UV["spine"][0], pivot=[0, 28, 3.5], rotation=[-14, 0, 0]),
-                cube([-1.5, 27, 9], [3, 7, 3], UV["spine"][0], pivot=[0, 27, 10.5], rotation=[-14, 0, 0]),
-                cube([-1.5, 26, 15], [3, 7, 3], UV["spine"][0], pivot=[0, 26, 16.5], rotation=[-14, 0, 0]),
+                cube([-9, 14, -10], [18, 15, 24], UV["body"][0]),       # 胴 (太く)
+                cube([-8, 12, -19], [16, 16, 11], UV["chest"][0]),      # 胸 (厚く・低く)
+                cube([-7.5, 15, 10], [15, 13, 10], UV["hips"][0]),      # 腰
+                spine_cube(-1, 27, -6), spine_cube(-1, 27, -1),
+                spine_cube(-1, 27, 4), spine_cube(-1, 27, 9),
+                spine_cube(-1, 26, 14),
             ],
         },
-        {"name": "neck_base", "parent": "body", "pivot": [0, 25, -13]},
+        # 首の付け根に静的な前傾を持たせ、頭を低く構える (neck_base はアニメ対象外)
+        {"name": "neck_base", "parent": "body", "pivot": [0, 26, -13], "rotation": [10, 0, 0]},
         {
-            "name": "neck", "parent": "neck_base", "pivot": [0, 25, -13],
-            "cubes": [cube([-4, 23, -21], [8, 9, 12], UV["neck"][0])],
-        },
-        {
-            "name": "head", "parent": "neck", "pivot": [0, 30, -19],
+            "name": "neck", "parent": "neck_base", "pivot": [0, 26, -13],
             "cubes": [
-                cube([-5.5, 27, -31], [11, 10, 14], UV["head"][0]),
-                cube([3, 34, -22], [3, 3, 14], UV["horn"][0], pivot=[4.5, 35, -21], rotation=[55, 0, -14]),
-                cube([-6, 34, -22], [3, 3, 14], UV["horn"][0], pivot=[-4.5, 35, -21], rotation=[55, 0, 14]),
-                cube([-1, 36, -25], [2, 6, 2], UV["spike"][0], pivot=[0, 36, -24], rotation=[-28, 0, 0]),
-                cube([-1, 36, -20], [2, 5, 2], UV["spike"][0], pivot=[0, 36, -19], rotation=[-20, 0, 0]),
+                cube([-5, 22, -22], [10, 11, 10], UV["neck"][0]),       # 太く短い首
+                spine_cube(-1, 30, -19, lean=-24), spine_cube(-1, 29, -15, lean=-24),
             ],
         },
         {
-            "name": "jaw", "parent": "head", "pivot": [0, 27, -20],
+            "name": "head", "parent": "neck", "pivot": [0, 29, -19],
             "cubes": [
-                cube([-4.5, 24, -30], [9, 3, 12], UV["jaw"][0]),
-                cube([-1, 21.5, -28], [2, 3, 2], UV["spike"][0], pivot=[0, 24, -27], rotation=[16, 0, 0]),
+                cube([-6.5, 25, -33], [13, 11, 15], UV["head"][0]),     # 大きな頭
+                cube([-5, 23, -39], [10, 7, 7], UV["snout"][0]),        # 幅広い吻
+                cube([-6.5, 35, -32], [13, 3, 7], UV["head"][0]),       # 眉の張り出し
+                cube([3, 35, -25], [4, 4, 19], UV["horn"][0],           # 角 (太く長く後ろへ)
+                     pivot=[5, 36, -24], rotation=[58, 0, -18]),
+                cube([-7, 35, -25], [4, 4, 19], UV["horn"][0],
+                     pivot=[-5, 36, -24], rotation=[58, 0, 18]),
+                spine_cube(-1, 35, -28, lean=-20), spine_cube(-1, 35, -24, lean=-20),
+                spine_cube(-1, 34, -20, lean=-20),
+                cube([3, 20, -36], [2, 3, 2], UV["fang"][0]),           # 牙
+                cube([-5, 20, -36], [2, 3, 2], UV["fang"][0]),
             ],
         },
         {
-            "name": "wing_l", "parent": "body", "pivot": [7, 26, -4],
-            "cubes": [cube([7, 25, -8], [22, 3, 8], UV["wing_arm"][0])],
-        },
-        {
-            "name": "wing_l_mid", "parent": "wing_l", "pivot": [29, 26, -4],
+            "name": "jaw", "parent": "head", "pivot": [0, 25, -20],
             "cubes": [
-                cube([29, 25, -7], [20, 2, 6], UV["wing_fore"][0]),
-                cube([27, 24, -1], [20, 1, 13], UV["membrane"][0]),
-                cube([29, 21, -6], [2, 5, 2], UV["spike"][0], pivot=[30, 26, -5], rotation=[0, 0, 10]),
+                cube([-5.5, 20, -35], [11, 4, 13], UV["jaw"][0]),       # 強い顎
+                cube([-1, 17.5, -29], [2, 3, 2], UV["spike_blk"][0],
+                     pivot=[0, 20, -28], rotation=[16, 0, 0]),          # 顎棘
             ],
         },
         {
-            "name": "wing_l_tip", "parent": "wing_l_mid", "pivot": [49, 26, -4],
+            "name": "wing_l", "parent": "body", "pivot": [8, 28, -6],
+            "cubes": wing_l_cubes,
+        },
+        {
+            "name": "wing_l_mid", "parent": "wing_l", "pivot": [28, 28, -6],
+            "cubes": wing_l_mid_cubes,
+        },
+        {
+            "name": "wing_l_tip", "parent": "wing_l_mid", "pivot": [46, 28, -6],
+            "cubes": wing_l_tip_cubes,
+        },
+        {
+            "name": "wing_r", "parent": "body", "pivot": [-8, 28, -6],
+            "cubes": [mirror_x(c) for c in wing_l_cubes],
+        },
+        {
+            "name": "wing_r_mid", "parent": "wing_r", "pivot": [-28, 28, -6],
+            "cubes": [mirror_x(c) for c in wing_l_mid_cubes],
+        },
+        {
+            "name": "wing_r_tip", "parent": "wing_r_mid", "pivot": [-46, 28, -6],
+            "cubes": [mirror_x(c) for c in wing_l_tip_cubes],
+        },
+        {
+            "name": "leg_l", "parent": "body", "pivot": [7, 18, 8],
+            "cubes": thigh_l,
+        },
+        {
+            "name": "leg_l_shin", "parent": "leg_l", "pivot": [7, 9, 9],
+            "cubes": shin_l,
+        },
+        {
+            "name": "leg_r", "parent": "body", "pivot": [-7, 18, 8],
+            "cubes": [mirror_x(c) for c in thigh_l],
+        },
+        {
+            "name": "leg_r_shin", "parent": "leg_r", "pivot": [-7, 9, 9],
+            "cubes": [mirror_x(c) for c in shin_l],
+        },
+        {
+            "name": "tail_base", "parent": "body", "pivot": [0, 23, 16],
             "cubes": [
-                cube([49, 25, -6], [16, 1, 4], UV["wing_fore"][0]),
-                cube([47, 24, -3], [16, 1, 11], UV["membrane"][0]),
+                cube([-5.5, 18, 14], [11, 10, 18], UV["tail_base"][0]),  # 重い尾の付け根
+                spine_cube(-1, 26, 20), spine_cube(-1, 26, 26),
             ],
         },
         {
-            "name": "wing_r", "parent": "body", "pivot": [-7, 26, -4],
-            "cubes": [cube([-29, 25, -8], [22, 3, 8], UV["wing_arm"][0])],
-        },
-        {
-            "name": "wing_r_mid", "parent": "wing_r", "pivot": [-29, 26, -4],
+            "name": "tail_mid", "parent": "tail_base", "pivot": [0, 22, 30],
             "cubes": [
-                cube([-49, 25, -7], [20, 2, 6], UV["wing_fore"][0]),
-                cube([-47, 24, -1], [20, 1, 13], UV["membrane"][0]),
-                cube([-31, 21, -6], [2, 5, 2], UV["spike"][0], pivot=[-30, 26, -5], rotation=[0, 0, -10]),
+                cube([-4.5, 18, 30], [9, 8, 18], UV["tail_mid"][0]),
+                spine_cube(-1, 24, 36), spine_cube(-1, 23, 42),
             ],
         },
         {
-            "name": "wing_r_tip", "parent": "wing_r_mid", "pivot": [-49, 26, -4],
+            "name": "tail_tip", "parent": "tail_mid", "pivot": [0, 21, 46],
             "cubes": [
-                cube([-65, 25, -6], [16, 1, 4], UV["wing_fore"][0]),
-                cube([-63, 24, -3], [16, 1, 11], UV["membrane"][0]),
-            ],
-        },
-        {
-            "name": "leg_l", "parent": "body", "pivot": [6, 17, 9],
-            "cubes": [cube([3, 7, 5], [6, 12, 7], UV["thigh"][0])],
-        },
-        {
-            "name": "leg_l_shin", "parent": "leg_l", "pivot": [6, 8, 8],
-            "cubes": [
-                cube([3.5, 1, 6], [5, 8, 5], UV["shin"][0]),
-                cube([3, 0, 0], [6, 3, 8], UV["foot"][0]),
-            ],
-        },
-        {
-            "name": "leg_r", "parent": "body", "pivot": [-6, 17, 9],
-            "cubes": [cube([-9, 7, 5], [6, 12, 7], UV["thigh"][0])],
-        },
-        {
-            "name": "leg_r_shin", "parent": "leg_r", "pivot": [-6, 8, 8],
-            "cubes": [
-                cube([-8.5, 1, 6], [5, 8, 5], UV["shin"][0]),
-                cube([-9, 0, 0], [6, 3, 8], UV["foot"][0]),
-            ],
-        },
-        {
-            "name": "tail_base", "parent": "body", "pivot": [0, 22, 20],
-            "cubes": [
-                cube([-5, 17, 18], [10, 9, 16], UV["tail_base"][0]),
-                cube([-1.5, 26, 22], [3, 6, 3], UV["spine"][0], pivot=[0, 26, 23], rotation=[-18, 0, 0]),
-            ],
-        },
-        {
-            "name": "tail_mid", "parent": "tail_base", "pivot": [0, 21, 32],
-            "cubes": [
-                cube([-4, 17, 32], [8, 7, 16], UV["tail_mid"][0]),
-                cube([-1.5, 24, 36], [3, 5, 3], UV["spine"][0], pivot=[0, 24, 37], rotation=[-18, 0, 0]),
-            ],
-        },
-        {
-            "name": "tail_tip", "parent": "tail_mid", "pivot": [0, 20, 46],
-            "cubes": [
-                cube([-2, 14, 44], [4, 10, 14], UV["tail_tip"][0]),
-                cube([2, 17, 50], [3, 3, 8], UV["horn"][0], pivot=[2, 18, 50], rotation=[0, 35, 0]),
-                cube([-5, 17, 50], [3, 3, 8], UV["horn"][0], pivot=[-3, 18, 50], rotation=[0, -35, 0]),
+                cube([-2.5, 15, 44], [5, 12, 16], UV["tail_tip"][0]),   # 尾扇
+                cube([2, 18, 50], [4, 4, 10], UV["spike_blk"][0],
+                     pivot=[2, 20, 50], rotation=[0, 35, 0]),            # 尾扇の棘 (黒)
+                cube([-6, 18, 50], [4, 4, 10], UV["spike_blk"][0],
+                     pivot=[-4, 20, 50], rotation=[0, -35, 0]),
+                spine_cube(-1, 25, 50, lean=-16),
             ],
         },
     ]
@@ -493,9 +565,9 @@ def build_geometry():
                     "identifier": "geometry.autocity_diag.homurabane",
                     "texture_width": TEX_W,
                     "texture_height": TEX_H,
-                    "visible_bounds_width": 11,
-                    "visible_bounds_height": 5,
-                    "visible_bounds_offset": [0, 1.6, 0],
+                    "visible_bounds_width": 12,
+                    "visible_bounds_height": 6,
+                    "visible_bounds_offset": [0, 2.0, 0],
                 },
                 "bones": bones,
             }
@@ -531,7 +603,7 @@ def build_fireball_geometry():
 
 
 def build_tailtip_geometry():
-    """切断された尾の先端だけのジオメトリ (本体と同じアトラス座標)。"""
+    """切断された尾の先端だけのジオメトリ (本体 tail_tip と同じ造形・同じアトラス座標)。"""
     return {
         "format_version": "1.12.0",
         "minecraft:geometry": [
@@ -548,9 +620,12 @@ def build_tailtip_geometry():
                     {
                         "name": "tail_tip", "pivot": [0, 6, 0],
                         "cubes": [
-                            cube([-2, 0, -7], [4, 10, 14], UV["tail_tip"][0]),
-                            cube([2, 3, -1], [3, 3, 8], UV["horn"][0], pivot=[2, 4, -1], rotation=[0, 35, 0]),
-                            cube([-5, 3, -1], [3, 3, 8], UV["horn"][0], pivot=[-3, 4, -1], rotation=[0, -35, 0]),
+                            cube([-2.5, 0, -2], [5, 12, 16], UV["tail_tip"][0]),
+                            cube([2, 3, 2], [4, 4, 10], UV["spike_blk"][0],
+                                 pivot=[2, 5, 2], rotation=[0, 35, 0]),
+                            cube([-6, 3, 2], [4, 4, 10], UV["spike_blk"][0],
+                                 pivot=[-4, 5, 2], rotation=[0, -35, 0]),
+                            spine_cube(-1, 10, 4, lean=-16),
                         ],
                     }
                 ],
