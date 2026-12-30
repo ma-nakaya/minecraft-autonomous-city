@@ -70,6 +70,21 @@ system.runInterval(() => {
   const dim = world.getDimension("overworld");
   if (phase === 0 && ticks >= 900) { // 起動45秒後
     phase = 1;
+    // テスト衛生 (v3で追加): 本番コピーの保存状態ではソウタが家6の壁際
+    // (-2,64,20) に立っており、起動後の生活グループ適用で壁へ押し込まれ
+    // 窒息する (setup とは無関係の、保存位置に起因する事故。ラウンド3で
+    // 実測)。検証対象は setup 再実行なので、壁ライン帯にいる住民だけを
+    // 扉前へ寄せてから開始する (本番のソウタは野外にいて該当しない)。
+    const souta = findByName("ソウタ");
+    if (souta) {
+      const p = souta.location;
+      if (p.z >= 19.4 && p.z <= 20.6 && p.x >= -4.6 && p.x <= 2.6 && p.y < 66) {
+        try {
+          souta.teleport({ x: -0.5, y: 65, z: 18.5 });
+          console.log(`${TAG} テスト衛生: 壁ライン帯にいたソウタを扉前 (-1,65,18) へ寄せました`);
+        } catch (e) { console.log(`${TAG} テスト衛生のテレポート失敗: ${e}`); }
+      }
+    }
     snap("before");
     dumpState("before");
   } else if (phase === 1 && ticks >= 900 + 200) { // dump の10秒後
