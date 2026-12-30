@@ -5292,6 +5292,12 @@ system.runInterval(() => { try { residentCensus(); } catch (e) { console.log(`[a
 // 06:31 のソウタ事故の前提 (扉に詰まっていた) と同族のリスクで、
 // 根本は「衝突箱が固体ブロックと重なりうる位置から、生活グループの
 // 適用 (=移動の開始) がかかる」ことにある。
+// 【追加実測 2026-12-31】修正前 BP の再現ランで、家5の壁に密着して
+// 保存されていたヒナタが朝の生活再開の直後に窒息死した。衝突箱は
+// 壁に触れているだけでブロックへは食い込んでいなかったため、危険の
+// 定義には「食い込み」だけでなく「壁面との隙間 0.05 未満の密着」を
+// 含める。セル中心に立つ通常の姿勢は壁面まで 0.2 の隙間があるため、
+// 密着判定にはかからない。
 // 対策は「住民を置く・動かし始める前に、衝突箱が固体と重なっていない
 // ことを実測で確かめる」ことに統一する:
 //  - 起動時: 生活グループの初回適用の前に全住民を検査し、危険なら
@@ -5319,17 +5325,18 @@ function blockTopOffset(dim, spot, typeId) {
   return 1;
 }
 
-// 住民の衝突箱 (幅0.6・高さ1.9) が固体ブロックと重なっていないかを実測する。
-// 立ち位置の列だけでなく、箱がはみ出す隣接列も見る (壁際セルで中心が
-// 壁側へ寄っていると、箱が壁の列へはみ出すため)。
-// 戻り値: 重なっているブロック {x,y,z,type} / 安全なら false /
+// 住民の衝突箱 (幅0.6・高さ1.9) が固体ブロックと重なるか、壁面に
+// 密着していないかを実測する。立ち位置の列だけでなく、箱がはみ出す
+// 隣接列も見る (壁際セルで中心が壁側へ寄っていると、箱が壁の列へ
+// はみ出すため)。密着の判定は箱を 0.05 広げて行う。
+// 戻り値: 危険なブロック {x,y,z,type} / 安全なら false /
 //         範囲内に未読込セルがあれば null (判定しない)
 // 足元行については、上面が足元以下にあるブロック (ハーフブロック・
 // ベッド・カーペット・土の道等の上に立っているだけ) は重なりとみなさない。
 function residentAabbHazard(dim, loc) {
-  const HW = 0.3, HEIGHT = 1.9, EPS = 0.001;
-  const minX = Math.floor(loc.x - HW + EPS), maxX = Math.floor(loc.x + HW - EPS);
-  const minZ = Math.floor(loc.z - HW + EPS), maxZ = Math.floor(loc.z + HW - EPS);
+  const HW = 0.3, HEIGHT = 1.9, EPS = 0.001, MARGIN = 0.05;
+  const minX = Math.floor(loc.x - HW - MARGIN + EPS), maxX = Math.floor(loc.x + HW + MARGIN - EPS);
+  const minZ = Math.floor(loc.z - HW - MARGIN + EPS), maxZ = Math.floor(loc.z + HW + MARGIN - EPS);
   const y0 = Math.floor(loc.y);
   const y1 = Math.floor(loc.y + HEIGHT - EPS);
   for (let x = minX; x <= maxX; x++) {
