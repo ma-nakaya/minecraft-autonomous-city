@@ -18,7 +18,7 @@ import { world, system } from "@minecraft/server";
 
 const TAG = "[wallsafe]";
 const SURVEY = true;
-const PLACE = true;
+const PLACE = false;
 const PLACE_POS = { x: -2.2, y: 64, z: 19.85 }; // 家6正面壁: AABB の角が壁セル (-2,20) に食い込む押し付け位置 (survey 実測で確定)
 const PLACE_NAME = "ソウタ";
 const SLEEP_TEST = false;
@@ -27,6 +27,7 @@ let deaths = 0;
 let ticks = 0;
 let sleepFired = false;
 let wakeFired = false;
+let placeCount = 0;
 
 function snap(label) {
   const dim = world.getDimension("overworld");
@@ -115,17 +116,21 @@ system.runInterval(() => {
   const dim = world.getDimension("overworld");
   if (SURVEY && ticks === 100) { try { survey(); } catch (e) { console.log(`${TAG} survey 失敗: ${e}`); } }
   if (ticks === 400) snap("boot+20s");
-  if (PLACE && ticks >= 1800 && ticks % 400 === 0) {
-    // 90秒以降、20秒ごとに置き直す (歩き出しても保存位置が壁ラインに
-    // なるように保持し続けるのが目的。読み戻しも毎回残す)
+  if (PLACE && ticks >= 1800) {
+    // 90秒以降、1秒ごとに置き直す (歩き出す隙間をなくし、ワールドの
+    // 定期保存がいつ走っても壁ラインの位置で保存されるようにする。
+    // 20秒間隔では保存が散歩中の位置を拾ってしまうのを実測したため)
     (async () => {
       const e = findByName(PLACE_NAME);
       if (!e) { console.log(`${TAG}[place] ${PLACE_NAME} が見つかりません`); return; }
       try { await dim.runCommandAsync(`scriptevent autocity:wake_now ${PLACE_NAME}`); } catch (err) { /* ignore */ }
       try {
         await dim.runCommandAsync(`teleport @e[type=autocity:resident,name="${PLACE_NAME}"] ${PLACE_POS.x} ${PLACE_POS.y} ${PLACE_POS.z}`);
-        const p = e.location;
-        console.log(`${TAG}[place] ${PLACE_NAME} を (${PLACE_POS.x},${PLACE_POS.y},${PLACE_POS.z}) へ配置 / 読み戻し (${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)})`);
+        placeCount++;
+        if (placeCount % 20 === 1) {
+          const p = e.location;
+          console.log(`${TAG}[place] ${PLACE_NAME} を (${PLACE_POS.x},${PLACE_POS.y},${PLACE_POS.z}) へ配置 (${placeCount} 回目) / 読み戻し (${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)})`);
+        }
       } catch (err) { console.log(`${TAG}[place] 配置失敗: ${err}`); }
     })();
   }
