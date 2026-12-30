@@ -1,0 +1,66 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.autocity_diag.array_skinid": {
+   "arrays": {
+    "textures": {
+     "Array.skins": [
+      "Texture.aoi",
+      "Texture.tetsuya",
+      "Texture.shiori",
+      "Texture.kaito",
+      "Texture.megu",
+      "Texture.souta",
+      "Texture.ritsu",
+      "Texture.daichi"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.skins[query.skin_id]"
+   ]
+  },
+  "controller.render.autocity_diag.array_variant": {
+   "arrays": {
+    "textures": {
+     "Array.skins": [
+      "Texture.aoi",
+      "Texture.tetsuya",
+      "Texture.shiori",
+      "Texture.kaito",
+      "Texture.megu",
+      "Texture.souta",
+      "Texture.ritsu",
+      "Texture.daichi"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.skins[query.variant]"
+   ]
+  },
+  "controller.render.autocity_diag.direct": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ]
+  }
+ }
+}

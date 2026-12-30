@@ -1,0 +1,54 @@
+{
+ "format_version": 2,
+ "header": {
+  "name": "Autocity Diag BP",
+  "description": "resident render diagnosis rig",
+  "uuid": "4356deaa-77f9-4bd9-a506-2f770f30f1f8",
+  "version": [
+   1,
+   0,
+   0
+  ],
+  "min_engine_version": [
+   1,
+   21,
+   0
+  ]
+ },
+ "modules": [
+  {
+   "type": "data",
+   "uuid": "f30df390-bbaf-472e-bb03-b912151de9c3",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "type": "script",
+   "language": "javascript",
+   "entry": "scripts/main.js",
+   "uuid": "a83903d9-eaae-44e4-86cc-d90a75f98b2a",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "uuid": "496e92c6-e3aa-483c-be38-b53790ba91a7",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "module_name": "@minecraft/server",
+   "version": "1.16.0"
+  }
+ ]
+}

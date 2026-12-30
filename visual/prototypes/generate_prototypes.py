@@ -34,12 +34,41 @@ def rect(img, box, color):
 
 
 # ---------------------------------------------------------------- residents
-# villager_v2 64x64 レイアウト (古典村人と共通の配置)
-# 頭: top(8,0) bottom(16,0) right(0,8) front(8,8) left(16,8) back(24,8) 各8x8
-# 体 [8,12,6] uv(16,20): top(22,20) bottom(30,20) right(16,26) front(22,26) left(30,26) back(36,26)
-# 腕帯: (40,20)-(56,38) / 裾: (0,38)-(40,64)
-HEAD_FRONT = (8, 8, 16, 16)
+# villager_v2 64x64 レイアウト (公式 bedrock-samples の実ジオメトリ villager_v2.geo.json で実測)
+# 頭 [8,10,8] uv(0,0): top(8,0) bottom(16,0) right(0,8) front(8,8) left(16,8) back(24,8) 各8x10
+#   ※頭は 8x8 ではなく 8x10。前面は (8,8)-(16,18)
+# 鼻 [2,4,2] uv(24,0) / かぶり物 [8,10,8] uv(32,0, inflate 0.5): 透明にしないと頭全体を覆う
+# つば [16,16,1] uv(30,47): front(31,48)-(47,64) 他。不透明にすると全員に板が出る
+# 体1 [8,12,6] uv(16,20): front(22,26)-(30,38) / ローブ [8,18,6] uv(0,38): front(6,44)-(14,62)
+# 組んだ腕 [8,4,4] uv(40,38): front(44,42)-(52,46) / 横の腕 [4,8,4] uv(44,22): front(48,26)-(52,34)
+# 脚 [4,12,4] uv(0,22): front(4,26)-(8,38)
+HEAD_FRONT = (8, 8, 16, 18)
 BODY_FRONT = (22, 26, 30, 38)
+
+# 頭 [8,10,8] uv(0,0) の6面 (top, bottom, right, front, left, back)
+HEAD_FACES = ((8, 0, 16, 8), (16, 0, 24, 8), (0, 8, 8, 18),
+              (8, 8, 16, 18), (16, 8, 24, 18), (24, 8, 32, 18))
+# 鼻 [2,4,2] uv(24,0) の6面
+NOSE_FACES = ((26, 0, 28, 2), (28, 0, 30, 2), (24, 2, 26, 6),
+              (26, 2, 28, 6), (28, 2, 30, 6), (30, 2, 32, 6))
+# かぶり物レイヤ [8,10,8] uv(32,0) の6面 (front は顔を覆うので原則透明)
+HELMET_FACES = ((40, 0, 48, 8), (48, 0, 56, 8), (32, 8, 40, 18),
+                (40, 8, 48, 18), (48, 8, 56, 18), (56, 8, 64, 18))
+# つば [16,16,1] uv(30,47) の6面
+BRIM_FACES = ((31, 47, 47, 48), (47, 47, 63, 48), (30, 48, 31, 64),
+              (31, 48, 47, 64), (47, 48, 48, 64), (48, 48, 64, 64))
+# ローブ [8,18,6] uv(0,38) の6面
+ROBE_FACES = ((6, 38, 14, 44), (14, 38, 22, 44), (0, 44, 6, 62),
+              (6, 44, 14, 62), (14, 44, 20, 62), (20, 44, 26, 62))
+# 組んだ腕 [8,4,4] uv(40,38) の6面
+ARMSX_FACES = ((44, 38, 52, 42), (52, 38, 60, 42), (40, 42, 44, 46),
+               (44, 42, 52, 46), (52, 42, 56, 46), (56, 42, 64, 46))
+# 横の腕 [4,8,4] uv(44,22) の6面
+ARM_FACES = ((48, 22, 52, 26), (52, 22, 56, 26), (44, 26, 48, 34),
+             (48, 26, 52, 34), (52, 26, 56, 34), (56, 26, 60, 34))
+# 脚 [4,12,4] uv(0,22) の6面
+LEG_FACES = ((4, 22, 8, 26), (8, 22, 12, 26), (0, 26, 4, 38),
+             (4, 26, 8, 38), (8, 26, 12, 38), (12, 26, 16, 38))
 
 RESIDENTS = [
     # key, 表示名, 肌, ローブ, 前掛け/差し色, 袖, 裾, 頭の処理, 顔の個体差
@@ -64,68 +93,102 @@ RESIDENTS = [
 
 def draw_resident(spec):
     rng = random.Random(spec["key"])
-    img = Image.new("RGBA", (64, 64), spec["robe"] + (255,))
+    # 土台は透明。使用しない面 (かぶり物レイヤ・つば等) が不透明だと
+    # 実ジオメトリ側で頭や体を覆ってしまうため、面ごとに明示して塗る。
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     skin = spec["skin"]
-    # 頭まわり (0,0)-(32,16) は肌
-    fill_noise(img, (0, 0, 32, 16), skin, rng, 6)
-    # 鼻まわり (24,0)-(32,8) も肌のまま
-    # 体帯 (16,20)-(44,38)
+    # 頭 [8,10,8]: 全面を肌
+    for box in HEAD_FACES:
+        fill_noise(img, box, skin, rng, 6)
+    # 鼻 [2,4,2]: 肌を少し落とす
+    nose = tuple(max(0, c - 10) for c in skin)
+    for box in NOSE_FACES:
+        fill_noise(img, box, nose, rng, 6)
+    # 体1 [8,12,6] uv(16,20): ローブ
     fill_noise(img, (16, 20, 44, 38), spec["robe"], rng, 6)
     # 前掛け (前面 22,26)-(30,38)
     fill_noise(img, (23, 27, 29, 38), spec["apron"], rng, 6)
     # ベルト帯
     rect(img, (16, 31, 44, 33), tuple(max(0, c - 42) for c in spec["robe"]))
-    # 腕帯 (40,20)-(56,38): 袖色 + 下端は手 (肌)
-    fill_noise(img, (40, 20, 56, 34), spec["sleeve"], rng, 6)
-    fill_noise(img, (40, 34, 56, 38), skin, rng, 6)
-    # 裾 (0,38)-(40,64)
-    fill_noise(img, (0, 38, 40, 62), spec["skirt"], rng, 6)
-    rect(img, (0, 62, 40, 64), (74, 56, 40))  # 靴
-    # 顔: 眉 (一文字) と目
-    rect(img, (9, 10, 15, 11), (96, 66, 40))
+    # ローブ [8,18,6] uv(0,38): 裾色 + 下端の影
+    for box in ROBE_FACES:
+        fill_noise(img, box, spec["skirt"], rng, 6)
+    rect(img, (0, 60, 26, 62), tuple(max(0, c - 42) for c in spec["skirt"]))
+    # 組んだ腕 [8,4,4] uv(40,38): 袖 + 前面中央下に手
+    for box in ARMSX_FACES:
+        fill_noise(img, box, spec["sleeve"], rng, 6)
+    fill_noise(img, (46, 44, 50, 46), skin, rng, 6)
+    # 横の腕 [4,8,4] uv(44,22): 袖 + 下端は手
+    for box in ARM_FACES:
+        fill_noise(img, box, spec["sleeve"], rng, 6)
+    fill_noise(img, (44, 32, 60, 34), skin, rng, 6)
+    # 脚 [4,12,4] uv(0,22): ズボン (裾色を落とす) + 靴
+    pants = tuple(max(0, c - 30) for c in spec["skirt"])
+    for box in LEG_FACES:
+        fill_noise(img, box, pants, rng, 6)
+    rect(img, (0, 36, 16, 38), (74, 56, 40))
+    # 顔: 眉 (一文字) と目。前面は (8,8)-(16,18) (8x10) に合わせた位置
+    rect(img, (9, 12, 15, 13), (96, 66, 40))
     for ex in (10, 13):
-        rect(img, (ex, 12, ex + 1, 14), (38, 62, 34))
+        rect(img, (ex, 13, ex + 1, 15), (38, 62, 34))
     head = spec["head"]
     if head == "strawhat":
-        fill_noise(img, (0, 0, 32, 8), (216, 178, 92), rng, 8)
-        rect(img, (0, 7, 32, 8), (190, 152, 70))
+        straw = (216, 178, 92)
+        for box in ((8, 0, 16, 8), (0, 8, 8, 11), (8, 8, 16, 11),
+                    (16, 8, 24, 11), (24, 8, 32, 11)):
+            fill_noise(img, box, straw, rng, 8)
+        rect(img, (0, 10, 32, 11), (190, 152, 70))
+        # つばは brim ボーンの面へ (前面・上面・背面を麦色、下面は影色)
+        for box in BRIM_FACES:
+            fill_noise(img, box, straw, rng, 8)
+        fill_noise(img, (47, 47, 63, 48), (190, 152, 70), rng, 8)
     elif head == "headband":
-        fill_noise(img, (0, 0, 32, 6), (70, 50, 36), rng, 6)
-        rect(img, (0, 8, 32, 10), (163, 51, 39))
+        for box in ((8, 0, 16, 8), (0, 8, 8, 10), (8, 8, 16, 10),
+                    (16, 8, 24, 10), (24, 8, 32, 10)):
+            fill_noise(img, box, (70, 50, 36), rng, 6)
+        for box in ((0, 10, 8, 12), (8, 10, 16, 12), (16, 10, 24, 12),
+                    (24, 10, 32, 12)):
+            rect(img, box, (163, 51, 39))
     elif head == "cap":
-        fill_noise(img, (0, 0, 32, 7), (74, 96, 110), rng, 6)
-        rect(img, (8, 7, 16, 8), (74, 96, 110))
+        capc = (74, 96, 110)
+        for box in ((8, 0, 16, 8), (0, 8, 8, 10), (8, 8, 16, 10),
+                    (16, 8, 24, 10), (24, 8, 32, 10)):
+            fill_noise(img, box, capc, rng, 6)
+        rect(img, (8, 10, 16, 11), tuple(max(0, c - 18) for c in capc))
     elif head == "hood":
-        fill_noise(img, (0, 0, 8, 16), spec["robe"], rng, 6)
-        fill_noise(img, (16, 0, 32, 16), spec["robe"], rng, 6)
-        fill_noise(img, (8, 0, 16, 6), spec["robe"], rng, 6)
+        # かぶり物レイヤの側面・背面・上面だけローブ色 (前面は透明で顔を出す)
+        for box in ((40, 0, 48, 8), (48, 0, 56, 8), (32, 8, 40, 18),
+                    (48, 8, 56, 18), (56, 8, 64, 18)):
+            fill_noise(img, box, spec["robe"], rng, 6)
+        fill_noise(img, (8, 8, 16, 10), tuple(max(0, c - 42) for c in spec["robe"]), rng, 6)
     elif head.startswith("hair"):
         colors = {"hair_dark": (74, 52, 34), "hair_light": (168, 128, 82),
                   "hair_grey": (140, 128, 112), "hair_short": (66, 48, 34)}
         c = colors[head]
-        fill_noise(img, (0, 0, 32, 6), c, rng, 6)
+        for box in ((8, 0, 16, 8), (0, 8, 8, 11), (8, 8, 16, 11),
+                    (16, 8, 24, 11), (24, 8, 32, 14)):
+            fill_noise(img, box, c, rng, 6)
         if head != "hair_short":
-            fill_noise(img, (0, 6, 4, 12), c, rng, 6)
-            fill_noise(img, (28, 6, 32, 12), c, rng, 6)
+            fill_noise(img, (5, 11, 8, 18), c, rng, 6)    # 右面の前際
+            fill_noise(img, (16, 11, 19, 18), c, rng, 6)  # 左面の前際
     face = spec["face"]
     if face in ("blush", "blush2"):
-        a = 60 if face == "blush" else 95
         for bx in (8, 14):
-            rect(img, (bx, 13, bx + 1, 14), (214, 130, 110))
+            rect(img, (bx, 14, bx + 1, 15), (214, 130, 110))
     elif face == "soot":
-        for (sx, sy) in ((9, 14), (14, 9), (15, 13)):
+        for (sx, sy) in ((9, 15), (14, 10), (15, 14)):
             rect(img, (sx, sy, sx + 1, sy + 1), (52, 44, 40))
     elif face == "glasses":
         d = ImageDraw.Draw(img)
-        d.rectangle([9, 11, 11, 14], outline=(30, 30, 30, 255))
-        d.rectangle([12, 11, 14, 14], outline=(30, 30, 30, 255))
-        rect(img, (11, 12, 12, 13), (30, 30, 30))
+        d.rectangle([9, 12, 11, 15], outline=(30, 30, 30, 255))
+        d.rectangle([12, 12, 14, 15], outline=(30, 30, 30, 255))
+        rect(img, (11, 13, 12, 14), (30, 30, 30))
     elif face == "monocle":
         d = ImageDraw.Draw(img)
-        d.rectangle([12, 11, 14, 14], outline=(216, 164, 62, 255))
-        rect(img, (13, 14, 14, 16), (216, 164, 62))
+        d.rectangle([12, 12, 14, 15], outline=(216, 164, 62, 255))
+        rect(img, (13, 15, 14, 17), (216, 164, 62))
     elif face == "dust":
-        for (sx, sy) in ((8, 13), (15, 14), (9, 9)):
+        for (sx, sy) in ((8, 14), (15, 15), (9, 10)):
             rect(img, (sx, sy, sx + 1, sy + 1), (168, 160, 148))
     out = ROOT / "residents/textures/entity/residents" / f"{spec['key']}.png"
     img.save(out)
