@@ -4508,12 +4508,26 @@ function setDoorOpen(dim, trip, open) {
   if (!trip.doorPos) trip.doorPos = findDoorBlock(dim, HOUSE_DOORS[trip.dest.idx]);
   if (!trip.doorPos) return;
   try {
-    const b = dim.getBlock(trip.doorPos);
-    if (!b || !b.permutation) return;
-    if (b.permutation.getState("open_bit") === open) { trip.doorOpen = open; return; }
-    b.setPermutation(b.permutation.withState("open_bit", open));
+    // 扉は上下2ブロックで1組。下半分だけ open_bit を書き換える旧方式では
+    // 上半分のパネルが閉じたまま残り、通路を塞いだ (2026-12-30 夜に本番の
+    // 入室と検証環境の退室の両方で実測: 下 open_bit=true でも扉前で足踏み)。
+    // 両半分に必ず書く
+    let any = false, changed = false;
+    for (const dy of [0, 1, -1]) {
+      const pos = { x: trip.doorPos.x, y: trip.doorPos.y + dy, z: trip.doorPos.z };
+      const t = getBlockTypeSafe(dim, pos);
+      if (!t || !t.includes("door") || t.includes("trapdoor")) continue;
+      const b = dim.getBlock(pos);
+      if (!b || !b.permutation) continue;
+      any = true;
+      if (b.permutation.getState("open_bit") !== open) {
+        b.setPermutation(b.permutation.withState("open_bit", open));
+        changed = true;
+      }
+    }
+    if (!any) { trip.doorPos = null; return; }
     trip.doorOpen = open;
-    console.log(`[autocity][steer][door] ${trip.name} の扉を${open ? "開け" : "閉め"}ました (${trip.doorPos.x},${trip.doorPos.z})`);
+    if (changed) console.log(`[autocity][steer][door] ${trip.name} の扉を${open ? "開け" : "閉め"}ました (上下両半分, ${trip.doorPos.x},${trip.doorPos.z})`);
   } catch (e) { trip.doorPos = null; /* 次回に探し直す */ }
 }
 function steerDoorAssist(dim, trip, pos) {
@@ -4525,8 +4539,9 @@ function steerDoorAssist(dim, trip, pos) {
     trip.doorLogged = true;
     const dp = findDoorBlock(dim, door);
     if (dp) {
-      const st = getBlockStatesSafe(dim, dp);
-      console.log(`[autocity][steer][door] ${trip.name} の扉 (${dp.x},${dp.y},${dp.z}) 状態: open_bit=${st ? st.open_bit : "?"} direction=${st ? st.direction : "?"} cardinal=${st ? st.cardinal_direction : "?"}`);
+      const stL = getBlockStatesSafe(dim, dp);
+      const stU = getBlockStatesSafe(dim, { x: dp.x, y: dp.y + 1, z: dp.z });
+      console.log(`[autocity][steer][door] ${trip.name} の扉 (${dp.x},${dp.y},${dp.z}) 状態: open_bit 下=${stL ? stL.open_bit : "?"} 上=${stU ? stU.open_bit : "?"} direction=${stL ? stL.direction : "?"} hinge=${stL ? stL.door_hinge_bit : "?"}`);
     } else console.log(`[autocity][steer][door] ${trip.name} の扉ブロックが範囲内に見つかりません (${door.x},${door.z})`);
   }
   if (dDoor < 2.2) {
