@@ -1,0 +1,83 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const layout = JSON.parse(fs.readFileSync(path.join(root, 'behavior_pack/scripts/layout.js'), 'utf8').match(/export const LAYOUT = ([\s\S]+);\s*$/)[1]);
+const commands = fs.readFileSync(path.join(root, 'behavior_pack/functions/setup.mcfunction'), 'utf8').split(/\r?\n/).filter(line=>line && !line.startsWith('#')).map(line=>{
+  const [op,...rest]=line.split(/\s+/);
+  assert.ok(op==='fill'||op==='setblock',line);
+  const count=op==='fill'?6:3;
+  const v=rest.slice(0,count).map(Number);
+  assert.ok(v.every(Number.isInteger),line);
+  const a=v.slice(0,3), b=op==='fill'?v.slice(3,6):a;
+  const lo=a.map((n,i)=>Math.min(n,b[i])), hi=a.map((n,i)=>Math.max(n,b[i]));
+  const volume=lo.reduce((n,x,i)=>n*(hi[i]-x+1),1);
+  assert.ok(volume<=32768,line);
+  const block=rest[count];
+  assert.ok(block==='minecraft:air'||block.startsWith('lanternmap:'),line);
+  assert.ok(lo[0]>=-28 && hi[0]<=102 && lo[1]>=48 && hi[1]<=86 && lo[2]>=-38 && hi[2]<=38,line);
+  return {lo,hi,block};
+});
+function blockAt(p){
+  const xyz=[p.x,p.y,p.z].map(Math.floor);
+  for(let i=commands.length-1;i>=0;i--){
+    const c=commands[i];if(xyz.every((n,j)=>n>=c.lo[j]&&n<=c.hi[j]))return c.block;
+  }
+  return 'unmodeled';
+}
+function standing(p,label){
+  assert.ok(blockAt({...p,y:p.y-1}).startsWith('lanternmap:'),label+' lacks floor: '+JSON.stringify(p));
+  assert.equal(blockAt(p),'minecraft:air',label+' feet blocked: '+JSON.stringify(p));
+  assert.equal(blockAt({...p,y:p.y+1}),'minecraft:air',label+' head blocked: '+JSON.stringify(p));
+}
+test('all commands use bounded fresh-world volume and custom visible IDs',()=>{
+  assert.ok(commands.length>300);
+});
+test('all waypoints and graph edges have supported clear walking space',()=>{
+  for(const [k,p] of Object.entries(layout.waypoints))standing(p,k);
+  for(const [a,b] of layout.edges){
+    const p=layout.waypoints[a],q=layout.waypoints[b];
+    assert.ok(p&&q,a+':'+b);
+    assert.equal(p.y,q.y);
+    assert.ok(p.x===q.x||p.z===q.z,'non-axis-aligned '+a+' '+b);
+    const steps=Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)*2);
+    for(let i=0;i<=steps;i++){
+      const t=steps?i/steps:0;
+      standing({x:p.x+(q.x-p.x)*t,y:p.y,z:p.z+(q.z-p.z)*t},a+' -> '+b);
+    }
+  }
+});
+test('resident anchors and custom beds physically match layout; full graph connected',()=>{
+  const points=Object.values(layout.waypoints);
+  for(const r of layout.residents){
+    for(const key of ['home','work','meeting','spawn']){
+      standing(r[key],r.id+' '+key);
+      assert.ok(points.some(p=>p.x===r[key].x&&p.y===r[key].y&&p.z===r[key].z));
+    }
+    assert.equal(blockAt(r.bedBlock),'lanternmap:bed');
+    assert.equal(blockAt(r.bedFootBlock),'lanternmap:bed_foot');
+    assert.equal(r.bedFootBlock.x,r.bedBlock.x);
+    assert.equal(r.bedFootBlock.y,r.bedBlock.y);
+    assert.equal(r.bedFootBlock.z,r.bedBlock.z+1);
+    assert.equal(r.bed.x,r.bedBlock.x+0.5);
+    assert.equal(r.bed.z,r.bedBlock.z+1);
+    assert.equal(r.bed.y,r.bedBlock.y+1);
+    assert.equal(r.bedYaw,0);
+    assert.equal(blockAt(r.bed),'minecraft:air');
+    assert.ok(Math.hypot(r.bed.x-r.home.x,r.bed.z-r.home.z)<=2.5,r.id+' bed inaccessible');
+  }
+  const seen=new Set(['arrival']);
+  for(let i=0;i<layout.edges.length;i++)for(const [a,b] of layout.edges){if(seen.has(a)||seen.has(b)){seen.add(a);seen.add(b);}}
+  assert.equal(seen.size,Object.keys(layout.waypoints).length);
+  standing(layout.arrival,'arrival');
+  standing(layout.creatureSpawn,'creature');
+});
+test('old bridge is broken but south ridge route survives; east light has a custom lamp',()=>{
+  assert.equal(blockAt({x:40,y:70,z:0}),'minecraft:air');
+  standing(layout.sites.brokenBridge,'bridge approach');
+  standing(layout.sites.ridgeTrail,'ridge');
+  standing(layout.sites.oldSettlement,'east settlement');
+  assert.equal(blockAt(layout.sites.light),'lanternmap:lamp');
+});

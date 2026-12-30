@@ -1,0 +1,16 @@
+# Generated, reproducible via tools/generate_assets.py
+/behavior_pack/blocks/
+/behavior_pack/entities/
+/resource_pack/animations/
+/resource_pack/animation_controllers/
+/resource_pack/entity/
+/resource_pack/models/
+/resource_pack/render_controllers/
+/resource_pack/texts/
+/resource_pack/textures/
+/resource_pack/blocks.json
+*.png
+__pycache__/
+/dist/
+*.mcaddon
+*.mcpack
