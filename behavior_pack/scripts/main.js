@@ -4949,15 +4949,23 @@ system.runInterval(() => {
   if (propTestDone) return;
   propTestDone = true;
   try {
-    if (world.getDynamicProperty("autocity:prop_test_106")) return;
-    world.setDynamicProperty("autocity:prop_test_106", true);
+    if (world.getDynamicProperty("autocity:prop_test_107")) return;
+    world.setDynamicProperty("autocity:prop_test_107", true);
     if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
     const dim = world.getDimension("overworld");
     const e = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
-    let ok = false, msg = "";
-    try { e.setProperty("autocity:lying", true); ok = e.getProperty("autocity:lying") === true; }
-    catch (err) { msg = String(err); }
-    console.log(`[autocity][prop-test] 新規スポーン個体での autocity:lying 設定: ${ok ? "成功" : "失敗"} ${msg}`);
+    try {
+      const before = e.getProperty("autocity:lying");
+      console.log(`[autocity][prop-test] setProperty 前: value=${String(before)} type=${typeof before}`);
+    } catch (err) { console.log(`[autocity][prop-test] getProperty (前) で例外: ${String(err).slice(0, 120)}`); }
+    try {
+      e.setProperty("autocity:lying", true);
+      console.log("[autocity][prop-test] setProperty は例外なしで完了");
+    } catch (err) { console.log(`[autocity][prop-test] setProperty で例外: ${String(err).slice(0, 120)}`); }
+    try {
+      const after = e.getProperty("autocity:lying");
+      console.log(`[autocity][prop-test] setProperty 後: value=${String(after)} type=${typeof after}`);
+    } catch (err) { console.log(`[autocity][prop-test] getProperty (後) で例外: ${String(err).slice(0, 120)}`); }
     try { e.remove(); } catch (err) { /* ignore */ }
   } catch (err) { console.log(`[autocity][prop-test] 実施に失敗: ${err}`); }
 }, 200);
