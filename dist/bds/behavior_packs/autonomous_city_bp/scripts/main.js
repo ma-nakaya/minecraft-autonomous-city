@@ -4949,8 +4949,8 @@ system.runInterval(() => {
   if (propTestDone) return;
   propTestDone = true;
   try {
-    if (world.getDynamicProperty("autocity:prop_test_105")) return;
-    world.setDynamicProperty("autocity:prop_test_105", true);
+    if (world.getDynamicProperty("autocity:prop_test_106")) return;
+    world.setDynamicProperty("autocity:prop_test_106", true);
     if (!world.getDynamicProperty(CITY_BUILT_KEY)) return;
     const dim = world.getDimension("overworld");
     const e = dim.spawnEntity("autocity:resident", { x: 8.5, y: 65, z: 17.5 });
