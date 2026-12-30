@@ -211,7 +211,7 @@ setblock 7 65 -12 bed
 setblock 9 65 -13 lectern
 setblock 11 65 -10 lantern
 # 図書室: 背面の壁際に本棚を並べ、古記録の看板 (script が文面を書く) を置く
-setblock 7 65 -13 bookshelf
+# 注意: (7,65,-13) はベッドの足側セルのため本棚を置かない (足側が上書きされ片割れになる。2026-12-31 実測)
 setblock 8 65 -13 bookshelf
 setblock 11 65 -13 bookshelf
 setblock 7 66 -13 bookshelf

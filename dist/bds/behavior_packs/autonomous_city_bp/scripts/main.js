@@ -4789,6 +4789,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
   else if (ev.id === "autocity:fix_entrances") { logIntervention("fix_entrances", { manual: true }); applyEntranceFixes(true); }
   else if (ev.id === "autocity:fix_porch") { logIntervention("fix_porch", { manual: true }); applyPorchFixes(true); }
   else if (ev.id === "autocity:fix_tower_shaft") { logIntervention("fix_tower_shaft", { manual: true }); repairTowerShaft("manual"); auditTowerStairs("manual"); }
+  else if (ev.id === "autocity:fix_beds") { logIntervention("fix_beds", { manual: true }); repairHouseBeds("manual"); }
   else if (ev.id === "autocity:kit") { logIntervention("kit", { manual: true }); handleKitScriptevent(ev); }
   else if (ev.id === "autocity:setup_freedom") { logIntervention("setup_freedom", { manual: true }); initFreedom(true, false); }
   else if (ev.id === "autocity:claim_plot") { logIntervention("claim_plot", { manual: true }); handleClaimPlotScriptevent(ev); }
@@ -4925,7 +4926,7 @@ system.runInterval(async () => {
   }
   if (towerShaftCountdown > 0) {
     towerShaftCountdown--;
-    if (towerShaftCountdown === 0) { try { repairTowerShaft("boot"); auditTowerStairs("boot"); } catch (e) { console.log(`[autocity][shaft:boot] 梯子シャフトの修復/監査に失敗: ${e}`); } }
+    if (towerShaftCountdown === 0) { try { repairTowerShaft("boot"); auditTowerStairs("boot"); } catch (e) { console.log(`[autocity][shaft:boot] 梯子シャフトの修復/監査に失敗: ${e}`); } try { repairHouseBeds("boot"); } catch (e) { console.log(`[autocity][bed:boot] ベッド片割れ修復に失敗: ${e}`); } }
   }
   const residents = ensureResidents();
   if (residents.length === 0) return;
@@ -5870,14 +5871,37 @@ const SLEEP_Y_OFFSET = 0.78; // ベッドブロック上面 (0.5625) + 背の厚
 let lyingPropertyBroken = false; // autocity:lying が使えない個体/環境では就寝を無効化する (失敗ログの連投防止)
 function isNightForSleep(tod) { return tod >= 12000 && tod < 22500; } // 就寝帯 (日没〜未明)。生活フェーズの sleep 意図とほぼ一致
 
-function findHomeBed(dim, idx, inside) {
+function scanBedCells(dim, inside) {
   const cells = [];
   for (let x = inside.x - 3; x <= inside.x + 3; x++)
     for (let z = inside.z - 3; z <= inside.z + 3; z++)
-      for (let y = 64; y <= 66; y++) {
+      for (let y = 63; y <= 67; y++) { // y は 2026-12-31 に 64..66 から拡張 (床高のばらつきへの保険)
         const t = getBlockTypeSafe(dim, { x, y, z });
         if (t && t.indexOf("bed") >= 0 && t !== "minecraft:bedrock") cells.push({ x, y, z });
       }
+  return cells;
+}
+// ベッドの direction 状態 -> 足側→頭側のベクトル (0=南(+z), 1=西(-x), 2=北(-z), 3=東(+x))。
+// 裏付けは direction=0 (生成時の既定) の実測: setblock 位置が頭側、足側は頭の -z。
+const BED_DIR_VECTORS = [{ x: 0, z: 1 }, { x: -1, z: 0 }, { x: 0, z: -1 }, { x: 1, z: 0 }];
+function findHomeBed(dim, idx, inside) {
+  const cells = scanBedCells(dim, inside);
+  if (cells.length === 1) {
+    // 片割れフォールバック: 頭側セルだけが見つかった場合、direction から足側を
+    // 復元する。足側セルが空気のときだけ採用する (家具等で埋まっている場合は
+    // repairHouseBeds の領分なので、ここでは無理に寝かせない)。
+    const c = cells[0];
+    const st = getBlockStatesSafe(dim, c);
+    if (st && st.head_piece_bit === true && typeof st.direction === "number") {
+      const v = BED_DIR_VECTORS[st.direction & 3];
+      const footCell = { x: c.x - v.x, y: c.y, z: c.z - v.z };
+      if (getBlockTypeSafe(dim, footCell) === "minecraft:air") {
+        console.log(`[autocity][sleep] ベッドの足側セルが走査で見つからなかったため direction から復元しました (頭 ${c.x},${c.z} / 足 ${footCell.x},${footCell.z})`);
+        return bedPose(footCell, c);
+      }
+    }
+    return null;
+  }
   if (cells.length !== 2) return null; // ベッドは2セルちょうど。曖昧な場合は安全側に倒して諦める
   let head = null, foot = null;
   for (const c of cells) {
@@ -5890,6 +5914,9 @@ function findHomeBed(dim, idx, inside) {
     const byDist = cells.slice().sort((a, b) => (Math.hypot(b.x - door.x, b.z - door.z) - Math.hypot(a.x - door.x, a.z - door.z)));
     head = byDist[0]; foot = byDist[1];
   }
+  return bedPose(foot, head);
+}
+function bedPose(foot, head) {
   const dx = head.x - foot.x, dz = head.z - foot.z;
   const len = Math.hypot(dx, dz) || 1;
   const ux = dx / len, uz = dz / len; // 足側→頭側の単位ベクトル
@@ -5913,7 +5940,8 @@ function tryEnterSleep(e, name, idx, forced) {
     const last = sleepFailLogAt.get(name) || 0;
     if (Date.now() - last > 300000) { // 失敗ログは5分に1回まで
       sleepFailLogAt.set(name, Date.now());
-      console.log(`[autocity][sleep] ${name} の家のベッドが特定できず、立ったまま休みます (室内点 ${inside.x},${inside.z} 周辺)`);
+      const foundCells = scanBedCells(dim, inside).length;
+      console.log(`[autocity][sleep] ${name} の家のベッドが特定できず、立ったまま休みます (室内点 ${inside.x},${inside.z} 周辺 / 走査で見つかったベッドセル ${foundCells} 件)`);
     }
     return false;
   }
@@ -5941,6 +5969,36 @@ function wakeResident(e, name, why) {
   restoreLifeGroup(e, name);
   const mins = st ? Math.max(0, Math.round((Date.now() - st.since) / 60000)) : 0;
   console.log(`[autocity][sleep] ${name} が起きました (${why} / 就寝 ${mins} 分 / 位置の固定し直し ${st ? st.corrections : 0} 回)`);
+}
+
+// ---------- 家のベッド片割れの自己修復 (起動ごと) ----------
+// 【2026-12-31 実測で確定した欠陥】家3 (シオリ) では生成時に本棚
+// (7,65,-13) がベッドの足側セルを上書きし、頭側セルだけが残っていた。
+// findHomeBed は「2セルちょうど」を要求するため特定できず、シオリだけが
+// 立ったまま休んでいた (本番ログ 2026-12-30 22:18 / 22:23、室内点 8,-12)。
+// 生成側 (gen_houses.py / setup.mcfunction) の本棚は除去済みだが、生成済みの
+// ワールドには片割れが残るため、起動ごとに「頭側はベッド・足側はベッドで
+// ない」という片割れパターンだけを検出し、setblock でベッドを置き直す
+// (冪等・読み戻し検証つき。他のパターンには触らない)。
+const BED_HEAD_SPOTS = [ // 家1..8 のベッド頭側セル (生成時の setblock 位置)。足側は頭の -z
+  { x: -13, y: 65, z: -12 }, { x: -3, y: 65, z: -12 }, { x: 7, y: 65, z: -12 }, { x: 17, y: 65, z: -12 },
+  { x: -13, y: 65, z: 22 }, { x: -3, y: 65, z: 22 }, { x: 7, y: 65, z: 22 }, { x: 17, y: 65, z: 22 },
+];
+function repairHouseBeds(tag) {
+  const dim = world.getDimension("overworld");
+  const note = (msg) => console.log(`[autocity][bed:repair:${tag}] ${msg}`);
+  const isBed = (t) => !!t && t.indexOf("bed") >= 0 && t !== "minecraft:bedrock";
+  for (let idx = 0; idx < BED_HEAD_SPOTS.length; idx++) {
+    const head = BED_HEAD_SPOTS[idx];
+    const foot = { x: head.x, y: head.y, z: head.z - 1 };
+    const ht = getBlockTypeSafe(dim, head);
+    const ft = getBlockTypeSafe(dim, foot);
+    if (ht === null || ft === null) continue; // 未読込は判定しない
+    if (!isBed(ht) || isBed(ft)) continue; // 片割れパターン以外は触らない
+    try { dim.runCommand(`setblock ${head.x} ${head.y} ${head.z} bed`); } catch (e) { /* 読み戻しで判定 */ }
+    if (findHomeBed(dim, idx, RESIDENT_INTERIORS[idx])) note(`家${idx + 1} のベッドを置き直しました (頭 ${head.x},${head.z} / 足側を埋めていたのは ${ft})`);
+    else note(`家${idx + 1} のベッド修復に失敗: 頭=${getBlockTypeSafe(dim, head)} 足=${getBlockTypeSafe(dim, foot)}`);
+  }
 }
 
 // ---------- 就寝の保持と起床 (1秒ごと) ----------

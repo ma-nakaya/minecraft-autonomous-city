@@ -54,7 +54,8 @@ HOUSES_HARUNO = [
          ring="stone_bricks", windows="library",
          extras=[
              "# 図書室: 背面の壁際に本棚を並べ、古記録の看板 (script が文面を書く) を置く",
-             "setblock 7 65 -13 bookshelf",
+             "# 注意: (7,65,-13) はベッドの足側セル。本棚を置くと足側が上書きされて片割れになり、",
+             "# スクリプト就寝がベッドを特定できなくなる (2026-12-31 実測で確定)。このマスには置かない",
              "setblock 8 65 -13 bookshelf",
              "setblock 11 65 -13 bookshelf",
              "setblock 7 66 -13 bookshelf",
