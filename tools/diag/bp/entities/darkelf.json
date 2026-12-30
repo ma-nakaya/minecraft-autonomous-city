@@ -1,0 +1,70 @@
+{
+ "format_version": "1.21.0",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "autocity_diag:darkelf",
+   "is_spawnable": false,
+   "is_summonable": true
+  },
+  "components": {
+   "minecraft:type_family": {
+    "family": [
+     "mob",
+     "autocity_diag",
+     "darkelf"
+    ]
+   },
+   "minecraft:collision_box": {
+    "width": 0.6,
+    "height": 2.05
+   },
+   "minecraft:health": {
+    "value": 24,
+    "max": 24
+   },
+   "minecraft:movement": {
+    "value": 0.23
+   },
+   "minecraft:movement.basic": {},
+   "minecraft:navigation.walk": {
+    "is_amphibious": false,
+    "can_path_over_water": false,
+    "avoid_water": true,
+    "can_pass_doors": false
+   },
+   "minecraft:jump.static": {},
+   "minecraft:physics": {},
+   "minecraft:pushable": {
+    "is_pushable": true,
+    "is_pushable_by_piston": true
+   },
+   "minecraft:persistent": {},
+   "minecraft:nameable": {
+    "allow_name_tag_renaming": true,
+    "always_show": true
+   },
+   "minecraft:damage_sensor": {
+    "triggers": [
+     {
+      "cause": "all",
+      "deals_damage": false
+     }
+    ]
+   },
+   "minecraft:behavior.random_stroll": {
+    "priority": 6,
+    "speed_multiplier": 0.6,
+    "interval": 100,
+    "xz_dist": 8,
+    "y_dist": 3
+   },
+   "minecraft:behavior.look_at_player": {
+    "priority": 7,
+    "look_distance": 8.0
+   },
+   "minecraft:behavior.random_look_around": {
+    "priority": 8
+   }
+  }
+ }
+}

@@ -39,6 +39,26 @@ let pond = null; // {x0,x1,z0,z1,baseY}
 let swimWaypoints = null;
 let swimIdx = 0;
 
+// Hostile exhibit: the stagnation-fire beast "tamarihi" (a greater
+// yodomi-gari). Lives on a scorched territory east of the platform, chases
+// players (vanilla targeting + script pursuit assist for creative players),
+// and breathes a jet of stagnation flame (custom particles + real ignition
+// and damage) driven from the steering interval below.
+const HOSTILE = { type: "autocity_diag:tamarihi", tag: "澱み火獣 たまりび" };
+let hostileHome = null;
+const hostileState = { cooldownUntil: 0, breathUntil: 0, breathing: false };
+
+// Race NPC exhibits (STORY_BIBLE 1.5): caravan lizardman, record-keeper
+// dark elf, smith dwarf. Resident-type: stroll a plaza south of the row,
+// look at players, no hostility. Spawn is check-first so a re-run of
+// setup() after a server restart does not duplicate them.
+const RACES = [
+  { type: "autocity_diag:lizardman", tag: "リザードマン ザハル", dx: 2.5 },
+  { type: "autocity_diag:darkelf", tag: "ダークエルフ エルナ", dx: 6.5 },
+  { type: "autocity_diag:dwarf", tag: "ドワーフ バルグ", dx: 10.5 },
+];
+let raceHomes = null;
+
 let slots = null; // [{type, tag, loc}]
 let setupDone = false;
 
@@ -89,6 +109,44 @@ function buildPond(dim, startX, baseY, rowZ) {
     { x: x0 + 6, y: swimY, z: z1 - 5 },
   ];
   log(`pond built x${x0}..${x1} z${z0}..${z1} baseY=${baseY}`);
+}
+
+function buildTerritory(dim, cx, baseY, cz) {
+  const r = 8;
+  const x0 = cx - r, x1 = cx + r, z0 = cz - r, z1 = cz + r;
+  const cmds = [
+    // clear the airspace, then lay a basalt slab (top at baseY)
+    `fill ${x0} ${baseY + 1} ${z0} ${x1} ${baseY + 5} ${z1} minecraft:air`,
+    `fill ${x0} ${baseY - 3} ${z0} ${x1} ${baseY} ${z1} minecraft:basalt`,
+  ];
+  // deterministic scatter of magma veins and blackstone patches
+  for (let dx = -r; dx <= r; dx++) {
+    for (let dz = -r; dz <= r; dz++) {
+      const h = Math.abs(Math.sin(dx * 12.9898 + dz * 78.233) * 43758.5453) % 1;
+      if (h < 0.07) {
+        cmds.push(`setblock ${cx + dx} ${baseY} ${cz + dz} minecraft:magma`);
+      } else if (h < 0.13) {
+        cmds.push(`setblock ${cx + dx} ${baseY} ${cz + dz} minecraft:blackstone`);
+      }
+    }
+  }
+  // ever-burning spots: netherrack with fire on top
+  for (const [dx, dz] of [[-5, -4], [4, -6], [6, 3], [-6, 5], [0, 7]]) {
+    cmds.push(`setblock ${cx + dx} ${baseY} ${cz + dz} minecraft:netherrack`);
+    cmds.push(`setblock ${cx + dx} ${baseY + 1} ${cz + dz} minecraft:fire`);
+  }
+  // obsidian spikes at three corners
+  for (const [dx, dz] of [[-7, -7], [7, -7], [-7, 7]]) {
+    cmds.push(`fill ${cx + dx} ${baseY + 1} ${cz + dz} ${cx + dx} ${baseY + 3} ${cz + dz} minecraft:obsidian`);
+  }
+  for (const c of cmds) {
+    try {
+      dim.runCommand(c);
+    } catch (err) {
+      log(`territory failed (${c}): ${err}`);
+    }
+  }
+  log(`territory built x${x0}..${x1} z${z0}..${z1} baseY=${baseY}`);
 }
 
 function setup(player) {
@@ -164,8 +222,64 @@ function setup(player) {
   } catch (err) {
     log(`swimmer spawn failed: ${err}`);
   }
+  // Race NPC plaza: stone extension south of the platform.
+  try {
+    dim.runCommand(
+      `fill ${startX - 2} ${baseY} ${rowZ + 10} ${startX + 14} ${baseY} ${rowZ + 15} minecraft:stone`
+    );
+  } catch (err) {
+    log(`race plaza fill failed: ${err}`);
+  }
+  raceHomes = RACES.map((r) => ({
+    ...r,
+    loc: { x: startX + r.dx, y: baseY + 1, z: rowZ + 12.5 },
+  }));
+  for (const r of raceHomes) {
+    try {
+      ensureRace(dim, r);
+    } catch (err) {
+      log(`race spawn failed ${r.tag}: ${err}`);
+    }
+  }
+  // Scorched territory + hostile beast to the east, clear of all exhibits.
+  const terrCX = startX + 30;
+  const terrCZ = rowZ + 6;
+  buildTerritory(dim, terrCX, baseY, terrCZ);
+  hostileHome = { x: terrCX + 0.5, y: baseY + 1, z: terrCZ + 0.5 };
+  try {
+    let existing = [];
+    try {
+      existing = dim.getEntities({
+        type: HOSTILE.type,
+        location: hostileHome,
+        maxDistance: 40,
+      });
+    } catch (err) {
+      existing = [];
+    }
+    if (existing.length === 0) {
+      spawnOne(dim, HOSTILE, hostileHome);
+      log(`spawned hostile ${HOSTILE.tag} at ${hostileHome.x},${hostileHome.y},${hostileHome.z}`);
+    } else {
+      log(`hostile already present (${existing.length})`);
+    }
+  } catch (err) {
+    log(`hostile spawn failed: ${err}`);
+  }
   setupDone = true;
   log("setup complete");
+}
+
+function ensureRace(dim, r) {
+  const found = dim.getEntities({
+    type: r.type,
+    location: r.loc,
+    maxDistance: 24,
+  });
+  if (found.length === 0) {
+    spawnOne(dim, r, r.loc);
+    log(`spawned race ${r.tag} at ${r.loc.x},${r.loc.y},${r.loc.z}`);
+  }
 }
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
@@ -265,6 +379,226 @@ function steerSwimmer(dim) {
   }
 }
 
+function faceEntity(e, loc) {
+  const dx = loc.x - e.location.x;
+  const dz = loc.z - e.location.z;
+  const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
+  try {
+    e.setRotation({ x: 0, y: yaw });
+  } catch (err) {
+    // ignore: retried next interval
+  }
+}
+
+function emitBreath(e) {
+  const dim = e.dimension;
+  let head, dir;
+  try {
+    head = e.getHeadLocation();
+    dir = e.getViewDirection();
+  } catch (err) {
+    return;
+  }
+  const dl = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  dir = { x: dir.x / dl, y: dir.y / dl, z: dir.z / dl };
+  const mouth = {
+    x: head.x + dir.x * 1.1,
+    y: head.y - 0.3 + dir.y * 1.1,
+    z: head.z + dir.z * 1.1,
+  };
+  // Particle jet: bursts stepped along the breath cone.
+  for (let s = 0; s < 7; s++) {
+    const t = 0.7 + s * 1.05;
+    const spread = 0.15 + s * 0.22;
+    const pos = {
+      x: mouth.x + dir.x * t + (Math.random() - 0.5) * spread * 2,
+      y: mouth.y + dir.y * t + (Math.random() - 0.5) * spread - s * 0.05,
+      z: mouth.z + dir.z * t + (Math.random() - 0.5) * spread * 2,
+    };
+    try {
+      dim.spawnParticle("autocity_diag:yodomi_flame", pos);
+      if (s % 2 === 0) dim.spawnParticle("autocity_diag:yodomi_ember", pos);
+      if (s >= 4 && s % 2 === 0) dim.spawnParticle("autocity_diag:yodomi_smoke", pos);
+    } catch (err) {
+      // particle may fail in unloaded chunks; the jet continues
+    }
+  }
+  // Damage / ignition in pulses (every ~10 ticks while breathing).
+  if (system.currentTick % 10 >= 2) return;
+  for (const p of world.getAllPlayers()) {
+    if (p.dimension.id !== dim.id) continue;
+    const chest = { x: p.location.x, y: p.location.y + 1.0, z: p.location.z };
+    const vx = chest.x - mouth.x, vy = chest.y - mouth.y, vz = chest.z - mouth.z;
+    const dist = Math.hypot(vx, vy, vz);
+    if (dist > 9 || dist < 0.001) continue;
+    const dot = (vx * dir.x + vy * dir.y + vz * dir.z) / dist;
+    if (dot > 0.82) {
+      try {
+        p.applyDamage(3, { cause: "entityAttack", damagingEntity: e });
+      } catch (err) {
+        // creative players take no damage; the fire still shows
+      }
+      try {
+        p.setOnFire(3, true);
+      } catch (err) {
+        // ignore
+      }
+    }
+  }
+  // Ignite the ground where the jet lands.
+  for (const dy of [0, 1]) {
+    const endPos = {
+      x: Math.floor(mouth.x + dir.x * 6.5),
+      y: Math.floor(mouth.y + dir.y * 6.5) + dy,
+      z: Math.floor(mouth.z + dir.z * 6.5),
+    };
+    try {
+      const b = dim.getBlock(endPos);
+      const below = dim.getBlock({ x: endPos.x, y: endPos.y - 1, z: endPos.z });
+      if (b && below && b.typeId === "minecraft:air" && !below.isAir && !below.isLiquid) {
+        b.setType("minecraft:fire");
+        break;
+      }
+    } catch (err) {
+      // ignore: retried next pulse
+    }
+  }
+}
+
+function steerHostile(dim) {
+  if (!hostileHome) return;
+  let beasts;
+  try {
+    beasts = dim.getEntities({
+      type: HOSTILE.type,
+      location: hostileHome,
+      maxDistance: 64,
+    });
+  } catch (err) {
+    return;
+  }
+  if (beasts.length === 0) return;
+  const e = beasts[0];
+  const now = system.currentTick;
+  let target = null, best = Infinity;
+  for (const p of world.getAllPlayers()) {
+    if (p.dimension.id !== dim.id) continue;
+    const d = Math.hypot(p.location.x - e.location.x, p.location.z - e.location.z);
+    if (d < best) {
+      best = d;
+      target = p;
+    }
+  }
+  if (now < hostileState.breathUntil) {
+    if (target) faceEntity(e, target.location);
+    emitBreath(e);
+    return;
+  }
+  if (hostileState.breathing) {
+    hostileState.breathing = false;
+    try {
+      e.setProperty("autocity_diag:breathing", false);
+    } catch (err) {
+      // ignore
+    }
+    try {
+      e.triggerEvent("autocity_diag:end_breath");
+    } catch (err) {
+      // ignore
+    }
+  }
+  if (!target) return;
+  if (best <= 9.5 && now >= hostileState.cooldownUntil) {
+    hostileState.breathUntil = now + 34;
+    hostileState.cooldownUntil = now + 130;
+    hostileState.breathing = true;
+    faceEntity(e, target.location);
+    try {
+      e.setProperty("autocity_diag:breathing", true);
+    } catch (err) {
+      log(`breath property failed: ${err}`);
+    }
+    try {
+      e.triggerEvent("autocity_diag:start_breath");
+    } catch (err) {
+      // ignore
+    }
+    log(`tamarihi breath at ${target.name}`);
+    return;
+  }
+  // Pursuit assist: vanilla targeting ignores creative players, so close
+  // the gap by script when the beast has no vanilla target.
+  let hasTarget = false;
+  try {
+    hasTarget = !!e.target;
+  } catch (err) {
+    hasTarget = false;
+  }
+  if (!hasTarget && best > 3.4 && best <= 18) {
+    const dx = target.location.x - e.location.x;
+    const dz = target.location.z - e.location.z;
+    const len = Math.hypot(dx, dz) || 1;
+    let vy = 0;
+    try {
+      vy = e.getVelocity().y;
+    } catch (err) {
+      // ignore
+    }
+    setVel(e, { x: (dx / len) * 0.2, y: vy, z: (dz / len) * 0.2 });
+    faceEntity(e, target.location);
+  }
+  // Leash: never let it wander into the exhibit area.
+  const dh = Math.hypot(e.location.x - hostileHome.x, e.location.z - hostileHome.z);
+  if (dh > 26) {
+    try {
+      e.teleport(hostileHome);
+      log("tamarihi leashed home");
+    } catch (err) {
+      // ignore
+    }
+  }
+}
+
+function ambientHostile(dim) {
+  if (!hostileHome) return;
+  let beasts;
+  try {
+    beasts = dim.getEntities({
+      type: HOSTILE.type,
+      location: hostileHome,
+      maxDistance: 64,
+    });
+  } catch (err) {
+    return;
+  }
+  for (const e of beasts) {
+    for (let i = 0; i < 3; i++) {
+      const pos = {
+        x: e.location.x + (Math.random() - 0.5) * 2.4,
+        y: e.location.y + 0.6 + Math.random() * 1.8,
+        z: e.location.z + (Math.random() - 0.5) * 2.4,
+      };
+      try {
+        dim.spawnParticle("autocity_diag:yodomi_ash", pos);
+      } catch (err) {
+        // ignore
+      }
+    }
+    if (Math.random() < 0.5) {
+      const back = {
+        x: e.location.x + (Math.random() - 0.5) * 1.6,
+        y: e.location.y + 2.3,
+        z: e.location.z + (Math.random() - 0.5) * 1.6,
+      };
+      try {
+        dim.spawnParticle("autocity_diag:yodomi_ember", back);
+      } catch (err) {
+        // ignore
+      }
+    }
+  }
+}
+
 // Steering for the script-flown / script-swum exhibits.
 system.runInterval(() => {
   if (!setupDone) return;
@@ -273,6 +607,8 @@ system.runInterval(() => {
     const dim = world.getDimension("overworld");
     if (flyerCenter) steerFlyer(dim);
     steerSwimmer(dim);
+    steerHostile(dim);
+    if (system.currentTick % 20 < 2) ambientHostile(dim);
   } catch (err) {
     log(`steer failed: ${err}`);
   }
@@ -344,6 +680,28 @@ system.runInterval(() => {
       if (swimmers.length === 0) {
         spawnOne(dim, SWIMMER, swimWaypoints[0]);
         log(`respawned swimmer ${SWIMMER.tag}`);
+      }
+    }
+    if (raceHomes) {
+      for (const r of raceHomes) {
+        const before = dim.getEntities({
+          type: r.type,
+          location: r.loc,
+          maxDistance: 24,
+        }).length;
+        ensureRace(dim, r);
+        if (before === 0) log(`respawned race ${r.tag}`);
+      }
+    }
+    if (hostileHome) {
+      const hostiles = dim.getEntities({
+        type: HOSTILE.type,
+        location: hostileHome,
+        maxDistance: 64,
+      });
+      if (hostiles.length === 0) {
+        spawnOne(dim, HOSTILE, hostileHome);
+        log(`respawned hostile ${HOSTILE.tag}`);
       }
     }
   } catch (err) {

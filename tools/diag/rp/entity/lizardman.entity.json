@@ -1,0 +1,34 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "autocity_diag:lizardman",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/lizardman"
+   },
+   "geometry": {
+    "default": "geometry.autocity_diag.lizardman"
+   },
+   "animations": {
+    "idle": "animation.autocity_diag.lizardman.idle",
+    "walk": "animation.autocity_diag.lizardman.walk",
+    "general": "controller.animation.autocity_diag.lizardman"
+   },
+   "scripts": {
+    "animate": [
+     "general"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.autocity_diag.direct"
+   ],
+   "spawn_egg": {
+    "base_color": "#5A783A",
+    "overlay_color": "#CE6E34"
+   }
+  }
+ }
+}
