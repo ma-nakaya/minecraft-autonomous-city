@@ -3,6 +3,8 @@ from generate_assets import BP,RP,Art,shade,emit,cube,bone,geometry
 import random,json
 N="lanternmap:"
 defs={
+ "wood_trade_crate":((137,90,48),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,6,14]),([5,2,-7],[2,6,14]),([-5,2,-7],[10,6,2]),([-5,2,5],[10,6,2]),([-5,8,-4],[10,3,3]),([-5,8,1],[10,3,3])],False,0),
+ "parts_trade_crate":((96,129,131),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,6,14]),([5,2,-7],[2,6,14]),([-5,2,-7],[10,6,2]),([-5,2,5],[10,6,2]),([-5,7,-4],[10,2,8]),([-5,9,-4],[10,2,8])],False,0),
  "grain_ripe":((202,158,63),[([-7,0,-7],[14,2,14]),([-5,2,-4],[2,9,2]),([2,2,-4],[2,10,2]),([-2,2,2],[2,11,2]),([-6,8,-5],[4,3,4]),([1,10,-5],[4,3,4]),([-3,11,1],[4,3,4])],False,0),
  "grain_bed":((100,65,42),[([-7,0,-7],[14,2,14]),([-4,2,-4],[1,3,1]),([3,2,2],[1,3,1])],False,0),
  "empty_crate":((82,59,43),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,8,14]),([5,2,-7],[2,8,14]),([-5,2,-7],[10,8,2]),([-5,2,5],[10,8,2])],False,0),
@@ -32,27 +34,29 @@ for name,(col,parts,solid,light) in defs.items():
 emit(tp,tt)
 ip=RP/"textures/item_texture.json";it=json.loads(ip.read_text(encoding="utf8"))
 from PIL import Image,ImageDraw
-items={"material_wood":("落ち枝","Fallen branch",(107,75,51)),"material_resin":("樹脂","Amber resin",(211,137,53)),"material_crystal":("灯晶","Glow crystal",(82,180,184)),"field_lantern":("調査灯","Survey lantern",(73,117,122))}
+items={"trail_ration":("旅糧","Trail ration", (178,132,69)),"material_wood":("落ち枝","Fallen branch",(107,75,51)),"material_resin":("樹脂","Amber resin",(211,137,53)),"material_crystal":("灯晶","Glow crystal",(82,180,184)),"field_lantern":("調査灯","Survey lantern",(73,117,122))}
 for name,(ja,en,col) in items.items():
  im=Image.new("RGBA",(32,32));d=ImageDraw.Draw(im);outline=(30,42,44,255)
  if name=="material_wood":
   d.polygon([(3,26),(6,19),(23,5),(29,9),(27,15),(10,30)],fill=outline);d.polygon([(5,24),(24,7),(27,10),(10,27)],fill=col);d.line((11,21,24,10),fill=(153,113,81),width=2)
  elif name=="material_resin":
   d.polygon([(16,3),(27,17),(25,25),(16,30),(7,25),(5,17)],fill=outline);d.polygon([(16,6),(24,17),(22,25),(16,27),(9,23),(8,17)],fill=col);d.ellipse((13,10,17,18),fill=(255,214,111))
+ elif name=="trail_ration":
+  d.rounded_rectangle((5,7,27,26),radius=5,fill=outline);d.rounded_rectangle((7,9,25,24),radius=4,fill=col);d.line((9,12,22,12),fill=(245,207,131),width=3);d.line((15,8,15,25),fill=(95,74,43),width=2);d.ellipse((12,14,18,20),fill=(231,194,111))
  elif name=="material_crystal":
   d.polygon([(15,2),(24,8),(27,20),(18,30),(7,24),(5,11)],fill=outline);d.polygon([(15,5),(21,10),(24,19),(17,27),(10,23),(8,12)],fill=col);d.polygon([(15,5),(12,16),(17,27),(24,19),(21,10)],fill=(126,222,216))
  else:
   d.rectangle((12,2,20,5),fill=outline);d.rectangle((13,3,19,4),fill=(207,173,96));d.rounded_rectangle((5,6,27,29),radius=4,fill=outline);d.rectangle((8,9,24,25),fill=col);d.rectangle((12,12,20,22),fill=(243,213,111));d.rectangle((8,25,24,28),fill=(164,110,51));d.line((16,9,16,25),fill=(229,178,70),width=1)
  fp=RP/"textures/items"/(name+".png");fp.parent.mkdir(parents=True,exist_ok=True);im.save(fp)
  it["texture_data"]["lanternmap_"+name]={"textures":"textures/items/"+name}
- emit(BP/"items"/(name+".json"),{"format_version":"1.21.90","minecraft:item":{"description":{"identifier":N+name,"menu_category":{"category":"equipment" if name=="field_lantern" else "items"}},"components":{"minecraft:icon":{"textures":{"default":"lanternmap_"+name}},"minecraft:display_name":{"value":"item."+N+name+".name"},"minecraft:max_stack_size":1 if name=="field_lantern" else 64,"minecraft:hand_equipped":name=="field_lantern"}}})
+ emit(BP/"items"/(name+".json"),{"format_version":"1.21.90","minecraft:item":{"description":{"identifier":N+name,"menu_category":{"category":"equipment" if name=="field_lantern" else "items"}},"components":{"minecraft:icon":{"textures":{"default":"lanternmap_"+name}},"minecraft:display_name":{"value":"item."+N+name+".name"},"minecraft:max_stack_size":1 if name=="field_lantern" else 64,"minecraft:hand_equipped":name=="field_lantern",**({"minecraft:food":{"nutrition":4,"saturation_modifier":0.5,"can_always_eat":False},"minecraft:use_modifiers":{"use_duration":1.6,"movement_modifier":0.35},"minecraft:use_animation":"eat"} if name=="trail_ration" else {})}}})
 emit(ip,it)
 for name,pattern,keys,result in [
  ("field_lantern",[" C ","RWR"],{"C":"material_crystal","R":"material_resin","W":"material_wood"},"field_lantern"),
  ("field_staff",[" W","WW"],{"W":"material_wood"},"guard_staff")]:
  if name=="field_lantern":pattern=[" C","RW"] # 1 of each for first discovery
  emit(BP/"recipes"/(name+".json"),{"format_version":"1.21.90","minecraft:recipe_shaped":{"description":{"identifier":N+name},"tags":["lanternmap_field"],"pattern":pattern,"key":{k:{"item":N+v} for k,v in keys.items()},"result":{"item":N+result,"count":1},"unlock":[{"item":N+next(iter(keys.values()))}]}})
-blocks={"grain_ripe":("穀物畑（収穫可）","Ripe grain"),"grain_bed":("穀物畑（育成中）","Grain bed"),"empty_crate":("空の共同箱","Empty communal crate"),"grain_crate":("共同穀物箱","Grain crate"),"meal_crate":("共同食事箱","Meal crate"),"gather_wood":("落ち枝の集まり","Fallen branches"),"gather_resin":("樹脂の塊","Amber deposit"),"gather_crystal":("灯晶の露頭","Glow crystal deposit"),"field_bench":("旅人の作業台","Traveller workbench"),"field_relic":("旧宿場の夜光碑","Old waystation night inscription")}
+blocks={"wood_trade_crate":("取引所の薪材箱","Trade wood crate"),"parts_trade_crate":("工房の加工部材箱","Workshop parts crate"),"grain_ripe":("穀物畑（収穫可）","Ripe grain"),"grain_bed":("穀物畑（育成中）","Grain bed"),"empty_crate":("空の共同箱","Empty communal crate"),"grain_crate":("共同穀物箱","Grain crate"),"meal_crate":("共同食事箱","Meal crate"),"gather_wood":("落ち枝の集まり","Fallen branches"),"gather_resin":("樹脂の塊","Amber deposit"),"gather_crystal":("灯晶の露頭","Glow crystal deposit"),"field_bench":("旅人の作業台","Traveller workbench"),"field_relic":("旧宿場の夜光碑","Old waystation night inscription")}
 for i,lang in enumerate(("ja_JP","en_US")):
  p=RP/"texts"/(lang+".lang");lines=p.read_text(encoding="utf8").splitlines()
  pairs={"tile."+N+k+".name":v[i] for k,v in blocks.items()};pairs.update({"item."+N+k+".name":v[i] for k,v in items.items()})

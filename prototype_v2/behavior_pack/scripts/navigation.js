@@ -36,7 +36,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
  const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0,sliceStart=Date.now();const due=()=>Date.now()-sliceStart>=8;
  const underlying=dim,blocks=new Map();
  dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
- const [sx,sy,sz]=coord(from),[tx,ty,tz]=coord(to);
+ let [sx,sy,sz]=coord(from);const [tx,ty,tz]=coord(to);let settling=null;
  if(!talk&&Math.abs(from.y-to.y)<=.24){
   const n=Math.max(1,Math.ceil(horizontal(from,to)*4));let clear=true;
   for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,z:from.z+(to.z-from.z)*t};
@@ -44,6 +44,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
   }
   if(clear)return [{...to}]
  }
+ const allowSegment=(a,b)=>{const n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)*4));for(let i=1;i<=n;i++){const t=i/n;if(!allow({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t}))return false}return true};
  const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,allow(point(x,y,z))&&bodyClear(dim,point(x,y,z)));return cache.get(k)};
  const goals=new Set();
  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
@@ -51,7 +52,23 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
   if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>2.6||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;
   if(solid(x,y,z))goals.add(key(x,y,z))
  }
- if(!goals.size||!solid(sx,sy,sz))return null;
+ if(!goals.size)return null;
+ if(!solid(sx,sy,sz)){
+  // A resident can be caught one block above a walkable floor while falling.
+  // Do not teleport or plan through an unverified cell: allow gravity to
+  // settle onto the same column only if the actual footprint below is clear.
+  const below={x:from.x,y:sy-1,z:from.z},center=point(sx,sy-1,sz);
+  if(from.y-below.y<.15||from.y-below.y>1.15||!solid(sx,sy-1,sz)||!allowSegment(from,center)||!clearAt(dim,below))return null;
+  // At a ledge or against a post, the exact footprint may overlap an existing
+  // obstruction. Move toward the verified center within the same column only
+  // when every obstruction on that short egress was already overlapped at start.
+  if(!bodyClear(dim,below)){
+   const blockedAt=p=>{const out=new Set();for(const dx of [-.34,.34])for(const dz of [-.34,.34])for(const y of [p.y,p.y+1]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),t=typeAt(dim,{x,y,z});if(!t)return null;if(!AIR.has(t))out.add(key(x,y,z))}return out};
+   const initial=blockedAt(below);if(!initial||!initial.size||horizontal(below,center)>.75)return null;
+   for(let i=1;i<=5;i++){const t=i/5,p={x:below.x+(center.x-below.x)*t,y:below.y,z:below.z+(center.z-below.z)*t},b=blockedAt(p);if(!clearAt(dim,p)||!b||[...b].some(k=>!initial.has(k)))return null}
+  }
+  sy--;settling=bodyClear(dim,below)?below:center;
+ }
  const start=key(sx,sy,sz),scores=new Map([[start,0]]),prev=new Map(),open=[{x:sx,y:sy,z:sz,k:start,f:0,h:Infinity}],closed=new Set();
  const h=(x,y,z)=>Math.max(0,Math.abs(x-tx)+Math.abs(z-tz)-(talk?2:0))+Math.abs(y-ty)*1.2;
  const minx=Math.min(sx,tx)-16,maxx=Math.max(sx,tx)+16,minz=Math.min(sz,tz)-16,maxz=Math.max(sz,tz)+16;
@@ -61,13 +78,14 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
   if(goals.has(a.k)){
    const route=[];let k=a.k;while(k!==start){const [x,y,z]=k.split(",").map(Number);route.unshift(point(x,y,z));k=prev.get(k)}
    if(!route.length)route.push(point(sx,sy,sz));else if(horizontal(from,point(sx,sy,sz))>.12&&!clearLine(dim,from,route[0]))route.unshift(point(sx,sy,sz));
+   if(settling)route.unshift(settling);
    // Do not cut a wall at a corner; merge only straight segments with a verified body width.
-   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(due()){yield;sliceStart=Date.now()}if(!clearLine(dim,last,route[k])||!allow(route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield;sliceStart=Date.now()}
-   if(!talk&&clearLine(dim,merged.at(-1),to)&&horizontal(merged.at(-1),to)>.1)merged.push({...to});
+   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(due()){yield;sliceStart=Date.now()}if(!clearLine(dim,last,route[k])||!allowSegment(last,route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield;sliceStart=Date.now()}
+   if(!talk&&clearLine(dim,merged.at(-1),to)&&allowSegment(merged.at(-1),to)&&horizontal(merged.at(-1),to)>.1)merged.push({...to});
    return merged
   }
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=a.x+dx,z=a.z+dz;if(x<minx||x>maxx||z<minz||z>maxz)continue;
-   for(const dy of [0,1,-1]){if(due()){yield;sliceStart=Date.now()}const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z))continue;
+   for(const dy of [0,1,-1]){if(due()){yield;sliceStart=Date.now()}const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z)||!allowSegment(point(a.x,a.y,a.z),point(x,y,z)))continue;
     // Up: headspace above current tile; down: headspace above lower destination.
     if(dy===1&&!AIR.has(typeAt(dim,{x:a.x,y:a.y+2,z:a.z})))continue;
     if(dy===-1&&!AIR.has(typeAt(dim,{x,y:a.y+1,z})))continue;

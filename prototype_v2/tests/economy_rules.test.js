@@ -22,3 +22,20 @@ test("two shores are independently bounded; cannot obtain negative stock or prep
 test("cumulative receipt is applied to persisted person once, even after restart",()=>{
  const p={stock:{meal:0}};assert.ok(settleMealReceipt(p,1));assert.equal(p.stock.meal,1);const restored=JSON.parse(JSON.stringify(p));assert.equal(settleMealReceipt(restored,1),false);assert.equal(restored.stock.meal,1);restored.stock.meal=0;assert.ok(settleMealReceipt(restored,2));assert.equal(restored.stock.meal,1);assert.equal(settleMealReceipt(restored,1),false);
 });
+
+import {planTrade,WOOD,RATION} from "../behavior_pack/scripts/market_rules.js";
+import {reserveTrade,migrateMarket} from "../behavior_pack/scripts/economy_rules.js";
+test("trade reserves one actual communal meal and adds one wood only after inventory receipt",()=>{
+ let s=apply(fresh(),"install","i","system");s=apply(s,"harvest","h","nagi");s=apply(s,"deliver","d","nagi");s=apply(s,"cook","c","nagi");
+ const plan=planTrade([{type:WOOD,amount:1}],"a");let pending=reserveTrade(s,z,"trade",100,plan);assert.ok(pending);assert.equal(commit(pending,z),null);assert.equal(reserveTrade(pending,z,"other",100,plan),null);
+ pending={...pending,pending:{...pending.pending,exchange:{...plan,stage:"inventory_done"}}};s=commit(pending,z);assert.equal(s.stock.meals,1);assert.equal(s.stock.wood,1);assert.ok(receipt(s,z,"trade","player","trade"));assert.equal(reserveTrade(s,z,"trade",100,plan),null);
+ s=apply(s,"woodPick","pick","mitsu");assert.equal(s.stock.wood,0);assert.equal(s.stock.woodCarry,1);s=apply(s,"woodProcess","process","mitsu");assert.equal(s.stock.woodCarry,0);assert.equal(s.stock.parts,1);
+});
+test("existing v0.10 stock is migrated with zero wood and no change to old meal counts",()=>{
+ let s=apply(fresh(),"install","i","system");const {wood,woodCarry,parts,...old}=s.stock;const m=migrateMarket({...s,stock:old});assert.ok(validate(m,z));assert.deepEqual(m.stock,s.stock);
+});
+test("partial physical write is distinguishable from unrelated block alteration",()=>{
+ const s=fresh(),r=reserve(s,z,"install","system","i",100),before=physical(z,s.stock),after=physical(z,r.pending.next);
+ assert.equal(compare(z,r,p=>p===after[0].pos?after[0].type:before.find(c=>c.pos===p).type),"partial");
+ assert.equal(compare(z,r,p=>p===after[0].pos?"lanternmap:stone":before.find(c=>c.pos===p).type),"changed");
+});
