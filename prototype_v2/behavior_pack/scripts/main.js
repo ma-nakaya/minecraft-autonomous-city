@@ -2,7 +2,7 @@ import {world,system,ItemStack} from "@minecraft/server";
 import {ModalFormData,ActionFormData} from "@minecraft/server-ui";
 import {LAYOUT} from "./layout.js";
 import {PROFILES,PROFILE_BY_ID} from "./profiles.js";
-import {createState,loadState,record,updateNeeds,receiveMessage,makeSnapshot,beginDecision,setPhase,endAction,finishWork,finishRestock,finishEating,finishConversation,sleepInvariant,sleepFinish,wake,isNight,distance,clean} from "./engine.js";
+import {createState,loadState,record,updateNeeds,receiveMessage,makeSnapshot,beginDecision,setPhase,advanceActionClock,endAction,finishWork,finishRestock,finishEating,finishConversation,sleepInvariant,sleepFinish,wake,isNight,distance,clean} from "./engine.js";
 import {horizontal,planWalkSteps,typeAt,clearAt,clearLine,canSee,faceToward,nextMotion,stopMotion} from "./navigation.js";
 import {tickOuter,outerDangerAt} from "./outer.js";
 import {tickCreatures,registerCreatureHit} from "./creature.js";
@@ -10,7 +10,9 @@ import {conversationChoices} from "./conversation_menu.js";
 import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat,interactTreasure,treasureBlock} from "./treasure.js";
 import {ConversationSessions,partnerOf,isPlayer,NPC_TURNS} from "./conversation_sessions.js";
 import {verifiedSites,restrictResidentSites,chooseLeisure,resolveSite,routeCrossesDanger} from "./destinations.js";
-import {machineFactsFor,machineChatCommand,handleMachineChat} from "./machinery.js";
+import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailable,operateResidentMachine,civicWorkSummary} from "./machinery.js";
+import {DUTIES} from "./civic_rules.js";
+import {DRAIN_PLAN} from "./drain_plan.js";
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
 import {brain} from "./brain_client.js";
@@ -23,7 +25,7 @@ import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drai
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
-import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt} from "./ecology.js";
+import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt,wildlifeFactsFor} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
@@ -32,7 +34,7 @@ const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"in
 const TAG=NS+"npc.",DIM="overworld",SESSION=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
 const anchors=Object.fromEntries(LAYOUT.residents.map(v=>[v.id,v]));
 const states=new Map(),quarantined=new Set(),pending=new Map(),trips=new Map(),routeJobs=new Map(),due=new Map(),openForms=new Set();
-let lastRouteTick=-1;
+let lastRouteTick=-1,routeRound=0;
 const perf={};
 function timed(kind,fn){const start=Date.now();try{return fn()}finally{const elapsed=Date.now()-start,r=perf[kind]??(perf[kind]={n:0,max:0,over40:0,total:0});r.n++;r.max=Math.max(r.max,elapsed);r.total+=elapsed;if(elapsed>40)r.over40++}}
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)&&world.getAllPlayers().length){log("perf "+JSON.stringify(perf));for(const key of Object.keys(perf))delete perf[key]}},1200);
@@ -93,6 +95,7 @@ function routine(id,e,s,actors,v){
  let raw;
  if(isNight(v.tod))raw={action:"sleep",reason:"日課: 夜は寝床へ",target:null,text:""};
  else if(s.needs.hunger>.55&&s.stock.meal>0)raw={action:"eat",reason:"日課: 食事",target:null,text:""};
+ else if(s.needs.fatigue<.65&&Object.keys(v.siteDetails).some(k=>v.siteDetails[k].civicDuty)){const k=Object.keys(v.siteDetails).find(k=>v.siteDetails[k].civicDuty);raw={action:"inspect",target:k,reason:"日課: "+v.siteDetails[k].label,text:""}}
  else if(s.stock.supply>0&&s.needs.fatigue<.75&&v.tod<9500)raw={action:"work",reason:"日課: 職場で作業",target:null,text:""};
  else if(s.stock.supply===0&&v.restockSite&&v.tod<9500&&time()>=(s.lastRestock??-1800)+1800)raw={action:"restock",reason:"日課: 作業材料を取りに行く",target:v.restockSite,text:""};
  else raw=chooseLeisure(dim(),PROFILE_BY_ID[id],s,v,{dangerAt,probe:false});
@@ -126,10 +129,21 @@ function property(e,key,value){try{e.setProperty(key,value);return true}catch(e)
 function propertyMatches(e,key,value){try{return e.getProperty(key)===value}catch{return false}}
 function say(e,line,target){if(target&&target.typeId==="minecraft:player"){target.sendMessage(e.nameTag+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
  for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)p.sendMessage(e.nameTag+"： "+line)}}
+function civicSite(id,site,tick,{available=true}={}){
+ const job=DUTIES[site];if(!job||job.resident!==id)return null;
+ if(job.machine)return (!available||machineDutyAvailable(site,tick))&&clearAt(dim(),job.pos)?job.pos:null;
+ try{return drainStatus(world).status==="complete"&&clearAt(dim(),job.pos)&&typeAt(dim(),{x:-3,y:71,z:21})===NS+"drain_marker"?job.pos:null}catch{return null}
+}
 function viewFor(id,e,actors,{dynamic=true}={}){const a=anchors[id],sites={home:a.home,work:a.work,meeting:a.meeting,...LAYOUT.sites};if(sites.lightView){delete sites.light;}const visible=[];
  for(const [tid,x] of actors){if(tid===id)continue;try{if(distance(e.location,x.location)>24||!canSee(dim(),e.location,x.location))continue;visible.push({id:tid,name:PROFILE_BY_ID[tid]?.name||x.name,type:PROFILE_BY_ID[tid]?"resident":"player",busy:!!(PROFILE_BY_ID[tid]&&!sessions.available(tid,id)),position:{x:Math.round(x.location.x*10)/10,y:Math.round(x.location.y*10)/10,z:Math.round(x.location.z*10)/10},near:distance(e.location,x.location)<=chatRange})}catch{}}
  const verified=timed("sites",()=>verifiedSites(dim(),sites,e.location,{dangerAt,dynamic,probe:false}));
  restrictResidentSites(verified,e.location,{dangerAt,failed:name=>["move","inspect"].some(kind=>system.currentTick<(routeFailures.get(id+":"+kind+":"+name)?.until??0))});
+ for(const [key,job] of Object.entries(DUTIES)){
+  if(job.resident!==id||isNight(world.getTimeOfDay())||system.currentTick<(routeFailures.get(id+":inspect:"+key)?.until??0))continue;
+  const last=states.get(id)?.cognition?.places.find(x=>x.key===key);
+  if(last&&time()-last.at<(last.last==="success"?7200:1200))continue;
+  const pos=civicSite(id,key,time());if(pos){verified.sites[key]=pos;verified.siteDetails[key]={purpose:"inspect",label:job.label,roles:[id],civicDuty:true};}
+ }
  return {time:time(),canOfferLetter:id==="nagi"&&canOffer(time()),wallTime:Date.now(),tod:world.getTimeOfDay(),location:{x:Math.round(e.location.x*10)/10,y:Math.round(e.location.y*10)/10,z:Math.round(e.location.z*10)/10},actors:visible,sites:verified.sites,siteDetails:verified.siteDetails,guideSites:guideSites(verified.sites,e.location,dangerAt),restockSite:verified.sites[RESUPPLY_SITES[id]]?RESUPPLY_SITES[id]:null,homeSite:"home",workSite:"work"}
 }
 function fail(s,e,detail){stopMotion(e);trips.delete(s.id);routeJobs.delete(s.id);const a=s.action;
@@ -225,7 +239,7 @@ function queueDecision(id,e,s,actors){
   }
   snap.world.exchangeRemaining=session.human?null:NPC_TURNS-session.turns;
   snap.resident.messages=s.inbox.filter(m=>req.replyIds.includes(m.id));snap.resident.memory=snap.resident.memory.filter(m=>!(m.from?.startsWith("player:")&&m.from!==direct.from)&&!(m.to?.startsWith("player:")&&m.to!==direct.from));}
- if(!direct){snap.world.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide")}
+ if(!direct){snap.world.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide");snap.resident.memory=snap.resident.memory.filter(m=>!m.from?.startsWith("player:")&&!m.to?.startsWith("player:"));snap.resident.messages=[]}
  pending.set(id,req);due.set(id,system.currentTick+100);nextThought.set(id,system.currentTick+20*90);
  brain.submit(req.id,snap).then(r=>{
    if(pending.get(id)!==req)return;
@@ -304,9 +318,29 @@ function trySleep(e,s){
  setPhase(s,"sleeping_pending",time());if(!store(s)){property(e,NS+"lying",false);return}
  posePending.set(s.id,{kind:"enter",at:system.currentTick+3});
 }
-function destination(s,actors){const a=s.action,anchor=anchors[s.id];switch(a.kind){
+// Long surface-to-underground searches can exhaust the node budget.
+const drainPath=DRAIN_PLAN.routes[0].map(p=>({x:p.x+.5,y:p.y,z:p.z+.5}));
+function nearDrainPoint(e){if(!e)return -1;let best=-1,dist=1.55;for(let i=0;i<drainPath.length;i++){const n=distance(e.location,drainPath[i]);if(n<dist){dist=n;best=i}}return best}
+function passageTarget(s,e){
+ const a=s.action;if(!a||!e)return null;
+ const inbound=a.kind==="inspect"&&a.target==="civicDrain";
+ if(!inbound&&(isSpeech(a)||a.kind==="guide"||e.location.y>=70.5&&!Number.isInteger(a.passageOut)))return null;
+ if(drainStatus(world).status!=="complete")return null;
+ if(inbound){
+  const idx=Number.isInteger(a.passageIn)?a.passageIn:(e.location.y<70.5&&nearDrainPoint(e)>=0?nearDrainPoint(e):drainPath.length-1);
+  if(idx<0||idx>=drainPath.length)return null;
+  return {idx,step:drainPath[idx],inbound:true};
+ }
+ const near=nearDrainPoint(e);
+ if(Number.isInteger(a.passageOut)||e.location.y<70.5&&near>=0){
+  const idx=Number.isInteger(a.passageOut)?a.passageOut:near;
+  if(idx>=0&&idx<drainPath.length)return {idx,step:drainPath[idx],inbound:false}
+ }
+ return null
+}
+function destination(s,actors){const a=s.action,anchor=anchors[s.id],pass=passageTarget(s,actors.get(s.id));if(pass)return clearAt(dim(),pass.step)?pass.step:null;switch(a.kind){
  case "work":return anchor.work;case "eat":case "sleep":return anchor.home;
- case "move":case "inspect":case "restock":return a.target==="home"?anchor.home:a.target==="work"?anchor.work:a.target==="meeting"?anchor.meeting:resolveSite(dim(),LAYOUT.sites,a.target,{dangerAt});
+ case "move":case "inspect":case "restock":return DUTIES[a.target]?civicSite(s.id,a.target,time(),{available:false}):a.target==="home"?anchor.home:a.target==="work"?anchor.work:a.target==="meeting"?anchor.meeting:resolveSite(dim(),LAYOUT.sites,a.target,{dangerAt});
  case "guide":return guideDestination(dim(),LAYOUT.sites,a.target,guides.get(s.id)?.side,dangerAt);
  case "approach_talk":case "reply":case "offer_letter":return actors.get(a.target)?.location;default:return null}}
 function deliver(e,s,target,actors){
@@ -396,35 +430,48 @@ function controlGuide(p,command,expectedId=null){
  active.g.paused=false;notifyPlayer(p,active.id,"近くに来たら案内を再開します");return true
 }
 function act(e,s,actors){
- const a=s.action;if(!a||["sleeping","sleeping_pending","waking_pending"].includes(a.phase))return;const id=s.id;
- if(a.phase==="waiting"){if(time()-a.phaseAt>=100)complete(s,e,"待機を終えた");return}
- if(time()-a.startedAt>4200){fail(s,e,"移動または作業が時間内に完了しなかった");return}
+ const a=s.action;if(!a||["sleeping","sleeping_pending","waking_pending"].includes(a.phase))return;const id=s.id;advanceActionClock(a);
+ if(a.phase==="waiting"){if(a.phaseTicks>=100)complete(s,e,"待機を終えた");return}
+ if(a.activeTicks>4200){log("action timeout "+JSON.stringify({npc:id,kind:a.kind,site:isSpeech(a)?null:a.target,phase:a.phase,routePending:routeJobs.has(id),replans:a.replans??0}));fail(s,e,"移動または作業が時間内に完了しなかった");return}
  if(a.phase==="acting"){
    // This phase is persisted before externally observable speech; if it survived an interruption, do not replay.
    if(["reply","approach_talk","offer_letter"].includes(a.kind)){fail(s,e,"会話の配達結果が未確認のため再送しない");return}
-   if(a.kind==="work"&&time()-a.phaseAt>=160){const valid=distance(e.location,anchors[id].work)<1.8&&clearAt(dim(),anchors[id].work);if(finishWork(s,PROFILE_BY_ID[id],time(),valid)){store(s);markDue(id)}else fail(s,e,"材料または現場の確認失敗");return}
-   if(a.kind==="restock"&&time()-a.phaseAt>=60){const dest=resolveSite(dim(),LAYOUT.sites,a.target,{dangerAt});if(finishRestock(s,time(),!!dest&&distance(e.location,dest)<1.8&&a.target===RESUPPLY_SITES[id])){store(s);markDue(id)}else fail(s,e,"資材の調達先が確認できない");return}
+   if(a.kind==="inspect"&&DUTIES[a.target]?.machine){
+   if((a.phaseTicks)%20>=4)return;
+   const result=operateResidentMachine(a.target,e,a.id,time());
+   if(result.status==="complete"){complete(s,e,DUTIES[a.target].label+"を完了した（実動作確認）",{site:a.target,cycle:result.cycle});return}
+   if(result.status==="running"){return}
+   if(a.phaseTicks>240){fail(s,e,"保守設備が利用できない");return}
+   return;
+  }
+  if(a.kind==="work"&&a.phaseTicks>=160){const valid=distance(e.location,anchors[id].work)<1.8&&clearAt(dim(),anchors[id].work);if(finishWork(s,PROFILE_BY_ID[id],time(),valid)){store(s);markDue(id)}else fail(s,e,"材料または現場の確認失敗");return}
+   if(a.kind==="restock"&&a.phaseTicks>=60){const dest=resolveSite(dim(),LAYOUT.sites,a.target,{dangerAt});if(finishRestock(s,time(),!!dest&&distance(e.location,dest)<1.8&&a.target===RESUPPLY_SITES[id])){store(s);markDue(id)}else fail(s,e,"資材の調達先が確認できない");return}
    if(a.kind==="work"&&clearAt(dim(),anchors[id].work))emitWorkParticles(id,e,s,anchors[id].work,time(),()=>world.getAllPlayers());
-   if(a.kind==="eat"&&time()-a.phaseAt>=40){if(finishEating(s,time(),distance(e.location,anchors[id].home)<1.8)){store(s);markDue(id)}else fail(s,e,"食事の確認失敗");return}
+   if(a.kind==="eat"&&a.phaseTicks>=40){if(finishEating(s,time(),distance(e.location,anchors[id].home)<1.8)){store(s);markDue(id)}else fail(s,e,"食事の確認失敗");return}
    return;
  }
  const priorFailure=routeFailures.get(id+":"+a.kind+":"+(a.target??""));
  if(!isSpeech(a)&&priorFailure&&system.currentTick<priorFailure.until){endAction(s,false,"経路再試行待ち",time());store(s);due.set(id,Math.min(priorFailure.until,system.currentTick+200));return}
- const priorTrip=trips.get(id),cachedDest=!isSpeech(a)&&priorTrip?.action===a.id&&system.currentTick-(priorTrip.verifiedAt??-100)<20?priorTrip.dest:null;
+ const priorTrip=trips.get(id),cachedDest=!passageTarget(s,e)&&!isSpeech(a)&&priorTrip?.action===a.id&&system.currentTick-(priorTrip.verifiedAt??-100)<20?priorTrip.dest:null;
  const dest=cachedDest??destination(s,actors);if(priorTrip&&!cachedDest&&dest)priorTrip.verifiedAt=system.currentTick;if(!dest){fail(s,e,"目的地が現在利用できない");return}
- const talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
+ const pass=passageTarget(s,e),talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=pass ? .28 : talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
  if(a.kind==="guide"&&d<=ARRIVAL_NPC){stopMotion(e);return}
  if(d<=threshold&&(!talk||canSee(dim(),e.location,dest))){
   if(cachedDest&&!destination(s,actors)){fail(s,e,"目的地が現在利用できない");return}
   stopMotion(e);trips.delete(id);routeJobs.delete(id);
+  if(pass&&pass.inbound&&pass.idx>0){a.passageIn=pass.idx-1;store(s);return}
+  if(pass&&!pass.inbound){if(pass.idx<drainPath.length-1)a.passageOut=pass.idx+1;else delete a.passageOut;store(s);return}
   if(talk){deliver(e,s,actors.get(a.target),actors);return}
   if(a.kind==="sleep"){trySleep(e,s);return}
   if(a.kind==="work"||a.kind==="eat"||a.kind==="restock"){setPhase(s,"acting",time());store(s);return}
-  if(a.kind==="inspect"){if(!s.knownSites.includes(a.target))s.knownSites.push(a.target);complete(s,e,"現地 "+a.target+" に到達し、周囲を確認した",{site:a.target});return}
+  if(a.kind==="inspect"&&DUTIES[a.target]?.machine){setPhase(s,"acting",time());store(s);return}
+   if(a.kind==="inspect"&&a.target==="civicDrain"){if(!civicSite(id,a.target,time(),{available:false})){fail(s,e,"水路の点検場所が確認できない");return}
+    if(!s.knownSites.includes(a.target))s.knownSites.push(a.target);complete(s,e,"地下水路の点検室に到着し、現地を確認した",{site:a.target});log("civic drain inspected "+id);return}
+   if(a.kind==="inspect"){if(!s.knownSites.includes(a.target))s.knownSites.push(a.target);complete(s,e,"現地 "+a.target+" に到達し、周囲を確認した",{site:a.target});return}
   complete(s,e,"目的地 "+a.target+" に到着",{site:a.target});return
  }
  let trip=trips.get(id);
- if(!trip||distance(trip.dest,dest)>2||trip.action!==a.id){
+ if(!trip||distance(trip.dest,dest)>(pass ? .2 : 2)||trip.action!==a.id){
   // One expensive path search per four-tick scheduling cycle. Others keep their existing paths.
   if(lastRouteTick===system.currentTick){stopMotion(e);return}
   lastRouteTick=system.currentTick;
@@ -439,10 +486,10 @@ function act(e,s,actors){
   trip={action:a.id,route,dest:{...dest},last:Date.now(),at:{...e.location},blocked:0,verifiedAt:system.currentTick};trips.set(id,trip)
   if(a.kind==="guide"&&!startGuideSpeech(e,s,guides.get(id),actors.get(a.recipient))){stopMotion(e);return}
  }
- while(trip.route.length&&horizontal(e.location,trip.route[0])<.23&&Math.abs(e.location.y-trip.route[0].y)<.30)trip.route.shift();
+ while(trip.route.length&&horizontal(e.location,trip.route[0])<.12&&Math.abs(e.location.y-trip.route[0].y)<.30)trip.route.shift();
  if(!trip.route.length){trips.delete(id);return}
  if(Date.now()-trip.last>2000){if(distance(e.location,trip.at)<.12)trip.blocked++;else trip.blocked=0;trip.last=Date.now();trip.at={...e.location};if(trip.blocked>=3){trips.delete(id);if((a.replans??0)>=2)fail(s,e,"経路を再探索しても立ち往生した");else {a.replans=(a.replans??0)+1;store(s)};return}}
- const move=nextMotion(e,dim(),trip.route[0]);if(!move.ok){stopMotion(e);trip.blocked++;if(trip.blocked>=8){trips.delete(id);if((a.replans??0)>=2)fail(s,e,move.reason);else {a.replans=(a.replans??0)+1;store(s)}}}
+ const move=nextMotion(e,dim(),trip.route[0]);if(!move.ok){stopMotion(e);trip.blocked++;if(trip.blocked>=8){trips.delete(id);if((a.replans??0)>=2){log("motion blocked "+JSON.stringify({npc:id,from:e.location,waypoint:trip.route[0],dest:trip.dest}));fail(s,e,move.reason)}else {a.replans=(a.replans??0)+1;store(s)}}}
 }
 function acceptPlayerSpeech(player,id,msg){
  const actors=actorMap(),e=actors.get(id),s=state(id),key=playerKey(player);
@@ -464,7 +511,7 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
@@ -589,7 +636,8 @@ system.runInterval(()=>{
   if(system.currentTick-g.missingSince>=40){const s=state(id);if(s?.action?.kind==="guide")finishGuide(null,s,false,"案内する住民が読み込まれなくなりました",actors);else guides.delete(id)}
  }
  for(const ended of sessions.expire(system.currentTick,(a,b)=>{const x=actors.get(a),y=actors.get(b);return !!(x&&y&&x.dimension.id===y.dimension.id&&distance(x.location,y.location)<=chatRange+.5&&canSee(dim(),x.location,y.location))})){clearLease(ended.session,ended.reason)}
- for(const [id,e] of actors){if(!PROFILE_BY_ID[id])continue;const s=state(id);if(!s)continue;try{
+ const ordered=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const offset=routeRound++%Math.max(1,ordered.length);
+ for(const [id,e] of [...ordered.slice(offset),...ordered.slice(0,offset)]){const s=state(id);if(!s)continue;try{
   const awake=reconcile(e,s),session=sessions.get(id);syncPresentation(e,s,session);
   if(!awake||quarantined.has(id))continue;
   if(s.action?.kind==="guide"){tickGuide(e,s,actors);continue}
@@ -612,7 +660,7 @@ system.runInterval(()=>{
  if(stateRound%4===0&&hasPlayer){tickWorld();tickStory(world,dim())}
  const residentEntries=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const selected=residentEntries[stateRound++%Math.max(1,residentEntries.length)];
  for(const [id,e] of selected?[selected]:[]){const s=state(id);if(!s)continue;
- try{for(const fact of (observed(e,actors)?[...worldFactsFor(e),...machineFactsFor(e),...storyFactsFor(world,e)]:[])){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
+ try{for(const fact of (observed(e,actors)?[...worldFactsFor(e),...machineFactsFor(e),...storyFactsFor(world,e),...wildlifeFactsFor(dim(),e,time())]:[])){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
  const lr=sessions.get(id);const filtered=s.inbox.filter(m=>isPlayer(m.from)?actors.has(m.from)&&time()-m.tick<20*90:!!lr&&!lr.human&&partnerOf(lr,id)===m.from&&time()-m.tick<20*90);if(filtered.length!==s.inbox.length){s.inbox=filtered;record(s,"conversation_expired","会話の有効期限切れ",time())}
  if(store(s))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
 },10);
