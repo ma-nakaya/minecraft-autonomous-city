@@ -5,8 +5,10 @@ import {openingPhase} from './opening.js';
 import {readSummonLedger} from './summon_ledger.js';
 import {readTreasureLedger,CHESTS} from './treasure.js';
 import {interiorDiscoveries} from './interior.js';
+import {drainStatus,drainDiscovery} from './drain.js';
 import {homeInteriorDiscoveries} from './home_interior.js';
 import {canSee} from './navigation.js';
+function drainSummary(world,p){if(drainStatus(world).status!=='complete')return '';const d=drainDiscovery(p);if(!d)return '';return '\n\n西街の地下水路：'+(d.cabinet?'旧水路の整備記録を発見済み。':d.outlet?'記録箱を調べよう。':d.intake?'排水弁を探そう。':'市場の東南、灯の立つ階段から探索できる。');}
 export const MENU_ITEM='lanternmap:adventure_journal';
 export const MENU_GRANT='lanternmap:menu.journal.v1';
 const INIT='lanternmap:initialized_v2',OVER=['minecraft:overworld','overworld'];
@@ -55,7 +57,7 @@ function journal(world,p){
  else if(!r.heard.some(id=>['nagi','oru','mitsu'].includes(id)))next='西側の住民から事情を聞こう。話を聞かず探索してもよい。';
  else if(!r.observed.includes('east')||!r.heard.includes('yuno'))next='谷を越え、旧宿場の灯塔の青い調査札をタップしてユノの事情を聞こう。橋、南の尾根、谷の迂回を選べる。';
  else next='トワへ戻り、西側の住民の近くで帰還報告しよう。';
- return '序章　灯のない地図\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし');
+ return '序章　灯のない地図\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし')+drainSummary(world,p);
 }
 export function nearbyTradePartners(world,p){
  try{return world.getAllPlayers().filter(q=>q.id!==p.id&&q.dimension.id===p.dimension.id&&['survival','adventure'].includes(String(q.getGameMode()).toLowerCase())&&near(p.location,q.location,6)&&canSee(p.dimension,p.location,q.location)).filter(q=>!q.name.includes('|'))}catch{return []}
@@ -87,7 +89,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   ]});
  const pages={
    main,
-   explore:()=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。',[
+   explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
     R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure')
    ]),
    other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
