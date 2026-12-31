@@ -8,6 +8,7 @@ export const GUIDE_PLACES=Object.freeze({
  workshopYard:{label:"工房の作業場",detail:"ミツの仕事場の外側",side:"west"},
  dispatchYard:{label:"街道の荷運び拠点",detail:"オルの事務所そば",side:"west"},
  westBridgeBank:{label:"旧橋の西側",detail:"橋の手前から街道を観察する場所",side:"west"},
+ streetShelter:{label:"街道の休憩所",detail:"住民の施工状況を示す青い掲示札",side:"west"},
  westMarket:{label:"南の街路",detail:"市場の近く",side:"west"},
  westInnGarden:{label:"宿の庭",detail:"宿の周辺",side:"west"},
  westOrchard:{label:"西の果樹園",detail:"果樹のある広場",side:"west"},
@@ -53,7 +54,7 @@ const GUIDE_ALIASES=Object.freeze({
  westCargoWest:["旧荷車路の保守記録","保守区画の記録","保守区画","保守記録","保守札","荷運び機","旧荷車路"],
  westCargoSouth:["旧荷車路南側","荷車路南","荷運び路南側"],workshopYard:["工房の作業場","工房","作業場"],
  dispatchYard:["街道の荷運び拠点","荷運び拠点","街道事務所","オルの事務所"],westBridgeBank:["旧橋の西側","旧橋","橋の手前"],
- westMarket:["南の街路","市場"],westInnGarden:["宿の庭","宿屋","宿"],westOrchard:["西の果樹園","果樹園"],
+ streetShelter:["街道の休憩所","休憩所","施工現場"],westMarket:["南の街路","市場"],westInnGarden:["宿の庭","宿屋","宿"],westOrchard:["西の果樹園","果樹園"],
  eastWarehouseGate:["旧宿場の倉庫入口","倉庫入口","倉庫"],eastDepotGate:["旧宿場の荷運び入口","荷運び施設"],
  eastBeaconStreet:["灯塔への街路","灯塔"],eastOrchard:["東の果樹園","果樹園"],eastGarden:["東の庭","薬草房","庭"]
 });

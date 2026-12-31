@@ -13,7 +13,7 @@ try:
 except:font=title=ImageFont.load_default()
 draw.text((35,20),"LANTERNMAP / RESIDENT PROFESSIONS",font=title,fill=(232,222,194))
 draw.text((35,65),"Work motion snapshots of source geometry/UVs  |  not an in-game capture",font=font,fill=(155,182,185))
-def render(idx,cx,cy,angle,scale,time,state):
+def render(idx,cx,cy,angle,scale,time,state,cargo=0):
     animations=json.loads((RP/"animations/lanternmap.animation.json").read_text())["animations"]
     pose=animations["animation.lanternmap.resident."+("work"+str(idx) if state=="work" else state)]["bones"]
     def scalar(v):
@@ -43,6 +43,8 @@ def render(idx,cx,cy,angle,scale,time,state):
     faces=[]
     for bone in geo["bones"]:
         if state!="work" and bone["name"].startswith("work_tool"):continue
+        if bone["name"]=="cargo_wood" and cargo!=1:continue
+        if bone["name"]=="cargo_parts" and cargo!=2:continue
         for c in bone["cubes"]:
             x,y,z=c["origin"];dx,dy,dz=c["size"];X,Y,Z=x+dx,y+dy,z+dz
             fs={
@@ -78,4 +80,15 @@ for i,n in enumerate(names):
     draw.text((c-54,535),"TALK",font=font,fill=(154,180,181))
     render(i,c,875,0,9.1,.54,"talk")
 sheet.save(BASE/"resident-work-preview.png")
+sheet=Image.new("RGB",(W,H),(31,39,48));draw=ImageDraw.Draw(sheet)
+draw.text((35,20),"LANTERNMAP / CIVIC CARGO",font=title,fill=(232,222,194))
+draw.text((35,65),"Source model / UV / pose preview; not an in-game capture",font=font,fill=(155,182,185))
+for i,(idx,cargo,label) in enumerate([(0,1,"NAGI / timber"),(0,2,"NAGI / processed parts"),(2,2,"ORU / processed parts"),(1,0,"MITSU / construction")]):
+    c=193+i*384
+    draw.rounded_rectangle((15+i*384,115,370+i*384,915),radius=15,fill=(46,56,64),outline=(72,86,88),width=2)
+    draw.text((28+i*384,136),label,font=font,fill=(218,204,166))
+    render(idx,c,500,20,9.1,.42,"carrywalk" if cargo else "work",cargo)
+    draw.text((c-80,535),"HELD / WORK",font=font,fill=(154,180,181))
+    render(idx,c,875,-15,9.1,.54,"carry" if cargo else "work",cargo)
+sheet.save(BASE/"resident-cargo-preview.png")
 print(BASE/"resident-work-preview.png")

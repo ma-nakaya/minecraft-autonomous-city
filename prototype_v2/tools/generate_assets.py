@@ -300,6 +300,13 @@ def resident_geometry():
             right=[([-1.05,-2.25,-1.05],[2.1,2.6,2.1],6),([-.8,.1,-.8],[1.6,.6,1.6],3),([-.45,.7,-.45],[.9,1.3,.9],6),([-.55,1.8,-.55],[1.1,.45,1.1],2)]
         bones.extend([bone("work_tool_left",[L,11.6,0],prop_at(L,11.6,-.5,left),"leftarm"),
                       bone("work_tool_right",[R,11.6,0],prop_at(R,11.6,-.5,right),"rightarm")])
+        # A real cargo lot is shown only when the shared ledger identifies this carrier.
+        # Planks/parts are held across both hands, using existing original hardwood and bronze textures.
+        wood=[part([-5.8,15.5,-8.3],[11.6,1.4,3.1],(0,80)),part([-5.2,17,-7.8],[10.4,1.35,3.05],(0,80)),part([-5.6,18.4,-8.1],[11.2,1.2,2.85],(0,80))]
+        for x in (-3.8,3.2):wood.append(part([x,15.3,-8.5],[.7,4.5,3.8],(32,80)))
+        parts=[part([-5.6,15.2,-8.1],[11.2,4.2,4.1],(16,80)),part([-5.9,15.1,-8.35],[11.8,.45,4.6],(32,80)),part([-5.9,19.05,-8.35],[11.8,.45,4.6],(32,80))]
+        for x in (-4,3.3):parts.append(part([x,15.3,-8.4],[.7,4.1,4.35],(0,80)))
+        bones.extend([bone("cargo_wood",[0,17,-6],wood,"torso"),bone("cargo_parts",[0,17,-6],parts,"torso")])
         # Scale silhouette without changing the shared parent graph. Preserve root
         # pivot for sleep alignment; keep tallest character inside the bed span.
         sx,sy=[(1.0,1.0),(.95,.94),(1.035,.99),(.91,.96)][i]
@@ -318,7 +325,7 @@ def resident_geometry():
         emit(RP/"models/entity"/("resident_"+str(i)+".geo.json"),geometry("resident_"+str(i),standing,128,128,4,3,[0,1.0,0]))
         # Bake sleep pose in the mattress coordinate frame; no animated root translation.
         from copy import deepcopy
-        visible=[(b["name"],c) for b in standing if not b["name"].startswith("work_tool_") and b["name"]!="satchel" for c in b["cubes"]]
+        visible=[(b["name"],c) for b in standing if not b["name"].startswith(("work_tool_","cargo_")) and b["name"]!="satchel" for c in b["cubes"]]
         scale=.90
         back=max(c["origin"][2]+c["size"][2] for name,c in visible if name!="head")
         headback=max(c["origin"][2]+c["size"][2] for name,c in visible if name=="head")
@@ -366,19 +373,22 @@ def entities():
     mon={"format_version":"1.21.0","minecraft:entity":{"description":{"identifier":"lanternmap:kokuashi","is_spawnable":False,"is_summonable":True,"properties":{"lanternmap:alert":{"type":"bool","default":False,"client_sync":True}}},"components":{"minecraft:type_family":{"family":["lanternmap_kokuashi"]},"minecraft:health":{"value":36,"max":36},"minecraft:collision_box":{"width":1.45,"height":1.7},"minecraft:physics":{"has_gravity":True,"has_collision":True},"minecraft:movement":{"value":.11},"minecraft:movement.basic":{},"minecraft:jump.static":{},"minecraft:navigation.walk":{"avoid_water":True,"avoid_damage_blocks":True},"minecraft:behavior.random_stroll":{"priority":3,"speed_multiplier":.6,"xz_dist":6,"y_dist":2},"minecraft:behavior.random_look_around":{"priority":4},"minecraft:persistent":{}}}}
     for key in ("minecraft:behavior.random_stroll","minecraft:behavior.random_look_around"): mon["minecraft:entity"]["components"].pop(key,None)
     resident=res["minecraft:entity"]
-    for prop in ("lanternmap:working","lanternmap:talking"):
+    for prop in ("lanternmap:working","lanternmap:talking","lanternmap:civic_work"):
         resident["description"]["properties"][prop]={"type":"bool","default":False,"client_sync":True}
+    resident["description"]["properties"]["lanternmap:carrying"]={"type":"int","range":[0,2],"default":0,"client_sync":True}
     resident["components"]["minecraft:interact"]={"interactions":[{"cooldown":0.0,"use_item":False,"swing":False,"interact_text":"action.interact.lanternmap.talk","on_interact":{"filters":{"test":"is_family","subject":"other","value":"player"},"event":"lanternmap:talk","target":"self"}}]}
     resident["events"]={"lanternmap:talk":{}}
     emit(BP/"entities/resident.json",res);emit(BP/"entities/kokuashi.json",mon)
     def client(id,textures,animations,controller):
         return {"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"lanternmap:"+id,"materials":{"default":"entity" if id=="resident" else "entity_alphatest"},"textures":textures,"geometry":{"default":"geometry.lanternmap."+id,**({**{"form"+str(i):"geometry.lanternmap.resident_"+str(i) for i in range(4)},**{"sleep"+str(i):"geometry.lanternmap.resident_sleep_"+str(i) for i in range(4)}} if id=="resident" else {})},"animations":animations,"scripts":{"animate":["behavior"]},"render_controllers":[controller]}}}
-    emit(RP/"entity/resident.entity.json",client("resident",{"skin"+str(i):"textures/entity/resident_"+str(i) for i in range(4)},{"walk":"animation.lanternmap.resident.walk","idle":"animation.lanternmap.resident.idle","lie":"animation.lanternmap.resident.lie","talk":"animation.lanternmap.resident.talk",**{"work"+str(i):"animation.lanternmap.resident.work"+str(i) for i in range(4)},"behavior":"controller.animation.lanternmap.resident"},"controller.render.lanternmap.resident"))
+    emit(RP/"entity/resident.entity.json",client("resident",{"skin"+str(i):"textures/entity/resident_"+str(i) for i in range(4)},{"walk":"animation.lanternmap.resident.walk","idle":"animation.lanternmap.resident.idle","lie":"animation.lanternmap.resident.lie","talk":"animation.lanternmap.resident.talk","carry":"animation.lanternmap.resident.carry","carrywalk":"animation.lanternmap.resident.carrywalk",**{"work"+str(i):"animation.lanternmap.resident.work"+str(i) for i in range(4)},"behavior":"controller.animation.lanternmap.resident"},"controller.render.lanternmap.resident"))
     emit(RP/"entity/kokuashi.entity.json",client("kokuashi",{"default":"textures/entity/kokuashi"},{"walk":"animation.lanternmap.kokuashi.walk","idle":"animation.lanternmap.kokuashi.idle","alert":"animation.lanternmap.kokuashi.alert","behavior":"controller.animation.lanternmap.kokuashi"},"controller.render.lanternmap.kokuashi"))
-    emit(RP/"render_controllers/lanternmap.render_controllers.json",{"format_version":"1.8.0","render_controllers":{"controller.render.lanternmap.resident":{"arrays":{"textures":{"Array.skins":["Texture.skin0","Texture.skin1","Texture.skin2","Texture.skin3"]},"geometries":{"Array.forms":["Geometry.form0","Geometry.form1","Geometry.form2","Geometry.form3","Geometry.sleep0","Geometry.sleep1","Geometry.sleep2","Geometry.sleep3"]}},"geometry":"Array.forms[query.property('lanternmap:variant') + (query.property('lanternmap:lying') ? 4 : 0)]","part_visibility":[{"work_tool*":"query.property('lanternmap:working') && !query.property('lanternmap:lying') && !query.property('lanternmap:talking') && query.modified_move_speed <= 0.03"}],"materials":[{"*":"Material.default"}],"textures":["Array.skins[query.property('lanternmap:variant')]"]},"controller.render.lanternmap.kokuashi":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]}}})
+    emit(RP/"render_controllers/lanternmap.render_controllers.json",{"format_version":"1.8.0","render_controllers":{"controller.render.lanternmap.resident":{"arrays":{"textures":{"Array.skins":["Texture.skin0","Texture.skin1","Texture.skin2","Texture.skin3"]},"geometries":{"Array.forms":["Geometry.form0","Geometry.form1","Geometry.form2","Geometry.form3","Geometry.sleep0","Geometry.sleep1","Geometry.sleep2","Geometry.sleep3"]}},"geometry":"Array.forms[query.property('lanternmap:variant') + (query.property('lanternmap:lying') ? 4 : 0)]","part_visibility":[{"work_tool*":"query.property('lanternmap:working') && !query.property('lanternmap:lying') && !query.property('lanternmap:talking') && query.modified_move_speed <= 0.03 && query.property('lanternmap:carrying') == 0 && (!query.property('lanternmap:civic_work') || query.property('lanternmap:variant') == 1)"},{"cargo_wood":"query.property('lanternmap:carrying') == 1 && !query.property('lanternmap:lying')"},{"cargo_parts":"query.property('lanternmap:carrying') == 2 && !query.property('lanternmap:lying')"}],"materials":[{"*":"Material.default"}],"textures":["Array.skins[query.property('lanternmap:variant')]"]},"controller.render.lanternmap.kokuashi":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]}}})
     anims={
       "animation.lanternmap.resident.idle":{"loop":True,"bones":{"torso":{"rotation":[0,0,"math.sin(query.anim_time * 82) * 0.8"],"position":[0,"math.sin(query.anim_time * 82) * 0.18",0]},"head":{"rotation":["math.sin(query.anim_time * 53) * 1.8","math.sin(query.anim_time * 43) * 3",0]},"leftarm":{"rotation":[0,0,-2]},"rightarm":{"rotation":[0,0,2]}}},
       "animation.lanternmap.resident.walk":{"loop":True,"bones":{"rightleg":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"leftleg":{"rotation":["math.cos(query.anim_time * 380 + 180) * 22",0,0]},"rightarm":{"rotation":["math.cos(query.anim_time * 380 + 180) * 16",0,0]},"leftarm":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"torso":{"rotation":[2,0,0]}}},
+      "animation.lanternmap.resident.carry":{"loop":True,"bones":{"leftarm":{"rotation":[66,0,-9]},"rightarm":{"rotation":[66,0,9]},"torso":{"rotation":[3,0,0],"position":[0,"math.sin(query.anim_time * 100) * 0.08",0]},"head":{"rotation":[5,0,0]}}},
+      "animation.lanternmap.resident.carrywalk":{"loop":True,"bones":{"leftarm":{"rotation":[66,0,-9]},"rightarm":{"rotation":[66,0,9]},"leftleg":{"rotation":["math.cos(query.anim_time * 380 + 180) * 19",0,0]},"rightleg":{"rotation":["math.cos(query.anim_time * 380) * 19",0,0]},"torso":{"rotation":[4,0,0],"position":[0,"math.sin(query.anim_time * 760) * 0.12",0]},"head":{"rotation":[5,0,0]}}},
       "animation.lanternmap.resident.lie":{"loop":True,"bones":{"root":{"rotation":[0,0,0],"position":[0,0,0]}}},
       # Relaxed conversational gestures (no locomotion, no seated pose). Server owns
       # the character's yaw/actual conversation-target selection.
@@ -400,10 +410,12 @@ def entities():
     working="query.property('lanternmap:working')"
     # Every state uses the same ordered target selection. Conditions explicitly exclude
     # higher-priority states; no intermediate idle transition on simultaneous changes.
-    predicates={"lie":lying,"talk":"!"+lying+" && "+talking,
-                "walk":"!"+lying+" && !"+talking+" && ("+moving+")",
-                "work":"!"+lying+" && !"+talking+" && !("+moving+") && "+working,
-                "idle":"!"+lying+" && !"+talking+" && !("+moving+") && !"+working}
+    cargo="query.property('lanternmap:carrying') > 0"
+    no_cargo=" && !("+cargo+")"
+    predicates={"lie":lying,"carrywalk":"!"+lying+" && ("+cargo+") && ("+moving+")","carry":"!"+lying+" && ("+cargo+") && !("+moving+")","talk":"!"+lying+no_cargo+" && "+talking,
+                "walk":"!"+lying+no_cargo+" && !"+talking+" && ("+moving+")",
+                "work":"!"+lying+no_cargo+" && !"+talking+" && !("+moving+") && "+working,
+                "idle":"!"+lying+no_cargo+" && !"+talking+" && !("+moving+") && !"+working}
     resident_states={state:{"animations":([{"work"+str(i):"query.property('lanternmap:variant') == "+str(i)} for i in range(4)] if state=="work" else [state]),
                          "transitions":[{target:cond} for target,cond in predicates.items() if target!=state],"blend_transition":.12}
                      for state in predicates}

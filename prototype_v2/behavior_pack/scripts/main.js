@@ -11,7 +11,9 @@ import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureC
 import {ConversationSessions,partnerOf,isPlayer,NPC_TURNS} from "./conversation_sessions.js";
 import {verifiedSites,restrictResidentSites,chooseLeisure,resolveSite,routeCrossesDanger} from "./destinations.js";
 import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailable,operateResidentMachine,civicWorkSummary} from "./machinery.js";
-import {DUTIES} from "./civic_rules.js";
+import {DUTIES as MAINTENANCE_DUTIES} from "./civic_rules.js";
+import {CITY_DUTIES_MAP,availableDevelopment,performDevelopment,developmentStatus,carriedMaterial,developmentBoard,developmentCue,developmentTap,developmentSummary,developmentFacts} from "./development.js";
+const DUTIES={...CITY_DUTIES_MAP,...MAINTENANCE_DUTIES};
 import {DRAIN_PLAN} from "./drain_plan.js";
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
@@ -75,7 +77,10 @@ function pauseForSpeech(id,e,s,target){
  stopMotion(e);return true
 }
 function syncPresentation(e,s,session){
- const talking=!!session&&!sleeping(s),working=!talking&&!sleeping(s)&&s.action?.kind==="work"&&s.action.phase==="acting"&&distance(e.location,anchors[s.id].work)<1.8;
+ const talking=!!session&&!sleeping(s),working=!talking&&!sleeping(s)&&s.action?.phase==="acting"&&((s.action.kind==="work"&&distance(e.location,anchors[s.id].work)<1.8)||(DUTIES[s.action.target]?.development&&distance(e.location,DUTIES[s.action.target].pos)<.9));
+ const carrying=sleeping(s)?0:carriedMaterial(s.id),civic=!!DUTIES[s.action?.target]?.development;
+ if(!propertyMatches(e,NS+"carrying",carrying))property(e,NS+"carrying",carrying);
+ if(!propertyMatches(e,NS+"civic_work",civic))property(e,NS+"civic_work",civic);
  if(!propertyMatches(e,NS+"working",working))property(e,NS+"working",working);
  if(!propertyMatches(e,NS+"talking",talking))property(e,NS+"talking",talking);
 }
@@ -130,7 +135,8 @@ function propertyMatches(e,key,value){try{return e.getProperty(key)===value}catc
 function say(e,line,target){if(target&&target.typeId==="minecraft:player"){target.sendMessage(e.nameTag+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
  for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)p.sendMessage(e.nameTag+"： "+line)}}
 function civicSite(id,site,tick,{available=true}={}){
- const job=DUTIES[site];if(!job||job.resident!==id)return null;
+ const job=DUTIES[site];if(!job||job.resident!==id&&job.alternate!==id)return null;
+ if(job.development)return availableDevelopment(id,site,{available});
  if(job.machine)return (!available||machineDutyAvailable(site,tick))&&clearAt(dim(),job.pos)?job.pos:null;
  try{return drainStatus(world).status==="complete"&&clearAt(dim(),job.pos)&&typeAt(dim(),{x:-3,y:71,z:21})===NS+"drain_marker"?job.pos:null}catch{return null}
 }
@@ -139,10 +145,10 @@ function viewFor(id,e,actors,{dynamic=true}={}){const a=anchors[id],sites={home:
  const verified=timed("sites",()=>verifiedSites(dim(),sites,e.location,{dangerAt,dynamic,probe:false}));
  restrictResidentSites(verified,e.location,{dangerAt,failed:name=>["move","inspect"].some(kind=>system.currentTick<(routeFailures.get(id+":"+kind+":"+name)?.until??0))});
  for(const [key,job] of Object.entries(DUTIES)){
-  if(job.resident!==id||isNight(world.getTimeOfDay())||system.currentTick<(routeFailures.get(id+":inspect:"+key)?.until??0))continue;
+  if(job.resident!==id&&job.alternate!==id||isNight(world.getTimeOfDay())||system.currentTick<(routeFailures.get(id+":inspect:"+key)?.until??0))continue;
   const last=states.get(id)?.cognition?.places.find(x=>x.key===key);
-  if(last&&time()-last.at<(last.last==="success"?7200:1200))continue;
-  const pos=civicSite(id,key,time());if(pos){verified.sites[key]=pos;verified.siteDetails[key]={purpose:"inspect",label:job.label,roles:[id],civicDuty:true};}
+  if(!job.development&&last&&time()-last.at<(last.last==="success"?7200:1200))continue;
+  const pos=civicSite(id,key,time());if(pos&&(!job.development||e.location.x<=28&&e.location.y>=65&&!dangerAt(pos))){verified.sites[key]=pos;verified.siteDetails[key]={purpose:"inspect",label:job.label,roles:[id],civicDuty:true};}
  }
  return {time:time(),canOfferLetter:id==="nagi"&&canOffer(time()),wallTime:Date.now(),tod:world.getTimeOfDay(),location:{x:Math.round(e.location.x*10)/10,y:Math.round(e.location.y*10)/10,z:Math.round(e.location.z*10)/10},actors:visible,sites:verified.sites,siteDetails:verified.siteDetails,guideSites:guideSites(verified.sites,e.location,dangerAt),restockSite:verified.sites[RESUPPLY_SITES[id]]?RESUPPLY_SITES[id]:null,homeSite:"home",workSite:"work"}
 }
@@ -201,6 +207,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"home_install"){if(isServerEvent(ev))system.run(()=>log("home install "+JSON.stringify(beginHomeInterior(world,dim()))));else log("home install refused: dedicated console only")}
  if(ev.id===NS+"home_status"&&isServerEvent(ev))system.run(()=>log("home status "+JSON.stringify(homeInteriorStatus(world))));
  if(ev.id===NS+"interior_status"&&isServerEvent(ev))system.run(()=>log("interior status "+JSON.stringify(interiorStatus(world))));
+ if(ev.id===NS+"development_status"&&isServerEvent(ev))system.run(()=>log("development status "+JSON.stringify(developmentStatus())));
  if(ev.id===NS+"status"&&isServerEvent(ev)){for(const p of PROFILES){const s=state(p.id), e=actorMap().get(p.id); log(JSON.stringify({id:p.id,pos:e?.location,lying:e?.getProperty(NS+"lying"),quarantined:quarantined.has(p.id),action:s?.action,revision:s?.revision,needs:s?.needs,pending:pending.has(p.id)}))}}
 });
 function queueDecision(id,e,s,actors){
@@ -436,7 +443,14 @@ function act(e,s,actors){
  if(a.phase==="acting"){
    // This phase is persisted before externally observable speech; if it survived an interruption, do not replay.
    if(["reply","approach_talk","offer_letter"].includes(a.kind)){fail(s,e,"会話の配達結果が未確認のため再送しない");return}
-   if(a.kind==="inspect"&&DUTIES[a.target]?.machine){
+   if(a.kind==="inspect"&&DUTIES[a.target]?.development){
+   if(a.phaseTicks<100||a.phaseTicks%16>=4)return;
+   const result=performDevelopment(a.target,e,a.id,time());
+   if(result.status==="complete"){complete(s,e,DUTIES[a.target].label+"（現場の変化を確認）",{site:a.target,stage:result.stage});return}
+   if(a.phaseTicks>600){fail(s,e,"資材や施工場所の確認ができない");return}
+   return;
+  }
+  if(a.kind==="inspect"&&DUTIES[a.target]?.machine){
    if((a.phaseTicks)%20>=4)return;
    const result=operateResidentMachine(a.target,e,a.id,time());
    if(result.status==="complete"){complete(s,e,DUTIES[a.target].label+"を完了した（実動作確認）",{site:a.target,cycle:result.cycle});return}
@@ -464,7 +478,7 @@ function act(e,s,actors){
   if(talk){deliver(e,s,actors.get(a.target),actors);return}
   if(a.kind==="sleep"){trySleep(e,s);return}
   if(a.kind==="work"||a.kind==="eat"||a.kind==="restock"){setPhase(s,"acting",time());store(s);return}
-  if(a.kind==="inspect"&&DUTIES[a.target]?.machine){setPhase(s,"acting",time());store(s);return}
+  if(a.kind==="inspect"&&(DUTIES[a.target]?.machine||DUTIES[a.target]?.development)){setPhase(s,"acting",time());store(s);return}
    if(a.kind==="inspect"&&a.target==="civicDrain"){if(!civicSite(id,a.target,time(),{available:false})){fail(s,e,"水路の点検場所が確認できない");return}
     if(!s.knownSites.includes(a.target))s.knownSites.push(a.target);complete(s,e,"地下水路の点検室に到着し、現地を確認した",{site:a.target});log("civic drain inspected "+id);return}
    if(a.kind==="inspect"){if(!s.knownSites.includes(a.target))s.knownSites.push(a.target);complete(s,e,"現地 "+a.target+" に到達し、周囲を確認した",{site:a.target});return}
@@ -511,7 +525,7 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary(),log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
@@ -546,7 +560,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const storyHint=drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
@@ -594,11 +608,12 @@ function onPlayerInput(player,entity,id,source="interact"){
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const lastOpeningTap=new Map();
- function investigationBlock(b){return !!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(drainTarget(live)){kind="drain";ok=drainTap(world,p,live)}
+  if(developmentBoard(live)){kind="development";ok=developmentTap(p,live)}
+   else if(drainTarget(live)){kind="drain";ok=drainTap(world,p,live)}
   else if(openingBlock(live)){kind="label";ok=openingTap(world,p,live)}
   else if(surveyBlock(live)){kind="survey";ok=surveyTap(world,p,live)}
   else if(interiorInspectTarget(live)){kind="facility";ok=inspectInteriorTarget(world,p,live)}
@@ -609,7 +624,7 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&drainTarget(event.block))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&surveyBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(surveyBlock(event.block)||developmentBoard(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
  try{world.afterEvents.entityHitBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.damagingEntity?.typeId==="minecraft:player"&&investigationBlock(ev.hitBlock))takeOpeningTap(ev.damagingEntity,ev.hitBlock.location,"hit")});log("investigation tap route registered")}catch{log("investigation tap route unavailable")}
@@ -660,7 +675,7 @@ system.runInterval(()=>{
  if(stateRound%4===0&&hasPlayer){tickWorld();tickStory(world,dim())}
  const residentEntries=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const selected=residentEntries[stateRound++%Math.max(1,residentEntries.length)];
  for(const [id,e] of selected?[selected]:[]){const s=state(id);if(!s)continue;
- try{for(const fact of (observed(e,actors)?[...worldFactsFor(e),...machineFactsFor(e),...storyFactsFor(world,e),...wildlifeFactsFor(dim(),e,time())]:[])){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
+ try{for(const fact of (observed(e,actors)?[...worldFactsFor(e),...machineFactsFor(e),...developmentFacts(e),...storyFactsFor(world,e),...wildlifeFactsFor(dim(),e,time())]:[])){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
  const lr=sessions.get(id);const filtered=s.inbox.filter(m=>isPlayer(m.from)?actors.has(m.from)&&time()-m.tick<20*90:!!lr&&!lr.human&&partnerOf(lr,id)===m.from&&time()-m.tick<20*90);if(filtered.length!==s.inbox.length){s.inbox=filtered;record(s,"conversation_expired","会話の有効期限切れ",time())}
  if(store(s))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
 },10);
