@@ -158,8 +158,15 @@ def validate():
     trial_renders=read(RP/"render_controllers/rekkyu.render.json")["render_controllers"]
     for anim in client["animations"].values():assert anim in trial_anims and set(trial_anims[anim]["bones"]).issubset(names)
     for render in client["render_controllers"]:assert render in trial_renders
+    for name in ("coast_sand","coast_saltgrass","coast_fanreed"):
+        block=read(BP/"blocks"/(name+".json"))["minecraft:block"]
+        c=block["components"];assert block["description"]["identifier"]=="lanternmap:"+name
+        assert c["minecraft:geometry"] in geometry
+        if name!="coast_sand":assert c["minecraft:collision_box"] is False
+        tex=c["minecraft:material_instances"]["*"]["texture"];assert tex in texture
+        png(RP/(texture[tex]["textures"]+".png"),(32,32))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==63,len(pngs)
+    assert len(pngs)==66,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":
