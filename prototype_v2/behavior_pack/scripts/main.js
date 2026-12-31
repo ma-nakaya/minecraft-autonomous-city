@@ -17,6 +17,7 @@ import {ECONOMY_JOBS} from "./economy_rules.js";
 import {economySite,performEconomy,economyCargo,economySummary,economyFacts,economyStatus,economyBlock,economyTap,settleEconomyMeals,economyManaged} from "./economy.js";
 const DUTIES={...CITY_DUTIES_MAP,...ECONOMY_JOBS,...MAINTENANCE_DUTIES};
 import {relayBlock,relayCue,relayTap,relayStatus} from "./highland_relay.js";
+import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialAttack,trialCombatRequest} from "./trial.js";
 import {beginRegionInstall,regionStatus,regionBlock,regionTap,regionCue,regionSummary} from "./region.js";
 import {DRAIN_PLAN} from "./drain_plan.js";
 import {clockStatus,clockSummary} from "./dayclock.js";
@@ -222,6 +223,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"machine_health"&&isServerEvent(ev))system.run(()=>log("machine health status "+JSON.stringify(machineHealthStatus())));
  if(ev.id===NS+"clock_status"&&isServerEvent(ev))system.run(()=>log("clock status "+JSON.stringify(clockStatus())));
  if(ev.id===NS+"region_install"&&isServerEvent(ev))system.run(()=>log("region install "+beginRegionInstall()));
+ if(ev.id===NS+"trial_status"&&isServerEvent(ev))system.run(()=>log("trial status "+JSON.stringify(trialStatus())));
  if(ev.id===NS+"region_status"&&isServerEvent(ev))system.run(()=>log("region status "+JSON.stringify(regionStatus())));
  if(ev.id===NS+"economy_status"&&isServerEvent(ev))system.run(()=>log("economy status "+JSON.stringify(economyStatus())));
  if(ev.id===NS+"highland_relay_status"&&isServerEvent(ev))system.run(()=>log("highland relay status "+JSON.stringify(relayStatus())));
@@ -593,7 +595,7 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary,clockSummary,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary,trialSummary,clockSummary,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
@@ -603,14 +605,14 @@ const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,ci
  else if(interiorChatCommand(m))handleInteriorChat(world,p,m);
  else if(machineChatCommand(m))handleMachineChat(p,m);
  else if(treasureChatCommand(m))handleTreasureChat(world,p,m);
- else if(combatChatCommand(m))handleCombatChat(world,p,m)
+ else if(combatChatCommand(m)&&!trialCombatRequest(p))handleCombatChat(world,p,m)
 }});
 try{
  world.beforeEvents.chatSend.subscribe(ev=>{
   const p=ev.sender;if(!world.getDynamicProperty(INIT)||!p||!ev.message||ev.message.startsWith("/"))return;
   const cmd=guideControl(ev.message);if(cmd&&guideByPlayer(playerKey(p))){ev.cancel=true;system.run(()=>controlGuide(p,cmd));return}
   if(menuChatCommand(ev.message)){ev.cancel=true;system.run(()=>menu.request(p));return}
-  if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleCombatChat(world,p,m));return}
+  if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>{if(!trialCombatRequest(p))handleCombatChat(world,p,m)});return}
   if(interiorChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleInteriorChat(world,p,m));return}
   if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleStoryChat(world,p,m));return}
   if(summonChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleSummonChat(world,p,m));return}
@@ -628,7 +630,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const storyHint=trialCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
@@ -677,11 +679,12 @@ function onPlayerInput(player,entity,id,source="interact"){
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const lastOpeningTap=new Map();
- function investigationBlock(b){return relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(relayBlock(live)){kind="relay";ok=relayTap(p,live)}
+  if(trialBlock(live)){kind="trial";ok=trialTap(p,live)}
+   else if(relayBlock(live)){kind="relay";ok=relayTap(p,live)}
    else if(regionBlock(live)){kind="region";ok=regionTap(p,live)}
   else if(economyBlock(live)){kind="economy";ok=economyTap(p,live)}
   else if(forageBlock(live)){kind="forage";ok=fieldTap(p,live)}
@@ -698,7 +701,7 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&drainTarget(event.block))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(forageBlock(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
  try{world.afterEvents.entityHitBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.damagingEntity?.typeId==="minecraft:player"&&investigationBlock(ev.hitBlock))takeOpeningTap(ev.damagingEntity,ev.hitBlock.location,"hit")});log("investigation tap route registered")}catch{log("investigation tap route unavailable")}
@@ -711,7 +714,7 @@ system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=in
 const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicProperty(INIT)===true,
  resolve:e=>{if(e.typeId!==NS+"resident")return null;const id=residentId(e);return PROFILE_BY_ID[id]?id:null},
  open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
-try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
+try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
 try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)})}catch(err){log("ecology death event unavailable")}
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);

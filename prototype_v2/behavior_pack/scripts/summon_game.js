@@ -1,6 +1,7 @@
 // Physical adapter: chat is a request, never a proof. All ownership/evidence are server-side.
 import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,getActiveSummon} from './summon_ledger.js';
 import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './ecology.js';
+import {trialTarget} from "./trial_rules.js";
 import {storyMissionEligible} from './story_chapter.js';
 import {typeAt,canSee,nextMotion,stopMotion,planWalk} from './navigation.js';
 import {LAYOUT} from './layout.js';
@@ -16,7 +17,7 @@ function hash(s,seed){let h=seed;for(const x of s){h=Math.imul(h^x.codePointAt(0
 const personId=p=>hash(principal(p),2166136261)+hash(principal(p),1234567);
 const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.slice(5)}catch{return null}};
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
-const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),offerLinks=new Map(),participation=new Map();
+const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const playerAttackAt=new Map();
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
@@ -188,6 +189,19 @@ function companionSense(d,e,p,c,now){
  say(p,c.name+(c.species==="mete"?"が近くの調査札に気づき、そちらを見た。":"が近くの水路設備の振動を感じ取った。"));
  try{const a=e.location,b=found.p;e.setRotation({x:0,y:Math.atan2(a.x-b.x,b.z-a.z)*180/Math.PI})}catch{}
 }
+// Maintain a destination-adjacent route instead of repeatedly walking into a rune.
+function chaseTrial(d,e,enemy,c,now){
+ const a=e.location,q=enemy.location;
+ let route=trialRoutes.get(c.id);
+ if(!route||gap(q,route.goal)>2||route.until<now||!route.path.length){
+  const goals=[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[1.3,1.3],[-1.3,1.3],[1.3,-1.3],[-1.3,-1.3]].map(([x,z])=>({x:Math.floor(q.x+x)+.5,y:Math.floor(q.y+.06),z:Math.floor(q.z+z)+.5})).filter(v=>companionClear(d,c.species,v)&&gap(v,q)<=2.15&&canSee(d,v,q)).sort((x,y)=>gap(a,x)-gap(a,y));
+  for(const dest of goals.slice(0,3)){const path=planWalk(d,a,dest,{maxNodes:120});if(!path?.length)continue;route={goal:{...q},path,until:now+4000};trialRoutes.set(c.id,route);break}
+ }
+ if(!route?.path?.length){stopMotion(e);return}
+ while(route.path.length&&gap(e.location,route.path[0])<.28)route.path.shift();
+ if(!route.path.length){trialRoutes.delete(c.id);stopMotion(e);return}
+ if(!nextMotion(e,d,route.path[0]).ok){trialRoutes.delete(c.id);stopMotion(e)}
+}
 const exploreSites=['overlook','oldSettlement','ridgeTrail','oldCargoLine','lightView'];
 export function tickSummons(world,d,players,now=Date.now()){
  const all=entities(d);owners.clear();
@@ -202,18 +216,22 @@ export function tickSummons(world,d,players,now=Date.now()){
   if(gap(e.location,p.location)>24){stopMotion(e);continue}
   owners.set(id,p);
   try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
-  if(guards.has(id)){
-   const threat=loadedWild(d).find(v=>v.slot.species==='rekkyu'&&near(e,v.e,5)&&near(p,v.e,10));
-   if(threat){
-    if(gap(e.location,threat.e.location)<=1.8){
-     stopMotion(e);if((attackDue.get(id)||0)<now){attackDue.set(id,now+2000);try{threat.e.applyDamage(2+Math.floor(c.level/5),{cause:'entityAttack',damagingEntity:e})}catch{}};
-     continue
+  const trial=trialTarget(world,d,p,c);
+  if(guards.has(id)||trial){
+   const wild=guards.has(id)?loadedWild(d).find(v=>v.slot.species==='rekkyu'&&near(e,v.e,5)&&near(p,v.e,10)):null;
+   const enemy=trial&&near(p,trial,12)&&gap(e.location,trial.location)<10?trial:wild?.e;
+   if(enemy){
+    if(gap(e.location,enemy.location)<=2.1&&canSee(d,e.location,enemy.location)){
+     stopMotion(e);if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId,{owner:p.id,id:c.id,at:now})}catch{}};continue;
     }
-    // No wall clipping, teleport, or PvP.
-    const q=threat.e.location,a=e.location,n=Math.hypot(q.x-a.x,q.z-a.z);
-    const step={x:a.x+(q.x-a.x)/n*.45,y:a.y,z:a.z+(q.z-a.z)/n*.45};if(companionClear(d,c.species,step)){nextMotion(e,d,q);continue}
+    if(trial&&enemy.id===trial.id){chaseTrial(d,e,enemy,c,now);continue}
+    const q=enemy.location,a=e.location,n=Math.hypot(q.x-a.x,q.z-a.z);
+    if(n>.01){const step={x:a.x+(q.x-a.x)/n*.45,y:a.y,z:a.z+(q.z-a.z)/n*.45};if(companionClear(d,c.species,step)){nextMotion(e,d,q);continue}
+
+    }
    }
   }
+  if(!trial)trialRoutes.delete(c.id);
   follow(d,e,p,c,now);companionSense(d,e,p,c,now);
   for(const site of exploreSites){
    const pos=LAYOUT.sites[site];if(!pos||gap(p.location,pos)>4||gap(e.location,pos)>6||!companionClear(d,c.species,e.location))continue;

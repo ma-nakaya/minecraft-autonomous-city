@@ -15,6 +15,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_opening.py")],cwd=here,c
 subprocess.run([sys.executable,str(here/"tools/generate_drain.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_field.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_highland.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_trial.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_region.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
