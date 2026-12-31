@@ -20,7 +20,7 @@ export function musicCommand(p,m){
  p.sendMessage(musicSummary(p));return true}catch{fail('preferences_save');p.sendMessage('音楽設定を保存できません。');return true}
 }
 export function musicStatus(){return {...director.status(),preferences:read()===null?'corrupt':'ready'}}
-const nearHostile=p=>HOSTILE.some(type=>p.dimension.getEntities({type,location:p.location,maxDistance:type==='lanternmap:abyss_glider'?29:15}).length>0);
+const nearHostile=p=>HOSTILE.some(type=>(type!=='lanternmap:abyss_glider'||seaArea(p.location))&&p.dimension.getEntities({type,location:p.location,maxDistance:type==='lanternmap:abyss_glider'?29:15}).length>0);
 function scene(p,now){
  const loc=p.location,ground=groundMode(p),over=['overworld','minecraft:overworld'].includes(p.dimension.id);
  if(!over)return null;
