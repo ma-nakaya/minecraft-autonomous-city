@@ -1,3 +1,4 @@
+import {currentJourney,journeyText,journeyCue} from './journey.js';
 import {beginSluiceInstall,sluiceStatus,sluiceMechStatus,sluiceBlock,sluiceTap,sluiceCue,sluiceSummary} from './sluice.js';
 import {eastNodeState,beginEastInstall,eastStatus,eastFieldStatus,eastBlock,eastTap,eastCue,eastSummary} from './east.js';
 import {eastObserve,eastObserveNearest,eastWildStatus,setEastCompanionOwner,eastCaptureVeilback,eastHostiles} from './east_wildlife.js';
@@ -39,7 +40,7 @@ import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestinatio
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
 import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
-import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue} from "./drain.js";
+import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue,migrateDrainDiscovery} from "./drain.js";
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons} from "./summon_game.js";
@@ -617,13 +618,16 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p),trialSummary,clockSummary,musicSummary,log:m=>log(m),guideStatus:p=>{
+// One concise initial orientation per join; no reward or progression mutation.
+try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);p.sendMessage('【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==="生物調査"){eastObserveNearest(p);return}
  if(musicCommand(p,m))return;
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
  if(c){if(!controlGuide(p,c[2],c[1]))p.sendMessage("案内はすでに終了しました。");return}
+ if(storyChatCommand(m)==='journal'){p.sendMessage(journeyText(world,p));return}
  if(storyChatCommand(m))handleStoryChat(world,p,m);
  else if(summonChatCommand(m))handleSummonChat(world,p,m);
  else if(interiorChatCommand(m))handleInteriorChat(world,p,m);
@@ -640,7 +644,7 @@ try{
   if(menuChatCommand(ev.message)){ev.cancel=true;system.run(()=>menu.request(p));return}
   if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>{if(!trialCombatRequest(p))handleCombatChat(world,p,m)});return}
   if(interiorChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleInteriorChat(world,p,m));return}
-  if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleStoryChat(world,p,m));return}
+  if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>storyChatCommand(m)==='journal'?p.sendMessage(journeyText(world,p)):handleStoryChat(world,p,m));return}
   if(summonChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleSummonChat(world,p,m));return}
   if(machineChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleMachineChat(p,m));return}
   if(treasureChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleTreasureChat(world,p,m));return}
@@ -657,6 +661,7 @@ system.runInterval(()=>{
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
   const storyHint=trialCue(p)||sluiceCue(p)||eastCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const next=journeyCue(world,p);if(next){try{p.onScreenDisplay.setActionBar(next)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);

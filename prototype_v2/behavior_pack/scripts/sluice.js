@@ -145,6 +145,7 @@ export function sluiceTap(p,b){
 }
 export function sluiceCue(p){if(!eligible(p)||!nearSite(p))return null;const s=mechanism();if(!s)return '水返しの工房：記録確認不能';const coords=[...Object.values(P.fixtures),...P.plates,pos(P.rail[s.crate])];
  for(const q of coords)if(dist(p.location,{x:q.x+.5,y:q.y+.5,z:q.z+.5})<4.5&&visibleBlock(p,q,.35,4.5))return '水返しの工房：タップで調べる';return null}
+export function sluiceProgress(p){try{return receipt(world.getDynamicProperty(REWARD+encodeURIComponent(who(p))),who(p))}catch{return null}}
 export function sluiceSummary(p){if(!sluiceReady())return '';const r=receipt(world.getDynamicProperty(REWARD+encodeURIComponent(who(p))),who(p));return '\n水返しの工房：霞野の東街道をさらに東へ（X=170 Z=-174）。荷重盤/重り・導水弁・隔門。'+(r?.phase==='done'?' 水返しの証：受領済み':'') }
 export function sluiceMechStatus(){const s=mechanism(),d=dim();return {state:s,health:mhealth,pressed,rails:P.rail.map(a=>at(d,a)),plates:P.plates.map(q=>typeAt(d,q)),doors:[P.door1.map(a=>at(d,a)),P.door2.map(a=>at(d,a))],water:P.tank.filter(a=>water(at(d,a))).length,tank:P.tank.length,walls:wallsIntact(d),indicators:P.indicators.map(a=>at(d,a)),valve:typeAt(d,P.fixtures.valve)}}
 

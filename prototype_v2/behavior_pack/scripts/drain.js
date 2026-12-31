@@ -127,15 +127,29 @@ export function tickDrainInstall(world,dim){
 }
 
 // A player's own inspection record is durable, without turning other players' cabinets into shared loot.
-const DISCOVERY="lanternmap:drain.v1.discovery";
-export function drainDiscovery(player){
+const DISCOVERY="lanternmap:drain.v1.discovery",BY_NAME="lanternmap:drain.discovery.v2.";
+const fresh=()=>({v:1,intake:false,outlet:false,cabinet:false});
+function principal(p){const n=p?.name;if(typeof n!=='string'||!n.length||n.length>128||/[\u0000-\u001f\u007f]/.test(n))return null;return n.normalize('NFC').toLowerCase()}
+function validated(r){return r?.v===1&&['intake','outlet','cabinet'].every(k=>typeof r[k]==='boolean')&&(!r.cabinet||r.outlet)&&(!r.outlet||r.intake)?{v:1,intake:r.intake,outlet:r.outlet,cabinet:r.cabinet}:null}
+function discoveryKey(p){const n=principal(p);return n===null?null:BY_NAME+encodeURIComponent(n)}
+export function drainDiscovery(world,player){
  try{
-  const raw=player.getDynamicProperty(DISCOVERY);
-  if(raw===undefined)return {v:1,intake:false,outlet:false,cabinet:false};
-  const r=JSON.parse(raw);
-  if(r.v!==1||["intake","outlet","cabinet"].some(k=>typeof r[k]!=="boolean")||r.cabinet&&!r.outlet||r.outlet&&!r.intake)return null;
-  return r;
+  const key=discoveryKey(player);if(!key)return null;
+  const raw=world.getDynamicProperty(key);
+  if(raw!==undefined){const v=JSON.parse(raw);return v?.who===principal(player)?validated(v):null}
+  // Preserve legacy real-player records, including already completed exploration.
+  const old=player.getDynamicProperty(DISCOVERY);return old===undefined?fresh():validated(JSON.parse(old));
  }catch{return null}
+}
+function saveDiscovery(world,p,s){
+ try{const key=discoveryKey(p);if(!key||!validated(s))return false;const raw=JSON.stringify({...s,who:principal(p)});world.setDynamicProperty(key,raw);return world.getDynamicProperty(key)===raw}catch{return false}
+}
+export function migrateDrainDiscovery(world,p){
+ try{const key=discoveryKey(p);if(!key)return false;
+  if(world.getDynamicProperty(key)!==undefined)return drainDiscovery(world,p)!==null;
+  if(p.getDynamicProperty(DISCOVERY)===undefined)return true;
+  const old=drainDiscovery(world,p);return old!==null&&saveDiscovery(world,p,old);
+ }catch{return false}
 }
 export function drainTarget(b){return plan.sites.find(s=>b?.typeId===s.type&&eq(b.location??{},s.p))??null}
 function overworld(d){return ["overworld","minecraft:overworld"].includes(d?.id)}
@@ -161,9 +175,10 @@ export function drainTap(world,player,b){
  try{
   if(read(world)?.status!=="complete"||!overworld(player.dimension))return false;
   const s=drainTarget(b);if(!s||typeAt(player.dimension,s.p)!==s.type||!visibleBlock(player,s.p,.55,3.8))return false;
-  const found=drainDiscovery(player);if(!found)return false;
+  const found=drainDiscovery(world,player);if(!found)return false;
   const next=drainTransition(found,s.id);if(!next)return false;
-  if(next.state!==found){player.setDynamicProperty(DISCOVERY,JSON.stringify(next.state));if(JSON.stringify(drainDiscovery(player))!==JSON.stringify(next.state))return false}
+  if(next.state!==found&&!saveDiscovery(world,player,next.state))return false;
+  if(next.state===found&&!migrateDrainDiscovery(world,player))return false
   player.sendMessage(next.message);
   try{player.spawnParticle("lanternmap:opening_glint",{x:s.p.x+.5,y:s.p.y+1,z:s.p.z+.5})}catch{}
   return true;
@@ -172,7 +187,7 @@ export function drainTap(world,player,b){
 export function drainCue(world,p){
  try{
   if(read(world)?.status!=="complete"||!overworld(p.dimension))return null;
-  const state=drainDiscovery(p);if(!state)return null;
+  const state=drainDiscovery(world,p);if(!state)return null;
   for(const s of plan.sites){
    if(s.id!=="entry"&&state[s.id])continue;
    if(s.id==="entry"&&state.cabinet)continue;

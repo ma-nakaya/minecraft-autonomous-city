@@ -47,6 +47,7 @@ function eligible(p){try{return eastReady()&&over(p.dimension)&&groundMode(p)&&p
 const principal=p=>p.name.normalize('NFC').toLowerCase();
 function record(p){const who=principal(p),k=NS+'east.player.v1.'+encodeURIComponent(who);return {k,s:playerRecord(world.getDynamicProperty(k),who,markerIds,plantIds)}}
 function mark(p,group,id){const r=record(p);const next=addDiscovery(r.s,group,id);return next&&(next===r.s||save(r.k,next))}
+export function eastProgress(p){try{return record(p).s??null}catch{return null}}
 export function eastHasObservation(p,species){try{return eligible(p)&&record(p).s?.species.includes(species)===true}catch{return false}}
 export function eastAnimalDiscovery(p,species){if(!eligible(p)||!SPECIES[species])return false;return mark(p,'species',species)}
 export function eastSummary(p){if(!eastReady())return '';const r=record(p).s;return '\n霞野：地上港の東、斜面を下って道標から旧荷継ぎ小屋へ。記録 '+(r?r.markers.length+'/4　植物 '+r.plants.length+'/2　生物 '+r.species.length+'/2':'確認不能')+(r?.species.length?'\n生物：'+r.species.map(s=>SPECIES[s].label).join('・'):'')}
