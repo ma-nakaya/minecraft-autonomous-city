@@ -58,7 +58,8 @@ const GUIDE_ALIASES=Object.freeze({
  eastWarehouseGate:["旧宿場の倉庫入口","倉庫入口","倉庫"],eastDepotGate:["旧宿場の荷運び入口","荷運び施設"],
  eastBeaconStreet:["灯塔への街路","灯塔"],eastOrchard:["東の果樹園","果樹園"],eastGarden:["東の庭","薬草房","庭"]
 });
-const explicitAsk=t=>/(?:案内して|案内をお願い|案内を頼|まで案内|連れて[い行]って|連れて[い行]ってくれ|つれて[い行]って)/.test(t)&&!/(?:案内しないで|案内は不要|案内しなくて|案内しない|案内中止)/.test(t);
+const explicitAsk=t=>/(?:案内して|案内を?お願い|案内を?頼|まで案内|案内よろしく|連れて[い行]って|つれて[い行]って)/.test(t)&&!/(?:案内しないで|案内は不要|案内しなくて|案内しない|案内中止)/.test(t);
+export const guideRequestIntent=t=>typeof t==="string"&&explicitAsk(t);
 function namedSite(text,offered){
  let best=0,keys=[];
  for(const [id,site] of Object.entries(offered??{})){

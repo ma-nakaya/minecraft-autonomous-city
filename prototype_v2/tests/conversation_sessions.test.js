@@ -29,3 +29,12 @@ test("human request can interrupt NPC exchange but does not lock the other NPC f
  assert.equal(c.open("nagi","player:a",1),null);c.open("nagi","player:a",1,{replace:true});
  assert.equal(c.get("oru"),undefined);assert.equal(partnerOf(c.get("nagi"),"nagi"),"player:a");
 });
+
+test("a human can hold only one resident lease; release allows switching",()=>{
+ const c=new ConversationSessions();const a=c.open("nagi","player:a",0);
+ assert.equal(c.get("player:a"),a);
+ assert.equal(c.open("mitsu","player:a",1,{replace:true}),null);
+ assert.ok(c.open("mitsu","player:b",1));
+ assert.equal(c.release("player:a"),a);assert.equal(c.get("nagi"),undefined);
+ assert.ok(c.open("oru","player:a",2));assert.equal(c.unique().length,2);
+});

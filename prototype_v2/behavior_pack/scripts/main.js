@@ -15,11 +15,12 @@ import {DUTIES as MAINTENANCE_DUTIES} from "./civic_rules.js";
 import {CITY_DUTIES_MAP,availableDevelopment,performDevelopment,developmentStatus,carriedMaterial,developmentBoard,developmentCue,developmentTap,developmentSummary,developmentFacts} from "./development.js";
 const DUTIES={...CITY_DUTIES_MAP,...MAINTENANCE_DUTIES};
 import {DRAIN_PLAN} from "./drain_plan.js";
+import {beginCrossing,crossingStep,advanceCrossing} from "./crossing.js";
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
 import {brain} from "./brain_client.js";
 import {rememberGuide,recallGuideRelationship} from "./experience.js";
-import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,explicitGuideRequest,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
+import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,explicitGuideRequest,guideRequestIntent,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
 import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
@@ -41,7 +42,7 @@ const perf={};
 function timed(kind,fn){const start=Date.now();try{return fn()}finally{const elapsed=Date.now()-start,r=perf[kind]??(perf[kind]={n:0,max:0,over40:0,total:0});r.n++;r.max=Math.max(r.max,elapsed);r.total+=elapsed;if(elapsed>40)r.over40++}}
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)&&world.getAllPlayers().length){log("perf "+JSON.stringify(perf));for(const key of Object.keys(perf))delete perf[key]}},1200);
 const offscreenPause=new Map(),routeFailures=new Map(),guides=new Map();
-function observed(entity,actors){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=48)}
+function observed(entity,actors,range=48){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=range)}
 let seq=0,brainBackoff=0,lastBrainError=0,initInProgress=false,brainReason="";
 const focus=new Map(),playerThrottle=new Map(),nextThought=new Map();
 const chatRange=6,focusTicks=20*30,sessions=new ConversationSessions();
@@ -56,13 +57,15 @@ function clearLease(session,reason){
   const other=partnerOf(session,id),req=pending.get(id);
   if(s.action?.kind==="reply"&&s.action.target===other){const a=s.action;replyFailed(s,{replyToId:a.replyIds?.[0],replyTarget:other,replyIds:a.replyIds},"会話を終えました",actorMap());endAction(s,false,"会話を終えた",time());trips.delete(id);store(s)}
   if(req?.sessionId===session.id){pending.delete(id);if(isPlayer(req.replyTarget))replyFailed(s,req,"会話が中断されました",actorMap())}
-  if(!session.human){const prior=s.inbox.length;s.inbox=s.inbox.filter(m=>m.from!==other);
-   if(prior!==s.inbox.length)record(s,"conversation_closed","住民同士の会話を終えた",time(),{actor:other});store(s)}
+  if(!session.human||reason==="player-switched"){const prior=s.inbox.length;s.inbox=s.inbox.filter(m=>m.from!==other);
+   if(prior!==s.inbox.length)record(s,"conversation_closed",session.human?"旅人が会話相手を切り替えた":"住民同士の会話を終えた",time(),{actor:other});store(s)}
   markDue(id);
  }
 }
 function beginLease(id,target,{replace=false}={}){
- const previous=sessions.get(id);const session=sessions.open(id,target,system.currentTick,{replace});
+ const previous=sessions.get(id),other=isPlayer(target)?sessions.get(target):null;
+ if(other&&other!==previous){if(!replace)return null;clearLease(sessions.release(target),"player-switched")}
+ const session=sessions.open(id,target,system.currentTick,{replace});
  if(session&&previous&&previous!==session)clearLease(previous,"preempted");
  return session;
 }
@@ -77,7 +80,7 @@ function pauseForSpeech(id,e,s,target){
  stopMotion(e);return true
 }
 function syncPresentation(e,s,session){
- const talking=!!session&&!sleeping(s),working=!talking&&!sleeping(s)&&s.action?.phase==="acting"&&((s.action.kind==="work"&&distance(e.location,anchors[s.id].work)<1.8)||(DUTIES[s.action.target]?.development&&distance(e.location,DUTIES[s.action.target].pos)<.9));
+ const talking=!!session&&!sleeping(s),working=!!(!talking&&!sleeping(s)&&s.action?.phase==="acting"&&((s.action.kind==="work"&&distance(e.location,anchors[s.id].work)<1.8)||((DUTIES[s.action.target]?.development||DUTIES[s.action.target]?.machine)&&distance(e.location,DUTIES[s.action.target].pos)<.9)));
  const carrying=sleeping(s)?0:carriedMaterial(s.id),civic=!!DUTIES[s.action?.target]?.development;
  if(!propertyMatches(e,NS+"carrying",carrying))property(e,NS+"carrying",carrying);
  if(!propertyMatches(e,NS+"civic_work",civic))property(e,NS+"civic_work",civic);
@@ -345,7 +348,8 @@ function passageTarget(s,e){
  }
  return null
 }
-function destination(s,actors){const a=s.action,anchor=anchors[s.id],pass=passageTarget(s,actors.get(s.id));if(pass)return clearAt(dim(),pass.step)?pass.step:null;switch(a.kind){
+function returnAnchor(s){const a=s.action,anchor=anchors[s.id];return ["sleep","eat"].includes(a?.kind)||a?.kind==="move"&&a.target==="home"?anchor.home:a?.kind==="work"||a?.kind==="move"&&a.target==="work"?anchor.work:null}
+function destination(s,actors){const a=s.action,anchor=anchors[s.id],pass=passageTarget(s,actors.get(s.id));if(pass)return clearAt(dim(),pass.step)?pass.step:null;const cross=crossingStep(a.crossing);if(cross)return clearAt(dim(),cross)&&!dangerAt(cross)?cross:null;switch(a.kind){
  case "work":return anchor.work;case "eat":case "sleep":return anchor.home;
  case "move":case "inspect":case "restock":return DUTIES[a.target]?civicSite(s.id,a.target,time(),{available:false}):a.target==="home"?anchor.home:a.target==="work"?anchor.work:a.target==="meeting"?anchor.meeting:resolveSite(dim(),LAYOUT.sites,a.target,{dangerAt});
  case "guide":return guideDestination(dim(),LAYOUT.sites,a.target,guides.get(s.id)?.side,dangerAt);
@@ -466,15 +470,17 @@ function act(e,s,actors){
  }
  const priorFailure=routeFailures.get(id+":"+a.kind+":"+(a.target??""));
  if(!isSpeech(a)&&priorFailure&&system.currentTick<priorFailure.until){endAction(s,false,"経路再試行待ち",time());store(s);due.set(id,Math.min(priorFailure.until,system.currentTick+200));return}
- const priorTrip=trips.get(id),cachedDest=!passageTarget(s,e)&&!isSpeech(a)&&priorTrip?.action===a.id&&system.currentTick-(priorTrip.verifiedAt??-100)<20?priorTrip.dest:null;
+ const anchor=returnAnchor(s);if(anchor&&!a.crossing&&!a.crossed&&!passageTarget(s,e)){const cross=beginCrossing(e.location,anchor);if(cross){a.crossing=cross;store(s);trips.delete(id);routeJobs.delete(id);log(id+" ridge crossing "+cross.dir)}}
+ const priorTrip=trips.get(id),cachedDest=!passageTarget(s,e)&&!a.crossing&&!isSpeech(a)&&priorTrip?.action===a.id&&system.currentTick-(priorTrip.verifiedAt??-100)<20?priorTrip.dest:null;
  const dest=cachedDest??destination(s,actors);if(priorTrip&&!cachedDest&&dest)priorTrip.verifiedAt=system.currentTick;if(!dest){fail(s,e,"目的地が現在利用できない");return}
- const pass=passageTarget(s,e),talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=pass ? .28 : talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
+ const pass=passageTarget(s,e),talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=pass||a.crossing ? .28 : talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
  if(a.kind==="guide"&&d<=ARRIVAL_NPC){stopMotion(e);return}
  if(d<=threshold&&(!talk||canSee(dim(),e.location,dest))){
   if(cachedDest&&!destination(s,actors)){fail(s,e,"目的地が現在利用できない");return}
   stopMotion(e);trips.delete(id);routeJobs.delete(id);
   if(pass&&pass.inbound&&pass.idx>0){a.passageIn=pass.idx-1;store(s);return}
   if(pass&&!pass.inbound){if(pass.idx<drainPath.length-1)a.passageOut=pass.idx+1;else delete a.passageOut;store(s);return}
+   if(a.crossing){const next=advanceCrossing(a.crossing);if(next)a.crossing=next;else {delete a.crossing;a.crossed=true;log(id+" ridge crossing completed")}a.replans=0;store(s);return}
   if(talk){deliver(e,s,actors.get(a.target),actors);return}
   if(a.kind==="sleep"){trySleep(e,s);return}
   if(a.kind==="work"||a.kind==="eat"||a.kind==="restock"){setPhase(s,"acting",time());store(s);return}
@@ -491,7 +497,7 @@ function act(e,s,actors){
   lastRouteTick=system.currentTick;
   let job=routeJobs.get(id);
   if(!job||job.action!==a.id||distance(job.dest,dest)>1.2||distance(job.from,e.location)>.5){
-   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:a.kind==="guide"?p=>guideArea(guides.get(id)?.side,p)&&!dangerAt(p):undefined})};routeJobs.set(id,job)
+   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:a.kind==="guide"?p=>guideArea(guides.get(id)?.side,p)&&!dangerAt(p):a.crossing||a.crossed?p=>!dangerAt(p):undefined})};routeJobs.set(id,job)
   }
   const result=timed("routeSlice",()=>job.gen.next());
   if(!result.done){stopMotion(e);return}
@@ -505,12 +511,48 @@ function act(e,s,actors){
  if(Date.now()-trip.last>2000){if(distance(e.location,trip.at)<.12)trip.blocked++;else trip.blocked=0;trip.last=Date.now();trip.at={...e.location};if(trip.blocked>=3){trips.delete(id);if((a.replans??0)>=2)fail(s,e,"経路を再探索しても立ち往生した");else {a.replans=(a.replans??0)+1;store(s)};return}}
  const move=nextMotion(e,dim(),trip.route[0]);if(!move.ok){stopMotion(e);trip.blocked++;if(trip.blocked>=8){trips.delete(id);if((a.replans??0)>=2){log("motion blocked "+JSON.stringify({npc:id,from:e.location,waypoint:trip.route[0],dest:trip.dest}));fail(s,e,move.reason)}else {a.replans=(a.replans??0)+1;store(s)}}}
 }
+function directGuide(player,id,site,text){
+ const actors=actorMap(),e=actors.get(id),s=state(id),key=playerKey(player);
+ if(!e||!s||sleeping(s)||player.dimension.id!==e.dimension.id||distance(player.location,e.location)>chatRange||!canSee(dim(),e.location,player.location)){notifyPlayer(player,id,"案内する住民の近くで選び直してください");return false}
+ if(guideByPlayer(key)||s.action?.kind==="guide"){notifyPlayer(player,id,"すでに案内中です");return false}
+ const v=viewFor(id,e,actors,{dynamic:false});
+ if(!v.guideSites[site]||!guideDestination(dim(),LAYOUT.sites,site,sideAt(e.location),dangerAt)){notifyPlayer(player,id,"その場所には今は安全に案内できません");return false}
+ const held=sessions.get(id),busy=pending.get(id);
+ if(held?.human&&partnerOf(held,id)!==key){notifyPlayer(player,id,"今は別の旅人と会話しています");return false}
+ if(busy?.replyToId&&busy.replyTarget!==key){notifyPlayer(player,id,"今は別の会話に応答しています");return false}
+ const lease=beginLease(id,key,{replace:true});if(!lease||!pauseForSpeech(id,e,s,key)){notifyPlayer(player,id,"今は案内できません");return false}
+ pending.delete(id);const mid=SESSION+"-msg-"+(++seq);
+ if(!receiveMessage(s,{id:mid,from:key,fromName:player.name,text:clean(text,240)},time())||!store(s))return false;
+ const req={id:SESSION+"-guide-"+(++seq),revision:s.revision,expires:Date.now()+3000,replyToId:mid,replyTarget:key,replyIds:s.inbox.filter(m=>m.from===key).map(m=>m.id),guideSites:{[site]:v.guideSites[site]}};
+ const result=beginDecision(s,req,{action:"guide",target:site,recipient:key,reason:"旅人が実在する目的地への案内を選んだ"},v,time());
+ if(!result.ok){replyFailed(s,req,"案内を開始できません",actors);return false}
+ focusPlayer(player,id);trips.delete(id);routeJobs.delete(id);activateGuide(e,s,actors);return guides.has(id)
+}
+async function pickGuideSite(player,id){
+ const a=actorMap(),e=a.get(id);if(!e||distance(e.location,player.location)>chatRange){notifyPlayer(player,id,"相手の近くで選んでください");return null}
+ const v=viewFor(id,e,a,{dynamic:false}),sites=Object.entries(v.guideSites).sort((x,y)=>distance(e.location,x[1].position)-distance(e.location,y[1].position));
+ if(!sites.length){notifyPlayer(player,id,"安全に案内できる場所は今ありません");return null}
+ const form=new ActionFormData().title("行き先を選ぶ").body("一緒に歩いて案内します。行き先を選んでください。");
+ for(const [_,site] of sites)form.button(site.label);
+ await new Promise(resolve=>system.runTimeout(resolve,2));
+ const res=await form.show(player);return !res.canceled&&Number.isInteger(res.selection)&&sites[res.selection]?sites[res.selection][0]:null
+}
+function offerGuideMenu(player,id){
+ const key=playerKey(player);if(openForms.has(key)){notifyPlayer(player,id,"会話メニューから行き先を選んでください");return}
+ openForms.add(key);system.runTimeout(()=>{pickGuideSite(player,id).then(site=>{if(site)system.run(()=>directGuide(player,id,site,GUIDE_PLACES[site].label+"へ案内して"))}).catch(()=>notifyPlayer(player,id,"行き先メニューを開けませんでした")).finally(()=>openForms.delete(key))},4)
+}
+
 function acceptPlayerSpeech(player,id,msg){
  const actors=actorMap(),e=actors.get(id),s=state(id),key=playerKey(player);
  if(!e||!s||player.dimension.id!==e.dimension.id||distance(player.location,e.location)>chatRange||!canSee(dim(),e.location,player.location)){notifyPlayer(player,id,"相手の近くで話しかけてください");return}
  if(s.action?.kind==="guide"){const g=guides.get(id);if(s.action.recipient!==key||g?.actorId!==player.id){notifyPlayer(player,id,"今は別の旅人を案内しています");return}const cmd=guideControl(msg,{allowShort:true});if(cmd){controlGuide(player,cmd);return}notifyPlayer(player,id,GUIDE_PLACES[s.action.target].label+"へ案内中だよ。到着したらゆっくり話そう。");return}
  if(propertyMatches(e,NS+"lying",true)||s.action?.phase==="sleeping"){notifyPlayer(player,id,"眠っています");return}
  if(system.currentTick<(playerThrottle.get(key)||0)){notifyPlayer(player,id,"少し間を空けてください");return}
+ const guideIntent=guideRequestIntent(msg),acceptOffer=/^(?:はい|うん|お願い(?:します)?|ぜひ|いいよ|頼む)[。！!、\s]*$/.test(String(msg).trim());
+ if(guideIntent||acceptOffer){const guideView=viewFor(id,e,actors,{dynamic:false}),offer=[...s.history].reverse().find(h=>h.kind==="action_complete"&&h.to===key&&h.action==="reply")?.text??"",explicit=explicitGuideRequest(msg,guideView.guideSites,key,offer);
+  if(explicit){playerThrottle.set(key,system.currentTick+20);directGuide(player,id,explicit.site,msg);return}
+  if(guideIntent){offerGuideMenu(player,id);return}
+ }
  if(Date.now()<brainBackoff){notifyPlayer(player,id,brainReason||"会話AIが一時停止中");return}
  playerThrottle.set(key,system.currentTick+20);focusPlayer(player,id);
  if(!receiveMessage(s,{id:SESSION+"-msg-"+(++seq),from:key,fromName:player.name,text:clean(msg,240)},time())||!store(s))return;
@@ -577,7 +619,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  }
  openForms.add(key);
  const letter=optionsFor(key,id,time()),choices=conversationChoices(PROFILE_BY_ID[id],{working:wasWorking,letterOptions:letter.options});
- choices.unshift({label:"近くの見どころへ案内を頼む",kind:"topic",message:"近くの見どころへ案内してくれる？"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
+ choices.unshift({label:"行き先を選んで案内を頼む",kind:"guide"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
  if(id==="mitsu")choices.unshift({label:"召喚獣について",kind:"summon_help"});
  let selected=false;
  async function choose(){
@@ -595,7 +637,8 @@ function onPlayerInput(player,entity,id,source="interact"){
     record(now,"letter",item.label,time(),{sourceId:r.event.id,actor:key});store(now);markDue(id);player.sendMessage(item.label+"：記録に残しました。");
    });return
   }
-  if(item.kind==="topic"){selected=true;system.run(()=>acceptPlayerSpeech(player,id,item.message));return}
+  if(item.kind==="guide"){const site=await pickGuideSite(player,id);if(site){selected=true;system.run(()=>directGuide(player,id,site,GUIDE_PLACES[site].label+"へ案内して"))}return}
+   if(item.kind==="topic"){selected=true;system.run(()=>acceptPlayerSpeech(player,id,item.message));return}
   const form=new ModalFormData().title(PROFILE_BY_ID[id].name+" と話す").textField("何を伝えますか？","会話、相談、質問など",{defaultValue:""});
   const input=await form.show(player);if(input.canceled)return;const msg=clean(input.formValues?.[0],240);if(!msg)return;
   selected=true;system.run(()=>acceptPlayerSpeech(player,id,msg))
@@ -662,7 +705,7 @@ system.runInterval(()=>{
    if(isSpeech(s.action)&&s.action.target===other&&session.endingAt===null&&target&&distance(e.location,target.location)<=chatRange&&canSee(dim(),e.location,target.location))act(e,s,actors);
    continue
   }
-  if(!observed(e,actors)){if(!offscreenPause.has(id)){offscreenPause.set(id,time());trips.delete(id);routeJobs.delete(id);stopMotion(e)}continue}
+  if(!observed(e,actors,s.action?.crossing||s.action?.crossed?100:48)){if(!offscreenPause.has(id)){offscreenPause.set(id,time());trips.delete(id);routeJobs.delete(id);stopMotion(e)}continue}
   if(offscreenPause.has(id)){const elapsed=Math.max(0,time()-offscreenPause.get(id));offscreenPause.delete(id);if(s.action){s.action.startedAt+=elapsed;s.action.phaseAt+=elapsed;store(s)}}
   act(e,s,actors)
  }catch(err){fail(s,e,"runtime: "+err)}}

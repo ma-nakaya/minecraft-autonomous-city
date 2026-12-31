@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {guideSites,explicitGuideRequest,guideArea,guidePlayerArea,escortDecision,guideControl,WAIT_TICKS} from "../behavior_pack/scripts/guide.js";
+import {guideSites,explicitGuideRequest,guideRequestIntent,guideArea,guidePlayerArea,escortDecision,guideControl,WAIT_TICKS} from "../behavior_pack/scripts/guide.js";
 import {createState,receiveMessage,beginDecision,loadState,endAction,makeSnapshot,truthfulReply} from "../behavior_pack/scripts/engine.js";
 import {PROFILES} from "../behavior_pack/scripts/profiles.js";
 import {planWalk,planWalkSteps} from "../behavior_pack/scripts/navigation.js";
@@ -99,3 +99,24 @@ test("specific natural-language request binds only a known place; ambiguous or u
  assert.equal(explicitGuideRequest("お願い",sites,who,"保守記録を調べたい。"),null);
  assert.equal(explicitGuideRequest("保守記録に案内して",sites,"oru"),null);
 });
+
+import {beginCrossing,crossingStep,advanceCrossing,RIDGE_WEST} from "../behavior_pack/scripts/crossing.js";
+import {predatorDangerAt} from "../behavior_pack/scripts/ecology.js";
+import {routeCrossesDanger} from "../behavior_pack/scripts/destinations.js";
+test("Oru returns from east shore by verified safe ridge segments, avoiding southern predator habitat",()=>{
+ const d=city(),home=LAYOUT.residents.find(r=>r.id==="oru").home,from={x:88.9,y:71,z:6.5};
+ let c=beginCrossing(from,home),last=from,n=0;
+ assert.ok(c);
+ for(;c;c=advanceCrossing(c)){
+  const dest=crossingStep(c);assert.ok(dest);const route=planWalk(d,last,dest,{maxNodes:1200,allow:p=>!predatorDangerAt(p)});
+  assert.ok(route?.length,"safe segment "+JSON.stringify({last,dest}));
+  assert.equal(routeCrossesDanger(last,route,predatorDangerAt),false);last=dest;n++;
+ }
+ assert.equal(n,RIDGE_WEST.length);
+ const homeRoute=planWalk(d,last,home,{maxNodes:1200,allow:p=>!predatorDangerAt(p)});
+ assert.ok(homeRoute?.length);assert.equal(routeCrossesDanger(last,homeRoute,predatorDangerAt),false);
+ assert.equal(beginCrossing(home,home),null);
+ const resumed=beginCrossing({x:46.5,y:71,z:27.5},home);assert.equal(crossingStep(resumed).x,42.5);
+});
+
+ test("generic guide request opens a destination choice; unrelated or negative messages do not",()=>{assert.equal(guideRequestIntent("案内お願い"),true);assert.equal(guideRequestIntent("案内して"),true);assert.equal(guideRequestIntent("案内しないで"),false);assert.equal(guideRequestIntent("倉庫はどこ？"),false)});
