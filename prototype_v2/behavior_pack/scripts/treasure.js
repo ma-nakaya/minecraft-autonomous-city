@@ -114,7 +114,7 @@ export function interactTreasure(world,ev){
   const r=claim(s,c);
   if(r.ok){
    saveLedger(world,l); // single durable mutation for key, loot and first-open
-   player.sendMessage("隠し箱を発見！ "+r.reward.relic+"、探索片 +"+r.reward.shards+(r.key?"、"+KEYS[r.key]:""));
+   player.sendMessage("探索手帳に記録しました：収集品「"+r.reward.relic+"」／探索片 +"+r.reward.shards+(r.key?"／手帳の鍵「"+KEYS[r.key]+"」":"")+"（持ち物欄には入りません）");return true;
   }else if(r.reason==="locked"){if(l.migrate)saveLedger(world,l);player.sendMessage("鍵が掛かっています。必要："+KEYS[c.locked]);}
   else if(ev.sneaking??player.isSneaking){
    const hint=buyHint(s);
@@ -122,7 +122,7 @@ export function interactTreasure(world,ev){
    if(hint){saveLedger(world,l);player.sendMessage("探索片 -1｜手掛かり："+hint)}
    else player.sendMessage("新しい手掛かりはありません。");
   }else {if(l.migrate)saveLedger(world,l);player.sendMessage("自分の箱は開封済み。しゃがんで調べると探索片1で手掛かりを購入できます。");}
-  player.sendMessage(ledger(s));
+  player.sendMessage("手帳の記録： "+ledger(s));
  }catch{try{player.sendMessage("探索手帳を確認できません。報酬は再発行しません。")}catch{}}
  return true;
 }
@@ -161,7 +161,7 @@ export function handleTreasureChat(world,player,message){
  const cmd=treasureChatCommand(message);if(!cmd)return false;
  try{
   if(cmd==="ledger"){
-   const s=readTreasureLedger(world,player);player.sendMessage("個人の論理所持・持ち物欄には入りません。"+ledger(s));
+   const s=readTreasureLedger(world,player);player.sendMessage("探索手帳に保存された自分専用の記録です。持ち物欄のアイテムではありません。"+ledger(s));
    for(const hintId of s.hints){const c=CHESTS.find(x=>x.id===hintId);if(c&&!s.opened[c.id])player.sendMessage("購入済みの手掛かり："+c.hint)}
    player.sendMessage("箱が見える3m以内で「箱：開く」。開封済み箱では「箱：手掛かり」で探索片を使えます。");return true;
   }

@@ -4,6 +4,8 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {LAYOUT} from "../behavior_pack/scripts/layout.js";
 import {STORY_KEY,MARKERS,PROJECT,initialStory,readStory,storyChatCommand,handleStoryChat,storyMissionEligible,storyNearbyHint,storyFactsFor,projectSafety,tickStory} from "../behavior_pack/scripts/story_chapter.js";
+import {openingPhase,openingCue,installOpeningTag,openingTap,openingBlock,TAG_KEY,TAG_POS,TAG_TYPE,OPENING_ROUTE} from "../behavior_pack/scripts/opening.js";
+import {clearAt,clearLine} from "../behavior_pack/scripts/navigation.js";
 const root=new URL("../behavior_pack/functions/",import.meta.url);
 function lines(name){
  return readFileSync(new URL(name+".mcfunction",root),"utf8").replace(/^\uFEFF/,"").split(/\r?\n/).flatMap(x=>x.startsWith("function ")?lines(x.slice(9)):[x]);
@@ -23,10 +25,10 @@ let seq=0;
 function fixture(){
  const props=new Map([["lanternmap:initialized_v2",true],["lanternmap:history","legacy"],["lanternmap:brain.mitsu",JSON.stringify({id:"mitsu",stock:{fitting:2}})],["lanternmap:brain.oru",JSON.stringify({id:"oru",stock:{parcel:1}})]]);
  const edits=new Map(),entities=[],players=[],messages=[],writes=[];
- const dim={id:"minecraft:overworld",getBlock(p){const t=edits.has(key(p))?edits.get(key(p)):actual(p);return t===null?undefined:{typeId:t}},
+ const dim={id:"minecraft:overworld",getBlock(p){const t=edits.has(key(p))?edits.get(key(p)):actual(p);return t===null?undefined:{typeId:t,location:{...p},setType(v){edits.set(key(p),v)}}},
  getEntities(o={}){return entities.filter(e=>(!o.type||e.typeId===o.type)&&(!o.location||Math.hypot(o.location.x-e.location.x,o.location.y-e.location.y,o.location.z-e.location.z)<=o.maxDistance));}};
  const world={at:24014,failWrite:false,getAbsoluteTime(){return this.at},getAllPlayers:()=>players,getDynamicProperty:k=>props.get(k),
- setDynamicProperty(k,v){if(this.failWrite)throw Error("test persistence failure");assert.equal(k,STORY_KEY,"existing properties must never be written");writes.push(k);props.set(k,v)}};
+ setDynamicProperty(k,v){if(this.failWrite)throw Error("test persistence failure");assert.ok([STORY_KEY,TAG_KEY].includes(k),"existing properties must never be written");writes.push(k);props.set(k,v)}};
  const addPlayer=(name,loc=LAYOUT.arrival)=>{const p={name,id:"test-"+(++seq),location:{...loc},dimension:dim,sendMessage(m){messages.push({name,text:m})}};players.push(p);return p};
  const addResident=(id,loc)=>{const e={id:"npc-"+id,typeId:"lanternmap:resident",location:{...loc},dimension:dim,lying:false,getTags:()=>["lanternmap:npc."+id],getProperty:()=>e.lying};entities.push(e);return e};
  for(const p of LAYOUT.residents)addResident(p.id,p.meeting);
@@ -160,4 +162,34 @@ test("creature discovery requires a currently visible actual entity, outside war
  const q=f.addPlayer("B",{x:17.5,y:71,z:-25.5});
  assert.match(f.command(q,"物語:調べる"),/近くに確かめられる/);
  assert.equal(f.state().players.length,1);
+});
+
+test("opening: verified empty original label platform gets one tangible prop; changed cell and absent players never overwritten",()=>{
+ const f=fixture(),p=f.addPlayer('A');assert.equal(actual(TAG_POS),'minecraft:air');
+ assert.equal(installOpeningTag(f.world,f.dim,[]),'unobserved');
+ f.at(p,'label');f.edits.set(key(TAG_POS),'lanternmap:stone');
+ assert.equal(installOpeningTag(f.world,f.dim,[p]),'occupied');assert.equal(f.writes.length,0);
+ f.edits.delete(key(TAG_POS));assert.equal(installOpeningTag(f.world,f.dim,[p]),'installed');
+ assert.equal(f.dim.getBlock(TAG_POS).typeId,TAG_TYPE);assert.equal(f.props.get(TAG_KEY),'installed');
+ const n=f.writes.length;assert.equal(installOpeningTag(f.world,f.dim,[p]),'installed');assert.equal(f.writes.length,n);
+ f.edits.set(key(TAG_POS),'minecraft:air');assert.equal(installOpeningTag(f.world,f.dim,[p]),'removed');assert.equal(f.writes.length,n);
+});
+test("opening: label click validates location & real evidence; two players independently discover without inventory or arbitrary chat",()=>{
+ const f=fixture(),a=f.addPlayer('A'),b=f.addPlayer('B');f.at(a,'label');
+ assert.equal(installOpeningTag(f.world,f.dim,[a]),'installed');
+ const block=f.dim.getBlock(TAG_POS);assert.equal(openingBlock(block),true);assert.equal(openingPhase(f.world,a),'label');
+ assert.equal(openingTap(f.world,b,block),false);
+ f.edits.set('16,71,16','minecraft:air');assert.equal(openingTap(f.world,a,block),false);f.edits.delete('16,71,16');
+ assert.equal(openingTap(f.world,a,block),true);assert.equal(openingPhase(f.world,a),'witness');assert.equal(openingPhase(f.world,b),'label');
+ assert.match(f.messages.at(-1).text,/荷札.*第2日/);const n=f.writes.length;assert.equal(openingTap(f.world,a,block),true);assert.equal(f.writes.length,n);
+ f.at(b,'label');assert.equal(openingTap(f.world,b,block),true);assert.equal(openingPhase(f.world,b),'witness');
+});
+test("opening: spawn has a visible breadcrumb on verified walkable ground, and cue stops after label",()=>{
+ const f=fixture(),a=f.addPlayer('A'),p=[];a.getRotation=()=>({y:180,x:0});a.spawnParticle=(id,pos)=>p.push({id,pos});
+ assert.match(openingCue(f.world,a),/荷運び拠点.*前方/);
+ assert.equal(p.length,1);assert.equal(p[0].id,'lanternmap:opening_glint');
+ assert.ok(clearLine(f.dim,a.location,{...p[0].pos,y:71}));
+ f.at(a,'label');installOpeningTag(f.world,f.dim,[a]);assert.match(openingCue(f.world,a),/白い荷札をタップ/);
+ openingTap(f.world,a,f.dim.getBlock(TAG_POS));assert.match(openingCue(f.world,a),/手がかり/);
+ assert.equal(p.length,2);
 });

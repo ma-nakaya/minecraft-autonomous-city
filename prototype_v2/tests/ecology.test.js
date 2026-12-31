@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
-import {ECO_SLOTS,ECO_KEY,readEcology,ecologyClear,chooseWildIntent,evolveEcology,canRegrow,retireSlot,tickEcology,tickEcologyMotion,loadedWild,retireCaptured,predatorTerritory} from '../behavior_pack/scripts/ecology.js';
+import {ECO_SLOTS,ECO_KEY,readEcology,ecologyClear,chooseWildIntent,evolveEcology,canRegrow,retireSlot,tickEcology,tickEcologyMotion,loadedWild,retireCaptured,predatorTerritory,predatorRisk,predatorDangerAt,PREDATOR_TERRITORIES,RISK_PROFILES,onEcologyDeath} from '../behavior_pack/scripts/ecology.js';
 import {captureSummon,isCapturedWild} from '../behavior_pack/scripts/summon_ledger.js';
 import {parseSummonChat,companionClear,summonAttack,playerAttack} from '../behavior_pack/scripts/summon_game.js';
 const root=new URL('../behavior_pack/functions/',import.meta.url);
 function lines(name){return fs.readFileSync(new URL(name+'.mcfunction',root),'utf8').split(/\r?\n/).flatMap(l=>l.startsWith('function ')?lines(l.slice(9)):[l]);}
-const map=new Map();for(const line of [...lines('setup'),...lines('detail_v3b')]){const a=line.split(' ');if(!['fill','setblock'].includes(a[0]))continue;const n=a[0]==='fill'?6:3,v=a.slice(1,1+n).map(Number),hi=n===6?v.slice(3):v;for(let x=Math.max(-20,Math.min(v[0],hi[0]));x<=Math.min(96,Math.max(v[0],hi[0]));x++)for(let y=Math.max(68,Math.min(v[1],hi[1]));y<=Math.min(75,Math.max(v[1],hi[1]));y++)for(let z=Math.max(26,Math.min(v[2],hi[2]));z<=Math.min(32,Math.max(v[2],hi[2]));z++)map.set(`${x},${y},${z}`,a[n+1]);}
+const map=new Map();for(const line of [...lines('setup'),...lines('detail_v3b')]){const a=line.split(' ');if(!['fill','setblock'].includes(a[0]))continue;const n=a[0]==='fill'?6:3,v=a.slice(1,1+n).map(Number),hi=n===6?v.slice(3):v;for(let x=Math.max(-23,Math.min(v[0],hi[0]));x<=Math.min(96,Math.max(v[0],hi[0]));x++)for(let y=Math.max(68,Math.min(v[1],hi[1]));y<=Math.min(75,Math.max(v[1],hi[1]));y++)for(let z=Math.max(-28,Math.min(v[2],hi[2]));z<=Math.min(32,Math.max(v[2],hi[2]));z++)map.set(`${x},${y},${z}`,a[n+1]);}
 const terrain={getBlock:p=>({typeId:map.get(`${p.x},${p.y},${p.z}`)||'minecraft:air'})};
 let worldSeq=0;
 function mock(){
@@ -54,7 +54,7 @@ test('summon combat power is bounded; player equipment does not grant a level',(
 test('player combat fallback only hits actual nearby wild boss and is cooldown-limited',()=>{
  const {w,d,p}=mock();p.getComponent=()=>undefined;p.selectedSlotIndex=0;
  tickEcology(w,d,[p],1000);
- const boss=loadedWild(d).find(v=>v.slot.species==='rekkyu');assert.ok(boss);
+ const boss=loadedWild(d).find(v=>v.slot.id==='r1');assert.ok(boss);
  p.location={...boss.e.location,x:boss.e.location.x-1.5};
  let damage=0;boss.e.applyDamage=(n,o)=>{assert.equal(o.damagingEntity,p);damage+=n;return true};
  assert.deepEqual(playerAttack(w,p,boss.e,2000),{ok:true,damage:1});
@@ -64,23 +64,23 @@ test('player combat fallback only hits actual nearby wild boss and is cooldown-l
 });
 
 
-test('legacy ecology ledger migrates exactly four new prey without changing previous individual proof or cooldown',()=>{
+test('legacy ecology ledger migrates new prey and hostiles without changing previous individual proof or cooldown',()=>{
  const {w,d}=mock(),old=readEcology(w,10000);
- for(const id of ['m8','m9','m10','m11'])delete old.slots[id];
+ for(const id of ['m8','m9','m10','m11','r2','r3','r4','r5'])delete old.slots[id];
  old.slots.m1={gen:4,state:'alive',next:0};old.slots.r1={gen:2,state:'cooldown',next:430000};old.slots.m4={gen:3,state:'pending',next:0};
  w.setDynamicProperty(ECO_KEY,JSON.stringify(old));
  const migrated=readEcology(w,10000);
  for(const id of Object.keys(old.slots))assert.deepEqual(migrated.slots[id],old.slots[id]);
- for(const id of ['m8','m9','m10','m11'])assert.deepEqual(migrated.slots[id],{gen:1,state:'ready',next:0});
+ for(const id of ['m8','m9','m10','m11','r2','r3','r4','r5'])assert.deepEqual(migrated.slots[id],{gen:1,state:'ready',next:0});
  tickEcology(w,d,[],10000);
  const saved=JSON.parse(w.getDynamicProperty(ECO_KEY));
- assert.equal(Object.keys(saved.slots).length,12);assert.equal(saved.slots.r1.next,430000);
+ assert.equal(Object.keys(saved.slots).length,16);assert.equal(saved.slots.r1.next,430000);
  assert.equal(ECO_SLOTS.filter(s=>s.species==='mete'&&s.zone==='starter').length,4);
  saved.slots.unknown={gen:1,state:'ready',next:0};w.setDynamicProperty(ECO_KEY,JSON.stringify(saved));
  assert.throws(()=>readEcology(w,10000),/invalid ecology slot set/);
 });
 
-test('predator perceives side/behind within 9m, tracks jumping target and pursues both axes',()=>{
+test('predator perceives side/behind, tracks jumping target and pursues both axes',()=>{
  const r=ECO_SLOTS.at(-1),from={...r,x:70.5,z:29.3};
  for(const to of [{x:65.5,y:71,z:27.5},{x:75.5,y:72,z:26.8},{x:70.5,y:71,z:26.5}]){
   const d=chooseWildIntent(r,from,[],0,1000,[{id:'P',pos:to,visible:true}]);
@@ -98,7 +98,7 @@ test('tracking uses last observed position only, hearing is local, and leaving t
  const hidden={id:'P',pos:{x:76.5,y:71,z:28.5},visible:false,heard:false};
  let b=chooseWildIntent(r,from,[],0,2500,[hidden],a.track);
  assert.equal(b.kind,'investigate');assert.equal(b.goal.x,seen.pos.x);
- assert.equal(chooseWildIntent(r,from,[],0,6000,[hidden],a.track).kind,'return');
+ assert.equal(chooseWildIntent(r,from,[],0,8000,[hidden],a.track).kind,'return');
  assert.equal(chooseWildIntent(r,from,[],0,2500,[{...hidden,pos:{x:70.5,y:71,z:25.5}}],a.track).kind,'return');
  assert.equal(chooseWildIntent(r,from,[],0,1000,[hidden]).kind,'rest');
  assert.equal(chooseWildIntent(r,from,[],0,1000,[{id:'Q',pos:{x:70.5,y:71,z:27.6},visible:false,heard:true}]).kind,'defend');
@@ -109,7 +109,7 @@ test('runtime sends 2D pursuit impulses every four ticks, telegraphs and applies
  p.applyDamage=(n,o)=>{assert.equal(o.cause,'entityAttack');damage+=n;return true};
  p.onScreenDisplay={setActionBar(s){notices.push(s)}};
  tickEcology(w,d,[p],1000);
- const boss=loadedWild(d).find(v=>v.slot.species==='rekkyu').e;let v={x:0,y:0,z:0};
+ const boss=loadedWild(d).find(v=>v.slot.id==='r1').e;let v={x:0,y:0,z:0};
  boss.getVelocity=()=>v;boss.applyImpulse=i=>{v={x:v.x+i.x,y:0,z:v.z+i.z}};
  tickEcology(w,d,[p],1200);
  assert.ok(v.z<0,'side direction, not restricted to x-only');
@@ -119,11 +119,114 @@ test('runtime sends 2D pursuit impulses every four ticks, telegraphs and applies
  assert.equal(damage,0,'acquisition grace');
  p.location={x:boss.location.x,y:71,z:boss.location.z-1.0};
  tickEcology(w,d,[p],2400);assert.equal(damage,0,'windup first');
- tickEcologyMotion(d,3050);assert.equal(damage,3);
- tickEcologyMotion(d,3250);assert.equal(damage,3,'cooldown');
+ tickEcologyMotion(d,3300);const applied=predatorRisk(ECO_SLOTS.at(-1),p.location).damage;assert.equal(damage,applied);
+ tickEcologyMotion(d,3500);assert.equal(damage,applied,'cooldown');
  p.location={x:boss.location.x,y:71,z:25.6};
  tickEcology(w,d,[p],4300);
  tickEcologyMotion(d,4500);
- assert.equal(damage,3);assert.ok(v.z>=0,'return towards spawning site');
+ assert.equal(damage,applied);assert.ok(v.z>=0,'return towards spawning site');
  assert.ok(notices.length>=2);
+});
+
+
+test('five fixed predator slots cover dangerous perimeters but protect starter, town, ridge, and beacon',()=>{
+ const bosses=ECO_SLOTS.filter(s=>s.species==='rekkyu');
+ assert.equal(bosses.length,5);
+ assert.equal(bosses.filter(s=>s.zone==='meadow').length,2);
+ assert.equal(new Set(bosses.map(s=>s.id)).size,5);
+ for(const s of bosses){assert.ok(ecologyClear(terrain,s,s),s.id);assert.ok(predatorDangerAt(s),s.id)}
+ for(const safe of [{x:-14.5,y:71,z:27.5},{x:0.5,y:71,z:13.5},{x:25.5,y:71,z:-20.5},{x:24.5,y:71,z:27.5},{x:42.5,y:71,z:27.5},{x:72.5,y:71,z:25.5},{x:95.5,y:71,z:-11.5},{x:78.5,y:71,z:.5}]){
+  assert.equal(predatorDangerAt(safe),false,JSON.stringify(safe));
+  for(const slot of bosses)assert.equal(predatorRisk(slot,safe).level,0);
+ }
+ // Verify full traversable strip for each habitat; every point across both
+ // boundary and outer bands is supported by a real three-block clearance.
+ for(const s of bosses){const a=PREDATOR_TERRITORIES[s.zone];let count=0;
+  for(let x=a.minX+.3;x<=a.maxX-.3;x+=.8)for(let z=a.minZ+.25;z<=a.maxZ-.25;z+=.5)
+   if(ecologyClear(terrain,s,{x,y:71,z}))count++;
+  assert.ok(count>=20,s.id+' walkable section');
+ }
+});
+
+test('outward band on both positive and negative Z strictly increases pursuit speed, perception, memory',()=>{
+ for(const slot of ECO_SLOTS.filter(s=>s.species==='rekkyu')){
+  const a=PREDATOR_TERRITORIES[slot.zone],positions=[.1,.5,.9].map(u=>({x:slot.x,y:71,z:a.minZ+(a.maxZ-a.minZ)*(a.outward===1?u:1-u)}));
+  const risks=positions.map(p=>predatorRisk(slot,p));
+  assert.deepEqual(risks.map(r=>r.level),[1,2,3]);
+  for(const key of ['speed','acquire','retain','hear','memory'])assert.ok(risks[0][key]<risks[1][key]&&risks[1][key]<risks[2][key],key);
+  assert.ok(risks[0].windup>risks[1].windup&&risks[1].windup>risks[2].windup);
+ }
+ const r=ECO_SLOTS.at(-1),e={x:62.0,y:71,z:27.0},boundary={id:'p',pos:{x:71.0,y:71,z:26.5},visible:true};
+ assert.equal(chooseWildIntent(r,e,[],0,1000,[boundary]).kind,'rest');
+ const outer={...boundary,pos:{x:71.0,y:71,z:29.5}};
+ assert.equal(chooseWildIntent(r,e,[],0,1000,[outer]).kind,'defend');
+});
+
+test('v0.6.1 persistence migration adds four hostile slots only, retaining all twelve previous slots and capture proof',()=>{
+ const {w,d,p}=mock(),state=readEcology(w,1000);
+ for(const id of ['r2','r3','r4','r5'])delete state.slots[id];
+ state.slots.r1={gen:5,state:'cooldown',next:421000};state.slots.m11={gen:3,state:'alive',next:0};
+ w.setDynamicProperty(ECO_KEY,JSON.stringify(state));
+ assert.ok(captureSummon(w,p,{kind:'boss',species:'rekkyu',wildId:'eco:r1:4',evidenceId:'defeat:eco:r1:4'},1000).ok);
+ tickEcology(w,d,[],1000);
+ const saved=JSON.parse(w.getDynamicProperty(ECO_KEY));
+ for(const [k,v] of Object.entries(state.slots))assert.deepEqual(saved.slots[k],v);
+ for(const id of ['r2','r3','r4','r5'])assert.deepEqual(saved.slots[id],{gen:1,state:'ready',next:0});
+ assert.equal(isCapturedWild(w,'eco:r1:4'),true);
+ assert.equal(isCapturedWild(w,'eco:r2:1'),false);
+});
+
+test('multiple predators in one habitat receive separate proofs and cannot duplicate on unloaded absence',()=>{
+ const {w,d,p,mobs}=mock();p.location={x:73.5,y:71,z:26.8};
+ tickEcology(w,d,[p],1000);
+ const first=loadedWild(d).find(v=>v.slot.id==='r1'),second=loadedWild(d).find(v=>v.slot.id==='r2');
+ assert.ok(first&&second);assert.notEqual(first.wildId,second.wildId);
+ const n=mobs.length;second.e.removed=true;
+ tickEcology(w,d,[p],2000);assert.equal(mobs.length,n);
+ second.e.removed=false;
+ assert.ok(captureSummon(w,p,{kind:'boss',species:'rekkyu',wildId:second.wildId,evidenceId:'defeat:'+second.wildId},2000).ok);
+ assert.equal(retireCaptured(w,second.e,2000),true);
+ assert.equal(readEcology(w).slots.r2.state,'cooldown');assert.equal(readEcology(w).slots.r1.state,'alive');
+ assert.equal(isCapturedWild(w,first.wildId),false);
+});
+
+test('overlapping attacks are staggered and both pursuers immediately stop harming outside the habitat',()=>{
+ const {w,d,p}=mock();p.id='pair-player-'+worldSeq;p.location={x:73.8,y:71,z:29.2};
+ let hits=0;p.applyDamage=n=>{hits++;assert.equal(n,3);return true};p.onScreenDisplay={setActionBar(){}};
+ tickEcology(w,d,[p],1000);
+ const first=loadedWild(d).find(v=>v.slot.id==='r1').e,second=loadedWild(d).find(v=>v.slot.id==='r2').e;
+ first.location={x:72.5,y:71,z:29.2};second.location={x:75.1,y:71,z:29.2};
+ tickEcology(w,d,[p],1200);
+ tickEcologyMotion(d,1900);assert.equal(hits,0);
+ tickEcologyMotion(d,2500);assert.equal(hits,1,'no same-instant hit stacking');
+ p.location={x:73.8,y:71,z:25.5};
+ tickEcologyMotion(d,2700);tickEcology(w,d,[p],2800);tickEcologyMotion(d,3500);
+ assert.equal(hits,1,'town side never receives hostile damage');
+});
+
+
+test('actual pursuit impulse is faster toward outer depth than the inhabited-side boundary',()=>{
+ const {w,d,p}=mock();p.id='speed-player-'+worldSeq;p.location={x:13.5,y:71,z:24.7};
+ tickEcology(w,d,[p],1000);
+ const r=loadedWild(d).find(v=>v.slot.id==='r3').e;
+ let velocity={x:0,y:0,z:0};r.getVelocity=()=>velocity;r.applyImpulse=i=>{velocity={x:velocity.x+i.x,y:0,z:velocity.z+i.z}};
+ tickEcology(w,d,[p],1200);
+ const boundary=Math.hypot(velocity.x,velocity.z);
+ assert.ok(boundary>.20&&boundary<.30);
+ p.location={x:13.5,y:71,z:27.25};
+ tickEcology(w,d,[p],2400);
+ const outer=Math.hypot(velocity.x,velocity.z);
+ assert.ok(outer>.37&&outer>boundary*1.45);
+});
+
+test('five predator motion budget uses bounded, deduplicated local block reads',()=>{
+ const {w,d,p}=mock(),spots=[{x:66.5,y:71,z:28.5},{x:20.5,y:71,z:25.5},{x:-17.5,y:71,z:-26.5},{x:88.8,y:71,z:-23.8}];
+ const players=spots.map((location,i)=>({...p,location,id:'perf-'+worldSeq+'-'+i}));
+ tickEcology(w,d,players,1000);
+ assert.equal(loadedWild(d).filter(v=>v.slot.species==='rekkyu').length,5);
+ tickEcology(w,d,players,1200);
+ let reads=0;const original=d.getBlock;d.getBlock=q=>{reads++;return original(q)};
+ tickEcologyMotion(d,1400);
+ // One motion pass should not re-read every overlapping bounding-box cell.
+ assert.ok(reads<500,'bounded reads: '+reads);
 });

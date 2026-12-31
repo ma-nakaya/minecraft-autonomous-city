@@ -72,7 +72,7 @@ test("two players have independent durable loot, logical key use, repeated claim
 test("failed write prevents announcement and retry does not duplicate durable state",()=>{
  const {world,dim}=mockWorld();installTreasureBoxes(world,dim);
  const a=player("Alice",dim),write=world.setDynamicProperty;world.setDynamicProperty=()=>{throw Error("failed")};
- click(world,dim,a,CHESTS[0]);assert.equal(Boolean(raw(a)),false);assert.ok(!a.messages.some(s=>s.includes("発見！")));
+ click(world,dim,a,CHESTS[0]);assert.equal(Boolean(raw(a)),false);assert.ok(!a.messages.some(s=>s.includes("探索手帳に記録しました")));
  world.setDynamicProperty=write;click(world,dim,a,CHESTS[0]);const saved=raw(a);
  click(world,dim,a,CHESTS[0]);assert.equal(raw(a),saved);
 });
@@ -93,8 +93,8 @@ test("native chat fallback opens only visible nearby box, private ledger works a
  p.location={x:c.x+.5,y:c.y,z:c.z+2.5};changes.set(key({x:c.x,y:72,z:c.z+1}),"lanternmap:stone");changes.set(key({x:c.x,y:71,z:c.z+1}),"lanternmap:stone");
  handleTreasureChat(world,p,"箱：開く");assert.equal(Boolean(raw(p)),false);
  changes.set(key({x:c.x,y:72,z:c.z+1}),"minecraft:air");changes.set(key({x:c.x,y:71,z:c.z+1}),"minecraft:air");p.location={x:c.x+.5,y:c.y,z:c.z+.5};
- handleTreasureChat(world,p,"箱：開く");assert.ok(data(p).opened[c.id]);const saved=raw(p);
- p.dimension={id:"nether"};handleTreasureChat(world,p,"探索手帳");assert.equal(raw(p),saved);assert.ok(p.messages.some(x=>x.includes("論理所持")));
+ handleTreasureChat(world,p,"箱：開く");assert.ok(data(p).opened[c.id]);assert.match(p.messages.at(-1),/探索手帳に記録しました.*持ち物欄には入りません/);const saved=raw(p);
+ p.dimension={id:"nether"};handleTreasureChat(world,p,"探索手帳");assert.equal(raw(p),saved);assert.ok(p.messages.some(x=>x.includes("持ち物欄のアイテムではありません")));
  p.dimension=dim;const shards=data(p).shards;handleTreasureChat(world,p,"箱：手掛かり");assert.equal(data(p).shards,shards-1);
  handleTreasureChat(world,p,"探索手帳");assert.ok(p.messages.some(x=>x.includes("購入済みの手掛かり")));
 });

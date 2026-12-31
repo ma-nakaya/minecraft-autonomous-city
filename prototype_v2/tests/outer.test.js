@@ -27,3 +27,17 @@ test('one spawn/restart, warned pursuit, only players in same strip harmed; safe
  entities.pop();tick(w,d,180);assert.equal(spawns,1);
 });
 
+
+
+test('outer corridor hostile closes several blocks quickly, without crossing its physical leash',()=>{
+ const entities=[];let placed=false,hits=0;
+ const d={...dim,getEntities:()=>entities,spawnEntity:(_id,p)=>{const e={location:{...p},setProperty(){},teleport(q){this.location={...q}}};entities.push(e);return e}};
+ const p={id:'speed',location:{...home,z:5.1},getGameMode:()=>'survival',dimension:d,onScreenDisplay:{setActionBar(){}},applyDamage(){hits++;return true}};
+ const w={getDynamicProperty:()=>placed,setDynamicProperty:()=>placed=true,getAllPlayers:()=>[p]};
+ const tick=makeOuterTick();tick(w,d,0);
+ for(let i=4;i<=48;i+=4)tick(w,d,i);
+ assert.ok(entities[0].location.z-home.z>2.8);
+ const old=hits;p.location={x:-29.5,y:62,z:5.1};
+ for(let i=52;i<=160;i+=4)tick(w,d,i);
+ assert.equal(hits,old);assert.ok(entities[0].location.z<1.0);
+});

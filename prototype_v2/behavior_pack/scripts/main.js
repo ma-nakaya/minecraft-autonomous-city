@@ -18,8 +18,9 @@ import {rememberGuide,recallGuideRelationship} from "./experience.js";
 import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,explicitGuideRequest,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
+import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
-import {tickEcology,onEcologyDeath,tickEcologyMotion} from "./ecology.js";
+import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract} from "./home_interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
@@ -39,7 +40,7 @@ const focus=new Map(),playerThrottle=new Map(),nextThought=new Map();
 const chatRange=6,focusTicks=20*30,sessions=new ConversationSessions();
 const isSpeech=a=>a&&["reply","approach_talk","offer_letter"].includes(a.kind);
 const sleeping=s=>["sleeping","sleeping_pending","waking_pending"].includes(s?.action?.phase);
-const dangerAt=outerDangerAt;
+const dangerAt=p=>outerDangerAt(p)||predatorDangerAt(p);
 const RESUPPLY_SITES={nagi:"westOrchard",mitsu:"workshopYard",oru:"dispatchYard",yuno:"eastWarehouseGate"};
 function clearLease(session,reason){
  if(!session)return;
@@ -493,9 +494,10 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=storyNearbyHint(world,p)||summonNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const storyHint=summonNearbyHint(world,p)||openingCue(world,p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
+  for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
 },40);
 function onPlayerInput(player,entity,id){
  const key=playerKey(player),s=state(id);
@@ -538,7 +540,12 @@ function onPlayerInput(player,entity,id){
 }
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT))handleTreasureCustom(world,system,event)}})})}catch(err){log("treasure custom component unavailable")}
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT))handleHomeFurnitureInteract(world,system,event)}})})}catch(err){log("home furniture custom component unavailable")}
-try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.itemStack)handleTreasureBefore(world,system,ev)})}catch(err){log("treasure interaction unavailable")}
+const lastOpeningTap=new Map();
+ function takeOpeningTap(p,b){const key=playerKey(p),now=system.currentTick;if((lastOpeningTap.get(key)??-20)+10>now)return;lastOpeningTap.set(key,now);system.run(()=>{try{const live=p.dimension.getBlock(b);if(live)openingTap(world,p,live)}catch{}})}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
+ try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(openingBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}if(ev.itemStack)handleTreasureBefore(world,system,ev)})}catch(err){log("treasure/opening interaction unavailable")}
+ let openingInstalled=false;
+ system.runInterval(()=>{if(openingInstalled||!world.getDynamicProperty(INIT))return;try{const status=installOpeningTag(world,dim(),world.getAllPlayers());if(status==='installed'){openingInstalled=true;log('opening cargo tag verified')}}catch{}},100);
 let lastTreasureCount=-1;
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=installTreasureBoxes(world,dim());if(r.installed!==lastTreasureCount){lastTreasureCount=r.installed;log("treasure caches ready "+r.installed+"/"+r.total)}}catch(err){log("treasure installation check failed")}},100);
 try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}const id=residentId(ev.target);if(id)system.run(()=>onPlayerInput(ev.player,ev.target,id))})}catch(err){log("interact unavailable: "+err)}

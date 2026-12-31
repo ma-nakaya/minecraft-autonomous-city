@@ -11,6 +11,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_ecology.py")],cwd=here,c
 subprocess.run([sys.executable,str(here/"tools/generate_interior.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_system_menu.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_home_interior.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_opening.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"

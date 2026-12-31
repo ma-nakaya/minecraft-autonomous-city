@@ -1,6 +1,7 @@
 // v0.5.1: touch-friendly, per-player Adventure Journal. No gameplay state is changed
 // directly by menu selections: the existing validated handlers execute the request.
 import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
+import {openingPhase} from './opening.js';
 import {readSummonLedger} from './summon_ledger.js';
 import {readTreasureLedger,CHESTS} from './treasure.js';
 import {interiorDiscoveries} from './interior.js';
@@ -50,7 +51,7 @@ function journal(world,p){
  const heard=r.heard.map(id=>roles[id]);
  let next;
  if(r.reported)next='序章の帰還報告済み。工房のミツに会い、開拓計画や召喚獣を確認しよう。';
- else if(!r.observed.includes('label'))next='トワの荷運び拠点（荷台と灯のそば）で「周辺を調べる」。';
+ else if(!r.observed.includes('label'))next='中央通りの南側、オルの荷運び拠点。荷台の白い荷札か灯をタップ。';
  else if(!r.heard.some(id=>['nagi','oru','mitsu'].includes(id)))next='西側の住民から事情を聞こう。話を聞かず探索してもよい。';
  else if(!r.observed.includes('east')||!r.heard.includes('yuno'))next='谷を越え、旧宿場の灯塔を調査してユノの事情を聞こう。橋、南の尾根、谷の迂回を選べる。';
  else next='トワへ戻り、西側の住民の近くで帰還報告しよう。';
@@ -78,27 +79,39 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const basic=(title,body,rows)=>({title,body,rows:[...rows,{label:'← メインメニュー',page:'main'}]});
  const R=(label,command)=>({label,command});
  const page=(label,page)=>({label,page});
- const main=p=>({title:'旅の手帳',body:'灯のない地図\n行き先や遊び方、召喚獣を確認できます。',rows:[
-  {...page('物語・目標','story'),icon:'textures/items/journal_story'},
-  {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
-  {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
-  {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
-  {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
-  {...page('遊び方','help'),icon:'textures/items/adventure_journal'},
-  ...(guideStatus(p)?[page('案内・同行を管理','guide')]:[]),
-  {label:'閉じる'}
- ]});
+ const main=p=>({title:'旅の手帳',body:openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'灯のない地図 — 次の目的や近くの発見を確認できます。',rows:[
+   {...page('次にすること','story'),icon:'textures/items/journal_story'},
+   {...page('近くを探索','explore'),icon:'textures/items/journal_treasure'},
+   page('その他の機能','other'),
+   ...(guideStatus(p)?[page('案内・同行を管理','guide')]:[]),{label:'閉じる'}
+  ]});
  const pages={
-  main,
+   main,
+   explore:()=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。',[
+    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure')
+   ]),
+   other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
+    {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
+    {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
+    {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
+    {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
+    page('物語の全操作','story_all'),page('遊び方','help')
+   ]),
   guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
    R('少し待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
   ]:[])},
-  story:p=>basic('物語・目標',journal(world,p),[R('周辺を調べる','物語:調べる'),page('近くの住民の証言を聞く','witness'),R('帰還報告をする','物語:報告'),R('開拓計画を確認','物語:計画')]),
+  story:p=>{const phase=openingPhase(world,p);return basic('物語・目標',journal(world,p),
+    phase==='label'?[R('目の前の荷札を調べる','物語:調べる')]:
+    phase==='witness'?[page('近くの住民に聞く','witness')]:
+    phase==='travel'?[R('周辺を調べる','物語:調べる'),page('住民の証言を聞く','witness')]:
+    phase==='report'?[R('帰還報告をする','物語:報告')]:
+    [R('開拓計画を確認','物語:計画'),page('物語の全操作','story_all')])},
+   story_all:p=>basic('物語の全操作',journal(world,p),[R('周辺を調べる','物語:調べる'),page('近くの住民の証言を聞く','witness'),R('帰還報告をする','物語:報告'),R('開拓計画を確認','物語:計画')]),
   witness:()=>basic('住民の証言','起きている相手の近く（見える位置・5m以内）で選んでください。',Object.values(roles).map(v=>R(v+' の証言','物語:'+v))),
   facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。':''),[
    R('倉庫の案内','施設:倉庫'),R('地下・配管点検室の案内','施設:排水室'),R('二階の書庫を調べる','施設:書庫'),R('地下の点検弁を調べる','施設:点検弁'),R('近くの装置を調べる','装置:調べる'),R('近くの装置を作動させる','装置:作動')
   ])},
-  treasure:p=>{let body='隠された宝箱を探そう。中身はプレイヤーごとに記録します。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body,[R('近くの宝箱を開く','箱:開く'),R('開封済みの箱で手掛かりを買う','箱:手掛かり'),R('探索手帳の詳細を表示','探索手帳')])},
+  treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body,[R('近くの宝箱を開く','箱:開く'),R('開封済みの箱で手掛かりを買う','箱:手掛かり'),R('探索手帳の詳細を表示','探索手帳')])},
   combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n護身杖：建材3個をL字に置いてクラフト。裂穹の近くで杖を持って攻撃できます。',[
    R('近くの敵対異形を攻撃（3m以内）','戦闘:攻撃'),R('召喚獣に護衛を指示','召喚獣:護衛'),R('召喚獣に追従を指示','召喚獣:追従')
   ]),

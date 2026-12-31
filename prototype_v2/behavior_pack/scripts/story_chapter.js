@@ -121,7 +121,7 @@ export function storyMissionEligible(world,player){
 }
 function nextStep(s,r){
  if(r.reported)return "帰還報告済み。工房のミツに報告を共有し、物語:計画 で荷さばき台の調査状況を確認できる。";
- if(!r.observed.includes("label"))return "トワの荷運び拠点、荷台と灯のそばで「物語:調べる」。";
+ if(!r.observed.includes("label"))return "中央通りの南側、オルの荷運び拠点へ。荷台の白い荷札（または灯）をタップ。";
  if(!r.heard.some(id=>WEST.includes(id)))return "ナギ、オル、ミツの近くで「物語:ナギ」「物語:オル」「物語:ミツ」。話を聞かず探索してもよい。";
  if(!r.observed.includes("east")||!r.heard.includes("yuno"))return "谷の向こうの灯塔へ。橋の補修、南の尾根、谷の迂回を自由に選び、灯塔で「物語:調べる」、ユノの近くで「物語:ユノ」。";
  return "トワへ帰り、西側の住民の近くで「物語:報告」。ミツに報告すれば開拓計画に進む。";
@@ -137,7 +137,7 @@ export function storyChatCommand(message){
 }
 function inspectText(world,m,s,dim){
  switch(m.id){
-  case "label":return `荷台の古い荷札に、第${s.label.day}日付の「旧宿場」の文字。無人のはずなのに……。荷物が実際に到着したのかは、まだわからない。`;
+  case "label":return `荷台の古い荷札に、第${s.label.day}日付の「旧宿場」の文字。無人のはずなのに……。荷物が実際に到着したのかは、まだわからない。近くの住民に「手がかり」と話しかけてみよう。`;
   case "overlook":return "向こう岸の灯塔へ目を向ける。橋が途切れていても、谷の南には遠回りできそうな尾根がある。";
   case "cargo":return verifiedCycle(world,"cargo")?"荷運び機は作動記録を残している。保守札に、橋を使えない日は南の尾根を使ったと記されている。":"荷運び機のそばに古い保守札。橋が使えない日は南の尾根へ。装置を作動させれば機械の動作も確かめられる。";
   case "ridge":return "岩尾根に街道の石標が残っている。南の道を辿れば橋のない経路で向こう側を調べられる。";
