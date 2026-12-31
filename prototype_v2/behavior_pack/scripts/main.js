@@ -15,7 +15,7 @@ import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
 import {brain} from "./brain_client.js";
 import {rememberGuide,recallGuideRelationship} from "./experience.js";
-import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
+import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,explicitGuideRequest,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
@@ -209,7 +209,15 @@ function queueDecision(id,e,s,actors){
  const req={id:SESSION+"-"+id+"-"+(++seq),revision:s.revision,expires:Date.now()+26000,submitted:false,polling:false,polled:0};
  const snap=makeSnapshot(PROFILE_BY_ID[id],s,v);snap.world.siteDetails=v.siteDetails;snap.world.restockSite=s.stock.supply===0&&time()>=(s.lastRestock??-1800)+1800?v.restockSite:null;
  if(direct){req.replyToId=direct.id;req.replyTarget=direct.from;req.replyIds=s.inbox.filter(m=>m.from===direct.from).map(m=>m.id);req.sessionId=session.id;
-  snap.world.replyTarget=direct.from;if(isPlayer(direct.from))snap.resident.selfModel.relationship=recallGuideRelationship(s,direct.from);req.guideSites=isPlayer(direct.from)?snap.world.guideSites:{};if(!isPlayer(direct.from)||guideByPlayer(direct.from)){snap.world.guideSites={};req.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide")}snap.world.exchangeRemaining=session.human?null:NPC_TURNS-session.turns;
+  snap.world.replyTarget=direct.from;if(isPlayer(direct.from))snap.resident.selfModel.relationship=recallGuideRelationship(s,direct.from);
+  req.guideSites=isPlayer(direct.from)?snap.world.guideSites:{};
+  if(!isPlayer(direct.from)||guideByPlayer(direct.from)){snap.world.guideSites={};req.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide")}
+  else {
+   const offer=[...s.history].reverse().find(h=>h.kind==="action_complete"&&h.to===direct.from&&h.action==="reply")?.text??"";
+   const explicit=explicitGuideRequest(direct.text,req.guideSites,direct.from,offer);
+   if(explicit){req.guideSites={[explicit.site]:req.guideSites[explicit.site]};snap.world.guideSites=req.guideSites;snap.world.guideRequest=explicit}
+  }
+  snap.world.exchangeRemaining=session.human?null:NPC_TURNS-session.turns;
   snap.resident.messages=s.inbox.filter(m=>req.replyIds.includes(m.id));snap.resident.memory=snap.resident.memory.filter(m=>!(m.from?.startsWith("player:")&&m.from!==direct.from)&&!(m.to?.startsWith("player:")&&m.to!==direct.from));}
  if(!direct){snap.world.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide")}
  pending.set(id,req);due.set(id,system.currentTick+100);nextThought.set(id,system.currentTick+20*90);

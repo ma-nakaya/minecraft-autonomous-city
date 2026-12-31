@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {guideSites,guideArea,guidePlayerArea,escortDecision,guideControl,WAIT_TICKS} from "../behavior_pack/scripts/guide.js";
+import {guideSites,explicitGuideRequest,guideArea,guidePlayerArea,escortDecision,guideControl,WAIT_TICKS} from "../behavior_pack/scripts/guide.js";
 import {createState,receiveMessage,beginDecision,loadState,endAction,makeSnapshot,truthfulReply} from "../behavior_pack/scripts/engine.js";
 import {PROFILES} from "../behavior_pack/scripts/profiles.js";
 import {planWalk,planWalkSteps} from "../behavior_pack/scripts/navigation.js";
@@ -85,4 +85,17 @@ test("same-world multiplayer loaded distant regions cannot make a local resident
  assert.ok(all.sites.oldSettlement,"loaded opposite town was exposed before restriction");
  restrictResidentSites(all,r.home,{failed:id=>id==="westCargoWest"});
  assert.ok(!all.sites.oldSettlement);assert.ok(!all.sites.westCargoWest);assert.ok(all.sites.home&&all.sites.work);
+});
+
+test("specific natural-language request binds only a known place; ambiguous or unrelated phrases don't start guidance",()=>{
+ const sites={westCargoWest:{label:"旧荷車路の保守記録"},westCargoSouth:{label:"旧荷車路南側"},workshopYard:{label:"工房の作業場"}};
+ assert.deepEqual(explicitGuideRequest("保守区画の記録が残っている場所まで案内してくれる？",sites,who),{site:"westCargoWest",recipient:who,label:"旧荷車路の保守記録"});
+ assert.equal(explicitGuideRequest("旧荷車路南側に案内して",sites,who).site,"westCargoSouth");
+ assert.equal(explicitGuideRequest("地図の外まで案内して",sites,who),null);
+ assert.equal(explicitGuideRequest("保守記録はどこ？",sites,who),null);
+ assert.equal(explicitGuideRequest("保守記録まで案内しないで",sites,who),null);
+ assert.equal(explicitGuideRequest("案内して",sites,who),null);
+ assert.equal(explicitGuideRequest("お願い",sites,who,"保守記録まで案内しようか？").site,"westCargoWest");
+ assert.equal(explicitGuideRequest("お願い",sites,who,"保守記録を調べたい。"),null);
+ assert.equal(explicitGuideRequest("保守記録に案内して",sites,"oru"),null);
 });

@@ -82,6 +82,22 @@ class BrainTest(unittest.TestCase):
             with self.assertRaises(ValueError):validate(dict(result,**bad),snap)
         with self.assertRaises(ValueError):validate(result,dict(snap,world=dict(snap["world"],replyTarget=None)))
         with self.assertRaises(ValueError):validate(result,dict(snap,world=dict(snap["world"],guideSites={})))
+    def test_explicit_guide_dedicated_accept_or_decline_contract(self):
+        from brain_service import decision_format,guide_request,GUIDE_PROMPT
+        snap=sample()
+        who="player:a";site="westCargoWest"
+        snap["world"].update(replyTarget=who,guideRequest={"site":site,"recipient":who,"label":"保守記録"},guideSites={site:{"label":"保守記録"}})
+        for actor in snap["world"]["visibleActors"]:
+            if actor["id"]==who:actor["near"]=True
+        snap["resident"]["messages"]=[{"id":"m","from":who,"text":"保守記録まで案内して"}]
+        self.assertEqual(guide_request(snap)["site"],site)
+        self.assertEqual(validate({"accept":True,"reason":"引き受ける","text":"不要"},snap),{"action":"guide","target":site,"recipient":who,"reason":"引き受ける","text":""})
+        self.assertEqual(validate({"accept":False,"reason":"疲労","text":"今は休みたい"},snap)["action"],"reply")
+        for bad in [{"action":"reply","target":who,"reason":"案内","text":"案内するね"},{"accept":"yes","reason":"理由"},{"accept":False,"reason":"理由","text":""}]:
+            with self.assertRaises(ValueError):validate(bad,snap)
+        self.assertTrue(decision_format("gpt-4.1-mini",True)["json_schema"]["strict"])
+        self.assertEqual(decision_format("gpt-4.1-mini",False),{"type":"json_object"})
+        self.assertIn("accept:true",GUIDE_PROMPT)
     def test_provider_quota_is_not_retried(self):
         calls=[]
         def fail(s):calls.append(1);raise BrainError("credit_balance_exhausted")

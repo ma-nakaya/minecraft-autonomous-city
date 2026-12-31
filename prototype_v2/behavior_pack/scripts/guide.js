@@ -46,3 +46,35 @@ export function guideControl(text,{allowShort=false}={}){
  return null
 }
 
+
+// When a player names a real destination and clearly asks for an escort, bind
+// the location deterministically before asking the resident whether to accept.
+const GUIDE_ALIASES=Object.freeze({
+ westCargoWest:["旧荷車路の保守記録","保守区画の記録","保守区画","保守記録","保守札","荷運び機","旧荷車路"],
+ westCargoSouth:["旧荷車路南側","荷車路南","荷運び路南側"],workshopYard:["工房の作業場","工房","作業場"],
+ dispatchYard:["街道の荷運び拠点","荷運び拠点","街道事務所","オルの事務所"],westBridgeBank:["旧橋の西側","旧橋","橋の手前"],
+ westMarket:["南の街路","市場"],westInnGarden:["宿の庭","宿屋","宿"],westOrchard:["西の果樹園","果樹園"],
+ eastWarehouseGate:["旧宿場の倉庫入口","倉庫入口","倉庫"],eastDepotGate:["旧宿場の荷運び入口","荷運び施設"],
+ eastBeaconStreet:["灯塔への街路","灯塔"],eastOrchard:["東の果樹園","果樹園"],eastGarden:["東の庭","薬草房","庭"]
+});
+const explicitAsk=t=>/(?:案内して|案内をお願い|案内を頼|まで案内|連れて[い行]って|連れて[い行]ってくれ|つれて[い行]って)/.test(t)&&!/(?:案内しないで|案内は不要|案内しなくて|案内しない|案内中止)/.test(t);
+function namedSite(text,offered){
+ let best=0,keys=[];
+ for(const [id,site] of Object.entries(offered??{})){
+  const labels=[site.label,...(GUIDE_ALIASES[id]??[])].filter(x=>typeof x==="string"&&text.includes(x));
+  const score=Math.max(0,...labels.map(x=>x.length));if(!score)continue;
+  if(score>best){best=score;keys=[id]}else if(score===best){keys.push(id)}
+ }
+ return keys.length===1?keys[0]:null
+}
+export function explicitGuideRequest(text,offered,recipient,previousOffer=""){
+ if(typeof text!=="string"||!recipient?.startsWith("player:"))return null;
+ const m=text.trim(),offer=typeof previousOffer==="string"?previousOffer:"";
+ let site;
+ if(explicitAsk(m))site=namedSite(m,offered);
+ // A short yes is only an acceptance if the last actual utterance made an offer
+ // naming one eligible site. Never infer consent from unrelated dialogue.
+ if(!site&&(/^(?:はい|うん|お願い(?:します)?|ぜひ|いいよ|頼む)[。！!、\s]*$/.test(m)||explicitAsk(m))&&/(?:案内しようか|案内できる|案内しましょうか|案内してあげようか|連れて[い行]こうか|一緒に[い行]く[？?])/.test(offer))site=namedSite(offer,offered);
+ if(!site)return null;
+ return {site,recipient,label:offered[site].label}
+}
