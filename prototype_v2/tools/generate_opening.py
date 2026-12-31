@@ -16,3 +16,25 @@ for lang,label in [("ja_JP","古い荷札"),("en_US","Old cargo label")]:
     lines=[x for x in f.read_text(encoding="utf-8").splitlines() if not x.startswith(key)]
     f.write_text("\n".join(lines)+"\n"+key+label+"\n",encoding="utf-8")
 print("Generated original cargo label and opening particle")
+
+# Distinct bronze-blue investigation plaque; no extra image or vanilla model.
+block=json.loads((root/"behavior_pack/blocks/dispatch_tag.json").read_text(encoding="utf-8"))
+b=block["minecraft:block"];b["description"]["identifier"]="lanternmap:survey_tag"
+c=b["components"];c["minecraft:geometry"]="geometry.lanternmap.survey_tag";c["minecraft:material_instances"]["*"]["texture"]="lanternmap_metal"
+c.pop("lanternmap:opening_inspect",None);c["lanternmap:survey_inspect"]={};c["minecraft:light_emission"]=7;c["minecraft:selection_box"]={"origin":[-7,0,-7],"size":[14,16,14]}
+write("behavior_pack/blocks/survey_tag.json",block)
+geom=json.loads((root/"resource_pack/models/blocks/dispatch_tag.geo.json").read_text(encoding="utf-8"))
+geom["minecraft:geometry"][0]["description"]["identifier"]="geometry.lanternmap.survey_tag"
+for cube in geom["minecraft:geometry"][0]["bones"][0]["cubes"]:
+    cube["origin"][1]=round(cube["origin"][1]*1.5,2)
+    cube["size"][1]=round(cube["size"][1]*1.5,2)
+write("resource_pack/models/blocks/survey_tag.geo.json",geom)
+for lang,label in [("ja_JP","調査札"),("en_US","Survey plaque")]:
+    f=root/"resource_pack"/"texts"/(lang+".lang");key="tile.lanternmap:survey_tag.name="
+    lines=[x for x in f.read_text(encoding="utf-8").splitlines() if not x.startswith(key)]
+    f.write_text("\n".join(lines)+"\n"+key+label+"\n",encoding="utf-8")
+
+# The real lower valve has a native interact component in addition to hit routing.
+v=json.loads((root/"behavior_pack/blocks/utility_valve.json").read_text(encoding="utf-8"))
+v["format_version"]="1.21.90";v["minecraft:block"]["components"]["lanternmap:facility_inspect"]={}
+write("behavior_pack/blocks/utility_valve.json",v)

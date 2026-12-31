@@ -7,7 +7,7 @@ import {horizontal,planWalkSteps,typeAt,clearAt,clearLine,canSee,faceToward,next
 import {tickOuter,outerDangerAt} from "./outer.js";
 import {tickCreatures,registerCreatureHit} from "./creature.js";
 import {conversationChoices} from "./conversation_menu.js";
-import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat} from "./treasure.js";
+import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat,interactTreasure,treasureBlock} from "./treasure.js";
 import {ConversationSessions,partnerOf,isPlayer,NPC_TURNS} from "./conversation_sessions.js";
 import {verifiedSites,restrictResidentSites,chooseLeisure,resolveSite,routeCrossesDanger} from "./destinations.js";
 import {machineFactsFor,machineChatCommand,handleMachineChat} from "./machinery.js";
@@ -19,11 +19,12 @@ import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestinatio
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
 import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
+import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
 import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt} from "./ecology.js";
-import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat} from "./interior.js";
-import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract} from "./home_interior.js";
+import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
+import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
 import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent} from "./gameplay.js";
 const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"initialized_v2";
@@ -495,7 +496,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=summonNearbyHint(world,p)||openingCue(world,p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const storyHint=interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
@@ -540,14 +541,30 @@ function onPlayerInput(player,entity,id,source="interact"){
   if(!selected&&menuLease&&menuLease!==prior&&!menuLease.turns&&sessions.get(id)===menuLease&&!pending.has(id))system.run(()=>clearLease(sessions.release(id),"menu-cancelled"))
  })
 }
-try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT))handleTreasureCustom(world,system,event)}})})}catch(err){log("treasure custom component unavailable")}
-try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT))handleHomeFurnitureInteract(world,system,event)}})})}catch(err){log("home furniture custom component unavailable")}
+try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
+try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const lastOpeningTap=new Map();
- function takeOpeningTap(p,b){const key=playerKey(p),now=system.currentTick;if((lastOpeningTap.get(key)??-20)+10>now)return;lastOpeningTap.set(key,now);system.run(()=>{try{const live=p.dimension.getBlock(b);if(live)openingTap(world,p,live)}catch{}})}
+ function investigationBlock(b){return openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
+  const live=p.dimension.getBlock(b);if(!live)return;
+  let ok=false,kind="";
+  if(openingBlock(live)){kind="label";ok=openingTap(world,p,live)}
+  else if(surveyBlock(live)){kind="survey";ok=surveyTap(world,p,live)}
+  else if(interiorInspectTarget(live)){kind="facility";ok=inspectInteriorTarget(world,p,live)}
+  else if(homeFurnitureTarget(live)){kind="furniture";ok=inspectHomeFurniture(world,p,live.location)}
+  else if(treasureBlock(live)){kind="cache";ok=interactTreasure(world,{player:p,block:live,sneaking:mode==="interact"&&p.isSneaking,isFirstEvent:true})}
+  if(ok)log("investigation tap handled "+kind);
+ }catch{}})}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
- try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(openingBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}if(ev.itemStack)handleTreasureBefore(world,system,ev)})}catch(err){log("treasure/opening interaction unavailable")}
- let openingInstalled=false;
- system.runInterval(()=>{if(openingInstalled||!world.getDynamicProperty(INIT))return;try{const status=installOpeningTag(world,dim(),world.getAllPlayers());if(status==='installed'){openingInstalled=true;log('opening cargo tag verified')}}catch{}},100);
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&surveyBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
+ // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
+ try{world.afterEvents.entityHitBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.damagingEntity?.typeId==="minecraft:player"&&investigationBlock(ev.hitBlock))takeOpeningTap(ev.damagingEntity,ev.hitBlock.location,"hit")});log("investigation tap route registered")}catch{log("investigation tap route unavailable")}
+ // Protect the authored investigation evidence from a prolonged tap; unrelated building is untouched.
+ try{world.beforeEvents.playerBreakBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&investigationBlock(ev.block)){ev.cancel=true;}})}catch{log("investigation break protection unavailable")}
+ let openingInstalled=false,lastSurveyCount=-1;
+ system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();if(!ps.length)return;if(!openingInstalled){const status=installOpeningTag(world,dim(),ps);if(status==='installed'){openingInstalled=true;log('opening cargo tag verified')}}if(lastSurveyCount!==5){const n=installSurveys(world,dim(),ps);if(n.installed!==lastSurveyCount){lastSurveyCount=n.installed;log("survey plaques ready "+n.installed+"/"+n.total)}}}catch{}},100);
 let lastTreasureCount=-1;
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=installTreasureBoxes(world,dim());if(r.installed!==lastTreasureCount){lastTreasureCount=r.installed;log("treasure caches ready "+r.installed+"/"+r.total)}}catch(err){log("treasure installation check failed")}},100);
 const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicProperty(INIT)===true,

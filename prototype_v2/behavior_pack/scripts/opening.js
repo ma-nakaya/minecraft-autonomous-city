@@ -1,7 +1,7 @@
 // First steps are a personal presentation layer over actual story evidence.
 // No teleport, AI call, global quest reset or fabricated discovery.
 import {LAYOUT} from './layout.js';
-import {MARKERS,STORY_KEY,readStory,handleStoryChat} from './story_chapter.js';
+import {MARKERS,STORY_KEY,readStory,inspectStoryMarker} from './story_chapter.js';
 import {typeAt,clearAt,clearLine,canSee,horizontal} from './navigation.js';
 const INIT='lanternmap:initialized_v2';
 export const TAG_KEY='lanternmap:opening.tag.v1',TAG_TYPE='lanternmap:dispatch_tag';
@@ -84,7 +84,7 @@ export function openingTap(world,p,block){
   if(!(exact(b,TAG_POS)&&type===TAG_TYPE||exact(b,marker.proof[2][0])&&type===marker.proof[2][1]))return false;
   if(typeAt(p.dimension,b)!==type||!proof(p.dimension)||!near(p.location,marker.anchor,3.5)||!clearAt(p.dimension,marker.anchor)||!canSee(p.dimension,p.location,marker.anchor))return false;
   if(openingPhase(world,p)!=='label'){p.sendMessage('[灯のない地図] 荷札は手帳に記録済み。住民に話を聞ける。');return true}
-  return handleStoryChat(world,p,'物語:調べる');
+  return inspectStoryMarker(world,p,'label');
  }catch{return false}
 }
 export function openingBlock(b){return !!(b&&(exact(b.location,TAG_POS)&&b.typeId===TAG_TYPE||exact(b.location,marker.proof[2][0])&&b.typeId===marker.proof[2][1]))}

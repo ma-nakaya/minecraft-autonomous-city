@@ -1,4 +1,5 @@
 import {INTERIOR_PLAN as plan} from "./interior_plan.js";
+import {visibleBlock} from "./investigation.js";
 
 export const INTERIOR_KEY="lanternmap:interior.v1.store";
 const AIR="minecraft:air", GATE="lanternmap:warehouse_gate";
@@ -181,6 +182,22 @@ function examine(player,kind){
  player.sendMessage(valve?"点検記録：生活用水の貯水槽と下流への排水弁。配管点検室を発見した。":"発見記録：倉庫の上階は荷物や配送台帳を保管する書庫だった。");
  return true
 }
+const INTERIOR_TARGETS=[{p:{x:-10,y:66,z:13},type:'lanternmap:utility_valve',cmd:'施設:点検弁'},{p:{x:-12,y:74,z:7},type:'lanternmap:beam',cmd:'施設:書庫'}];
+export function interiorInspectTarget(b){return INTERIOR_TARGETS.find(x=>b?.typeId===x.type&&b.location?.x===x.p.x&&b.location?.y===x.p.y&&b.location?.z===x.p.z)??null}
+export function interiorTapHint(world,player){
+ try{
+  if(read(world)?.status!=="complete"||!String(player.dimension.id).endsWith("overworld"))return null;
+  const found=interiorDiscoveries(player);if(!found)return null;
+  for(const x of INTERIOR_TARGETS){
+   const kind=x.cmd.endsWith("点検弁")?"valve":"archive";
+   if(found[kind]||typeAt(player.dimension,x.p)!==x.type||!visibleBlock(player,x.p,.45,3.5))continue;
+   try{player.spawnParticle("lanternmap:opening_glint",{x:x.p.x+.5,y:x.p.y+1.15,z:x.p.z+.5})}catch{}
+   return (kind==="valve"?"点検弁":"書庫の棚")+"をタップして調べる";
+  }
+ }catch{}
+ return null
+}
+export function inspectInteriorTarget(world,player,b){try{const x=interiorInspectTarget(b);if(!x||typeAt(player.dimension,x.p)!==x.type||!visibleBlock(player,x.p,.45,3.5))return false;return handleInteriorChat(world,player,x.cmd)}catch{return false}}
 export function handleInteriorChat(world,player,message){
  const cmd=interiorChatCommand(message);if(!cmd)return false;
  try{
@@ -190,7 +207,7 @@ export function handleInteriorChat(world,player,message){
   if(!p||Math.hypot(p.x+13,p.z-13)>18){player.sendMessage("街の南西の倉庫（市場の北西）を訪れてください。");return true}
   if(cmd==="点検弁"||cmd==="書庫")return examine(player,cmd==="点検弁"?"valve":"archive");
   if(cmd==="倉庫")player.sendMessage("倉庫：南の自動扉から入れます。右奥の階段は書庫、中央奥の下り階段は配管点検室です。");
-  else player.sendMessage("配管点検室：貯水設備と排水管の点検場所です。奥の弁のそばで手帳 > 街と施設 > 地下の点検弁を調べる。来た階段で戻れます。");
+  else player.sendMessage("配管点検室：貯水設備と排水管の点検場所です。奥の点検弁を直接タップして調べる。来た階段で戻れます。");
   return true;
  }catch{try{player.sendMessage("設備の確認に失敗しました。")}catch{}return true}
 }

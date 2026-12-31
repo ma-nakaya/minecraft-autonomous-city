@@ -160,6 +160,7 @@ function canSeeFurniture(dim,player,p){
 }
 // Call only from the custom block's onPlayerInteract handler, deferred to next tick.
 // Never mint items, mutate shared NPC history, or trust a supplied block type.
+export function homeFurnitureTarget(b){try{const o=furniture.get(key(b?.location));return !!o&&b.typeId===o.type}catch{return false}}
 export function inspectHomeFurniture(world,player,p){
  try{
   if(homeInteriorStatus(world).status!=="complete"||!player||!p||!String(player.dimension.id).endsWith("overworld"))return false;

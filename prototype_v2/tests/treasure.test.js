@@ -113,3 +113,9 @@ test("legacy migration writes once and principal collision fails closed",()=>{
  const bad=player("Other",dim);write(treasureLedgerKey(bad),raw(p));assert.throws(()=>readTreasureLedger(world,bad),/principal mismatch/);
  click(world,dim,bad,CHESTS[1]);assert.equal(writes,1);
 });
+
+test("direct treasure tap cannot grant a hidden box through a wall",()=>{
+ const {world,dim,changes}=mockWorld();installTreasureBoxes(world,dim);const p=player("TapWall",dim),c=CHESTS[0];
+ p.location={x:c.x+.5,y:c.y,z:c.z+2.5};changes.set(key({x:c.x,y:72,z:c.z+1}),"lanternmap:stone");changes.set(key({x:c.x,y:71,z:c.z+1}),"lanternmap:stone");
+ assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c),isFirstEvent:true}),false);assert.equal(Boolean(raw(p)),false);
+});

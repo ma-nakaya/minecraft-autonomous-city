@@ -46,6 +46,22 @@ catch{try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>nativePress(e
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;for(const d of MACHINES)try{tick(d)}catch(e){console.log('[lanternmap] machine unavailable '+d.id+' '+e)}},4);
 
 export function machineChatCommand(message){const m=String(message??"").trim().replace("：",":");return m==="装置:作動"?"operate":m==="装置:調べる"?"inspect":null}
+export function inspectMachineTarget(player,target){
+ try{
+  if(!world.getDynamicProperty(INIT)||player.typeId!=="minecraft:player"||player.dimension.id!==target.dimension.id||!["overworld","minecraft:overworld"].includes(player.dimension.id))return false;
+  const d=MACHINES.find(m=>target.typeId===NS+m.control),pair=d&&checked(d),s=d&&state(d);
+  if(!d||!pair||!s||pair.control.id!==target.id||!validSite(d)||!close(player.location,target.location,3.5)||!canSee(dim(),player.location,d.controlPos))return false;
+  player.sendMessage("["+d.title+"] "+(s.to!==null?"作動中。":s.cycle>0?d.hint:"まだ記録板は見えない。装置を作動させると調べられそうだ。"));return true;
+ }catch{return false}
+}
+const machineTapAt=new Map();
+try{world.afterEvents.entityHitEntity.subscribe(ev=>{
+ if(ev.damagingEntity?.typeId!=="minecraft:player"||!MACHINES.some(m=>ev.hitEntity?.typeId===NS+m.control))return;
+ const p=ev.damagingEntity,target=ev.hitEntity,t=system.currentTick;
+ for(const [id,at] of machineTapAt)if(t-at>200)machineTapAt.delete(id);
+ if(t-(machineTapAt.get(p.id)??-100)<10)return;machineTapAt.set(p.id,t);
+ system.run(()=>inspectMachineTarget(p,target));
+})}catch{console.log("[lanternmap] machine inspection tap unavailable")}
 export function handleMachineChat(player,message){
  const cmd=machineChatCommand(message);if(!cmd)return false;
  if(!world.getDynamicProperty(INIT)||!["overworld","minecraft:overworld"].includes(player.dimension.id))return false;
@@ -53,6 +69,6 @@ export function handleMachineChat(player,message){
  const d=nearby[0];if(!d){player.sendMessage("装置の近くで調べてください。");return true}
  const pair=checked(d),s=state(d);if(!pair||!s){player.sendMessage("装置の状態が確認できません。");return true}
  if(cmd==="operate")press(d,player,pair.control);
- else player.sendMessage("["+d.title+"] "+(s.to!==null?"作動中。":s.cycle>0?d.hint:"まだ記録板は見えない。装置を作動させると調べられそうだ。"));
+ else if(!inspectMachineTarget(player,pair.control))player.sendMessage("装置の状態を確認できません。");
  return true
 }

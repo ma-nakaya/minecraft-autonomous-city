@@ -6,6 +6,7 @@ import {LAYOUT} from "../behavior_pack/scripts/layout.js";
 import {STORY_KEY,MARKERS,PROJECT,initialStory,readStory,storyChatCommand,handleStoryChat,storyMissionEligible,storyNearbyHint,storyFactsFor,projectSafety,tickStory} from "../behavior_pack/scripts/story_chapter.js";
 import {openingPhase,openingCue,installOpeningTag,openingTap,openingBlock,TAG_KEY,TAG_POS,TAG_TYPE,OPENING_ROUTE} from "../behavior_pack/scripts/opening.js";
 import {clearAt,clearLine} from "../behavior_pack/scripts/navigation.js";
+import {SURVEYS,SURVEY_KEY,SURVEY_TYPE,installSurveys,surveyBlock,surveyTap,surveyCue} from "../behavior_pack/scripts/investigation.js";
 const root=new URL("../behavior_pack/functions/",import.meta.url);
 function lines(name){
  return readFileSync(new URL(name+".mcfunction",root),"utf8").replace(/^\uFEFF/,"").split(/\r?\n/).flatMap(x=>x.startsWith("function ")?lines(x.slice(9)):[x]);
@@ -28,7 +29,7 @@ function fixture(){
  const dim={id:"minecraft:overworld",getBlock(p){const t=edits.has(key(p))?edits.get(key(p)):actual(p);return t===null?undefined:{typeId:t,location:{...p},setType(v){edits.set(key(p),v)}}},
  getEntities(o={}){return entities.filter(e=>(!o.type||e.typeId===o.type)&&(!o.location||Math.hypot(o.location.x-e.location.x,o.location.y-e.location.y,o.location.z-e.location.z)<=o.maxDistance));}};
  const world={at:24014,failWrite:false,getAbsoluteTime(){return this.at},getAllPlayers:()=>players,getDynamicProperty:k=>props.get(k),
- setDynamicProperty(k,v){if(this.failWrite)throw Error("test persistence failure");assert.ok([STORY_KEY,TAG_KEY].includes(k),"existing properties must never be written");writes.push(k);props.set(k,v)}};
+ setDynamicProperty(k,v){if(this.failWrite)throw Error("test persistence failure");assert.ok(([STORY_KEY,TAG_KEY].includes(k)||k.startsWith(SURVEY_KEY)),"existing properties must never be written");writes.push(k);props.set(k,v)}};
  const addPlayer=(name,loc=LAYOUT.arrival)=>{const p={name,id:"test-"+(++seq),location:{...loc},dimension:dim,sendMessage(m){messages.push({name,text:m})}};players.push(p);return p};
  const addResident=(id,loc)=>{const e={id:"npc-"+id,typeId:"lanternmap:resident",location:{...loc},dimension:dim,lying:false,getTags:()=>["lanternmap:npc."+id],getProperty:()=>e.lying};entities.push(e);return e};
  for(const p of LAYOUT.residents)addResident(p.id,p.meeting);
@@ -192,4 +193,33 @@ test("opening: spawn has a visible breadcrumb on verified walkable ground, and c
  f.at(a,'label');installOpeningTag(f.world,f.dim,[a]);assert.match(openingCue(f.world,a),/白い荷札をタップ/);
  openingTap(f.world,a,f.dim.getBlock(TAG_POS));assert.match(openingCue(f.world,a),/手がかり/);
  assert.equal(p.length,2);
+});
+
+test("all five survey plaques have original empty cells and actual support; personal discoveries match tapped plaque",()=>{
+ const f=fixture(),a=f.addPlayer("A"),b=f.addPlayer("B"),positions=[];
+ for(const site of SURVEYS){
+  const m=MARKERS.find(x=>x.id===site.id);assert.equal(actual(site.pos),"minecraft:air",site.id);
+  assert.equal(actual({...site.pos,y:site.pos.y-1}),site.support,site.id);
+  a.location={...m.anchor};positions.push(a.location);
+  const expected=installSurveys(f.world,f.dim,[a]);assert.ok(expected.installed>=1);
+  const block=f.dim.getBlock(site.pos);assert.ok(surveyBlock(block),site.id);
+  assert.equal(surveyTap(f.world,a,block),true,site.id);
+  assert.ok(f.state().players.find(x=>x.principal==="a").observed.includes(site.id),site.id);
+ }
+ assert.equal(f.state().players.some(x=>x.principal==="b"),false);
+ assert.equal(installSurveys(f.world,f.dim,[a]).installed,5);
+ const site=SURVEYS[0],m=MARKERS.find(x=>x.id===site.id);b.location={...m.anchor};
+ assert.equal(surveyTap(f.world,b,f.dim.getBlock(site.pos)),true);
+ assert.deepEqual(f.state().players.find(x=>x.principal==="b").observed,[site.id]);
+});
+test("survey placement never overwrites a changed cell or re-creates a removed plaque; forged and distant taps do not progress",()=>{
+ const f=fixture(),a=f.addPlayer("A"),site=SURVEYS[0],m=MARKERS.find(x=>x.id===site.id);
+ a.location={...m.anchor};f.edits.set(key(site.pos),"lanternmap:stone");installSurveys(f.world,f.dim,[a]);assert.equal(f.dim.getBlock(site.pos).typeId,"lanternmap:stone");
+ assert.equal(f.props.get(SURVEY_KEY+site.id),undefined);
+ f.edits.delete(key(site.pos));installSurveys(f.world,f.dim,[a]);assert.equal(f.props.get(SURVEY_KEY+site.id),"installed");
+ const block=f.dim.getBlock(site.pos);a.location=LAYOUT.arrival;assert.equal(surveyTap(f.world,a,block),false);
+ a.location={...m.anchor};assert.equal(surveyTap(f.world,a,{location:{...site.pos,x:99},typeId:SURVEY_TYPE}),false);
+ f.edits.set(key(site.pos),"minecraft:air");assert.equal(surveyTap(f.world,a,block),false);
+ installSurveys(f.world,f.dim,[a]);assert.equal(f.dim.getBlock(site.pos).typeId,"minecraft:air");
+ assert.equal(f.state().players.length,0);
 });

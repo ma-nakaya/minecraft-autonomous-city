@@ -101,6 +101,7 @@ function ledger(s){
  const keys=Object.keys(KEYS).filter(x=>s.keys[x]).map(x=>KEYS[x]).join("、")||"なし";
  return "探索手帳 "+Object.keys(s.opened).length+"/"+CHESTS.length+"箱｜探索片 "+s.shards+"｜鍵 "+keys+"｜収集品 "+list;
 }
+export function treasureBlock(b){return !!b&&CHESTS.some(c=>b.location?.x===c.x&&b.location?.y===c.y&&b.location?.z===c.z&&b.typeId===type(c))}
 function near(player,c){const p=player.location;return Math.hypot(p.x-c.x-.5,p.y-c.y,p.z-c.z-.5)<=5}
 export function interactTreasure(world,ev){
  const player=ev.player,b=ev.block;
@@ -109,7 +110,7 @@ export function interactTreasure(world,ev){
  if(!c||b.typeId!==type(c))return false;
  try{
   if(player.dimension.id!=="minecraft:overworld"&&player.dimension.id!=="overworld")return false;
-  if(!near(player,c)||world.getDynamicProperty(TAG+".installed."+c.id)!==true)return false;
+  if(!near(player,c)||!canSeeChest(player,c)||world.getDynamicProperty(TAG+".installed."+c.id)!==true)return false;
   const l=loadLedger(world,player),s=l.state;
   const r=claim(s,c);
   if(r.ok){

@@ -83,7 +83,7 @@ const active=world=>world.getDynamicProperty(INIT)===true;
 const overworld=d=>["overworld","minecraft:overworld"].includes(d?.id);
 function send(p,text){try{p.sendMessage("[灯のない地図] "+text)}catch{}}
 function absolute(world){const t=world.getAbsoluteTime();if(!integer(t))throw Error("world time unavailable");return t}
-function checkedMarker(dim,m){
+export function checkedMarker(dim,m){
  return clearAt(dim,m.anchor)&&m.proof.every(([p,type])=>typeAt(dim,p)===type);
 }
 function nearbyMarker(p){
@@ -123,7 +123,7 @@ function nextStep(s,r){
  if(r.reported)return "帰還報告済み。工房のミツに報告を共有し、物語:計画 で荷さばき台の調査状況を確認できる。";
  if(!r.observed.includes("label"))return "中央通りの南側、オルの荷運び拠点へ。荷台の白い荷札（または灯）をタップ。";
  if(!r.heard.some(id=>WEST.includes(id)))return "ナギ、オル、ミツの近くで「物語:ナギ」「物語:オル」「物語:ミツ」。話を聞かず探索してもよい。";
- if(!r.observed.includes("east")||!r.heard.includes("yuno"))return "谷の向こうの灯塔へ。橋の補修、南の尾根、谷の迂回を自由に選び、灯塔で「物語:調べる」、ユノの近くで「物語:ユノ」。";
+ if(!r.observed.includes("east")||!r.heard.includes("yuno"))return "谷の向こうの灯塔へ。橋の補修、南の尾根、谷の迂回を自由に選び、灯塔の青い調査札をタップし、ユノに話を聞こう。";
  return "トワへ帰り、西側の住民の近くで「物語:報告」。ミツに報告すれば開拓計画に進む。";
 }
 export function storyChatCommand(message){
@@ -144,6 +144,23 @@ function inspectText(world,m,s,dim){
   case "bridge":return bridgeOpen(dim)?"今、旧橋の連続した足場と両岸への接続を確かめた。":"旧橋に連続した足場をまだ確認できない。資材で直すか別の道を探そう。";
   case "east":return verifiedCycle(world,"pump")?"灯塔の保守記録と油汲上げ機の実際の作動記録を確認した。現地に残った人の事情はユノに聞こう。":"灯塔の照明部と保守札を確認した。ここは地図から消えた宿場の灯塔だ。現地の暮らしについてユノに聞こう。";
  }
+}
+function recordMarker(world,s,who,m,dim){
+ let changed=false;const r=record(s,who,true);
+ if(m.id==="label"&&!s.label){const t=absolute(world);s.label={day:Math.floor(t/24000)+1,at:t};changed=true}
+ changed=add(r.observed,m.id)||changed;
+ return {changed,text:inspectText(world,m,s,dim)};
+}
+// Exact target, live evidence and per-player persistence; not a chat command.
+export function inspectStoryMarker(world,player,id){
+ try{
+  if(!active(world)||!overworld(player.dimension))return false;
+  const m=MARKERS.find(x=>x.id===id),d=player.dimension;
+  if(!m||!near(player.location,m.anchor,3.5)||!checkedMarker(d,m)||!canSee(d,player.location,m.anchor))return false;
+  const s=readStory(world.getDynamicProperty(STORY_KEY)),who=principal(player),{changed,text}=recordMarker(world,s,who,m,d);
+  if(changed)save(world,s);
+  send(player,text);return true;
+ }catch{send(player,"調査記録を確定できなかった。保存状況を確認しよう。");return false}
 }
 function projectText(s,world,dim){
  if(s.firstReport===null)return "旧宿場の調査を報告した後に開拓を検討する。";
@@ -169,10 +186,7 @@ export function handleStoryChat(world,player,message){
   if(cmd==="inspect"){
    const m=nearbyMarker(player);
    if(m){
-    const r=record(s,who,true);
-    if(m.id==="label"&&!s.label){const t=absolute(world);s.label={day:Math.floor(t/24000)+1,at:t};changed=true}
-    changed=add(r.observed,m.id)||changed;
-    text=inspectText(world,m,s,dim);
+    ({changed,text}=recordMarker(world,s,who,m,dim));
    }else if(nearbyCreature(player)){
     const r=record(s,who,true);changed=add(r.observed,"creature");
     text="刻脚を離れた場所から観察した。近づきすぎると警戒する。追い詰めるより距離を取り、南の尾根や別の道を選べる。";
@@ -255,7 +269,7 @@ export function storyFactsFor(world,e){
 export function storyNearbyHint(world,p){
  try{if(!active(world)||!overworld(p.dimension))return null;
   const r=record(readStory(world.getDynamicProperty(STORY_KEY)),principal(p));
-  const m=nearbyMarker(p);if(m&&!r.observed.includes(m.id))return m.title+" | 手帳 > 物語 > 周辺を調べる";
+  const m=nearbyMarker(p);if(m&&!r.observed.includes(m.id))return m.title+" | 調査札を探す・手帳でも調査可能";
   if(!r.observed.includes("label")&&near(p.location,LAYOUT.arrival,17))return "物語：荷置き場に未確認の荷札。旅の手帳 > 物語・目標";
   if(r.reported&&near(p.location,PROJECT.center,4))return "荷さばき台の計画候補 | 手帳 > 物語 > 開拓計画";
   return null;
