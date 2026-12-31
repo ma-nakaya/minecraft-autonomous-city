@@ -3,6 +3,11 @@ from generate_assets import BP,RP,Art,shade,emit,cube,bone,geometry
 import random,json
 N="lanternmap:"
 defs={
+ "grain_ripe":((202,158,63),[([-7,0,-7],[14,2,14]),([-5,2,-4],[2,9,2]),([2,2,-4],[2,10,2]),([-2,2,2],[2,11,2]),([-6,8,-5],[4,3,4]),([1,10,-5],[4,3,4]),([-3,11,1],[4,3,4])],False,0),
+ "grain_bed":((100,65,42),[([-7,0,-7],[14,2,14]),([-4,2,-4],[1,3,1]),([3,2,2],[1,3,1])],False,0),
+ "empty_crate":((82,59,43),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,8,14]),([5,2,-7],[2,8,14]),([-5,2,-7],[10,8,2]),([-5,2,5],[10,8,2])],False,0),
+ "grain_crate":((164,131,70),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,8,14]),([5,2,-7],[2,8,14]),([-5,2,-7],[10,8,2]),([-5,2,5],[10,8,2]),([-5,2,-5],[10,9,10])],False,0),
+ "meal_crate":((127,91,53),[([-7,0,-7],[14,2,14]),([-7,2,-7],[2,8,14]),([5,2,-7],[2,8,14]),([-5,2,-7],[10,8,2]),([-5,2,5],[10,8,2]),([-4,7,-4],[4,5,8]),([1,7,-4],[4,5,8])],False,0),
  "gather_wood":((104,74,48),[([-6,0,-2],[12,2,4]),([-2,2,-6],[4,2,12]),([-6,4,-1],[8,1.5,2.6])],False,0),
  "gather_resin":((191,117,43),[([-5,0,-5],[10,2,10]),([-3,2,-3],[6,4,6]),([-1,6,-1],[2,3,2])],False,2),
  "gather_crystal":((80,166,170),[([-5,0,-5],[10,2,10]),([-4,2,-3],[3,7,3]),([1,2,-1],[3,9,3]),([-1,2,3],[3,5,3])],False,5),
@@ -47,7 +52,7 @@ for name,pattern,keys,result in [
  ("field_staff",[" W","WW"],{"W":"material_wood"},"guard_staff")]:
  if name=="field_lantern":pattern=[" C","RW"] # 1 of each for first discovery
  emit(BP/"recipes"/(name+".json"),{"format_version":"1.21.90","minecraft:recipe_shaped":{"description":{"identifier":N+name},"tags":["lanternmap_field"],"pattern":pattern,"key":{k:{"item":N+v} for k,v in keys.items()},"result":{"item":N+result,"count":1},"unlock":[{"item":N+next(iter(keys.values()))}]}})
-blocks={"gather_wood":("落ち枝の集まり","Fallen branches"),"gather_resin":("樹脂の塊","Amber deposit"),"gather_crystal":("灯晶の露頭","Glow crystal deposit"),"field_bench":("旅人の作業台","Traveller workbench"),"field_relic":("旧宿場の夜光碑","Old waystation night inscription")}
+blocks={"grain_ripe":("穀物畑（収穫可）","Ripe grain"),"grain_bed":("穀物畑（育成中）","Grain bed"),"empty_crate":("空の共同箱","Empty communal crate"),"grain_crate":("共同穀物箱","Grain crate"),"meal_crate":("共同食事箱","Meal crate"),"gather_wood":("落ち枝の集まり","Fallen branches"),"gather_resin":("樹脂の塊","Amber deposit"),"gather_crystal":("灯晶の露頭","Glow crystal deposit"),"field_bench":("旅人の作業台","Traveller workbench"),"field_relic":("旧宿場の夜光碑","Old waystation night inscription")}
 for i,lang in enumerate(("ja_JP","en_US")):
  p=RP/"texts"/(lang+".lang");lines=p.read_text(encoding="utf8").splitlines()
  pairs={"tile."+N+k+".name":v[i] for k,v in blocks.items()};pairs.update({"item."+N+k+".name":v[i] for k,v in items.items()})

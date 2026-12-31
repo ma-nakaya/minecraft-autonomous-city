@@ -16,6 +16,7 @@ export function loadState(raw,profile,time=0) {
  const s=typeof raw==="string"?JSON.parse(raw):raw;
  if(!s||s.version!==1||s.id!==profile.id||!Number.isSafeInteger(s.revision)||!Number.isSafeInteger(s.seq)||!s.needs||!s.stock||!Array.isArray(s.history)||!Array.isArray(s.inbox)||!Array.isArray(s.knownSites)||!s.cooldowns||typeof s.cooldowns!=="object")throw Error("invalid saved resident "+profile.id);
  if(!["hunger","fatigue","social"].every(k=>Number.isFinite(s.needs[k])&&s.needs[k]>=0&&s.needs[k]<=1)||!Object.values(s.stock).every(x=>Number.isSafeInteger(x)&&x>=0)||typeof s.lastTime!=="number"||!Number.isFinite(s.lastTime))throw Error("invalid saved values "+profile.id);
+ if(s.economyMealsServed!==undefined&&(!Number.isSafeInteger(s.economyMealsServed)||s.economyMealsServed<0))throw Error("invalid economy receipt");
  if(s.lastRestock!==undefined&&!Number.isSafeInteger(s.lastRestock))throw Error("invalid resupply time "+profile.id);
  if(s.action&&(!ACTIONS.includes(s.action.kind)||typeof s.action.id!=="string"||!["travel","acting","sleeping","waiting","sleeping_pending","waking_pending"].includes(s.action.phase)))throw Error("invalid saved action "+profile.id);
  if(s.action?.kind==="guide"&&(!s.action.recipient?.startsWith("player:")||typeof s.action.target!=="string"))throw Error("invalid saved guide "+profile.id);
@@ -43,7 +44,7 @@ export function receiveMessage(s,message,tick) {
  s.inbox=s.inbox.slice(-8);record(s,"heard",text,tick,{from,sourceId:id});return true;
 }
 export function makeSnapshot(profile,s,view) {
- return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,selfModel:{identity:profile.name,role:profile.job,personalGoal:profile.goal,experience:recallGuideSites(s),learned:recallCognition(s.cognition),commitment:s.action?.kind==="guide"?{kind:"guide",site:s.action.target}:null},needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>(a!=="offer_letter"||view.canOfferLetter)&&(a!=="guide"||Object.keys(view.guideSites??{}).length>0)),guideSites:view.guideSites??{},letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
+ return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,selfModel:{identity:profile.name,role:profile.job,personalGoal:profile.goal,experience:recallGuideSites(s),learned:recallCognition(s.cognition),commitment:s.action?.kind==="guide"?{kind:"guide",site:s.action.target}:null},needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>(view.workAvailable!==false||a!=="work"&&a!=="restock")&&(a!=="offer_letter"||view.canOfferLetter)&&(a!=="guide"||Object.keys(view.guideSites??{}).length>0)),guideSites:view.guideSites??{},letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
 }
 // A conversational promise is not a world action. Explicit offers/questions are
 // permitted; common unconditional escort commitments must use the guide contract.
@@ -69,6 +70,7 @@ export function validateDecision(raw,view,s) {
  }
  if(kind==="sleep"&&!isNight(view.tod))return {ok:false,error:"daytime sleep not permitted"};
  if(kind==="restock"&&(target!==view.restockSite||!target||!Object.prototype.hasOwnProperty.call(view.sites,target)||(s.stock.supply??0)>0||view.time<(s.lastRestock??-1800)+1800))return {ok:false,error:"resupply unavailable"};
+ if((kind==="work"||kind==="restock")&&view.workAvailable===false)return {ok:false,error:"work demand unavailable"};
  if(kind==="work"&&(s.stock.supply??0)<1)return {ok:false,error:"work material unavailable"};
  if(kind==="eat"&&(s.stock.meal??0)<1)return {ok:false,error:"food unavailable"};
  return {ok:true,decision:{kind,target:["move","inspect","restock","approach_talk","reply","offer_letter"].includes(kind)?target:null,reason,text:["approach_talk","reply","offer_letter"].includes(kind)?(kind==="reply"&&target.startsWith("player:")?truthfulReply(text):text):null}};
@@ -97,7 +99,7 @@ export function endAction(s,ok,detail,time,fields={}) {
  s.action=null;return e;
 }
 export function finishWork(s,profile,time,verified) {
- if(!s.action||s.action.kind!=="work"||s.action.phase!=="acting"||!verified||(s.stock.supply??0)<1)return false;
+ if(!s.action||s.action.kind!=="work"||s.action.phase!=="acting"||!verified||(s.stock.supply??0)<1||(s.stock[profile.product]??0)>=8)return false;
  s.stock.supply--;s.stock[profile.product]=(s.stock[profile.product]??0)+1;
  endAction(s,true,profile.product+" を作った",time,{produced:profile.product});return true;
 }
