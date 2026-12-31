@@ -204,8 +204,13 @@ def validate():
         png(RP/("textures/blocks/east_"+name+".png"),(32,32))
         png(RP/("textures/items/material_"+name+".png"),(32,32))
     png(RP/"textures/items/scent_lantern.png",(32,32))
+    for name in ("sluice_rail","sluice_plate_off","sluice_plate_on","sluice_weight","sluice_door","sluice_valve","sluice_valve_open","sluice_indicator_off","sluice_indicator_on","sluice_reset"):
+        b=read(BP/("blocks/"+name+".json"))["minecraft:block"]["components"]
+        assert b["minecraft:geometry"] in geometry
+        png(RP/("textures/blocks/"+name+".png"),(32,32))
+    png(RP/"textures/items/sluice_seal.png",(32,32))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==75,len(pngs)
+    assert len(pngs)==86,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":

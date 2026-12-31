@@ -10,7 +10,7 @@ import {DRAIN_PLAN} from './drain_plan.js';
 const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu'};
 const width={mete:.32,kokuashi:.78,rekkyu:.68},height={mete:2,kokuashi:3,rekkyu:3};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
-const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal']);
+const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on']);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const principal=p=>p.name.normalize('NFC').toLowerCase();
 function hash(s,seed){let h=seed;for(const x of s){h=Math.imul(h^x.codePointAt(0),16777619)}return (h>>>0).toString(16)}
@@ -18,7 +18,7 @@ const personId=p=>hash(principal(p),2166136261)+hash(principal(p),1234567);
 const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.slice(5)}catch{return null}};
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
-const playerAttackAt=new Map();
+const playerAttackAt=new Map(),puzzleHolds=new Map();
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 function gamePlayer(p){try{return p.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
@@ -111,14 +111,14 @@ export function handleSummonChat(world,p,raw){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active)}
+   if(state.active){recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active)}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
    const c=state.creatures.find(v=>v.id===cmd.id);if(!c){say(p,'自分の図鑑の個体IDを指定してね。');return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active)}
+   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
    let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.nameTag=c.name+' Lv'+c.level;try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);say(p,detail(c)+' を召喚した！')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
@@ -126,7 +126,7 @@ export function handleSummonChat(world,p,raw){
   }
   if(cmd.kind==='護衛'||cmd.kind==='追従'){
    if(!state.active){say(p,'先に召喚してください。');return true}
-   if(cmd.kind==='護衛')guards.add(state.active);else guards.delete(state.active);
+   if(cmd.kind==='護衛')guards.add(state.active);else {guards.delete(state.active);puzzleHolds.delete(state.active)}
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
@@ -154,6 +154,24 @@ export function companionOwnerFor(e){
  const id=bondTag(e),p=id?owners.get(id):null;
  // Revalidate proximity before assigning a kill to a player (canonical owner map from last tick).
  try{return p&&validSummonPlayer(p)&&near(p,e,12)?p:null}catch{return null}
+}
+export function holdSummonOnPlate(world,p,target){
+ if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
+ try{const r=getActiveSummon(world,p);if(!r.ok||!r.creature)return false;const c=r.creature,d=p.dimension;
+  if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
+  const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;
+  const path=planWalk(d,es[0].location,target,{maxNodes:180});if(gap(es[0].location,target)>.38&&!path?.length)return false;
+  puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
+ }catch{return false}
+}
+function holdTick(d,e,p,c,now){
+ const h=puzzleHolds.get(c.id);if(!h)return false;
+ if(h.owner!==p.id||h.until<now||gap(p.location,h.target)>12||!companionClear(d,c.species,h.target)){puzzleHolds.delete(c.id);return false}
+ if(gap(e.location,h.target)<.38){stopMotion(e);return true}
+ while(h.path.length&&gap(e.location,h.path[0])<.3)h.path.shift();
+ if(!h.path.length)h.path=planWalk(d,e.location,h.target,{maxNodes:180})??[];
+ if(!h.path.length){puzzleHolds.delete(c.id);return false}
+ if(!nextMotion(e,d,h.path[0]).ok){puzzleHolds.delete(c.id);stopMotion(e)}return true
 }
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
@@ -216,6 +234,7 @@ export function tickSummons(world,d,players,now=Date.now()){
   if(gap(e.location,p.location)>24){stopMotion(e);continue}
   owners.set(id,p);
   try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
+  if(holdTick(d,e,p,c,now))continue;
   const trial=trialTarget(world,d,p,c);
   if(guards.has(id)||trial){
    const wild=guards.has(id)?loadedWild(d).find(v=>v.slot.species==='rekkyu'&&near(e,v.e,5)&&near(p,v.e,10)):null;
@@ -240,6 +259,7 @@ export function tickSummons(world,d,players,now=Date.now()){
    if(r.ok)say(p,c.name+' が探索で '+r.awarded+' XP を得た'+(r.levelUp?'！レベルアップ':'。'));
   }
  }
+ for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
