@@ -8,12 +8,12 @@ export class ConversationSessions {
  available(id,partner){const s=this.get(id);return !s||partnerOf(s,id)===partner}
  open(id,partner,tick,{replace=false}={}){
   if(!id||!partner||id===partner||isPlayer(id))return null;
-  const human=isPlayer(partner),a=this.get(id),b=human?null:this.get(partner);
+  const human=isPlayer(partner),a=this.get(id),b=this.get(partner);
   if(a&&partnerOf(a,id)===partner){if(a.endingAt!==null)return null;a.until=tick+(human?PLAYER_LEASE:NPC_LEASE);return a}
   if(b)return null; // never steal a different conversation partner
   if(a){if(!human||!replace)return null;this.release(id)}
   const s={id:++this.seq,a:id,b:partner,human,until:tick+(human?PLAYER_LEASE:NPC_LEASE),turns:0,endingAt:null,lostAt:null};
-  this.byNpc.set(id,s);if(!human)this.byNpc.set(partner,s);return s
+  this.byNpc.set(id,s);this.byNpc.set(partner,s);return s
  }
  noteSpeech(id,partner,tick){const s=this.get(id);if(!s||partnerOf(s,id)!==partner||s.endingAt!==null)return null;
   s.turns++;s.lostAt=null;s.until=tick+(s.human?PLAYER_LEASE:NPC_LEASE);
