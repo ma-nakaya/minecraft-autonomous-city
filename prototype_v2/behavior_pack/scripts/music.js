@@ -1,3 +1,4 @@
+import {eastReady} from './east.js';
 import {world,system} from '@minecraft/server';
 import {groundMode} from './ocean.js';
 import {seaArea,huntArea} from './ocean_rules.js';
@@ -25,9 +26,10 @@ function scene(p,now){
  const loc=p.location,ground=groundMode(p)&&loc.y<-12,over=['overworld','minecraft:overworld'].includes(p.dimension.id);
  if(!over)return null;
  // Look only for relevant loaded nearby creatures, and remember actual damage briefly.
- const baseline=sceneFor({...loc,ground,sea:seaArea(loc),danger:false,over});
+ const inland=eastReady()&&loc.x>=84&&loc.x<=155&&loc.z>=-205&&loc.z<=-147;
+ const baseline=sceneFor({...loc,ground,sea:seaArea(loc),danger:false,inland,over});
  const dangerous=(combat.get(p.id)??0)>now||(baseline!=='town'&&nearHostile(p))||(ground&&huntArea(loc));
- return sceneFor({...loc,ground,sea:seaArea(loc),danger:dangerous,over});
+ return sceneFor({...loc,ground,sea:seaArea(loc),danger:dangerous,inland,over});
 }
 try{world.afterEvents.entityHurt.subscribe(ev=>{const p=ev.hurtEntity,a=ev.damageSource?.damagingEntity;
  if(p?.typeId==='minecraft:player'&&a&&HOSTILE.includes(a.typeId))combat.set(p.id,system.currentTick+240);

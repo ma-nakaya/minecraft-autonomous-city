@@ -1,9 +1,9 @@
 import {TRACKS} from './music_tracks.js';
 export const VOLUMES=[0,.3,.6,1],DEFAULT_VOLUME=.6;
-export function sceneFor({x,y,z,ground,sea,danger,over=true}){
+export function sceneFor({x,y,z,ground,sea,danger,inland=false,over=true}){
  if(!over)return null;
  if(danger)return 'danger';
- if(ground)return sea?'sea':'harbor';
+ if(ground)return sea?'sea':inland?'field':'harbor';
  return y>=63&&x>=-24&&x<=24&&z>=-19&&z<=23?'town':'field';
 }
 export function preferences(raw){

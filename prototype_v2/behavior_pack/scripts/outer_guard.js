@@ -1,3 +1,5 @@
+import {EAST_PLAN} from './east_plan.js';
+import {eastReady} from './east.js';
 import {world,system} from '@minecraft/server';
 import {OCEAN_PLAN as P} from './ocean_plan.js';
 import {oceanReady,groundMode,playCue} from './ocean.js';
@@ -6,7 +8,9 @@ import {damageForDifficulty,distance} from './ocean_rules.js';
 import {outsideGround,spawnBudget,mayFade,OUTER_RISK,OUTER_CAP} from './outer_rules.js';
 const TYPE='lanternmap:outer_stalker',BASE='outer-ephemeral:',SESSION=BASE+Date.now().toString(36);
 const authored=new Set(P.height.map(([x,z])=>x+','+z));
-const has=(x,z)=>authored.has(x+','+z),dim=()=>world.getDimension('overworld');
+const eastAuthored=new Set(EAST_PLAN.height.map(([x,z])=>x+','+z));
+let eastCheckTick=-1,eastComplete=false;
+const has=(x,z)=>{const k=x+','+z;if(authored.has(k))return true;if(!eastAuthored.has(k))return false;if(eastCheckTick!==system.currentTick){eastCheckTick=system.currentTick;eastComplete=eastReady()}return eastComplete},dim=()=>world.getDimension('overworld');
 const tracked=new Map(),hits=new Map(),warn=new Map();let scanAt=-100,health='idle';
 const over=d=>['overworld','minecraft:overworld'].includes(d?.id);
 function playable(p){try{return over(p.dimension)&&groundMode(p)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
