@@ -165,6 +165,12 @@ def validate():
         if name!="coast_sand":assert c["minecraft:collision_box"] is False
         tex=c["minecraft:material_instances"]["*"]["texture"];assert tex in texture
         png(RP/(texture[tex]["textures"]+".png"),(32,32))
+    # Native renewable building material and public workbench contract.
+    recipe=read(BP/"recipes/field_beam.json")["minecraft:recipe_shapeless"]
+    assert recipe["ingredients"]==[{"item":"lanternmap:material_wood"}] and recipe["result"]=={"item":"lanternmap:beam","count":1}
+    assert set(recipe["tags"])=={"crafting_table","lanternmap_field"}
+    bench=read(BP/"blocks/field_bench.json")["minecraft:block"]["components"]["minecraft:crafting_table"]
+    assert set(recipe["tags"])<=set(bench["crafting_tags"])
     # Original abyss glider geometry, animated bones and deterministic sound bindings.
     e=read(BP/"entities/abyss_glider.json")["minecraft:entity"]
     c=read(RP/"entity/abyss_glider.entity.json")["minecraft:client_entity"]["description"]
@@ -175,19 +181,30 @@ def validate():
     for v in read(RP/"animations/abyss_glider.animation.json")["animations"].values():assert set(v["bones"])<=bones
     import wave
     defs=read(RP/"sounds/sound_definitions.json")["sound_definitions"]
-    assert set(defs)=={"lanternmap.abyss_call","lanternmap.abyss_windup","lanternmap.current"}|{f"lanternmap.music.{scene}_{i}" for scene in ("town","field","harbor","sea","danger") for i in (1,2)}
+    assert set(defs)=={"lanternmap.abyss_call","lanternmap.abyss_windup","lanternmap.current"}|{f"lanternmap.music.{scene}_loop" for scene in ("town","field","harbor","sea","danger")}
     for key,item in defs.items():
         with wave.open(str(RP/(item["sounds"][0]["name"]+".wav")),"rb") as f:
             assert f.getnchannels()==1 and f.getsampwidth()==2 and f.getframerate()==22050 and f.getnframes()>22050
             if key.startswith("lanternmap.music."):
-                assert 30*22050<f.getnframes()<55*22050 and item["category"]=="music" and item["sounds"][0]["stream"]
+                assert 55*22050<f.getnframes()<100*22050 and item["category"]=="music" and item["sounds"][0]["stream"]
     import numpy as np
     for key,item in defs.items():
         if not key.startswith("lanternmap.music."):continue
         p=RP/(item["sounds"][0]["name"]+".wav")
         with wave.open(str(p),"rb") as f: pcm=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype(float)/32768
         assert .65<np.max(np.abs(pcm))<.8 and .03<np.sqrt(np.mean(pcm**2))<.4
-        assert np.max(np.abs(pcm[:20]))<.01 and np.max(np.abs(pcm[-20:]))<.01
+        # A cyclic buffer must have neither a sample step nor a silent seam.
+        assert abs(pcm[0]-pcm[-1])<.002
+        cyclic=np.concatenate([pcm[-2205:],pcm,pcm[:2205]])
+        # 100ms rolling windows around loop and internal transitions; no artificial pause.
+        tracks=json.loads((BP/"scripts/music_tracks.js").read_text(encoding="utf8").split(" = ",1)[1].rstrip(";\n"))
+        meta=next(r for rows in tracks.values() for r in rows if r["id"]==key)
+        assert meta["loop"] and len(meta["seams"])==2
+        for seam in meta["seams"]:
+            at=2205+seam
+            for offset in (-2205,-1102,0,1102):
+                segment=cyclic[at+offset:at+offset+1102]
+                assert np.sqrt(np.mean(segment**2))>.004,(key,seam,offset)
     og=read(BP/"entities/outer_stalker.json")["minecraft:entity"]
     oc=read(RP/"entity/outer_stalker.entity.json")["minecraft:client_entity"]["description"]
     assert og["components"]["minecraft:health"]["max"]==180 and oc["identifier"]=="lanternmap:outer_stalker"

@@ -106,23 +106,43 @@ def render(scene,variant):
     dry=mix.copy()
     for delay,g in [(0.043,.12),(.087,.09),(.151,.07),(.231,.045),(.39,.025)]:
         d=int(delay*SR);mix[d:]+=dry[:-d]*g
-    mix*=np.minimum(np.arange(len(mix))/(SR*.55),1).astype(np.float32)
-    mix*=np.minimum(np.arange(len(mix))[::-1]/(SR*1.35),1).astype(np.float32)
+    # Keep the actual metrical boundary; room/release tail is mixed into the next
+    # arrangement instead of fading to silence and waiting for a server tick.
+    return mix,round(len(chords)*meter*beat*SR)
+
+def loop_pair(scene):
+    parts=[render(scene,i) for i in range(2)]
+    body=[v[:n].copy() for v,n in parts]
+    for i,(v,n) in enumerate(parts):
+        target=body[(i+1)%2];tail=v[n:n+len(target)]
+        target[:len(tail)]+=tail
+    mix=np.concatenate(body)
+    # Seam is periodic. Short interpolation removes a residual sample step
+    # without fading the music to zero or creating a gap.
+    seam=round(SR*.008)
+    jump=float(mix[-1]-mix[0])
+    mix[:seam]+=jump*np.linspace(1,0,seam,dtype=np.float32)
     mix*=.72/max(.01,np.max(np.abs(mix)))
-    name=f'{scene}_{variant+1}'
+    name=scene+'_loop'
     with wave.open(str(OUT/(name+'.wav')),'wb') as w:
         w.setnchannels(1);w.setsampwidth(2);w.setframerate(SR);w.writeframes((mix*32767).astype('<i2').tobytes())
-    return {'id':'lanternmap.music.'+name,'seconds':round(len(mix)/SR,4)}
+    # Only remove our exact superseded generated arrangement files, never user assets.
+    for i in (1,2):
+        old=OUT/(f'{scene}_{i}.wav')
+        if old.is_file():old.unlink()
+    return {'id':'lanternmap.music.'+name,'seconds':round(len(mix)/SR,4),'seams':[0,parts[0][1]],'loop':True}
+
 def main():
-    tracks={s:[render(s,v) for v in range(2)] for s in SCORES}
+    tracks={s:[loop_pair(s)] for s in SCORES}
     path=ROOT/'resource_pack/sounds/sound_definitions.json'
     defs=json.loads(path.read_text(encoding='utf8'))
+    for scene in SCORES:
+        for i in (1,2):defs['sound_definitions'].pop(f'lanternmap.music.{scene}_{i}',None)
     for rows in tracks.values():
         for row in rows:
             name=row['id'].split('.')[-1]
             defs['sound_definitions'][row['id']]={'category':'music','sounds':[{'name':'sounds/music/'+name,'stream':True,'is3D':False}]}
     path.write_text(json.dumps(defs,indent=2)+'\n',encoding='utf8')
     (ROOT/'behavior_pack/scripts/music_tracks.js').write_text('export const TRACKS = '+json.dumps(tracks,indent=2)+';\n',encoding='utf8')
-    print('Original music:',sum(len(v) for v in tracks.values()),'tracks',round(sum(r['seconds'] for v in tracks.values() for r in v)),'seconds')
+    print('Original seamless music:',sum(len(v) for v in tracks.values()),'loops',round(sum(r['seconds'] for v in tracks.values() for r in v)),'seconds')
 if __name__=='__main__':main()
-

@@ -42,7 +42,7 @@ system.runInterval(()=>{
  director.removeAbsent(ids);for(const id of combat.keys())if(!ids.has(id)||combat.get(id)<=now)combat.delete(id);
  for(const p of ps){try{
   if(typeof p.playMusic!=='function'||typeof p.stopMusic!=='function'){fail('api_unavailable');continue;}
-  director.update(p.id,scene(p,now),musicVolume(p),now,{stop:()=>p.stopMusic(),play:(id,volume)=>p.playMusic(id,{volume,fade:.25,loop:false})});
+  director.update(p.id,scene(p,now),musicVolume(p),now,{stop:()=>p.stopMusic(),play:(id,volume)=>p.playMusic(id,{volume,fade:.15,loop:true})});
  }catch{fail('scene_unavailable')}}
 },20);
 

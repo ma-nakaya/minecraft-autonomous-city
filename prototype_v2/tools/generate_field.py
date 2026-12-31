@@ -56,6 +56,9 @@ for name,pattern,keys,result in [
  ("field_staff",[" W","WW"],{"W":"material_wood"},"guard_staff")]:
  if name=="field_lantern":pattern=[" C","RW"] # 1 of each for first discovery
  emit(BP/"recipes"/(name+".json"),{"format_version":"1.21.90","minecraft:recipe_shaped":{"description":{"identifier":N+name},"tags":["lanternmap_field"],"pattern":pattern,"key":{k:{"item":N+v} for k,v in keys.items()},"result":{"item":N+result,"count":1},"unlock":[{"item":N+next(iter(keys.values()))}]}})
+# One renewable dropped branch becomes one construction material; native crafting
+# consumes the actual item and preserves the existing whistle/staff paths.
+emit(BP/"recipes/field_beam.json",{"format_version":"1.21.90","minecraft:recipe_shapeless":{"description":{"identifier":N+"field_beam"},"tags":["lanternmap_field","crafting_table"],"ingredients":[{"item":N+"material_wood"}],"result":{"item":N+"beam","count":1},"unlock":[{"item":N+"material_wood"}]}})
 blocks={"wood_trade_crate":("取引所の薪材箱","Trade wood crate"),"parts_trade_crate":("工房の加工部材箱","Workshop parts crate"),"grain_ripe":("穀物畑（収穫可）","Ripe grain"),"grain_bed":("穀物畑（育成中）","Grain bed"),"empty_crate":("空の共同箱","Empty communal crate"),"grain_crate":("共同穀物箱","Grain crate"),"meal_crate":("共同食事箱","Meal crate"),"gather_wood":("落ち枝の集まり","Fallen branches"),"gather_resin":("樹脂の塊","Amber deposit"),"gather_crystal":("灯晶の露頭","Glow crystal deposit"),"field_bench":("旅人の作業台","Traveller workbench"),"field_relic":("旧宿場の夜光碑","Old waystation night inscription")}
 for i,lang in enumerate(("ja_JP","en_US")):
  p=RP/"texts"/(lang+".lang");lines=p.read_text(encoding="utf8").splitlines()

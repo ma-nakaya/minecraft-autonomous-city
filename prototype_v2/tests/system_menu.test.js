@@ -108,3 +108,9 @@ test('first journal has only three purpose-based entries; other functions remain
  assert.deepEqual(f.seen[0].rows,['次にすること','近くを探索','その他の機能','閉じる']);
  assert.ok(f.seen[1].rows.includes('召喚獣'));assert.ok(f.seen[1].rows.includes('街と施設'));assert.equal(f.commands.length,0);
 });
+test('journey is the first page instead of unrelated optional trial, and a direct action dispatches only actual handler',async()=>{
+ const f=fixture(),c=menuController({world:f.world,system:f.system,ActionFormData:f.Form,openForms:f.openForms,trialSummary:()=> '任意の試練',journey:p=>({id:'label',title:'荷札',detail:'荷台で調べる',text:'あなたは旅の地図師。次の目的：荷札',command:'物語:調べる'}),dispatch:(p,m)=>f.commands.push([p.id,m])});
+ f.formSteps.push(0,0);c.open(f.p);await finish(f);
+ assert.match(f.seen[0].b,/旅の地図師/);assert.equal(f.seen[0].rows[0],'次にすること');
+ assert.deepEqual(f.commands,[['A','物語:調べる']]);
+});

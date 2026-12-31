@@ -93,6 +93,7 @@ const SKY_GATE={x:9,y:50,z:-81},GROUND_GATE=P.markers.find(m=>m.id==='gateway');
 const SKY_ARRIVAL={x:9.5,y:50,z:-82.5},GROUND_ARRIVAL={x:8.5,y:-22,z:-148.5};
 const gateOpen=new Set(),gateCool=new Map();
 function nearGate(p,g){return over(p.dimension)&&Math.hypot(p.location.x-g.x-.5,p.location.y-g.y,p.location.z-g.z-.5)<=4.5}
+export function oceanProgress(p){return record(p)?.s??null}
 export function groundMode(p){return record(p)?.s.ground===true}
 export function groundSafe(p){return oceanReady()&&over(p.dimension)&&groundMode(p)&&p.location.y>=-64&&p.location.y<-12}
 export function skyGatewayBlock(b){return b?.typeId==='lanternmap:survey_tag'&&b.location.x===SKY_GATE.x&&b.location.y===SKY_GATE.y&&b.location.z===SKY_GATE.z}
