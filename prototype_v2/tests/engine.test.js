@@ -32,3 +32,11 @@ test("チャンク未読込と壁を通行成功にしない",()=>{const d={getB
 test("snapshot内で認識範囲のみ渡し、丸めは表示用",()=>{const s=createState(P,t);s.needs.fatigue=.123456;const snap=makeSnapshot(P,s,{...view(),location:{x:0,y:1,z:0}});assert.equal(snap.resident.needs.fatigue,.12);assert.equal(s.needs.fatigue,.123456);assert.equal(snap.world.visibleActors.length,2)});
 
 test("work demand cap preserves pre-existing stock and disables idle production",()=>{const s=createState(P,t);s.stock.fitting=54;assert.equal(validateDecision(decision("work"),view({workAvailable:false}),s).ok,false);begin(s,"work");setPhase(s,"acting",t);assert.equal(finishWork(s,P,t,true),false);assert.equal(s.stock.fitting,54);assert.equal(s.stock.supply,5)});
+
+import {planWalkSteps} from "../behavior_pack/scripts/navigation.js";
+import {routeCrossesDanger} from "../behavior_pack/scripts/destinations.js";
+test("route planning cannot cut through a forbidden strip while merging safe waypoints",()=>{const d={getBlock:p=>({typeId:p.y===70?"lanternmap:path":"minecraft:air"})},from={x:.5,y:71,z:.5},to={x:5.5,y:71,z:.5};const danger=p=>p.x>1.8&&p.x<3.2&&Math.abs(p.z-.5)<.7;const gen=planWalkSteps(d,from,to,{allow:p=>!danger(p)});let r=gen.next();while(!r.done)r=gen.next();assert.ok(r.value?.length>1);assert.equal(routeCrossesDanger(from,r.value,danger),false)});
+
+test("a falling resident can settle at verified ground before horizontal routing",()=>{const d={getBlock:p=>({typeId:p.y===70?"lanternmap:path":"minecraft:air"})},from={x:.5,y:72,z:.5},to={x:3.5,y:71,z:.5};const gen=planWalkSteps(d,from,to);let r=gen.next();while(!r.done)r=gen.next();assert.ok(r.value);assert.deepEqual(r.value[0],{x:.5,y:71,z:.5});});
+
+test("falling beside an existing post may egress toward the clear center, not through another obstacle",()=>{const d={getBlock:p=>({typeId:p.y===70?"lanternmap:path":p.x===0&&p.z===1&&[71,72,73].includes(p.y)?"lanternmap:beam":"minecraft:air"})},from={x:.5,y:72,z:.8},to={x:3.5,y:71,z:.5};const gen=planWalkSteps(d,from,to);let r=gen.next();while(!r.done)r=gen.next();assert.ok(r.value);assert.deepEqual(r.value[0],{x:.5,y:71,z:.5});});

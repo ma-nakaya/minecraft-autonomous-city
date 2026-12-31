@@ -107,7 +107,7 @@ function routine(id,e,s,actors,v){
  let raw;
  if(isNight(v.tod))raw={action:"sleep",reason:"日課: 夜は寝床へ",target:null,text:""};
  else if(s.needs.hunger>.55&&s.stock.meal>0)raw={action:"eat",reason:"日課: 食事",target:null,text:""};
- else if(s.needs.fatigue<.65&&Object.keys(v.siteDetails).some(k=>v.siteDetails[k].civicDuty)){const keys=Object.keys(v.siteDetails).filter(k=>v.siteDetails[k].civicDuty);const urgent=keys.find(k=>DUTIES[k]?.economy&&(DUTIES[k]?.op==="deliver"||DUTIES[k]?.op==="collect"&&s.stock.meal===0));const k=urgent??keys[0];raw={action:"inspect",target:k,reason:"日課: "+v.siteDetails[k].label,text:""}}
+ else if(s.needs.fatigue<.65&&Object.keys(v.siteDetails).some(k=>v.siteDetails[k].civicDuty)){const keys=Object.keys(v.siteDetails).filter(k=>v.siteDetails[k].civicDuty);const urgent=keys.find(k=>DUTIES[k]?.economy&&(DUTIES[k]?.op==="deliver"||DUTIES[k]?.op==="woodProcess"||DUTIES[k]?.op==="collect"&&s.stock.meal===0));const k=urgent??keys[0];raw={action:"inspect",target:k,reason:"日課: "+v.siteDetails[k].label,text:""}}
  else if(v.workAvailable&&s.stock.supply>0&&s.needs.fatigue<.75&&v.tod<9500)raw={action:"work",reason:"日課: 職場で作業",target:null,text:""};
  else if(v.workAvailable&&s.stock.supply===0&&v.restockSite&&v.tod<9500&&time()>=(s.lastRestock??-1800)+1800)raw={action:"restock",reason:"日課: 作業材料を取りに行く",target:v.restockSite,text:""};
  else raw=chooseLeisure(dim(),PROFILE_BY_ID[id],s,v,{dangerAt,probe:false});
@@ -331,8 +331,10 @@ function reconcile(e,s){
  if(check==="clear_pose"||check==="wake")return attemptWake(e,s,"時刻・寝床・身体状態を照合して起床");
  return check==="awake";
 }
+function cancelAtDawn(e,s){stopMotion(e);trips.delete(s.id);routeJobs.delete(s.id);endAction(s,false,"夜が明けたので就寝を取りやめた",time());store(s);markDue(s.id);log(s.id+" sleep cancelled at dawn")}
 function trySleep(e,s){
- const a=anchors[s.id],d=dim();if(!isNight(world.getTimeOfDay())||typeAt(d,a.bedBlock)!==NS+"bed"||typeAt(d,a.bedFootBlock)!==NS+"bed_foot"||distance(e.location,a.home)>.90||distance(a.home,a.bed)>2.8){fail(s,e,"夜・寝床・到達の条件を満たしていない");return}
+ if(!isNight(world.getTimeOfDay())){cancelAtDawn(e,s);return}
+ const a=anchors[s.id],d=dim();if(typeAt(d,a.bedBlock)!==NS+"bed"||typeAt(d,a.bedFootBlock)!==NS+"bed_foot"||distance(e.location,a.home)>.90||distance(a.home,a.bed)>2.8){fail(s,e,"夜・寝床・到達の条件を満たしていない");return}
  try{e.teleport(mattress(a),{rotation:{x:0,y:a.bedYaw??0},keepVelocity:false})}catch(err){fail(s,e,"ベッド移動失敗 "+err);return}
  stopMotion(e);trips.delete(s.id);
  if(!property(e,NS+"lying",true)){fail(s,e,"就寝姿勢変更失敗");return}
@@ -452,7 +454,7 @@ function controlGuide(p,command,expectedId=null){
  active.g.paused=false;notifyPlayer(p,active.id,"近くに来たら案内を再開します");return true
 }
 function act(e,s,actors){
- const a=s.action;if(!a||["sleeping","sleeping_pending","waking_pending"].includes(a.phase))return;const id=s.id;advanceActionClock(a);
+ const a=s.action;if(!a||["sleeping","sleeping_pending","waking_pending"].includes(a.phase))return;const id=s.id;if(a.kind==="sleep"&&!isNight(world.getTimeOfDay())){cancelAtDawn(e,s);return}advanceActionClock(a);
  if(a.phase==="waiting"){if(a.phaseTicks>=100)complete(s,e,"待機を終えた");return}
  if(a.activeTicks>4200){log("action timeout "+JSON.stringify({npc:id,kind:a.kind,site:isSpeech(a)?null:a.target,phase:a.phase,routePending:routeJobs.has(id),replans:a.replans??0}));fail(s,e,"移動または作業が時間内に完了しなかった");return}
  if(a.phase==="acting"){
@@ -515,7 +517,7 @@ function act(e,s,actors){
   lastRouteTick=system.currentTick;
   let job=routeJobs.get(id);
   if(!job||job.action!==a.id||distance(job.dest,dest)>1.2||distance(job.from,e.location)>.5){
-   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:a.kind==="guide"?p=>guideArea(guides.get(id)?.side,p)&&!dangerAt(p):a.crossing||a.crossed?p=>!dangerAt(p):undefined})};routeJobs.set(id,job)
+   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:a.kind==="guide"?p=>guideArea(guides.get(id)?.side,p)&&!dangerAt(p):p=>!dangerAt(p)})};routeJobs.set(id,job)
   }
   const result=timed("routeSlice",()=>job.gen.next());
   if(!result.done){stopMotion(e);return}

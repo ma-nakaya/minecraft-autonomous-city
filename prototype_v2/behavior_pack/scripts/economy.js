@@ -1,10 +1,12 @@
-import {world,system} from "@minecraft/server";
-import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,commit,physical,compare,receipt,settleMealReceipt} from "./economy_rules.js";
+import {ActionFormData} from "@minecraft/server-ui";
+import {WOOD,RATION,planTrade,inventoryPhase,exchangeWrites} from "./market_rules.js";
+import {world,system,ItemStack} from "@minecraft/server";
+import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,reserveTrade,commit,physical,compare,receipt,settleMealReceipt,migrateMarket} from "./economy_rules.js";
 import {typeAt,bodyClear} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
 const NS="lanternmap:",INIT=NS+"initialized_v2",KEY=NS+"economy.v1.",over=d=>["minecraft:overworld","overworld"].includes(d?.id),dim=()=>world.getDimension("overworld"),now=()=>world.getDynamicProperty(NS+"sim_clock");
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),health=new Map();
-const read=z=>{try{const raw=world.getDynamicProperty(KEY+z.id);if(raw===undefined)return fresh();const s=JSON.parse(raw);return validate(s,z)?s:null}catch{return null}};
+const read=z=>{try{const raw=world.getDynamicProperty(KEY+z.id);if(raw===undefined)return fresh();const s=migrateMarket(JSON.parse(raw));return validate(s,z)?s:null}catch{return null}};
 function save(z,s){if(!validate(s,z))return false;const v=JSON.stringify(s);world.setDynamicProperty(KEY+z.id,v);return world.getDynamicProperty(KEY+z.id)===v}
 const get=d=>p=>typeAt(d,p);
 function report(z,code){if(health.get(z.id)!==code){health.set(z.id,code);console.log("[lanternmap] economy "+z.id+" "+code)}}
@@ -12,10 +14,11 @@ function site(z,d){const cells=physical(z,fresh().stock);for(const c of cells){c
 function occupied(d,p){const at={x:p.x+.5,y:p.y+.5,z:p.z+.5},occ=e=>Math.abs(e.location.x-at.x)<.8&&Math.abs(e.location.z-at.z)<.8&&e.location.y<at.y+1&&e.location.y+1.8>at.y-.6;return world.getAllPlayers().some(e=>over(e.dimension)&&occ(e))||d.getEntities({location:at,maxDistance:3}).some(occ)}
 function examine(z,s,d){if(!s)return "corrupt";const floor=site(z,d);return floor==="ready"?compare(z,s,get(d)):floor}
 function finish(z,s,d){
+ if(s.pending?.op==="trade"&&s.pending.exchange.stage!=="inventory_done"){report(z,"trade_pending");return null}
  const status=examine(z,s,d);
  if(status==="committable"){const next=commit(s,z);if(next&&save(z,next)){report(z,"ready");console.log("[lanternmap] economy committed "+z.id+" "+s.pending.op+" "+s.pending.resident+" "+next.seq);return next}report(z,"corrupt");return null}
- if(status!=="reserved"){report(z,status);return null}
- const before=physical(z,s.stock),after=physical(z,s.pending.next),delta=after.filter((c,i)=>c.type!==before[i].type);
+ if(!["reserved","partial"].includes(status)){report(z,status);return null}
+ const before=physical(z,s.stock),after=physical(z,s.pending.next),delta=after.filter((c,i)=>c.type!==before[i].type&&typeAt(d,c.pos)!==c.type);
  if(delta.some(c=>occupied(d,c.pos))){report(z,"occupied");return null}
  try{for(const c of delta){const b=d.getBlock(c.pos),old=before.find(b=>b.pos===c.pos)?.type;if(!b||b.typeId!==old)throw Error("compare failed");b.setType(c.type);if(typeAt(d,c.pos)!==c.type)throw Error("write failed");try{d.spawnParticle(NS+"opening_glint",{x:c.pos.x+.5,y:c.pos.y+.7,z:c.pos.z+.5})}catch{}}
   if(examine(z,s,d)!=="committable")throw Error("postcondition");return finish(z,s,d)
@@ -29,7 +32,7 @@ function activity(z,s,op,resident,id,tick,d){
 }
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;
  try{const d=dim(),tick=now(),ps=world.getAllPlayers();if(!Number.isSafeInteger(tick)||!ps.length)return;
-  for(const z of ZONES){if(!ps.some(p=>over(p.dimension)&&distance(p.location,z.harvest)<48))continue;let s=read(z);const status=examine(z,s,d);
+  for(const z of ZONES){let s=read(z);if(s?.pending?.op==="trade"){recoverTrade(z,s,d);continue}if(!ps.some(p=>over(p.dimension)&&distance(p.location,z.harvest)<48))continue;const status=examine(z,s,d);
    if(s?.pending){if(status==="committable"){finish(z,s,d);continue}if(s.pending.resident==="system"){finish(z,s,d);continue}
     // If the responsible actor was interrupted before any block changed, leave the reservation to that actor; do not invent a completed job.
     report(z,status);continue}
@@ -57,21 +60,21 @@ export function performEconomy(jobId,e,actionId,tick,personal){
   // An earlier actor reservation with no physical change can be safely released and replaced only by the same resident and same job.
   let current=s;
   if(s.pending&&s.pending.id!==actionId&&s.pending.op===j.op&&s.pending.resident===j.resident){
-   const status=examine(z,s,d);if(status==="committable"){finish(z,s,d);return {status:"unavailable"}}
+   const status=examine(z,s,d);if(status==="committable"||status==="partial"){finish(z,s,d);return {status:"unavailable"}}
    if(status!=="reserved"||!save(z,{...s,pending:null}))return {status:"blocked"};current={...s,pending:null}
   }
   if(activity(z,current,j.op,j.resident,actionId,tick,d))return {status:"complete"};
   return {status:"blocked"}
  }catch{return {status:"unavailable"}}
 }
-export function economyCargo(id){for(const z of ZONES){if(z.worker===id&&read(z)?.stock.carried>0)return 3}return 0}
+export function economyCargo(id){for(const z of ZONES){if(z.worker===id&&read(z)?.stock.carried>0)return 3;else if(z.artisan===id&&read(z)?.stock.woodCarry>0)return 1}return 0}
 export function economyStatus(){const d=dim();return ZONES.map(z=>{const s=read(z);return {id:z.id,status:examine(z,s,d),health:health.get(z.id)??"unobserved",stock:s?.stock??null,seq:s?.seq??null,pending:s?.pending??null,events:s?.events.slice(-8)??[]}})}
-const jp={west:"トワ",east:"旧宿場"},reason={ready:"稼働中",occupied:"付近に人がいるため待機",reserved:"作業中断・再開待ち",changed:"現場確認待ち",unloaded:"未読込",corrupt:"台帳破損・隔離",committable:"記録照合中"};
-function summary(z,s){return jp[z]+"：穀物 "+s.stock.grain+" / 食事 "+s.stock.meals+" / 運搬中 "+s.stock.carried+" / "+(s.stock.crop?"収穫可能":"育成中")}
+const jp={west:"トワ",east:"旧宿場"},reason={ready:"稼働中",occupied:"付近に人がいるため待機",reserved:"作業中断・再開待ち",changed:"現場確認待ち",unloaded:"未読込",corrupt:"台帳破損・隔離",committable:"記録照合中",partial:"途中の実体を確認済み・再開待ち",trade_pending:"交換の確認待ち",trade_uncertain:"交換結果を確認できず保留中"};
+function summary(z,s){return jp[z]+"：穀物 "+s.stock.grain+" / 食事 "+s.stock.meals+" / 運搬中 "+s.stock.carried+" / 薪材 "+s.stock.wood+" / 薪材運搬中 "+s.stock.woodCarry+" / 加工部材 "+s.stock.parts+" / "+(s.stock.crop?"収穫可能":"育成中")}
 export function economySummary(){return "\n共同炊事場\n"+economyStatus().map(s=>s.stock?.installed?summary(s.id,s)+"（"+(reason[s.health]??s.health)+"）":jp[s.id]+"：設置確認待ち").join("\n")}
 export function economyFacts(e){if(!over(e.dimension))return [];return economyStatus().filter(s=>s.stock?.installed&&distance(e.location,ZONES.find(z=>z.id===s.id).grain)<32).map(s=>({id:"economy-"+s.id+"-"+s.seq+"-"+s.health,site:"food"+s.id,text:summary(s.id,s)+"。"+(reason[s.health]??"確認待ち")}))}
-export function economyBlock(b){return !!(b&&ZONES.some(z=>[z.crop,z.grain,z.meal].some(c=>c.x===b.location.x&&c.y===b.location.y&&c.z===b.location.z))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate"].some(x=>b.typeId===NS+x))}
-export function economyTap(p,b){if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true}
+export function economyBlock(b){return !!(b&&ZONES.some(z=>[z.crop,z.grain,z.meal,z.wood,z.parts].some(c=>c.x===b.location.x&&c.y===b.location.y&&c.z===b.location.z))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate","wood_trade_crate","parts_trade_crate"].some(x=>b.typeId===NS+x))}
+export function economyTap(p,b){if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;const z=ZONES.find(z=>z.meal.x===b.location.x&&z.meal.y===b.location.y&&z.meal.z===b.location.z);if(z){openTrade(p,z);return true}p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true}
 
 // Settle the cumulative receipt and personal inventory in the same resident-state write.
 export function settleEconomyMeals(personal){
@@ -81,3 +84,74 @@ export function settleEconomyMeals(personal){
 }
 
 export function economyManaged(id){return ZONES.some(z=>z.residents.includes(id)&&read(z)?.stock.installed)}
+
+// An exchange is explicit and bound to a player, observed stock, and the exact
+// inventory cells. No reward is replayed when we cannot prove its previous state.
+const forms=new Set(),owner=p=>String(p.name).normalize("NFC").toLowerCase();
+function inventory(p){return p.getComponent("minecraft:inventory")?.container}
+function sig(inv,i){const item=inv.getItem(i);return item?{type:item.typeId,amount:item.amount}:null}
+function writable(p,z){try{return p.isValid&&over(p.dimension)&&["adventure","survival"].includes(String(p.getGameMode()).toLowerCase())&&visibleBlock(p,z.meal,.35,4)&&world.getAllPlayers().some(q=>q.id===p.id&&owner(q)===owner(p))}catch{return false}}
+function editSlot(inv,c){
+ const current=inv.getItem(c.slot);
+ if(c.item===null)inv.setItem(c.slot,undefined);
+ else if(current?.typeId===c.item.type){current.amount=c.item.amount;inv.setItem(c.slot,current)}
+ else inv.setItem(c.slot,new ItemStack(c.item.type,c.item.amount))
+ const value=sig(inv,c.slot);return c.item===null?value===null:value?.type===c.item.type&&value.amount===c.item.amount
+}
+function finishTradeInventory(z,s,p,d,{newTrade=false}={}){
+ if(s.pending?.op!=="trade"||!p||owner(p)!==s.pending.exchange.owner)return {status:"unavailable"};
+ const inv=inventory(p),exchange=s.pending.exchange;
+ if(!inv)return {status:"unavailable"};
+ if(exchange.stage==="inventory_done"){return {status:finish(z,s,d)?"complete":"pending"}}
+ let phase=inventoryPhase(exchange,i=>sig(inv,i));
+ if(phase==="before"&&!newTrade){
+  // Nothing was removed. Cancel the stranded reservation, not the player's inventory.
+  if(save(z,{...s,pending:null})){report(z,"ready");p.sendMessage("前回の交換は未実行のため取消しました。");return {status:"cancelled"}}
+  return {status:"pending"}
+ }
+ if(phase==="ambiguous"){report(z,"trade_uncertain");return {status:"uncertain"}}
+ try{
+  for(const write of exchangeWrites(exchange,phase)){if(!editSlot(inv,write))throw Error("slot readback failed")}
+  if(inventoryPhase(exchange,i=>sig(inv,i))!=="after")throw Error("inventory comparison failed");
+  const next={...s,pending:{...s.pending,exchange:{...exchange,stage:"inventory_done"}}};
+  if(!save(z,next))throw Error("trade inventory receipt unconfirmed");
+  const after=finish(z,next,d);
+  p.sendMessage(after?"交換：落ち枝1個を納め、旅糧1個を受け取りました。":"持ち物は反映済み。街の在庫記録を確認しています。");
+  return {status:after?"complete":"pending"}
+ }catch{report(z,"trade_uncertain");return {status:"pending"}}
+}
+function recoverTrade(z,s,d){
+ if(s.pending.exchange.stage==="inventory_done"){finish(z,s,d);return}
+ const p=world.getAllPlayers().find(p=>owner(p)===s.pending.exchange.owner);
+ if(!p){report(z,"trade_pending");return}
+ finishTradeInventory(z,s,p,d)
+}
+export function performTrade(p,zoneId){
+ const z=ZONES.find(z=>z.id===zoneId);if(!z||!writable(p,z))return {status:"unavailable"};
+ const d=dim(),s=read(z),t=now();
+ if(!s||!Number.isSafeInteger(t))return {status:"unavailable"};
+ if(s.pending){if(s.pending.op==="trade"&&s.pending.exchange.owner===owner(p))return finishTradeInventory(z,s,p,d);return {status:"busy"}}
+ if(examine(z,s,d)!=="ready"||!allowed(s,z,"trade","player",t))return {status:"sold_out"};
+ const inv=inventory(p);if(!inv)return {status:"unavailable"};
+ const slots=Array.from({length:inv.size},(_,i)=>sig(inv,i)),plan=planTrade(slots,owner(p));
+ if(!plan)return {status:"inventory"};
+ const r=reserveTrade(s,z,"trade-"+z.id+"-"+(s.seq+1),t,plan);if(!r)return {status:"unavailable"};
+ const before=physical(z,s.stock),delta=physical(z,r.pending.next).filter((c,i)=>c.type!==before[i].type);
+ if(delta.some(c=>occupied(d,c.pos)))return {status:"occupied"};
+ if(!save(z,r))return {status:"unavailable"};
+ return finishTradeInventory(z,r,p,d,{newTrade:true});
+}
+function openTrade(p,z){
+ if(!writable(p,z)||forms.has(p.id))return false;const playerId=p.id;forms.add(playerId);
+ const run=async()=>{
+  try{
+   const s=read(z);if(!s)return;
+   const body=summary(z.id,s)+"\n\n落ち枝1個を町の薪材に納めると、旅糧1個と交換できます。住民が受け取った薪材を工房で加工します。";
+   const result=await new ActionFormData().title("共同炊事場・物々交換").body(body).button("落ち枝1 → 旅糧1").button("閉じる").show(p);
+   if(result.canceled||result.selection!==0)return;
+   await new Promise(resolve=>system.run(resolve));
+   const r=performTrade(p,z.id),labels={sold_out:"旅糧が品切れ、または薪材置き場が満杯です。",inventory:"落ち枝がないか、持ち物に空きがありません。",busy:"別の交換・作業を確認しています。",occupied:"箱の上やそばから少し離れてください。",uncertain:"前回の交換結果を照合できません。再付与せず保留しています。",unavailable:"交換場所または在庫が確認できません。"};
+   if(labels[r.status])p.sendMessage(labels[r.status])
+  }catch{}finally{forms.delete(playerId)}
+ };system.run(()=>run());return true
+}
