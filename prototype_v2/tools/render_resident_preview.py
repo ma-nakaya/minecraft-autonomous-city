@@ -22,6 +22,7 @@ def render(idx,cx,cy,angle,scale):
         return (cx+u*scale,cy-y*scale+d*scale*.18,d+y*.18)
     faces=[]
     for bone in geo["bones"]:
+        if bone["name"].startswith(("work_tool_","cargo_")):continue
         for c in bone["cubes"]:
             x,y,z=c["origin"];dx,dy,dz=c["size"];X,Y,Z=x+dx,y+dy,z+dz
             fs={

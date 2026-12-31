@@ -9,6 +9,7 @@ export const LOCAL_SPOTS=Object.freeze([
  spot('westOrchard','rest','Orchard edge',P(-12,24),e(-12,74,22,'foliage'),['nagi']),
  spot('westCargoSouth','inspect','South side of old cargo line',P(16,-19),e(16,71,-20,'metal'),['oru','mitsu']),
  spot('westCargoWest','inspect','West cargo platform',P(6,-19),e(6,71,-20,'metal'),['oru','mitsu']),
+ spot('streetShelter','observe','Roadside shelter work notice',P(2,17),e(4,71,17,'survey_tag'),['nagi','mitsu','oru']),
  spot('westMarket','walk','Southern settlement street',P(0,23),e(-4,71,21,'beam'),['nagi','oru']),
  spot('workshopYard','inspect','Workshop side yard',P(20,-18),e(19,75,-16,'beam'),['mitsu']),
  spot('dispatchYard','inspect','Dispatch side of street',P(14,5),e(14,73,7,'lamp'),['oru']),
