@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const layout = JSON.parse(fs.readFileSync(path.join(root, 'behavior_pack/scripts/layout.js'), 'utf8').match(/export const LAYOUT = ([\s\S]+);\s*$/)[1]);
-const commands = fs.readFileSync(path.join(root, 'behavior_pack/functions/setup.mcfunction'), 'utf8').split(/\r?\n/).filter(line=>line && !line.startsWith('#')).map(line=>{
+function lines(name){return fs.readFileSync(path.join(root,'behavior_pack/functions',name+'.mcfunction'),'utf8').split(/\r?\n/).flatMap(line=>line.startsWith('function ')?lines(line.slice(9)):[line]);}
+const commands = lines('setup').filter(line=>line && !line.startsWith('#')).map(line=>{
   const [op,...rest]=line.split(/\s+/);
   assert.ok(op==='fill'||op==='setblock',line);
   const count=op==='fill'?6:3;
@@ -17,7 +18,7 @@ const commands = fs.readFileSync(path.join(root, 'behavior_pack/functions/setup.
   assert.ok(volume<=32768,line);
   const block=rest[count];
   assert.ok(block==='minecraft:air'||block.startsWith('lanternmap:'),line);
-  assert.ok(lo[0]>=-28 && hi[0]<=102 && lo[1]>=48 && hi[1]<=86 && lo[2]>=-38 && hi[2]<=38,line);
+  assert.ok(lo[0]>=-46 && hi[0]<=120 && lo[1]>=48 && hi[1]<=86 && lo[2]>=-52 && hi[2]<=54,line);
   return {lo,hi,block};
 });
 function blockAt(p){
@@ -81,3 +82,18 @@ test('old bridge is broken but south ridge route survives; east light has a cust
   standing(layout.sites.oldSettlement,'east settlement');
   assert.equal(blockAt(layout.sites.light),'lanternmap:lamp');
 });
+
+test('rescue stairs support both towns with three clear blocks and one-block rises',()=>{
+ const routes=JSON.parse(fs.readFileSync(path.join(root,'tests/recovery_routes.json'),'utf8'));
+ for(const route of routes){
+  assert.equal(route[0][1],71);assert.equal(route.at(-1)[1],49);
+  for(let i=0;i<route.length;i++){
+   const [x,y,z]=route[i]; for(let dz=-1;dz<=1;dz++)standing({x,y,z:z+dz},'rescue stair');
+   if(i)assert.equal(Math.abs(y-route[i-1][1]),1);
+  }
+ }
+});
+
+test("function stages stay bounded and total commands under 10000",()=>{assert.ok(commands.length<10000);for(const name of fs.readdirSync(path.join(root,"behavior_pack/functions")).filter(n=>/^terrain_/.test(n)))assert.ok(lines(name.replace(/\.mcfunction$/,"")).filter(Boolean).length<=500);});
+
+test("exploration anchors are standable and creature shelf is preserved",()=>{for(const k of ["oldCargoLine","brokenBridge","ridgeTrail","lightView"])standing(layout.sites[k],k);for(let x=7;x<=26;x++)for(let z=-27;z<=-25;z++)standing({x:x+.5,y:71,z:z+.5},"creature shelf");});

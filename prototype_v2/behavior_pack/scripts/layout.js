@@ -322,6 +322,41 @@ export const LAYOUT = {
       "x": 27.5,
       "y": 71,
       "z": -6.5
+    },
+    "cargoTurn": {
+      "x": 24.5,
+      "y": 71,
+      "z": -18.5
+    },
+    "cargoApproach": {
+      "x": 25.5,
+      "y": 71,
+      "z": -18.5
+    },
+    "oldCargoLine": {
+      "x": 25.5,
+      "y": 71,
+      "z": -20.5
+    },
+    "brokenBridge": {
+      "x": 35.5,
+      "y": 71,
+      "z": 0.5
+    },
+    "ridgeTrail": {
+      "x": 42.5,
+      "y": 71,
+      "z": 27.5
+    },
+    "lightTurn": {
+      "x": 95.5,
+      "y": 71,
+      "z": 0.5
+    },
+    "lightView": {
+      "x": 95.5,
+      "y": 71,
+      "z": -11.5
     }
   },
   "edges": [
@@ -406,10 +441,6 @@ export const LAYOUT = {
       "ridge_west"
     ],
     [
-      "ridge_west",
-      "ridge_east"
-    ],
-    [
       "ridge_east",
       "east_ridge_corner"
     ],
@@ -444,6 +475,38 @@ export const LAYOUT = {
     [
       "overlook_corner",
       "overlook"
+    ],
+    [
+      "overlook_corner",
+      "cargoTurn"
+    ],
+    [
+      "cargoTurn",
+      "cargoApproach"
+    ],
+    [
+      "cargoApproach",
+      "oldCargoLine"
+    ],
+    [
+      "west_ridge_street",
+      "brokenBridge"
+    ],
+    [
+      "ridge_west",
+      "ridgeTrail"
+    ],
+    [
+      "ridgeTrail",
+      "ridge_east"
+    ],
+    [
+      "east_street",
+      "lightTurn"
+    ],
+    [
+      "lightTurn",
+      "lightView"
     ]
   ],
   "sites": {
@@ -496,6 +559,11 @@ export const LAYOUT = {
       "x": 12.5,
       "y": 71,
       "z": 10.5
+    },
+    "lightView": {
+      "x": 95.5,
+      "y": 71,
+      "z": -11.5
     }
   },
   "creatureSpawn": {

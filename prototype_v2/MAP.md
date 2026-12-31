@@ -31,3 +31,17 @@ node --test tests/map.test.cjs
 ```
 
 オフライン検証は、全コマンドの境界・fill の最大32,768ブロック・独自ブロック（airを除く）、歩行点と辺の床と足・頭の空間、住民の各行先、ベッドの位置、到達グラフの連結性、初期状態の橋の断線、尾根、灯塔を確認する。Bedrockのコマンド実行、パック登録、モデルの表示、光源、住民の実際の歩行や衝突、遠景からの視認性は実機未検証。
+## Terrain v3 (fresh test world only)
+Rounded terraced skirts extend to x=-46..120, z=-52..54. Original anchors, broken bridge gap and south ridge graph are unchanged. Two three-wide rescue stairs rise from y=48 to y=70: west head (7,-35), east head (78,36); each rise is one block. Cliff parapets protect the river sides except bridge/viewpoint access. Pitched roof additions, chimneys, orchard and garden vary the settlement silhouette.
+
+### Existing-world migration is NOT automatic
+Never replay setup: it clears the old construction area and overwrites blocks. This version only changes new-world generation. To migrate, stop and copy the world, compare every proposed coordinate with the original generated baseline, reject user-modified or unknown blocks, and apply only reviewed differences to the COPY. Test survival walking from valley floor, shore and all outer edges, verify bridge puzzle/anchors, then obtain approval before switching worlds. No live-world delta function is supplied because a safe baseline/current-world comparison is not available.
+
+### Verification boundary
+Node map tests simulate final block placements and verify anchor floors/headroom, graph continuity, bridge gap and both rescue stair runs. Actual Bedrock survival ascent, collision, scenery integration and chunk loading remain required. A generated height preview is a geometric illustration, not an in-game screenshot. Terrain commands are compressed to 1,581 and split into terrain_00 through terrain_03 (500 commands maximum per stage); setup calls the four stages after the original map. Total modeled commands are under 10,000. Load the entire expanded region before setup, e.g. in a dedicated scratch world use tickingarea add -48 48 -64 127 86 63 terrain_v3 true (88 chunks), verify tickingarea list and function completion, then remove terrain_v3. Never run setup in a live world. The beacon lamp remains at (92.5,81,-14.5); the accessible view is lightView=(95.5,71,-11.5). The cargo path, broken bridge approach and ridgeTrail have graph waypoints and verified walkable floor/headroom. The creature shelf is unchanged.
+
+## v0.3 新規ワールド作成
+
+- setup_complete は初期地形、4段階の地形追加、7棟の装飾を順番に実行する。対象範囲 X=-46..120、Y=48..86、Z=-52..54。BDSで3,679件完走。既存ワールドで再実行しない。
+- 谷底から西 (7,-35)・東 (78,36) の3幅の復帰階段で上れる。裾野と胸壁、窓枠・石基礎・軒・棟・荷物・畑を追加。lightViewは発光ブロックではなく立って観察できる位置。
+- y47未満への落下時は安全地点へ復帰を試みる。谷底内での通常の探索には干渉しない。

@@ -56,12 +56,14 @@ export function validateDecision(raw,view,s) {
 }
 // Optimistic decision application: incoming messages / action results invalidate earlier AI plans.
 export function beginDecision(s,request,raw,view,time) {
- if(request.revision!==s.revision)return {ok:false,error:"stale decision"};
+ if(request.replyToId){
+  if(raw?.action!=="reply"||raw.target!==request.replyTarget||!s.inbox.some(m=>m.id===request.replyToId&&m.from===request.replyTarget))return {ok:false,error:"invalid player reply"};
+ }else if(request.revision!==s.revision)return {ok:false,error:"stale decision"};
  if(!Number.isFinite(request.expires)||request.expires<view.wallTime)return {ok:false,error:"expired decision"};
  const v=validateDecision(raw,view,s);if(!v.ok)return v;
  const a=v.decision;
  if(s.action&&["sleeping","sleeping_pending","waking_pending"].includes(s.action.phase))return {ok:false,error:"sleeping"};
- s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time};
+ s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time,replyIds:a.kind==="reply"?(request.replyIds??s.inbox.filter(m=>m.from===a.target).map(m=>m.id)):[]};
  s.lastReason=a.reason;record(s,"decision",a.reason,time,{action:a.kind,target:a.target});
  return {ok:true,action:s.action};
 }
@@ -84,7 +86,7 @@ export function finishEating(s,time,verified) {
 export function finishConversation(s,target,time,verified) {
  if(!s.action||!["approach_talk","reply","offer_letter"].includes(s.action.kind)||s.action.target!==target||!verified)return false;
  const a=s.action;
- if(a.kind==="reply")s.inbox=s.inbox.filter(m=>m.from!==target);
+ if(a.kind==="reply")s.inbox=s.inbox.filter(m=>!a.replyIds?.includes(m.id));
  s.cooldowns[target]=time+1600;s.needs.social=clamp(s.needs.social-.12);
  endAction(s,true,a.text,time,{to:target});return true;
 }

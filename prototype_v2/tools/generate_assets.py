@@ -144,50 +144,138 @@ PALETTES=[
  ((92,82,112),(54,71,89),(155,104,80),(62,53,47),(193,158,105)), # Oru: violet leather
  ((115,120,80),(189,98,89),(206,160,123),(43,43,51),(226,204,148)), # Yuno: olive, coral
 ]
+# Original four-character atlas: each garment surface is directional and opaque.
+# 32px face art, 32px tailored waistcoat, 16px material panels; no mirrored eyes on other faces.
 def resident_texture(i):
-    coat,accent,skin,hair,metal=PALETTES[i];a=Art(128,128);r=random.Random(i+1371)
+    coat,accent,skin,hair,metal=PALETTES[i];r=random.Random(i+1371)
+    a=Art(128,128,shade(coat,-30))
     for x,y,col in [(0,0,coat),(16,0,accent),(32,0,skin),(48,0,hair),(64,0,metal),(80,0,shade(coat,-22)),(96,0,(53,51,64)),(112,0,(76,48,47)),(0,16,shade(coat,8)),(16,16,shade(accent,12)),(32,16,skin),(48,16,hair),(64,16,metal),(80,16,shade(coat,-20))]:
-        panel(a,x,y,16,col,r)
-    # face eyes + eyebrows + nose (north face), others use skin-only panel
-    a.rect(34,7,4,3,shade(hair,-22));a.rect(42,7,4,3,shade(hair,-22))
-    a.px(35,8,(226,219,184));a.px(43,8,(226,219,184))
-    a.line(34,5,38,5,hair);a.line(42,5,46,5,hair);a.rect(39,10,2,2,shade(skin,-17));a.rect(38,13,4,1,shade(skin,-40))
-    # woven coat and ornamental stitching
-    for x in (2,12):a.rect(x,1,1,14,metal)
-    for y in (3,7,11):a.rect(7,y,2,2,metal)
-    for x in range(18,31,4):a.line(x,1,x-1,14,shade(accent,21))
-    a.rect(66,2,12,12,shade(metal,-45));a.rect(68,4,8,8,metal)
-    a.rect(71,7,2,2,shade(metal,24))
-    for x in (50,55,60):a.line(x,17,x-1,30,shade(hair,17))
-    a.rect(97,13,14,2,(136,101,65));a.rect(113,13,14,2,(154,112,71))
+        a.noise(x,y,16,16,col,r,4)
+        for row in (2,10,15):a.line(x,y+row,x+15,y+row,shade(col,-7))
+    # subtle leather, hair and metal detail
+    for x in (49,53,57,61):
+        a.line(x,0,x-1,15,shade(hair,20));a.line(x,16,x+1,31,shade(hair,12))
+    for x in (2,13):
+        a.rect(x,16,1,16,shade(coat,-20))
+        a.rect(x,5,1,10,shade(coat,17))
+    a.rect(97,11,14,2,(136,101,65));a.rect(113,12,14,2,(154,112,71))
+    for x in (67,71,75):
+        a.rect(x,3,2,8,shade(metal,18))
+    # front face: softer shading, brows, black eyelash, colored iris, pupil and reflection.
+    fx,fy=0,40
+    for y in range(32):
+        for x in range(32):
+            light=12-round(abs(x-15.5)*1.25)-(5 if y>22 else 0)
+            a.px(fx+x,fy+y,shade(skin,light+r.randint(-2,2)))
+    irises=[(64,132,144),(142,101,50),(81,96,64),(121,91,124)]
+    for cx in (9,22):
+        brow_y=10+(1 if i==2 else 0)
+        a.line(cx-4,fy+brow_y+1,cx+3,fy+brow_y-(1 if cx==9 else -1),shade(hair,-8))
+        a.line(cx-4,fy+14,cx+3,fy+14,shade(hair,-20))
+        a.rect(cx-3,fy+15,7,3,(222,211,193))
+        a.rect(cx-1,fy+15,3,4,irises[i])
+        a.rect(cx,fy+15,2,3,shade(hair,-30))
+        a.px(cx,fy+15,(252,242,214))
+        a.line(cx-3,fy+19,cx+3,fy+19,shade(skin,-16))
+    a.line(15,fy+16,14,fy+23,shade(skin,20));a.line(15,fy+23,18,fy+23,shade(skin,-17))
+    for x in (4,25):a.rect(x,fy+22,4,2,shade(skin,-8))
+    lip=shade(skin,-34)
+    a.line(12,fy+27,19,fy+27,lip)
+    if i in (0,3):
+        a.px(11,fy+26,lip);a.px(20,fy+26,lip)
+    elif i==1:
+        a.rect(13,fy+26,6,1,shade(skin,24))
+        a.px(20,fy+25,lip)
+    else:
+        a.px(11,fy+28,lip);a.px(20,fy+28,lip)
+    a.line(14,fy+28,17,fy+28,shade(skin,15))
+    # unique hairline silhouettes across the textured forehead.
+    for x in range(32):
+        depth=[4+((31-x)//7),5+(x%10<3)*3,3,4+abs(x-15)//5][i]
+        for y in range(depth):a.px(x,fy+y,shade(hair,8+(x%5)*3))
+    # front of coat: shaped panels, embroidered collar, diagonal closure, brass.
+    x0,y0=40,40
+    a.noise(x0,y0,32,32,coat,r,4)
+    for y in range(32):
+        seam=7+y//6
+        a.px(x0+seam,y0+y,shade(coat,-23));a.px(x0+31-seam,y0+y,shade(coat,-23))
+    for y in range(15):
+        a.line(x0+max(0,y-2),y0+y,x0+min(12,y+2),y0+y,accent)
+        a.line(x0+31-max(0,y-2),y0+y,x0+31-min(12,y+2),y0+y,accent)
+    a.line(x0+18,y0+10,x0+15,y0+31,shade(coat,-26))
+    for y in (14,21,28):a.rect(x0+16,y0+y,2,2,metal)
+    if i==1:
+        a.rect(x0+5,y0+19,22,12,shade(accent,-13));a.rect(x0+8,y0+20,16,7,shade(accent,5))
+    if i==0:
+        for n in range(4):a.line(x0+2,y0+24+n,x0+7,y0+19+n,metal)
+    if i==2:
+        a.line(x0+3,y0+1,x0+26,y0+31,shade(hair,20));a.line(x0+4,y0+1,x0+27,y0+31,metal)
+    if i==3:
+        for z in (4,25):a.line(x0+z,y0+18,x0+z+2,y0+31,metal)
+    # independent head side atlas: ear/temple with swept hair
+    for y in range(32):
+        for x in range(32):
+            col=hair if y<8 or x>20 else skin
+            a.px(80+x,40+y,shade(col,r.randint(-3,3)))
+    a.rect(94,56,6,9,shade(skin,-14));a.rect(95,57,3,6,shade(skin,8))
     a.save(RP/"textures/entity"/("resident_"+str(i)+".png"))
+
 def resident_geometry():
-    h=cube([-4,22,-3],[8,8,6],(32,16))
-    h["uv"]["north"]={"uv":[32,0],"uv_size":[16,16]}
-    bones=[
-      bone("root",[0,1,0],[]),
-      bone("hips",[0,13,0],[cube([-4.2,9,-3],[8.4,6,6],(80,0))],"root"),
-      bone("torso",[0,13,0],[cube([-5,14,-3.3],[10,8,6.6],(0,0)),cube([-5.2,20.8,-3.6],[10.4,2,7.2],(16,0)),cube([-4.3,13,-3.6],[8.6,2,7.2],(64,0)),cube([-4,12,-4],[8,1,8],(16,16))],"hips"),
-      bone("head",[0,22,0],[h,cube([-4.2,29,-3.3],[8.4,2,6.6],(48,0)),cube([-4.3,25,2.4],[8.6,5,1.5],(48,16)),cube([-4.5,26,-3.5],[1.6,4,6.8],(48,16)),cube([2.9,27,-3.4],[1.4,3,6.5],(48,16))],"torso"),
-      bone("leftarm",[5.1,20.5,0.2],[cube([5,14,-2],[3.3,7,4],(0,16)),cube([5.2,11,-1.7],[3,3,3.4],(32,16)),cube([5,13.7,-2.1],[3.3,1.5,4.2],(16,16))],"torso"),
-      bone("rightarm",[-5.1,20.5,0.2],[cube([-8.3,14,-2],[3.3,7,4],(0,16)),cube([-8.2,11,-1.7],[3,3,3.4],(32,16)),cube([-8.3,13.7,-2.1],[3.3,1.5,4.2],(16,16))],"torso"),
-      bone("leftleg",[2.5,12,0],[cube([.6,4,-2.1],[3.8,8,4.2],(80,16)),cube([.4,0,-3.2],[4.2,5,5.7],(96,0))],"hips"),
-      bone("rightleg",[-2.5,12,0],[cube([-4.4,4,-2.1],[3.8,8,4.2],(80,16)),cube([-4.6,0,-3.2],[4.2,5,5.7],(96,0))],"hips"),
-      bone("satchel",[-3,15,2.9],[cube([-5,12,3],[4,5,2.5],(112,0)),cube([-5.1,16.5,3],[4.2,1.1,2.8],(64,16))],"torso")
-    ]
-    # Per-person physical silhouette, not merely a texture swap. Same bone names keep
-    # walking and sleeping motion consistent; head ornaments, coats and bags are different.
-    variants=[
-      {"head":[cube([-4,21.5,2.7],[2.2,7.4,2.0],(48,16)),cube([-4,20,3],[2.2,2,2.2],(16,0))],"torso":[cube([-5.8,20,-3],[11.6,2,6.3],(16,0)),cube([-2.5,16,-4.3],[1.6,4.7,1.3],(16,16))]},
-      {"head":[cube([-4.5,26,-3.9],[9,2,1.1],(64,0)),cube([-4.5,26,-4.6],[3.2,2.2,1.4],(96,0)),cube([1.3,26,-4.6],[3.2,2.2,1.4],(96,0))],"torso":[cube([-3,13,-4.5],[6,7,1.5],(16,0)),cube([-2.8,12,-5],[2.2,2.6,1.1],(64,0))]},
-      {"torso":[cube([-6.5,18,-3],[2.3,3,6],(80,16)),cube([4.2,18,-3],[2.3,3,6],(80,16)),cube([-4.1,14,3.3],[8.2,7,3.8],(112,0)),cube([-4.3,20.6,3.1],[8.6,2.2,4.3],(64,16))],"head":[cube([-4.3,29.8,-3.4],[8.6,1.7,6.8],(80,0)),cube([-6,29.4,-4],[12,1.1,8],(112,0))]},
-      {"head":[cube([-5,26,1.5],[1.3,4.4,3],(16,0)),cube([3.7,26,1.5],[1.3,4.4,3],(16,0)),cube([-1.5,30,-1.8],[3,2.4,3.6],(48,16))],"torso":[cube([-5.7,20.4,-3.8],[11.4,1.5,7.8],(16,0)),cube([-5.2,12,3.4],[10.4,8.7,1.6],(0,16)),cube([-1.5,17,-4.4],[3,2.2,1.2],(64,0))]}
-    ]
-    emit(RP/"models/entity/resident.geo.json",geometry("resident",bones,128,128,3,3,[0,1.1,0]))
-    for i,extras in enumerate(variants):
-        individual=json.loads(json.dumps(bones))
-        for b in individual:b["cubes"]+=extras.get(b["name"],[])
-        emit(RP/"models/entity"/("resident_"+str(i)+".geo.json"),geometry("resident_"+str(i),individual,128,128,3,3,[0,1.1,0]))
+    def part(o,s,uv,front=None):
+        c=cube(o,s,uv)
+        if front:c["uv"]["north"]={"uv":list(front),"uv_size":[32,32]}
+        return c
+    def face():
+        head=part([-3.15,23.4,-2.45],[6.3,5.7,5.1],(32,16),(0,40))
+        for side in ("east","west"):head["uv"][side]={"uv":[80,40],"uv_size":[32,32]}
+        head["uv"]["south"]={"uv":[48,0],"uv_size":[16,16]}
+        return head
+    def person(i):
+        width=[4.25,4.05,4.8,3.95][i]
+        torso=part([-width,15,-2.35],[2*width,6.4,4.7],(0,0),(40,40))
+        bones=[
+            bone("root",[0,1,0],[]),
+            bone("hips",[0,13,0],[part([-3.5,10.8,-2.25],[7,4.1,4.5],(80,0)),part([-3.8,12.8,-2.45],[7.6,1.2,4.9],(112,0)),part([-.8,12.8,-2.85],[1.6,1.2,.5],(64,0))],"root"),
+            bone("torso",[0,13,0],[torso,part([-3.4,14,-2.1],[6.8,1.3,4.2],(0,0)),part([-2.5,21.1,-1.8],[5,1.3,3.6],(16,0)),part([-1.3,21.8,-1.15],[2.6,2,2.3],(32,16))],"hips"),
+            bone("head",[0,22,0],[face(),part([-2.65,22.6,-2.3],[5.3,1.1,4.7],(32,16)),part([-.48,25.2,-2.95],[.96,1.25,.55],(32,16)),part([-2.9,28.5,-2.45],[5.8,1.3,5.2],(48,0)),part([-2.35,29.6,-2],[4.7,.9,4.5],(48,0)),part([-3.25,25.7,1.8],[6.5,3.7,1.45],(48,16)),part([-3.65,25.1,-.45],[.8,1.7,1.6],(32,16)),part([2.85,25.1,-.45],[.8,1.7,1.6],(32,16))],"torso"),
+            bone("leftarm",[width,20.2,0],[part([width-.25,17,-1.75],[2.9,3.7,3.5],(0,16)),part([width+.05,13,-1.4],[2.25,4.2,2.8],(0,16)),part([width+.1,12.45,-1.3],[2.1,.9,2.6],(16,16)),part([width+.2,10.6,-1.1],[1.8,2.05,2.2],(32,16))],"torso"),
+            bone("rightarm",[-width,20.2,0],[part([-width-2.65,17,-1.75],[2.9,3.7,3.5],(0,16)),part([-width-2.3,13,-1.4],[2.25,4.2,2.8],(0,16)),part([-width-2.2,12.45,-1.3],[2.1,.9,2.6],(16,16)),part([-width-2,10.6,-1.1],[1.8,2.05,2.2],(32,16))],"torso"),
+            bone("leftleg",[2,12,0],[part([.5,7,-1.75],[3.1,5.2,3.5],(80,16)),part([.7,3,-1.4],[2.7,4.2,2.8],(80,16)),part([.5,0,-2.7],[3.1,3.8,4.7],(96,0))],"hips"),
+            bone("rightleg",[-2,12,0],[part([-3.6,7,-1.75],[3.1,5.2,3.5],(80,16)),part([-3.4,3,-1.4],[2.7,4.2,2.8],(80,16)),part([-3.6,0,-2.7],[3.1,3.8,4.7],(96,0))],"hips"),
+            bone("satchel",[-3,15,2.4],[part([-3.9,11.3,2.3],[3,4,1.6],(112,0)),part([-4,14.5,2.5],[3.2,1,1.5],(64,16))],"torso")
+        ]
+        by={b["name"]:b["cubes"] for b in bones}
+        if i==0: # travelling cartographer: brass scarf clasp, long layered braid, flared split coat
+            by["head"] += [part([-3.05,27.3,-2.55],[1.55,2.5,.7],(48,0)),part([-3.15,23.5,2.7],[1.6,5.3,1.5],(48,16)),part([-2.8,21.5,2.8],[1.3,2.3,1.3],(16,0))]
+            by["torso"] += [part([-4.65,19.6,-2.5],[9.3,1.7,5.3],(16,0)),part([-2.8,18,-2.9],[1.2,2.6,.6],(16,0)),part([-2.8,19.3,-3.15],[1.1,1.2,.4],(64,0))]
+            by["hips"] += [part([-3.8,9.8,1.1],[3.6,3.6,1.4],(0,0)),part([.2,9.8,1.1],[3.6,3.6,1.4],(0,0))]
+        elif i==1: # artificer: asymmetrical waved hair, goggles parked on crown, apron & tool belt
+            by["head"] += [part([-3,28.1,-2.65],[1.8,2.6,1.1],(48,0)),part([.5,28.4,-2.6],[2.6,2.9,1.2],(48,0)),part([-3.2,29.2,-2.8],[6.4,1,.7],(64,0)),part([-2.6,29,-3.1],[1.8,1.7,.85],(96,0)),part([.8,29,-3.1],[1.8,1.7,.85],(96,0))]
+            by["torso"] += [part([-2.9,14,-2.7],[5.8,5.3,.55],(16,0),(40,40)),part([2.2,12.7,-2.8],[1.3,2.4,.7],(64,16))]
+            by["leftarm"] += [part([width-.1,14.3,-1.65],[2.6,1.5,3.3],(112,0))]
+        elif i==2: # elder routekeeper: heavy coat, high collar, thick beard, low crown and pack
+            by["head"] += [part([-2.7,22.8,-2.8],[5.4,1.75,.9],(48,16)),part([-1.5,22.05,-2.9],[3,1,.8],(48,0)),part([-3.5,28.9,-2.7],[7,1.2,5.7],(80,0)),part([-4.2,28.8,-3.1],[8.4,.45,6.7],(112,0))]
+            by["torso"] += [part([-4.8,20,-2.6],[9.6,1.5,5.3],(80,0)),part([-3.8,14.5,2],[7.6,6.6,3.7],(112,0)),part([-3.9,20.2,2],[7.8,1.3,3.8],(64,16))]
+        else: # herbalist: petal hood, longer mantle, brooch, tied herbs
+            by["head"] += [part([-3.8,25.2,-1.5],[1.1,4.5,4.3],(16,0)),part([2.7,25.2,-1.5],[1.1,4.5,4.3],(16,0)),part([-3.1,28.3,1.4],[6.2,2.5,2.1],(16,0)),part([-2.3,30,-.7],[4.6,1.2,3],(16,16))]
+            by["torso"] += [part([-4.45,20,-2.45],[8.9,1.7,5.1],(16,0)),part([-3.9,12.5,2.05],[7.8,7.8,1],(0,16)),part([-.65,18.2,-2.9],[1.3,1.6,.55],(64,0))]
+            by["satchel"] += [part([-3.5,15,2.8],[1.7,2.4,1.1],(16,16))]
+            by["hips"] += [part([-3.9,7.7,1.7],[3.7,4.1,1.1],(0,16)),part([.2,7.7,1.7],[3.7,4.1,1.1],(0,16))]
+        # Scale silhouette without changing the shared parent graph. Preserve root
+        # pivot for sleep alignment; keep tallest character inside the bed span.
+        sx,sy=[(1.0,1.0),(.95,.94),(1.035,.99),(.91,.96)][i]
+        for b in bones:
+            if b["name"]=="root":continue
+            b["pivot"][0]=round(b["pivot"][0]*sx,3);b["pivot"][1]=round(b["pivot"][1]*sy,3)
+            for c in b["cubes"]:
+                for key in ("origin","size"):
+                    c[key][0]=round(c[key][0]*sx,3);c[key][1]=round(c[key][1]*sy,3)
+        return bones
+    # Full Nagi fallback if a client does not yet receive the synchronized variant.
+    base=person(0)
+    emit(RP/"models/entity/resident.geo.json",geometry("resident",base,128,128,3,3,[0,1.0,0]))
+    for i in range(4):
+        emit(RP/"models/entity"/("resident_"+str(i)+".geo.json"),geometry("resident_"+str(i),person(i),128,128,3,3,[0,1.0,0]))
 def monster_texture():
     a=Art(128,128);r=random.Random("kokuashi")
     for x,y,col in [(0,0,(46,67,79)),(16,0,(83,125,129)),(32,0,(171,146,99)),(48,0,(62,43,62)),(64,0,(110,76,110)),(80,0,(166,174,146)),(96,0,(41,45,58)),(112,0,(122,180,160))]:
@@ -219,18 +307,19 @@ def monster_geometry():
 def entities():
     res={"format_version":"1.21.0","minecraft:entity":{"description":{"identifier":"lanternmap:resident","is_spawnable":False,"is_summonable":True,"properties":{"lanternmap:variant":{"type":"int","range":[0,3],"default":0,"client_sync":True},"lanternmap:lying":{"type":"bool","default":False,"client_sync":True}}},"components":{"minecraft:type_family":{"family":["lanternmap_resident"]},"minecraft:health":{"value":30,"max":30},"minecraft:collision_box":{"width":.65,"height":1.9},"minecraft:physics":{"has_gravity":True,"has_collision":True},"minecraft:movement":{"value":.2},"minecraft:movement.basic":{},"minecraft:jump.static":{},"minecraft:navigation.walk":{"can_path_over_water":False,"can_pass_doors":True,"can_open_doors":True,"avoid_water":True,"avoid_damage_blocks":True},"minecraft:pushable":{"is_pushable":False,"is_pushable_by_piston":False},"minecraft:nameable":{"always_show":True},"minecraft:persistent":{}}}}
     mon={"format_version":"1.21.0","minecraft:entity":{"description":{"identifier":"lanternmap:kokuashi","is_spawnable":False,"is_summonable":True,"properties":{"lanternmap:alert":{"type":"bool","default":False,"client_sync":True}}},"components":{"minecraft:type_family":{"family":["lanternmap_kokuashi"]},"minecraft:health":{"value":36,"max":36},"minecraft:collision_box":{"width":1.45,"height":1.7},"minecraft:physics":{"has_gravity":True,"has_collision":True},"minecraft:movement":{"value":.11},"minecraft:movement.basic":{},"minecraft:jump.static":{},"minecraft:navigation.walk":{"avoid_water":True,"avoid_damage_blocks":True},"minecraft:behavior.random_stroll":{"priority":3,"speed_multiplier":.6,"xz_dist":6,"y_dist":2},"minecraft:behavior.random_look_around":{"priority":4},"minecraft:persistent":{}}}}
+    for key in ("minecraft:behavior.random_stroll","minecraft:behavior.random_look_around"): mon["minecraft:entity"]["components"].pop(key,None)
     resident=res["minecraft:entity"]
     resident["components"]["minecraft:interact"]={"interactions":[{"cooldown":0.0,"use_item":False,"swing":False,"interact_text":"action.interact.lanternmap.talk","on_interact":{"filters":{"test":"is_family","subject":"other","value":"player"},"event":"lanternmap:talk","target":"self"}}]}
     resident["events"]={"lanternmap:talk":{}}
     emit(BP/"entities/resident.json",res);emit(BP/"entities/kokuashi.json",mon)
     def client(id,textures,animations,controller):
-        return {"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"lanternmap:"+id,"materials":{"default":"entity_alphatest"},"textures":textures,"geometry":{"default":"geometry.lanternmap."+id,**({"form"+str(i):"geometry.lanternmap.resident_"+str(i) for i in range(4)} if id=="resident" else {})},"animations":animations,"scripts":{"animate":["behavior"]},"render_controllers":[controller]}}}
+        return {"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"lanternmap:"+id,"materials":{"default":"entity" if id=="resident" else "entity_alphatest"},"textures":textures,"geometry":{"default":"geometry.lanternmap."+id,**({"form"+str(i):"geometry.lanternmap.resident_"+str(i) for i in range(4)} if id=="resident" else {})},"animations":animations,"scripts":{"animate":["behavior"]},"render_controllers":[controller]}}}
     emit(RP/"entity/resident.entity.json",client("resident",{"skin"+str(i):"textures/entity/resident_"+str(i) for i in range(4)},{"walk":"animation.lanternmap.resident.walk","idle":"animation.lanternmap.resident.idle","lie":"animation.lanternmap.resident.lie","behavior":"controller.animation.lanternmap.resident"},"controller.render.lanternmap.resident"))
     emit(RP/"entity/kokuashi.entity.json",client("kokuashi",{"default":"textures/entity/kokuashi"},{"walk":"animation.lanternmap.kokuashi.walk","idle":"animation.lanternmap.kokuashi.idle","alert":"animation.lanternmap.kokuashi.alert","behavior":"controller.animation.lanternmap.kokuashi"},"controller.render.lanternmap.kokuashi"))
     emit(RP/"render_controllers/lanternmap.render_controllers.json",{"format_version":"1.8.0","render_controllers":{"controller.render.lanternmap.resident":{"arrays":{"textures":{"Array.skins":["Texture.skin0","Texture.skin1","Texture.skin2","Texture.skin3"]},"geometries":{"Array.forms":["Geometry.form0","Geometry.form1","Geometry.form2","Geometry.form3"]}},"geometry":"Array.forms[query.property('lanternmap:variant')]","materials":[{"*":"Material.default"}],"textures":["Array.skins[query.property('lanternmap:variant')]"]},"controller.render.lanternmap.kokuashi":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]}}})
     anims={
-      "animation.lanternmap.resident.idle":{"loop":True,"bones":{"torso":{"rotation":[0,0,"math.sin(query.anim_time * 120) * 1.2"]},"head":{"rotation":[0,"math.sin(query.anim_time * 50) * 4",0]}}},
-      "animation.lanternmap.resident.walk":{"loop":True,"bones":{"rightleg":{"rotation":["math.cos(query.anim_time * 500) * 32",0,0]},"leftleg":{"rotation":["math.cos(query.anim_time * 500 + 180) * 32",0,0]},"rightarm":{"rotation":["math.cos(query.anim_time * 500 + 180) * 22",0,0]},"leftarm":{"rotation":["math.cos(query.anim_time * 500) * 22",0,0]},"torso":{"rotation":[2,0,0]}}},
+      "animation.lanternmap.resident.idle":{"loop":True,"bones":{"torso":{"rotation":[0,0,"math.sin(query.anim_time * 82) * 0.8"],"position":[0,"math.sin(query.anim_time * 82) * 0.18",0]},"head":{"rotation":["math.sin(query.anim_time * 53) * 1.8","math.sin(query.anim_time * 43) * 3",0]},"leftarm":{"rotation":[0,0,-2]},"rightarm":{"rotation":[0,0,2]}}},
+      "animation.lanternmap.resident.walk":{"loop":True,"bones":{"rightleg":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"leftleg":{"rotation":["math.cos(query.anim_time * 380 + 180) * 22",0,0]},"rightarm":{"rotation":["math.cos(query.anim_time * 380 + 180) * 16",0,0]},"leftarm":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"torso":{"rotation":[2,0,0]}}},
       "animation.lanternmap.resident.lie":{"loop":True,"bones":{"root":{"rotation":[90,0,0],"position":[0,5.9,-14],"scale":[0.92,0.92,0.92]},"rightarm":{"rotation":[0,0,9]},"leftarm":{"rotation":[0,0,-9]}}},
       "animation.lanternmap.kokuashi.idle":{"loop":True,"bones":{"membrane":{"rotation":["math.sin(query.anim_time * 180) * 9",0,"math.sin(query.anim_time * 170) * 7"]},**{"shell_"+s+str(j):{"rotation":[0,0,f"math.sin(query.anim_time * 120 + {j*30}) * {10 if s=='l' else -10}"]} for s in ("l","r") for j in range(2)}}},
       "animation.lanternmap.kokuashi.alert":{"loop":True,"bones":{"chassis":{"position":[0,"math.sin(query.anim_time * 250) * 1.2",0]},"membrane":{"rotation":["math.sin(query.anim_time * 440) * 20",0,"math.sin(query.anim_time * 350) * 12"],"scale":[1.1,1.25,1]} ,**{"shell_"+s+str(j):{"rotation":[0,0,f"{36 if s=='l' else -36} + math.sin(query.anim_time * 280 + {j*30}) * 12"]} for s in ("l","r") for j in range(2)}}},

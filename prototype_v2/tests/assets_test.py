@@ -5,7 +5,7 @@ BASE=Path(__file__).resolve().parents[1]
 RP=BASE/"resource_pack"
 BP=BASE/"behavior_pack"
 def read(p):return json.loads(p.read_text(encoding="utf-8"))
-def png(path, size):
+def png(path, size, opaque=False):
     b=path.read_bytes()
     assert b[:8]==b"\x89PNG\r\n\x1a\n",path
     assert struct.unpack(">II",b[16:24])==size,path
@@ -16,7 +16,11 @@ def png(path, size):
         assert crc==zlib.crc32(typ+data)&0xffffffff,path
         if typ==b"IDAT":ids.append(data)
         p+=12+n
-    assert len(zlib.decompress(b"".join(ids)))==size[1]*(1+size[0]*4),path
+    pixels=zlib.decompress(b"".join(ids))
+    assert len(pixels)==size[1]*(1+size[0]*4),path
+    if opaque:
+        stride=1+size[0]*4
+        assert all(pixels[y*stride]==0 and all(a==255 for a in pixels[y*stride+4:(y+1)*stride:4]) for y in range(size[1])),path
 def validate():
     texture=read(RP/"textures/terrain_texture.json")["texture_data"]
     geometry={}
@@ -89,9 +93,12 @@ def validate():
                             # Root pivot (0,1,0); mattress at entity feet y=0.
                             xx=x*sx+tx;yy=1-z*sz+ty;zz=(y-1)*sy+tz
                             assert -8 <= xx <= 8 and 0 <= yy <= 16 and -16 <= zz <= 16,(i,b["name"],xx,yy,zz)
-                assert sum(len(b["cubes"]) for b in variant["bones"])>sum(len(b["cubes"]) for b in obj["bones"])
+                assert sum(len(b["cubes"]) for b in variant["bones"])>=35
+            assert len({json.dumps(geometry[client["geometry"]["form"+str(i)]]["bones"],sort_keys=True) for i in range(4)})==4
+            assert obj["bones"]==geometry[client["geometry"]["form0"]]["bones"]
+            assert client["materials"]["default"]=="entity"
             assert renders[client["render_controllers"][0]]["arrays"]["geometries"]["Array.forms"]==["Geometry.form"+str(i) for i in range(4)]
-        for texturepath in client["textures"].values():png(RP/(texturepath+".png"),(128,128))
+        for texturepath in client["textures"].values():png(RP/(texturepath+".png"),(128,128),opaque=name=="resident")
         for anim in client["animations"].values():
             if anim in anims:
                 assert set(anims[anim]["bones"]).issubset(names),anim

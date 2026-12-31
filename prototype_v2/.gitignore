@@ -14,3 +14,6 @@ __pycache__/
 /dist/
 *.mcaddon
 *.mcpack
+
+/tools/api_budget.json
+/tools/api_budget.tmp

@@ -650,3 +650,8 @@ setblock 48 55 34 lanternmap:moss
 
 # south trail entrance: clear three-block walking corridor
 fill 23 71 23 25 74 25 minecraft:air
+# TERRAIN_V3: fresh-world only; never replay setup on an occupied world
+function terrain_00
+function terrain_01
+function terrain_02
+function terrain_03

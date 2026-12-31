@@ -1,8 +1,8 @@
 import {world,system,ItemStack,GameMode} from "@minecraft/server";
 import {LAYOUT} from "./layout.js";
-import {clearAt,typeAt,horizontal} from "./navigation.js";
+import {bodyClear,clearAt,typeAt,horizontal} from "./navigation.js";
 const NS="lanternmap:",INIT=NS+"initialized_v2";
-const bound=(p)=>p.x>=-28&&p.x<=102&&p.z>=-38&&p.z<=38&&p.y>=48&&p.y<=86;
+const bound=(p)=>p.x>=-46&&p.x<=120&&p.z>=-52&&p.z<=54&&p.y>=48&&p.y<=86;
 export function buildCell(p){return p.x>=38&&p.x<=48&&p.z>=-1&&p.z<=1&&p.y===70}
 const allowed=new Set([NS+"beam",NS+"stone",NS+"path",NS+"metal"]);
 function typeOfBlock(event){return event.permutationBeingPlaced?.type?.id||event.permutationBeingPlaced?.typeId||event.block?.typeId||""}
@@ -50,6 +50,7 @@ function starter(p){
  try{const inv=p.getComponent("minecraft:inventory")?.container;if(!inv)return;
   // Persist a delivery reservation before giving the physical item. Uncertain delivery is not automatically repeated.
   p.setDynamicProperty(NS+"kit","pending");const rest=inv.addItem(new ItemStack(NS+"beam",24));p.setDynamicProperty(NS+"kit","issued");
+  p.sendMessage("近くの住民とは通常のチャットで会話できます（例: ナギ：こんにちは）。NPC宛ての発言は会話AIが処理します。");
   p.sendMessage(rest?"建材は持ち物の空きに入る分だけ受け取りました。":"旅のための建材を受け取りました。旧橋を直すか、別の道を探してみましょう。")
  }catch(e){console.log("[lanternmap] starter kit unverified: "+e)}
 }
@@ -84,3 +85,24 @@ try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{
 })}catch(e){console.log("[lanternmap] explicit building unavailable: "+e)}
 try{world.afterEvents.playerPlaceBlock.subscribe(ev=>{if(active()&&overworld(ev.player)&&buildCell(ev.block.location)){lastBuilder=ev.player.name;system.run(tickWorld)}})}catch(e){}
 try{world.afterEvents.playerBreakBlock.subscribe(ev=>{if(active()&&overworld(ev.player)&&buildCell(ev.block.location)){lastBuilder=ev.player.name;system.run(tickWorld)}})}catch(e){}
+
+// The valley itself is walkable down to y49. Catch a fall beyond the modeled region, not normal exploration.
+const safePositions=new Map();
+export function rescueRequired(p){return Number.isFinite(p?.y)&&p.y<47}
+system.runInterval(()=>{
+ if(!active())return;const d=world.getDimension("overworld"),players=world.getAllPlayers(),live=new Set();
+ for(const p of players){try{
+  if(!overworld(p))continue;live.add(p.id);
+  const mode=String(p.getGameMode()).toLowerCase();if(!["adventure","survival"].includes(mode))continue;
+  const loc=p.location;
+  if(rescueRequired(loc)){
+   const saved=safePositions.get(p.id),target=saved&&bodyClear(d,saved,.42)?saved:LAYOUT.arrival;
+   if(bodyClear(d,target,.42)){p.teleport(target,{keepVelocity:false,checkForBlocks:true});p.clearVelocity?.();p.sendMessage("§7谷の外に落ちたため、安全な道へ戻りました。§r")}
+   continue
+  }
+  const v=p.getVelocity();if(Math.abs(v.y)>.04||loc.y<68||loc.y>75||!bound(loc)||!bodyClear(d,loc,.45))continue;
+  // Only keep a walking surface that has ground around it, not a brink.
+  if([[1,0],[-1,0],[0,1],[0,-1]].every(([x,z])=>clearAt(d,{x:loc.x+x,y:loc.y,z:loc.z+z})))safePositions.set(p.id,{x:loc.x,y:Math.round(loc.y),z:loc.z})
+ }catch(e){console.warn("[lanternmap] fall recovery failed: "+e)}}
+ for(const key of safePositions.keys())if(!live.has(key))safePositions.delete(key)
+},5);

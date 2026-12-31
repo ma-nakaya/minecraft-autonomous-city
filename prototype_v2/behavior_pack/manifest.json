@@ -6,7 +6,7 @@
     "uuid": "25166095-8dbd-49be-844b-6f4f73aa2ca2",
     "version": [
       0,
-      2,
+      3,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "51e6a39c-b5cf-4730-ac1f-976f9fb063aa",
       "version": [
         0,
-        2,
+        3,
         0
       ]
     },
@@ -32,7 +32,7 @@
       "uuid": "bb8eb97d-b939-438e-89a8-3913de626ccc",
       "version": [
         0,
-        2,
+        3,
         0
       ]
     }
@@ -42,17 +42,17 @@
       "uuid": "7257849c-171c-49da-8d1a-8f40508c1cee",
       "version": [
         0,
-        2,
+        3,
         0
       ]
     },
     {
       "module_name": "@minecraft/server",
-      "version": "1.16.0"
+      "version": "2.13.0-beta"
     },
     {
       "module_name": "@minecraft/server-ui",
-      "version": "1.3.0"
+      "version": "2.0.0"
     },
     {
       "module_name": "@minecraft/server-net",

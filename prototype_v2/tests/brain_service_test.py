@@ -1,7 +1,7 @@
 import sys, time, unittest, threading, json, urllib.request, os
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from brain_service import Service, fixture, validate, handler_for, run_model
+from brain_service import Service, fixture, validate, handler_for, run_model, Budget, BrainError
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 def sample():
     return {"resident":{"id":"mitsu","messages":[],"inventory":{"meal":1,"supply":1}},"world":{"night":False,"knownSites":{"home":{}},"visibleActors":[{"id":"player:a","type":"player"}]}}
@@ -53,4 +53,32 @@ class BrainTest(unittest.TestCase):
                     if v is None:os.environ.pop(k,None)
                     else:os.environ[k]=v
                 http.shutdown();thread.join()
+    def test_direct_reply_required_and_budget_persisted(self):
+        import tempfile
+        snap=sample();snap["world"]["replyTarget"]="player:a";snap["resident"]["messages"]=[{"id":"m","from":"player:a","text":"橋は？"}]
+        self.assertEqual(validate(fixture(snap),snap)["action"],"reply")
+        with self.assertRaises(ValueError):validate({"action":"wait","reason":"wait"},snap)
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"budget.json";b=Budget(p,hour=4,day=8,clock=lambda:100000)
+            b.reserve(False);b.reserve(False)
+            with self.assertRaises(BrainError) as e:b.reserve(False)
+            self.assertEqual(e.exception.code,"background_budget_exhausted")
+            restarted=Budget(p,hour=4,day=8,clock=lambda:100001)
+            restarted.reserve(True);restarted.reserve(True)
+            with self.assertRaises(BrainError) as e:restarted.reserve(True)
+            self.assertEqual(e.exception.code,"budget_exhausted")
+    def test_provider_quota_is_not_retried(self):
+        calls=[]
+        def fail(s):calls.append(1);raise BrainError("credit_balance_exhausted")
+        service=Service(fail,workers=1)
+        service.submit("first",sample())
+        for i in range(100):
+            if service.status("first")[1]["status"]=="failed":break
+            time.sleep(.01)
+        self.assertEqual(service.status("first")[1]["code"],"credit_balance_exhausted")
+        service.submit("second",sample())
+        for i in range(100):
+            if service.status("second")[1]["status"]=="failed":break
+            time.sleep(.01)
+        self.assertEqual(service.status("second")[1]["code"],"credit_balance_exhausted");self.assertEqual(len(calls),1)
 if __name__=="__main__":unittest.main()
