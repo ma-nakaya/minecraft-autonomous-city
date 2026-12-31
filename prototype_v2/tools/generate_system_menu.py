@@ -1,0 +1,66 @@
+"""Original Adventure Journal / button art; rerunnable after all other asset generators."""
+from pathlib import Path
+import json
+from PIL import Image, ImageDraw
+ROOT=Path(__file__).resolve().parents[1]
+BP,RP=ROOT/'behavior_pack',ROOT/'resource_pack'
+def emit(p,v):
+ p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+emit(BP/'items/adventure_journal.json',{
+ 'format_version':'1.21.90',
+ 'minecraft:item':{'description':{'identifier':'lanternmap:adventure_journal','menu_category':{'category':'none'}},
+ 'components':{'minecraft:icon':{'textures':{'default':'lanternmap_adventure_journal'}},
+ 'minecraft:display_name':{'value':'item.lanternmap:adventure_journal.name'},
+ 'minecraft:max_stack_size':1,'minecraft:interact_button':'メニュー',
+ 'lanternmap:open_journal':{}}}})
+out=RP/'textures/items';out.mkdir(parents=True,exist_ok=True)
+navy=(29,42,53,255);ink=(18,29,41,255);gold=(237,186,87,255);cream=(246,226,176,255);teal=(91,167,149,255);brick=(157,83,74,255)
+def icon(name,fn):
+ im=Image.new('RGBA',(32,32));d=ImageDraw.Draw(im);fn(d);im.save(out/(name+'.png'))
+def book(d):
+ d.polygon([(4,4),(13,3),(25,5),(28,8),(28,28),(16,30),(4,26)],fill=ink)
+ d.polygon([(6,5),(14,5),(26,8),(26,26),(15,28),(6,24)],fill=navy)
+ d.polygon([(8,7),(24,9),(24,25),(8,23)],fill=(50,74,85,255))
+ d.line((8,6,8,26),fill=gold,width=2)
+ d.polygon([(16,10),(20,16),(16,21),(12,16)],fill=gold)
+ d.ellipse((14,14,18,18),fill=cream)
+ d.line((11,24,22,26),fill=cream,width=1)
+ d.rectangle((23,13,27,17),fill=gold)
+def story(d):
+ d.rounded_rectangle((4,5,27,27),radius=3,fill=ink)
+ d.polygon([(6,8),(13,7),(16,10),(19,7),(26,8),(26,25),(19,23),(16,26),(13,23),(6,25)],fill=cream)
+ d.line((16,10,16,24),fill=gold,width=2)
+ for y in (12,16,20):
+  d.line((8,y,13,y-1),fill=navy);d.line((19,y-1,24,y),fill=navy)
+def summon(d):
+ d.ellipse((4,12,27,28),fill=ink)
+ d.ellipse((6,14,25,26),fill=teal)
+ d.ellipse((10,8,15,19),fill=cream)
+ d.ellipse((17,8,22,19),fill=cream)
+ d.polygon([(15,12),(10,3),(15,5),(18,11),(23,4),(24,8),(18,15)],fill=teal)
+ d.point((12,16),fill=ink);d.point((20,16),fill=ink)
+def facility(d):
+ d.polygon([(2,13),(16,4),(30,13),(27,15),(27,28),(5,28),(5,15)],fill=ink)
+ d.polygon([(7,15),(25,15),(25,26),(7,26)],fill=cream)
+ d.polygon([(4,13),(16,6),(28,13)],fill=brick)
+ d.rectangle((14,17,20,26),fill=navy)
+ d.rectangle((8,16,12,21),fill=teal)
+def treasure(d):
+ d.rounded_rectangle((3,8,29,27),radius=3,fill=ink)
+ d.rectangle((5,19,27,25),fill=navy)
+ d.rounded_rectangle((5,10,27,17),radius=2,fill=teal)
+ d.line((6,18,26,18),fill=gold,width=2)
+ d.rectangle((13,16,19,22),fill=gold)
+ d.point((16,19),fill=ink)
+def combat(d):
+ d.ellipse((5,4,26,28),fill=ink)
+ d.polygon([(7,8),(16,5),(24,8),(23,19),(16,26),(9,21)],fill=navy)
+ d.polygon([(9,9),(16,7),(22,9),(21,19),(16,23),(11,19)],fill=gold)
+ d.line((16,9,16,21),fill=cream,width=3)
+for name,fn in [('adventure_journal',book),('journal_story',story),('journal_summon',summon),('journal_facility',facility),('journal_treasure',treasure),('journal_combat',combat)]:icon(name,fn)
+p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8')) if p.exists() else {'resource_pack_name':'lanternmap','texture_name':'atlas.items','texture_data':{}}
+v['texture_data']['lanternmap_adventure_journal']={'textures':'textures/items/adventure_journal'};emit(p,v)
+for lang,txt in [('ja_JP','旅の手帳'),('en_US','Adventure Journal')]:
+ p=RP/f'texts/{lang}.lang';key='item.lanternmap:adventure_journal.name='
+ raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
+print('Generated original Adventure Journal and five menu icons')

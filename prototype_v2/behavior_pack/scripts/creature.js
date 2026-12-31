@@ -14,8 +14,9 @@ function inside(p){return finite(p)&&p.x>=HABITAT.minX-.01&&p.x<=HABITAT.maxX+.0
 // Test entire bounding footprint incl. corners, not just the entity center.
 export function habitatClear(dim,p){
  if(!inside(p))return false;
+ const tiles=new Set();
  for(const dx of [-.76,0,.76])for(const dz of [-.76,0,.76]){
-  const q={x:p.x+dx,y:HABITAT.y,z:p.z+dz};
+  const q={x:Math.floor(p.x+dx),y:HABITAT.y,z:Math.floor(p.z+dz)},key=q.x+","+q.z;if(tiles.has(key))continue;tiles.add(key);
   if(!FLOOR.has(typeAt(dim,{...q,y:q.y-1}))||!AIR.has(typeAt(dim,q))||!AIR.has(typeAt(dim,{...q,y:q.y+1})))return false;
  }
  return true;
@@ -55,15 +56,15 @@ function safeGoal(pos,goal,players,mode){
 }
 function chooseGoal(dim,pos,players,mode,random){
  const c=candidates(dim,pos);if(!c.length)return null;
- if(mode==="patrol"){const start=Math.min(c.length-1,Math.floor(clamp(random(),0,1)*c.length)); for(let n=0;n<c.length;n++){const p=c[(start+n)%c.length];if(habitatLine(dim,pos,p))return p}return null;}
+ if(mode==="patrol"){const start=Math.min(c.length-1,Math.floor(clamp(random(),0,1)*c.length)); for(let n=0;n<Math.min(c.length,12);n++){const p=c[(start+n)%c.length];if(habitatLine(dim,pos,p))return p}return null;}
  const current=minDistance(pos,players);
  const ranked=c.map(p=>({p,d:minDistance(p,players)}));
  if(mode==="retreat"||mode==="warn"){
-  ranked.sort((a,b)=>b.d-a.d);return ranked.find(q=>q.d>current+.5&&safeGoal(pos,q.p,players,mode)&&habitatLine(dim,pos,q.p))?.p||null;
+  ranked.sort((a,b)=>b.d-a.d);return ranked.filter(q=>q.d>current+.5&&safeGoal(pos,q.p,players,mode)).slice(0,8).find(q=>habitatLine(dim,pos,q.p))?.p||null;
  }
  // Approach only when a useful observation distance remains from every player.
  const safe=ranked.filter(q=>q.d>=3.8&&q.d<current-.5);
- safe.sort((a,b)=>Math.abs(a.d-5)-Math.abs(b.d-5));return safe.find(q=>safeGoal(pos,q.p,players,mode)&&habitatLine(dim,pos,q.p))?.p||null;
+ safe.sort((a,b)=>Math.abs(a.d-5)-Math.abs(b.d-5));return safe.filter(q=>safeGoal(pos,q.p,players,mode)).slice(0,8).find(q=>habitatLine(dim,pos,q.p))?.p||null;
 }
 export function decideCreature(s,dim,pos,players,tick,random=Math.random){
  const seen=players.filter(q=>finite(q.pos)&&dist(pos,q.pos)<=12&&visible(dim,pos,q.pos))
@@ -81,7 +82,7 @@ export function decideCreature(s,dim,pos,players,tick,random=Math.random){
  s.look=nearest?.pos||null;
  if(s.last&&tick-s.stuckAt>=60){if(s.goal&&dist(s.last,pos)<.25){s.goal=null;s.until=tick} s.last={...pos};s.stuckAt=tick}
  if(!s.last){s.last={...pos};s.stuckAt=tick}
- if(s.goal&&(!habitatLine(dim,pos,s.goal)||dist(pos,s.goal)<.45)){s.goal=null;s.until=mode==="patrol"?tick+20+Math.floor(random()*30):tick+8}
+ if(s.goal&&(dist(pos,s.goal)<.45||(tick%20===0&&!habitatLine(dim,pos,s.goal)))){s.goal=null;s.until=mode==="patrol"?tick+20+Math.floor(random()*30):tick+8}
  if(s.goal&&seen.length&&mode!=="patrol"&&!safeGoal(pos,s.goal,seen,mode))s.goal=null;
  if(s.goal&&mode!=="patrol"&&mode!=="watch"&&tick>=s.until)s.goal=null;
  if(!s.goal&&tick>=s.until){
@@ -112,7 +113,10 @@ export function tickCreatures(dim,players,tick){
  for(const p of players){try{if(p.dimension.id===dim.id)visiblePlayers.push({id:p.id,pos:p.location})}catch{}}
  for(const e of list){try{
   const s=states.get(e.id)||createCreatureState(tick);states.set(e.id,s);
-  const decision=decideCreature(s,dim,e.location,visiblePlayers,tick);
-  apply(e,dim,decision);
+  const nearPlayers=visiblePlayers.filter(q=>dist(q.pos,e.location)<32);
+  if(!nearPlayers.length&&tick-s.attackAt>=100){if(s.goal||s.look){brake(e);s.goal=null;s.look=null;}if(e.getProperty("lanternmap:alert"))e.setProperty("lanternmap:alert",false);continue}
+  const cache=new Map(),sample={getBlock(p){const k=p.x+","+p.y+","+p.z;if(!cache.has(k)){let b;try{b=dim.getBlock(p)}catch{}cache.set(k,b?.typeId?{typeId:b.typeId}:null)}return cache.get(k)}};
+  const decision=decideCreature(s,sample,e.location,nearPlayers,tick);
+  apply(e,sample,decision);
  }catch(err){try{brake(e)}catch{};if(tick%200===0)console.warn("[lanternmap] kokuashi tick failed: "+err)}}
 }

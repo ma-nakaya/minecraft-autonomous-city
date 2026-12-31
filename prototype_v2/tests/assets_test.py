@@ -78,13 +78,12 @@ def validate():
         obj=geometry[client["geometry"]["default"]]
         names={b["name"] for b in obj["bones"]}
         if name=="resident":
-            # Offline model extent using the signed rotation observed in the Bedrock client.
-            # Negative X animation rotates local +Y toward +Z (pillow direction at yaw 0).
+            # Offline baked geometry is in the physical mattress frame (not client capture).
             from math import radians,cos,sin
             from itertools import product
             pose=anims["animation.lanternmap.resident.lie"]["bones"]
             rootpose=pose["root"]
-            assert rootpose["rotation"]==[-90,0,0]
+            assert rootpose["rotation"]==[0,0,0] and rootpose["position"]==[0,0,0]
             for i in range(4):
                 assert client["geometry"]["form"+str(i)]=="geometry.lanternmap.resident_"+str(i)
                 variant=geometry[client["geometry"]["form"+str(i)]]
@@ -93,18 +92,16 @@ def validate():
                 for side in ("left","right"):
                     prop=props_bones["work_tool_"+side]
                     assert prop["parent"]==side+"arm" and prop["cubes"]
-                for b in variant["bones"]:
-                    if b["name"].startswith("work_tool_"):continue # hidden outside active work
-                    for cube in b["cubes"]:
-                        for flags in product((0,1),repeat=3):
-                            x,y,z=[o+f*size for o,f,size in zip(cube["origin"],flags,cube["size"])]
-                            if b["name"] in ("rightarm","leftarm"):
-                                a=radians(pose[b["name"]]["rotation"][2]);px,py,_=b["pivot"]
-                                x,y=px+(x-px)*cos(a)-(y-py)*sin(a),py+(x-px)*sin(a)+(y-py)*cos(a)
-                            sx,sy,sz=rootpose["scale"];tx,ty,tz=rootpose["position"]
-                            # Root pivot (0,1,0); mattress at entity feet y=0.
-                            xx=x*sx+tx;yy=1-z*sz+ty;zz=(y-1)*sy+tz
-                            assert -8 <= xx <= 8 and -.8 <= yy <= 16 and -16 <= zz <= 16,(i,b["name"],xx,yy,zz)
+                sleep=geometry[client["geometry"]["sleep"+str(i)]]
+                cubes=sleep["bones"][0]["cubes"]
+                assert sleep["bones"][0]["name"]=="root"
+                low=[min(c["origin"][j] for c in cubes) for j in range(3)]
+                high=[max(c["origin"][j]+c["size"][j] for c in cubes) for j in range(3)]
+                assert -8<=low[0]<=0<=high[0]<=8
+                assert 0<=low[1]<=.1 and high[1]<10
+                assert -16<=low[2]<-10<10<high[2]<=16
+                assert abs(low[2]+high[2])<.01 # precisely centered along mattress
+                assert all(c["origin"][1]>=0 for c in cubes)
                 assert sum(len(b["cubes"]) for b in variant["bones"])>=35
             assert len({json.dumps(geometry[client["geometry"]["form"+str(i)]]["bones"],sort_keys=True) for i in range(4)})==4
             assert obj["bones"]==geometry[client["geometry"]["form0"]]["bones"]
@@ -128,7 +125,7 @@ def validate():
                     targets=[target for tr in data["transitions"] for target,expr in tr.items() if condition(expr,lying,talking,moving,working)]
                     assert targets==([] if expected==state else [expected]),(state,expected,targets)
                 assert condition(visibility[0]["work_tool*"],lying,talking,moving,working)==(expected=="work")
-            assert renders[client["render_controllers"][0]]["arrays"]["geometries"]["Array.forms"]==["Geometry.form"+str(i) for i in range(4)]
+            assert renders[client["render_controllers"][0]]["arrays"]["geometries"]["Array.forms"]==["Geometry.form"+str(i) for i in range(4)]+["Geometry.sleep"+str(i) for i in range(4)]
         for texturepath in client["textures"].values():png(RP/(texturepath+".png"),(128,128),opaque=name=="resident")
         for anim in client["animations"].values():
             if anim in anims:
@@ -136,7 +133,7 @@ def validate():
             else:assert anim in controllers,anim
         for render in client["render_controllers"]:assert render in renders,render
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==30,len(pngs)
+    assert len(pngs)==37,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":

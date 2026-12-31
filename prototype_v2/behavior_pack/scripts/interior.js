@@ -190,7 +190,7 @@ export function handleInteriorChat(world,player,message){
   if(!p||Math.hypot(p.x+13,p.z-13)>18){player.sendMessage("街の南西の倉庫（市場の北西）を訪れてください。");return true}
   if(cmd==="点検弁"||cmd==="書庫")return examine(player,cmd==="点検弁"?"valve":"archive");
   if(cmd==="倉庫")player.sendMessage("倉庫：南の自動扉から入れます。右奥の階段は書庫、中央奥の下り階段は配管点検室です。");
-  else player.sendMessage("配管点検室：貯水設備と排水管の点検場所です。奥の弁のそばで「施設：点検弁」と入力できます。来た階段で戻れます。");
+  else player.sendMessage("配管点検室：貯水設備と排水管の点検場所です。奥の弁のそばで手帳 > 街と施設 > 地下の点検弁を調べる。来た階段で戻れます。");
   return true;
  }catch{try{player.sendMessage("設備の確認に失敗しました。")}catch{}return true}
 }

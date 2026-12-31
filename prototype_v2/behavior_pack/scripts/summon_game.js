@@ -75,7 +75,7 @@ export function parseSummonChat(raw){
 export const summonChatCommand=raw=>parseSummonChat(raw)!==null;
 export function summonNearbyHint(world,p){
  try{if(!validSummonPlayer(p)||Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;
- const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地 | チャット「召喚獣」";
+ const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地 | 旅の手帳 > 召喚獣";
  return null}catch{return null}
 }
 
@@ -133,7 +133,7 @@ export function handleSummonChat(world,p,raw){
    const r=offerSummon(world,p,target,cmd.give,cmd.want);if(!r.ok){tellFailure(p,r);return true}
    offerLinks.set(r.offer.id,{from:p,to:target,until:r.offer.expiresAt});
    say(p,'提案 '+r.offer.id+' を送った。60秒以内に相手が承諾すると交換される。');
-   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。召喚獣:承諾 '+r.offer.id+' または 召喚獣:取消 '+r.offer.id);
+   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。旅の手帳 > 召喚獣 > 交換から承諾または取消できます。');
    return true;
   }
   if(cmd.kind==='承諾'){

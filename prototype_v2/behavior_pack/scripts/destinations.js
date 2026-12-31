@@ -46,8 +46,8 @@ function dynamicSpot(dim,x,y,z,dangerAt=()=>false){
 }
 function parseDynamic(id){if(typeof id!=='string')return null;const m=dynPattern.exec(id);if(!m)return null;const [x,y,z]=m.slice(1).map(Number);return id===coordinateId(x,y,z)?[x,y,z]:null;}
 const OFFSETS=[[4,0],[-4,0],[0,4],[0,-4],[4,4],[-4,4],[4,-4],[-4,-4],[8,0],[-8,0],[0,8],[0,-8],[7,3],[-7,3],[7,-3],[-7,-3]];
-export function dynamicSites(dim,location,{dangerAt=()=>false,limit=4}={}){
- const result={},x0=Math.floor(location.x),z0=Math.floor(location.z);let pathBudget=1;
+export function dynamicSites(dim,location,{dangerAt=()=>false,limit=4,probe=true}={}){
+ const result={},x0=Math.floor(location.x),z0=Math.floor(location.z);let pathBudget=probe?1:0;
  if(!Number.isFinite(x0)||!Number.isFinite(z0)||Math.abs(location.y-71)>.4)return result;
  for(const [dx,dz] of OFFSETS){
   if(Object.keys(result).length>=Math.min(4,limit))break;
@@ -60,18 +60,18 @@ export function dynamicSites(dim,location,{dangerAt=()=>false,limit=4}={}){
  }
  return result;
 }
-export function verifiedSites(dim,baseSites,location,{dangerAt=()=>false}={}){
+export function verifiedSites(dim,baseSites,location,{dangerAt=()=>false,dynamic=true,probe=true}={}){
  const sites={},siteDetails={};
  for(const [id,p] of Object.entries(baseSites))if(bodyClear(dim,p))sites[id]=p;
  for(const s of LOCAL_SPOTS){
   if(horizontal(location,s.pos)>65||dangerAt(s.pos)||!bodyClear(dim,s.pos)||blockType(dim,s.evidence)!=='lanternmap:'+s.evidence.type)continue;
   sites[s.id]=s.pos;siteDetails[s.id]={purpose:s.purpose,label:s.label,evidence:{...s.evidence,type:'lanternmap:'+s.evidence.type},roles:s.roles};
  }
- for(const [id,s] of Object.entries(dynamicSites(dim,location,{dangerAt}))){sites[id]=s.pos;siteDetails[id]={purpose:s.purpose,label:s.label,evidence:s.evidence,roles:s.roles,dynamic:true};}
+ for(const [id,s] of Object.entries(dynamic?dynamicSites(dim,location,{dangerAt,probe}):{})){sites[id]=s.pos;siteDetails[id]={purpose:s.purpose,label:s.label,evidence:s.evidence,roles:s.roles,dynamic:true};}
  return {sites,siteDetails};
 }
 // A routine fallback is purposeful (role/need/history), not random movement, and checks an actual reachable path.
-export function chooseLeisure(dim,profile,state,view,{dangerAt=()=>false}={}){
+export function chooseLeisure(dim,profile,state,view,{dangerAt=()=>false,probe=true}={}){
  const history=(state.history??[]).filter(h=>h.kind==='action_complete'||h.kind==='action_failed');
  const failed=new Set(history.slice(-4).filter(h=>h.kind==='action_failed').map(h=>h.target));
  const recent=history.slice(-8).map(h=>h.target);
@@ -79,8 +79,10 @@ export function chooseLeisure(dim,profile,state,view,{dangerAt=()=>false}={}){
  const score=([id,d])=>(d.roles.includes(profile.id)?4:0)+(state.needs.fatigue>.55&&d.purpose==='rest'?6:d.purpose==='inspect'?3:d.purpose==='observe'?2:1)-(recent.includes(id)?8:0)-horizontal(view.location,view.sites[id])*.06;
  candidates.sort((a,b)=>score(b)-score(a)||a[0].localeCompare(b[0]));
  for(const [id,d] of candidates.slice(0,2)){
-  const route=planWalk(dim,view.location,view.sites[id],{maxNodes:220});
-  if(!route?.length||routeCrossesDanger(view.location,route,dangerAt))continue;
+  if(probe){const route=planWalk(dim,view.location,view.sites[id],{maxNodes:220});
+   if(!route?.length||routeCrossesDanger(view.location,route,dangerAt))continue}
+  // Live execution validates the full route via the scheduled path generator before motion.
+  else if(dangerAt(view.sites[id]))continue;
   return {action:d.purpose==='inspect'||d.purpose==='observe'?'inspect':'move',target:id,reason:`${d.purpose==='rest'?'休憩':d.purpose==='inspect'?'設備を点検':d.purpose==='observe'?'周囲を観察':'街を散策'}: ${d.label}`,text:''};
  }
  return {action:'wait',target:null,reason:'近くに安全な余暇の目的地を確認できないため待機',text:''};

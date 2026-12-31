@@ -255,9 +255,9 @@ export function storyFactsFor(world,e){
 export function storyNearbyHint(world,p){
  try{if(!active(world)||!overworld(p.dimension))return null;
   const r=record(readStory(world.getDynamicProperty(STORY_KEY)),principal(p));
-  const m=nearbyMarker(p);if(m&&!r.observed.includes(m.id))return m.title+" | チャット「物語:調べる」";
-  if(!r.observed.includes("label")&&near(p.location,LAYOUT.arrival,17))return "物語：荷置き場に未確認の荷札。チャット「物語」で手帳";
-  if(r.reported&&near(p.location,PROJECT.center,4))return "荷さばき台の計画候補 | チャット「物語:計画」";
+  const m=nearbyMarker(p);if(m&&!r.observed.includes(m.id))return m.title+" | 手帳 > 物語 > 周辺を調べる";
+  if(!r.observed.includes("label")&&near(p.location,LAYOUT.arrival,17))return "物語：荷置き場に未確認の荷札。旅の手帳 > 物語・目標";
+  if(r.reported&&near(p.location,PROJECT.center,4))return "荷さばき台の計画候補 | 手帳 > 物語 > 開拓計画";
   return null;
  }catch{return null}
 }

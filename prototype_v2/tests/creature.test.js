@@ -43,6 +43,7 @@ test("tick adapter emits movement, never teleports, only reacts to same dimensio
  const e={id:"one",typeId:"lanternmap:kokuashi",location:pos,getVelocity:()=>({x:0,y:0,z:0}),getProperty:()=>false,setProperty:(...v)=>calls.push(v),applyImpulse:v=>calls.push(v),setRotation:v=>calls.push(v)};
  dim.getEntities=()=>[e];
  tickCreatures(dim,[{id:"p",dimension:{id:"nether"},location:pos}],0);
- assert.ok(calls.some(c=>Math.hypot(c.x||0,c.z||0)>.01));assert.ok(!calls.some(c=>Array.isArray(c)&&c[1]===true));
+ assert.ok(!calls.some(c=>Math.hypot(c.x||0,c.z||0)>.01));assert.ok(!calls.some(c=>Array.isArray(c)&&c[1]===true));
+ tickCreatures(dim,[{id:"same",dimension:{id:"overworld"},location:{x:pos.x,y:71,z:pos.z+20}}],0);assert.ok(calls.some(c=>Math.hypot(c.x||0,c.z||0)>.01));
  registerCreatureHit(e,4);tickCreatures(dim,[],8);assert.ok(calls.some(c=>Array.isArray(c)&&c[1]===true));
 });
