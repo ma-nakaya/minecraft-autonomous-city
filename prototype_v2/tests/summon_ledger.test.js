@@ -236,3 +236,20 @@ test("malformed input and unsafe time rejects without mutation",()=>{
  rejected(acceptSummonOffer(w,B,"t0",now),"invalid_offer");
  assert.equal(w.raw(),before);
 });
+test("East species share existing ownership ledger, generation evidence, experience and exchange",()=>{
+ let w=new World();const old=add(w,A,"mete","legacy");
+ const v=captureSummon(w,A,{species:"veilback",kind:"craft",wildId:"east:g1:1",evidenceId:"eastbind:east:g1:1"},now);
+ const c=captureSummon(w,B,{species:"cinderling",kind:"defeat",wildId:"east:p2:1",evidenceId:"eastbind:east:p2:1"},now);
+ assert.ok(v.ok&&c.ok);
+ rejected(captureSummon(w,B,{species:"veilback",kind:"craft",wildId:"east:g1:1",evidenceId:"new"},now),"wild_captured");
+ assert.ok(setActiveSummon(w,A,v.creature.id,now).ok);
+ assert.equal(recordSummonActivity(w,A,{kind:"battle",creatureId:v.creature.id,evidenceId:"eastbattle:east:p1:1"},now).creature.level,2);
+ assert.ok(setActiveSummon(w,A,null,now).ok);
+ const o=offerSummon(w,A,B,v.creature.id,c.creature.id,now);
+ assert.ok(o.ok);assert.ok(acceptSummonOffer(w,B,o.offer.id,now).ok);
+ w=w.reopen();
+ assert.deepEqual(view(w,A).creatures.map(x=>x.id),[old,c.creature.id]);
+ assert.equal(view(w,B).creatures[0].level,2);
+ assert.ok(isCapturedWild(w,"east:g1:1"));
+ assert.equal(isCapturedWild(w,"east:g1:2"),false);
+});

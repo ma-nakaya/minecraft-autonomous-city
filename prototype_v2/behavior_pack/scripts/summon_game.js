@@ -6,9 +6,12 @@ import {storyMissionEligible} from './story_chapter.js';
 import {typeAt,canSee,nextMotion,stopMotion,planWalk} from './navigation.js';
 import {LAYOUT} from './layout.js';
 import {SURVEYS,SURVEY_TYPE} from './investigation.js';
+import {EAST_PLAN} from './east_plan.js';
 import {DRAIN_PLAN} from './drain_plan.js';
-const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu'};
-const width={mete:.32,kokuashi:.78,rekkyu:.68},height={mete:2,kokuashi:3,rekkyu:3};
+let eastCaptureVeilback=()=>false,eastHostiles=()=>[],eastNodeState=()=>null;
+export function configureEastSummons(adapter){({capture:eastCaptureVeilback,hostiles:eastHostiles,node:eastNodeState}=adapter)}
+const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu',veilback:'lanternmap:veilback',cinderling:'lanternmap:cinderling'};
+const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
 const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on']);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -19,7 +22,7 @@ const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.sl
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const playerAttackAt=new Map(),puzzleHolds=new Map();
-export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
+export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 function gamePlayer(p){try{return p.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 function validSummonPlayer(p){return gamePlayer(p)&&['minecraft:overworld','overworld'].includes(p.dimension.id)}
@@ -50,6 +53,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
  if(!validSummonPlayer(p))return {ok:false,reason:'mode'};
  try{
   const d=p.dimension,s=readEcology(world,now),eligible=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&near(p,v.e,3)&&ecologyClear(d,v.slot,v.e.location)&&s.slots[v.slot.id].gen===v.gen&&s.slots[v.slot.id].state==='alive'&&isCapturedWild(world,v.wildId)===false);
+  eligible.push(...eastHostiles(d).filter(v=>near(p,v.e,3)));
   const selected=target?eligible.find(v=>v.e.id===target.id):eligible.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location))[0];
   if(!selected)return {ok:false,reason:'not_in_range'};
   const key=principal(p);if((playerAttackAt.get(key)||0)>now)return {ok:false,reason:'cooldown'};
@@ -59,7 +63,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   playerAttackAt.set(key,now+1200);
   const damage=staff?2:1;const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
   if(staff){try{if(durability.damage+1>=durability.maxDurability)inv.setItem(slot,undefined);else{durability.damage+=1;inv.setItem(slot,held)}}catch{say(p,'装備耐久の反映を確認できませんでした。')}}
-  try{p.onScreenDisplay.setActionBar('裂穹への攻撃 '+damage)}catch{}
+  try{p.onScreenDisplay.setActionBar('敵対個体への攻撃 '+damage)}catch{}
   return {ok:true,damage};
  }catch{return {ok:false,reason:'attack_uncertain'}}
 }
@@ -69,7 +73,7 @@ export function handleCombatChat(world,p,raw){
 }
 export function parseSummonChat(raw){
  if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;const t=(m[1]||'').trim();if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
- if(['捕獲','報告','戻す','護衛','追従'].includes(t))return {kind:t};
+ if(['捕獲','報告','戻す','護衛','追従','霞背獣'].includes(t))return {kind:t};
  const x=t.match(/^(召喚|承諾|取消)\s+([st][1-9]\d*)$/);if(x)return {kind:x[1],id:x[2]};
  const fields=t.split('|').map(v=>v.trim());
  if(fields[0]==='交換'&&fields.length===4&&fields[1]&&/^s[1-9]\d*$/.test(fields[2])&&/^s[1-9]\d*$/.test(fields[3]))return {kind:'交換',player:fields[1],give:fields[2],want:fields[3]};
@@ -93,6 +97,7 @@ export function handleSummonChat(world,p,raw){
    say(p,'召喚獣:捕獲 / 報告 / 召喚 s1 / 戻す / 護衛 / 追従');
    say(p,'交換：召喚獣:交換 | 相手の名前 | 自分ID | 相手ID　承諾：召喚獣:承諾 t1');return true
   }
+  if(cmd.kind==='霞背獣'){if(!eastCaptureVeilback(p))say(p,'霞野で契約できます。');return true}
   if(cmd.kind==='捕獲'){
    if(!hasWhistle(p)){say(p,'結び笛が必要。建材2個を縦に並べてクラフトしてください。');return true}
    const eco=readEcology(world),wild=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&near(p,v.e,3)&&ecologyClear(p.dimension,v.slot,v.e.location)&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen);
@@ -197,14 +202,14 @@ const explorationCues=new Map();
 function companionSense(d,e,p,c,now){
  // Optional ability, not a quest unlock. A companion may detect an actual nearby
  // marker in line of sight; no shared player progress or artificial teleport.
- if(!["mete","kokuashi"].includes(c.species)||gap(e.location,p.location)>7)return;
+ if(!["mete","kokuashi","veilback","cinderling"].includes(c.species)||gap(e.location,p.location)>7)return;
  const key=p.id+":"+c.id;
  if((explorationCues.get(key)??0)>now)return;
- const candidates=c.species==="mete"?SURVEYS.map(x=>({p:x.pos,type:SURVEY_TYPE})):DRAIN_PLAN.sites.map(x=>({p:x.p,type:x.type}));
+ const candidates=c.species==="mete"?SURVEYS.map(x=>({p:x.pos,type:SURVEY_TYPE})):c.species==='kokuashi'?DRAIN_PLAN.sites.map(x=>({p:x.p,type:x.type})):c.species==='veilback'?EAST_PLAN.plants.filter(x=>x.species==='veilflower'&&eastNodeState(x)?.phase==='ready').map(x=>({p:{x:x.x,y:x.y,z:x.z},type:x.block})):EAST_PLAN.markers.map(x=>({p:{x:x.x,y:x.y,z:x.z},type:x.block}));
  const found=candidates.find(x=>gap(e.location,x.p)<=6&&typeAt(d,x.p)===x.type&&canSee(d,e.location,x.p));
  if(!found)return;
  explorationCues.set(key,now+60000);
- say(p,c.name+(c.species==="mete"?"が近くの調査札に気づき、そちらを見た。":"が近くの水路設備の振動を感じ取った。"));
+ say(p,c.name+(c.species==='veilback'?' が採取できる薄霞花を見つけた。':c.species==='cinderling'?' が旧設備の手掛かりを見つけた。':c.species==='mete'?' が近くの調査碑に気づいた。':' が近くの水路設備の振動を感じ取った。')+' X'+Math.floor(found.p.x)+' Z'+Math.floor(found.p.z));
  try{const a=e.location,b=found.p;e.setRotation({x:0,y:Math.atan2(a.x-b.x,b.z-a.z)*180/Math.PI})}catch{}
 }
 // Maintain a destination-adjacent route instead of repeatedly walking into a rune.
@@ -237,7 +242,7 @@ export function tickSummons(world,d,players,now=Date.now()){
   if(holdTick(d,e,p,c,now))continue;
   const trial=trialTarget(world,d,p,c);
   if(guards.has(id)||trial){
-   const wild=guards.has(id)?loadedWild(d).find(v=>v.slot.species==='rekkyu'&&near(e,v.e,5)&&near(p,v.e,10)):null;
+   const wild=guards.has(id)?[...loadedWild(d).filter(v=>v.slot.species==='rekkyu'),...eastHostiles(d)].find(v=>near(e,v.e,5)&&near(p,v.e,10)):null;
    const enemy=trial&&near(p,trial,12)&&gap(e.location,trial.location)<10?trial:wild?.e;
    if(enemy){
     if(gap(e.location,enemy.location)<=2.1&&canSee(d,e.location,enemy.location)){
