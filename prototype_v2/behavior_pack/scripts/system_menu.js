@@ -64,7 +64,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",clockSummary=()=>"",onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -81,14 +81,16 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const basic=(title,body,rows)=>({title,body,rows:[...rows,{label:'← メインメニュー',page:'main'}]});
  const R=(label,command)=>({label,command});
  const page=(label,page)=>({label,page});
- const main=p=>({title:'旅の手帳',body:openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'灯のない地図 — 次の目的や近くの発見を確認できます。',rows:[
-   {...page('次にすること','story'),icon:'textures/items/journal_story'},
+ const main=p=>({title:'旅の手帳',body:trialSummary?trialSummary(p):openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'灯のない地図 — 次の目的や近くの発見を確認できます。',rows:[
+   ...(trialSummary?[{...page('継ぎ手の試練','trial'),icon:'textures/items/journal_story'}]:[]),
+   {...page(trialSummary?'序章・物語の記録':'次にすること','story'),icon:'textures/items/journal_story'},
    {...page('近くを探索','explore'),icon:'textures/items/journal_treasure'},
    page('その他の機能','other'),
    ...(guideStatus(p)?[page('案内・同行を管理','guide')]:[]),{label:'閉じる'}
   ]});
  const pages={
    main,
+   trial:p=>basic('継ぎ手の試練',trialSummary?.(p)??'準備中です。',[page('相棒を捕獲・召喚','summon'),page('戦闘と道具','combat')]),
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
     R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('風鳴り高原の探索','region')
    ]),
@@ -186,8 +188,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
 }
 // Register components at startup (V2 custom component), native item use as fallback.
 // Dedupe by player's shared form lock and short cooldown. Do not open a menu from a random item.
-export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",clockSummary=()=>"",log=()=>{}}){
- const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,clockSummary,onError:()=>log('system menu form failed')});
+export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",log=()=>{}}){
+ const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,clockSummary,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
  function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
  function give(p){

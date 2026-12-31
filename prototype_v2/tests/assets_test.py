@@ -139,8 +139,27 @@ def validate():
                 assert set(anims[anim]["bones"]).issubset(names),anim
             else:assert anim in controllers,anim
         for render in client["render_controllers"]:assert render in renders,render
+    # Trial markers use distinct original models, textures and native tap component.
+    for name in ["trial_board","trial_root","trial_light","trial_wind","trial_gate"]:
+        block=read(BP/"blocks"/(name+".json"))["minecraft:block"]
+        c=block["components"];assert block["description"]["identifier"]=="lanternmap:"+name
+        assert c["minecraft:geometry"] in geometry and "lanternmap:survey_inspect" in c
+        tex=c["minecraft:material_instances"]["*"]["texture"];assert tex in texture
+        png(RP/(texture[tex]["textures"]+".png"),(32,32))
+    guardian=read(BP/"entities/trial_guardian.json")["minecraft:entity"]
+    assert guardian["description"]["identifier"]=="lanternmap:trial_guardian" and guardian["components"]["minecraft:health"]["max"]==32
+    client=read(RP/"entity/trial_guardian.entity.json")["minecraft:client_entity"]["description"]
+    assert client["identifier"]=="lanternmap:trial_guardian"
+    assert client["geometry"]["default"] in geometry
+    names={b["name"] for b in geometry[client["geometry"]["default"]]["bones"]}
+    assert "stone_ring" in names
+    for tex in client["textures"].values():png(RP/(tex+".png"),(128,128))
+    trial_anims=read(RP/"animations/rekkyu.animation.json")["animations"]
+    trial_renders=read(RP/"render_controllers/rekkyu.render.json")["render_controllers"]
+    for anim in client["animations"].values():assert anim in trial_anims and set(trial_anims[anim]["bones"]).issubset(names)
+    for render in client["render_controllers"]:assert render in trial_renders
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==57,len(pngs)
+    assert len(pngs)==63,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":
