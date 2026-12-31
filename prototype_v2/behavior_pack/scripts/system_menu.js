@@ -92,10 +92,10 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    main,
    trial:p=>basic('継ぎ手の試練',trialSummary?.(p)??'準備中です。',[page('相棒を捕獲・召喚','summon'),page('戦闘と道具','combat')]),
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
-    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('風鳴り高原の探索','region')
+    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region'),...(p.location?.y< -12?[R('近くの生物を観察','生物調査')]:[])
    ]),
    field:p=>basic('素材とクラフト',fieldSummary(p)+'\n'+clockSummary(),[]),
-  region:p=>basic('風鳴り高原',regionSummary(p),[]),
+  region:p=>basic('地域の探索',regionSummary(p),[]),
    other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
     {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},

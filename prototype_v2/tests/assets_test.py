@@ -193,8 +193,19 @@ def validate():
     assert og["components"]["minecraft:health"]["max"]==180 and oc["identifier"]=="lanternmap:outer_stalker"
     assert oc["geometry"]["default"] in geometry
     png(RP/(oc["textures"]["default"]+".png"),(128,128))
+    for name in ("veilback","cinderling"):
+        c=read(RP/("entity/"+name+".entity.json"))["minecraft:client_entity"]["description"]
+        assert c["geometry"]["default"] in geometry
+        png(RP/(c["textures"]["default"]+".png"),(96,96))
+        assert read(BP/("entities/"+name+".json"))["minecraft:entity"]["components"]["minecraft:persistent"]=={}
+    for name in ("veilflower","amberroot"):
+        b=read(BP/("blocks/east_"+name+".json"))["minecraft:block"]["components"]
+        assert b["minecraft:geometry"] in geometry and b["minecraft:collision_box"] is False
+        png(RP/("textures/blocks/east_"+name+".png"),(32,32))
+        png(RP/("textures/items/material_"+name+".png"),(32,32))
+    png(RP/"textures/items/scent_lantern.png",(32,32))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==68,len(pngs)
+    assert len(pngs)==75,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":

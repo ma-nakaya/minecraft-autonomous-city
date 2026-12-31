@@ -43,3 +43,7 @@ __pycache__/
 
 /behavior_pack/scripts/ocean_plan.js
 /resource_pack/sounds/
+
+/behavior_pack/scripts/east_plan.js
+/behavior_pack/items/scent_lantern.json
+/behavior_pack/recipes/east_scent_lantern.json
