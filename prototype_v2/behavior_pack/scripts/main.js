@@ -19,6 +19,7 @@ import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestinatio
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
 import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
+import {installResidentTap} from "./resident_tap.js";
 import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
 import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat} from "./interior.js";
@@ -499,7 +500,7 @@ system.runInterval(()=>{
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
 },40);
-function onPlayerInput(player,entity,id){
+function onPlayerInput(player,entity,id,source="interact"){
  const key=playerKey(player),s=state(id);
  if(!s||!entity||openForms.has(key)||player.dimension.id!==entity.dimension.id||distance(player.location,entity.location)>chatRange||!canSee(dim(),entity.location,player.location))return;
  if(s.action?.kind==="guide"){notifyPlayer(player,id,s.action.recipient===key?"案内中です。「案内を中止」で終了できます。":"今は別の旅人を案内しています。");return}
@@ -517,6 +518,7 @@ function onPlayerInput(player,entity,id){
  async function choose(){
   const menu=new ActionFormData().title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
   for(const item of choices)menu.button(item.label);
+  if(source==="tap")log("resident tap conversation form offered "+id);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
   const item=choices[res.selection];
   if(item.kind==="summon_help"){system.run(()=>handleSummonChat(world,player,"召喚獣"));return}
@@ -548,7 +550,10 @@ const lastOpeningTap=new Map();
  system.runInterval(()=>{if(openingInstalled||!world.getDynamicProperty(INIT))return;try{const status=installOpeningTag(world,dim(),world.getAllPlayers());if(status==='installed'){openingInstalled=true;log('opening cargo tag verified')}}catch{}},100);
 let lastTreasureCount=-1;
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=installTreasureBoxes(world,dim());if(r.installed!==lastTreasureCount){lastTreasureCount=r.installed;log("treasure caches ready "+r.installed+"/"+r.total)}}catch(err){log("treasure installation check failed")}},100);
-try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}const id=residentId(ev.target);if(id)system.run(()=>onPlayerInput(ev.player,ev.target,id))})}catch(err){log("interact unavailable: "+err)}
+const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicProperty(INIT)===true,
+ resolve:e=>{if(e.typeId!==NS+"resident")return null;const id=residentId(e);return PROFILE_BY_ID[id]?id:null},
+ open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
+try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
 try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)})}catch(err){log("ecology death event unavailable")}
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);
