@@ -64,7 +64,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",clockSummary=()=>"",onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",clockSummary=()=>"",onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -90,9 +90,10 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const pages={
    main,
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
-    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field')
+    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('風鳴り高原の探索','region')
    ]),
    field:p=>basic('素材とクラフト',fieldSummary(p)+'\n'+clockSummary(),[]),
+  region:p=>basic('風鳴り高原',regionSummary(p),[]),
    other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
     {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
@@ -185,8 +186,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
 }
 // Register components at startup (V2 custom component), native item use as fallback.
 // Dedupe by player's shared form lock and short cooldown. Do not open a menu from a random item.
-export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",clockSummary=()=>"",log=()=>{}}){
- const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,clockSummary,onError:()=>log('system menu form failed')});
+export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",clockSummary=()=>"",log=()=>{}}){
+ const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,clockSummary,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
  function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
  function give(p){
