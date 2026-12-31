@@ -20,9 +20,9 @@ export function clearAt(dim,p){
  return AIR.has(a)&&AIR.has(b)&&!unsafe(floor)
 }
 export function bodyClear(dim,p,r=.29){
- const y=footY(p.y);
+ const y=footY(p.y),seen=new Set();
  for(const [dx,dz] of [[0,0],[-r,-r],[-r,r],[r,-r],[r,r]]){
-  const q={x:p.x+dx,y,z:p.z+dz};if(!clearAt(dim,q))return false;
+  const q={x:Math.floor(p.x+dx),y,z:Math.floor(p.z+dz)},k=q.x+","+q.z;if(seen.has(k))continue;seen.add(k);if(!clearAt(dim,q))return false;
  }
  return true
 }
@@ -32,11 +32,11 @@ const point=(x,y,z)=>({x:x+.5,y,z:z+.5});
 const key=(x,y,z)=>x+","+y+","+z;
 const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
-export function planWalk(dim,from,to,{talk=false,maxNodes=2200}={}){
+export function planWalk(dim,from,to,{talk=false,maxNodes=480}={}){
  const [sx,sy,sz]=coord(from),[tx,ty,tz]=coord(to);
  if(!talk&&clearLine(dim,from,to))return [{...to}];
  const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,bodyClear(dim,point(x,y,z)));return cache.get(k)};
- const target=point(tx,ty,tz),goals=new Set();
+ const goals=new Set();
  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
   if(!talk&&(dx!==0||dz!==0||dy!==0))continue;const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
   if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>2.6||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;

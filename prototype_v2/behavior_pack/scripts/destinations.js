@@ -47,14 +47,14 @@ function dynamicSpot(dim,x,y,z,dangerAt=()=>false){
 function parseDynamic(id){if(typeof id!=='string')return null;const m=dynPattern.exec(id);if(!m)return null;const [x,y,z]=m.slice(1).map(Number);return id===coordinateId(x,y,z)?[x,y,z]:null;}
 const OFFSETS=[[4,0],[-4,0],[0,4],[0,-4],[4,4],[-4,4],[4,-4],[-4,-4],[8,0],[-8,0],[0,8],[0,-8],[7,3],[-7,3],[7,-3],[-7,-3]];
 export function dynamicSites(dim,location,{dangerAt=()=>false,limit=4}={}){
- const result={},x0=Math.floor(location.x),z0=Math.floor(location.z);let pathBudget=3;
+ const result={},x0=Math.floor(location.x),z0=Math.floor(location.z);let pathBudget=1;
  if(!Number.isFinite(x0)||!Number.isFinite(z0)||Math.abs(location.y-71)>.4)return result;
  for(const [dx,dz] of OFFSETS){
   if(Object.keys(result).length>=Math.min(4,limit))break;
   const x=x0+dx,z=z0+dz,s=dynamicSpot(dim,x,71,z,dangerAt);if(!s)continue;
   // Straight visible path first; bounded A* only for up to three non-straight candidates.
   const straight=clearLine(dim,location,s.pos);if(!straight&&pathBudget--<=0)continue;
-  const route=straight?[s.pos]:planWalk(dim,location,s.pos,{maxNodes:160});
+  const route=straight?[s.pos]:planWalk(dim,location,s.pos,{maxNodes:80});
   if(!route?.length||routeCrossesDanger(location,route,dangerAt))continue;
   result[coordinateId(x,71,z)]=s;
  }
@@ -78,8 +78,8 @@ export function chooseLeisure(dim,profile,state,view,{dangerAt=()=>false}={}){
  const candidates=Object.entries(view.siteDetails??{}).filter(([id])=>view.sites[id]&&!failed.has(id)&&horizontal(view.location,view.sites[id])>2&&horizontal(view.location,view.sites[id])<40);
  const score=([id,d])=>(d.roles.includes(profile.id)?4:0)+(state.needs.fatigue>.55&&d.purpose==='rest'?6:d.purpose==='inspect'?3:d.purpose==='observe'?2:1)-(recent.includes(id)?8:0)-horizontal(view.location,view.sites[id])*.06;
  candidates.sort((a,b)=>score(b)-score(a)||a[0].localeCompare(b[0]));
- for(const [id,d] of candidates.slice(0,4)){
-  const route=planWalk(dim,view.location,view.sites[id],{maxNodes:1000});
+ for(const [id,d] of candidates.slice(0,2)){
+  const route=planWalk(dim,view.location,view.sites[id],{maxNodes:220});
   if(!route?.length||routeCrossesDanger(view.location,route,dangerAt))continue;
   return {action:d.purpose==='inspect'||d.purpose==='observe'?'inspect':'move',target:id,reason:`${d.purpose==='rest'?'休憩':d.purpose==='inspect'?'設備を点検':d.purpose==='observe'?'周囲を観察':'街を散策'}: ${d.label}`,text:''};
  }

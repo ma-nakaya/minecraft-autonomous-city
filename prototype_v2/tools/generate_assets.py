@@ -361,7 +361,7 @@ def entities():
     anims={
       "animation.lanternmap.resident.idle":{"loop":True,"bones":{"torso":{"rotation":[0,0,"math.sin(query.anim_time * 82) * 0.8"],"position":[0,"math.sin(query.anim_time * 82) * 0.18",0]},"head":{"rotation":["math.sin(query.anim_time * 53) * 1.8","math.sin(query.anim_time * 43) * 3",0]},"leftarm":{"rotation":[0,0,-2]},"rightarm":{"rotation":[0,0,2]}}},
       "animation.lanternmap.resident.walk":{"loop":True,"bones":{"rightleg":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"leftleg":{"rotation":["math.cos(query.anim_time * 380 + 180) * 22",0,0]},"rightarm":{"rotation":["math.cos(query.anim_time * 380 + 180) * 16",0,0]},"leftarm":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"torso":{"rotation":[2,0,0]}}},
-      "animation.lanternmap.resident.lie":{"loop":True,"bones":{"root":{"rotation":[90,0,0],"position":[0,5.9,-14],"scale":[0.92,0.92,0.92]},"rightarm":{"rotation":[0,0,9]},"leftarm":{"rotation":[0,0,-9]}}},
+      "animation.lanternmap.resident.lie":{"loop":True,"bones":{"root":{"rotation":[-90,0,0],"position":[0,4.8,-14],"scale":[0.92,0.92,0.92]},"rightarm":{"rotation":[0,0,9]},"leftarm":{"rotation":[0,0,-9]}}},
       # Relaxed conversational gestures (no locomotion, no seated pose). Server owns
       # the character's yaw/actual conversation-target selection.
       "animation.lanternmap.resident.talk":{"loop":True,"bones":{"head":{"rotation":["-3 + math.sin(query.anim_time * 113) * 3","math.sin(query.anim_time * 42) * 2",0]},"torso":{"rotation":[1,0,"math.sin(query.anim_time * 60) * 1.1"]},"rightarm":{"rotation":["18 + math.sin(query.anim_time * 125) * 12",0,6]},"leftarm":{"rotation":["8 + math.sin(query.anim_time * 88) * 5",0,-4]}}},

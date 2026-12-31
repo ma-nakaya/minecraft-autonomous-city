@@ -20,6 +20,9 @@ const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"in
 const TAG=NS+"npc.",DIM="overworld",SESSION=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
 const anchors=Object.fromEntries(LAYOUT.residents.map(v=>[v.id,v]));
 const states=new Map(),quarantined=new Set(),pending=new Map(),trips=new Map(),due=new Map(),openForms=new Set();
+let lastRouteTick=-1;
+const offscreenPause=new Map();
+function observed(entity,actors){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=48)}
 let seq=0,brainBackoff=0,lastBrainError=0,initInProgress=false,brainReason="";
 const focus=new Map(),playerThrottle=new Map(),nextThought=new Map();
 const chatRange=6,focusTicks=20*30,sessions=new ConversationSessions();
@@ -70,9 +73,9 @@ function replyFailed(s,req,reason,actors){
 function playerMessage(s,v){return s.inbox.find(m=>isPlayer(m.from)&&v.actors.some(x=>x.id===m.from&&x.near))}
 function npcMessage(s,v,session){if(!session||session.human||session.endingAt!==null)return null;const other=partnerOf(session,s.id);return s.inbox.find(m=>m.from===other&&v.actors.some(x=>x.id===m.from&&x.near))}
 
-function routine(id,e,s,actors){
+function routine(id,e,s,actors,v){
  if(s.action||pending.has(id)||sessions.get(id)||system.currentTick<(due.get(id)||0))return;
- const v=viewFor(id,e,actors);let raw;
+ let raw;
  if(isNight(v.tod))raw={action:"sleep",reason:"日課: 夜は寝床へ",target:null,text:""};
  else if(s.needs.hunger>.55&&s.stock.meal>0)raw={action:"eat",reason:"日課: 食事",target:null,text:""};
  else if(s.stock.supply>0&&s.needs.fatigue<.75&&v.tod<9500)raw={action:"work",reason:"日課: 職場で作業",target:null,text:""};
@@ -113,7 +116,7 @@ function viewFor(id,e,actors){const a=anchors[id],sites={home:a.home,work:a.work
 }
 function fail(s,e,detail){stopMotion(e);trips.delete(s.id);const a=s.action;
  if(a?.kind==="reply"&&a.target?.startsWith("player:"))replyFailed(s,{replyToId:a.replyIds?.[0],replyTarget:a.target,replyIds:a.replyIds},"会話を届けられませんでした",actorMap());
- endAction(s,false,detail,time());store(s);due.set(s.id,system.currentTick+40);log(s.id+" action failed: "+detail)}
+ endAction(s,false,detail,time());store(s);due.set(s.id,system.currentTick+(isSpeech(a)?40:400));log(s.id+" action failed: "+detail)}
 function complete(s,e,detail,fields={}){stopMotion(e);trips.delete(s.id);endAction(s,true,detail,time(),fields);store(s);due.set(s.id,system.currentTick+40)}
 function markDue(id){due.set(id,system.currentTick)}
 function isServerEvent(ev){return String(ev.sourceType||"").toLowerCase()==="server"&&!ev.sourceEntity}
@@ -157,6 +160,10 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
 });
 function queueDecision(id,e,s,actors){
  if(quarantined.has(id)||pending.has(id)||sleeping(s))return;
+ // Avoid building costly destination snapshots for actors already executing, or on cooldown.
+ const hasInbox=s.inbox.some(m=>actors.has(m.from));
+ if(!hasInbox&&(s.action||sessions.get(id)||system.currentTick<(due.get(id)||0)))return;
+ if(!hasInbox&&!observed(e,actors))return;
  const v=viewFor(id,e,actors),human=playerMessage(s,v);
  let session=sessions.get(id);
  const direct=human||npcMessage(s,v,session);
@@ -164,7 +171,7 @@ function queueDecision(id,e,s,actors){
  if(direct&&Date.now()<brainBackoff){replyFailed(s,{replyToId:direct.id,replyTarget:direct.from,replyIds:s.inbox.filter(m=>m.from===direct.from).map(m=>m.id)},brainReason||"会話AIが一時停止中",actors);if(!isPlayer(direct.from))clearLease(sessions.release(id),"ai-unavailable");return}
  if(session&&!direct)return; // lease owns the actor during the listening/response gap
  if(direct&&!isPlayer(direct.from)&&!online){clearLease(sessions.release(id),"no-observer");return}
- if(!direct&&(!mayThink||system.currentTick<(due.get(id)||0))){routine(id,e,s,actors);return}
+ if(!direct&&(!mayThink||system.currentTick<(due.get(id)||0))){routine(id,e,s,actors,v);return}
  if(s.action&&(!direct&&s.action.phase!=="waiting"))return;
  if(s.action?.kind==="reply")return;
  if(direct){
@@ -233,8 +240,11 @@ function reconcile(e,s){
  }
  if(["sleeping_pending","waking_pending"].includes(s.action?.phase))return attemptWake(e,s,"再読込後の未確定姿勢を解除");
  let lying;try{lying=e.getProperty(NS+"lying")===true}catch(err){quarantined.add(s.id);log(s.id+" cannot read pose: "+err);return false}
- const {bedPresent,onBed}=bedCheck(e,s.id),sleeping=s.action?.phase==="sleeping";
+ const sleeping=s.action?.phase==="sleeping";
+ if(!sleeping&&!lying)return true;
+ const {bedPresent,onBed}=bedCheck(e,s.id);
  const check=sleepInvariant({recordedSleeping:sleeping,night:isNight(world.getTimeOfDay()),bedPresent,onBed,lying});
+ if((check==="maintain"||check==="restore_pose")&&Math.abs(e.getRotation().y-(a.bedYaw??0))>1)try{e.setRotation({x:0,y:a.bedYaw??0})}catch{}
  if(check==="restore_pose"){if(!property(e,NS+"lying",true))return attemptWake(e,s,"寝姿勢の復元に失敗");return false}
  if(check==="clear_pose"||check==="wake")return attemptWake(e,s,"時刻・寝床・身体状態を照合して起床");
  return check==="awake";
@@ -302,6 +312,9 @@ function act(e,s,actors){
  }
  let trip=trips.get(id);
  if(!trip||distance(trip.dest,dest)>2||trip.action!==a.id){
+  // One expensive path search per four-tick scheduling cycle. Others keep their existing paths.
+  if(lastRouteTick===system.currentTick){stopMotion(e);return}
+  lastRouteTick=system.currentTick;
   const route=planWalk(dim(),e.location,dest,{talk});
   if(!route?.length||routeCrossesDanger(e.location,route,dangerAt)){fail(s,e,"安全な経路が見つからない");return}
   trip={action:a.id,route,dest:{...dest},last:Date.now(),at:{...e.location},blocked:0};trips.set(id,trip)
@@ -347,7 +360,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+"　名前：話す内容 / 名前：話題")}catch{}}
+  if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | 名前: 話す内容 / 名前: 話題")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
 },40);
 function onPlayerInput(player,entity,id){
@@ -403,13 +416,15 @@ system.runInterval(()=>{
    if(isSpeech(s.action)&&s.action.target===other&&session.endingAt===null&&target&&distance(e.location,target.location)<=chatRange&&canSee(dim(),e.location,target.location))act(e,s,actors);
    continue
   }
+  if(!observed(e,actors)){if(!offscreenPause.has(id)){offscreenPause.set(id,time());trips.delete(id);stopMotion(e)}continue}
+  if(offscreenPause.has(id)){const elapsed=Math.max(0,time()-offscreenPause.get(id));offscreenPause.delete(id);if(s.action){s.action.startedAt+=elapsed;s.action.phaseAt+=elapsed;store(s)}}
   act(e,s,actors)
  }catch(err){fail(s,e,"runtime: "+err)}}
 
 },4);
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;
- const actors=actorMap();pollDecisions(actors);tickWorld();
+ const actors=actorMap();pollDecisions(actors);if([...actors.keys()].some(isPlayer))tickWorld();
  for(const [id,e] of actors){if(!PROFILE_BY_ID[id])continue;const s=state(id);if(!s)continue;
  try{for(const fact of [...worldFactsFor(e),...machineFactsFor(e)]){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
  const lr=sessions.get(id);const filtered=s.inbox.filter(m=>isPlayer(m.from)?actors.has(m.from)&&time()-m.tick<20*90:!!lr&&!lr.human&&partnerOf(lr,id)===m.from&&time()-m.tick<20*90);if(filtered.length!==s.inbox.length){s.inbox=filtered;record(s,"conversation_expired","会話の有効期限切れ",time())}

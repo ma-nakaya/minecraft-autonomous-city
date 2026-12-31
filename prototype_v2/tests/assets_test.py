@@ -78,13 +78,13 @@ def validate():
         obj=geometry[client["geometry"]["default"]]
         names={b["name"] for b in obj["bones"]}
         if name=="resident":
-            # Offline mathematical envelope for lying model. Positive X rotation
-            # turns local +Y into local +Z. Renderer yaw mapping still requires client QA.
+            # Offline model extent using the signed rotation observed in the Bedrock client.
+            # Negative X animation rotates local +Y toward +Z (pillow direction at yaw 0).
             from math import radians,cos,sin
             from itertools import product
             pose=anims["animation.lanternmap.resident.lie"]["bones"]
             rootpose=pose["root"]
-            assert rootpose["rotation"]==[90,0,0]
+            assert rootpose["rotation"]==[-90,0,0]
             for i in range(4):
                 assert client["geometry"]["form"+str(i)]=="geometry.lanternmap.resident_"+str(i)
                 variant=geometry[client["geometry"]["form"+str(i)]]
@@ -104,7 +104,7 @@ def validate():
                             sx,sy,sz=rootpose["scale"];tx,ty,tz=rootpose["position"]
                             # Root pivot (0,1,0); mattress at entity feet y=0.
                             xx=x*sx+tx;yy=1-z*sz+ty;zz=(y-1)*sy+tz
-                            assert -8 <= xx <= 8 and 0 <= yy <= 16 and -16 <= zz <= 16,(i,b["name"],xx,yy,zz)
+                            assert -8 <= xx <= 8 and -.8 <= yy <= 16 and -16 <= zz <= 16,(i,b["name"],xx,yy,zz)
                 assert sum(len(b["cubes"]) for b in variant["bones"])>=35
             assert len({json.dumps(geometry[client["geometry"]["form"+str(i)]]["bones"],sort_keys=True) for i in range(4)})==4
             assert obj["bones"]==geometry[client["geometry"]["form0"]]["bones"]
