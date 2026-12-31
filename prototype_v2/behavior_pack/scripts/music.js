@@ -25,7 +25,8 @@ function scene(p,now){
  const loc=p.location,ground=groundMode(p),over=['overworld','minecraft:overworld'].includes(p.dimension.id);
  if(!over)return null;
  // Look only for relevant loaded nearby creatures, and remember actual damage briefly.
- const dangerous=(combat.get(p.id)??0)>now||nearHostile(p)||(ground&&huntArea(loc));
+ const baseline=sceneFor({...loc,ground,sea:seaArea(loc),danger:false,over});
+ const dangerous=(combat.get(p.id)??0)>now||(baseline!=='town'&&nearHostile(p))||(ground&&huntArea(loc));
  return sceneFor({...loc,ground,sea:seaArea(loc),danger:dangerous,over});
 }
 try{world.afterEvents.entityHurt.subscribe(ev=>{const p=ev.hurtEntity,a=ev.damageSource?.damagingEntity;
