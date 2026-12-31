@@ -98,7 +98,7 @@ def validate(raw,snapshot):
     elif action=="work" and r["inventory"].get("supply",0)<=0:raise ValueError("materials unavailable")
     elif action=="eat" and r["inventory"].get("meal",0)<=0:raise ValueError("meal unavailable")
     return {"action":action,"target":target if action in {"move","inspect","restock","reply","approach_talk","offer_letter"} else None,"reason":reason,"text":text if action in {"reply","approach_talk","offer_letter"} else ""}
-def fixture(s):
+def fixture(s,timeout=None):
     if guide_request(s) is not None:return {"accept":True,"reason":"固定テスト: 依頼された場所へ案内を引き受ける","text":""}
     r=s["resident"]; actors=s["world"]["visibleActors"]
     for msg in reversed(r["messages"]):
@@ -112,7 +112,7 @@ def fixture(s):
     if player:return {"action":"approach_talk","target":player["id"],"reason":"固定テスト: 接近経路を検証","text":"（テスト応答）少し話せますか？"}
     if r["inventory"].get("supply",0)>0:return {"action":"work","target":None,"reason":"固定テスト: 職場への移動と作業","text":""}
     return {"action":"wait","target":None,"reason":"固定テスト: 待機","text":""}
-def run_codex(snapshot):
+def run_codex(snapshot,timeout=100):
     # Use user's pre-existing authenticated CLI only under explicit --codex. No API credential is collected.
     exe=os.environ.get("LANTERNMAP_CODEX") or shutil.which("codex.cmd") or shutil.which("codex")
     if not exe: raise RuntimeError("authenticated codex CLI unavailable")
@@ -121,7 +121,7 @@ def run_codex(snapshot):
         out=Path(work)/"decision.json"
         command=[exe,"exec","-s","read-only","--skip-git-repo-check","-C",work,"-o",str(out),"-"]
         # On Windows .cmd is the installed executable wrapper, no in-game input enters argv.
-        run=subprocess.run(command,input=prompt.encode("utf-8"),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=100)
+        run=subprocess.run(command,input=prompt.encode("utf-8"),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=max(.1,min(100,timeout)))
         if run.returncode!=0:raise RuntimeError("codex exit "+str(run.returncode))
         if not out.exists():raise RuntimeError("no model output")
         return extract_json(out.read_text(encoding="utf-8"))
@@ -137,7 +137,7 @@ def decision_format(model,explicit):
     if explicit and model.startswith("gpt-4.1"):
         return {"type":"json_schema","json_schema":{"name":"npc_guide_acceptance","strict":True,"schema":{"type":"object","properties":{"accept":{"type":"boolean"},"reason":{"type":"string"},"text":{"type":"string"}},"required":["accept","reason","text"],"additionalProperties":False}}}
     return {"type":"json_object"}
-def run_model(snapshot,openai=False):
+def run_model(snapshot,openai=False,timeout=18):
     endpoint="https://api.openai.com/v1/chat/completions" if openai else os.environ.get("LANTERNMAP_MODEL_ENDPOINT","")
     model=os.environ.get("LANTERNMAP_MODEL","gpt-4.1-mini" if openai else "")
     key=os.environ.get("OPENAI_API_KEY","") if openai else os.environ.get("LANTERNMAP_MODEL_TOKEN","")
@@ -153,7 +153,7 @@ def run_model(snapshot,openai=False):
     # No tools/function definitions, no command execution, no file context; exactly one decision.
     request=Request(endpoint,data=json.dumps(body,ensure_ascii=False).encode("utf-8"),headers=headers)
     try:
-        with build_opener(NoRedirect).open(request,timeout=18) as response:data=json.loads(response.read(65536))
+        with build_opener(NoRedirect).open(request,timeout=max(.1,min(18,timeout))) as response:data=json.loads(response.read(65536))
     except HTTPError as e:
         try:
             err=json.loads(e.read(16384)).get("error",{});code=err.get("code")
@@ -161,13 +161,13 @@ def run_model(snapshot,openai=False):
         # Only allowlisted codes, not arbitrary provider content or secrets.
         raise BrainError(code if code in {"credit_balance_exhausted","insufficient_quota","rate_limit_exceeded","model_not_found","invalid_api_key"} else "http_"+str(e.code)) from None
     return extract_json(data["choices"][0]["message"]["content"])
-def openai_model(snapshot):return run_model(snapshot,openai=True)
-def codex_smoke(snapshot):
+def openai_model(snapshot,timeout=18):return run_model(snapshot,openai=True,timeout=timeout)
+def codex_smoke(snapshot,timeout=100):
     r=snapshot["resident"]; w=snapshot["world"]
     if any(x.get("type")=="player" for x in w.get("visibleActors",[])) or any(x.get("from","").startswith("player:") for x in r.get("messages",[])):
         raise RuntimeError("CLI smoke cannot process player input; use model-only endpoint")
     # Test-only CLI; refuses real player conversation. Do not use on a populated game world.
-    return run_codex(snapshot)
+    return run_codex(snapshot,timeout=timeout)
 class Budget:
     def __init__(self,path,hour=60,day=200,clock=time.time):
         self.path=Path(path);self.hour=hour;self.day=day;self.clock=clock;self.lock=threading.Lock()
@@ -183,26 +183,27 @@ class Budget:
             if len(times)>=(self.day if priority else int(self.day*.5)) or hour_count>=(self.hour if priority else int(self.hour*.5)):raise BrainError("budget_exhausted" if priority else "background_budget_exhausted")
             times.append(now);tmp=self.path.with_suffix(".tmp");tmp.write_text(json.dumps(times),encoding="utf-8");os.replace(tmp,self.path)
 class Service:
-    def __init__(self,processor,budget=None,workers=2):
-        self.processor=processor;self.budget=budget;self.block_until=0;self.block_code=None;self.seq=0
+    def __init__(self,processor,budget=None,workers=2,deadline_aware=False):
+        self.processor=processor;self.budget=budget;self.block_until=0;self.block_code=None;self.seq=0;self.deadline_aware=deadline_aware;self.expired=0;self.last_ms=None;self.started=0
         self.jobs={}
         self.lock=threading.Lock()
         self.q=queue.PriorityQueue(maxsize=8)
         self.threads=[threading.Thread(target=self.worker,daemon=True) for _ in range(workers)]
         for t in self.threads:t.start()
-    def submit(self,id,snapshot):
+    def submit(self,id,snapshot,deadline_ms=None):
         if not isinstance(id,str) or not ID.fullmatch(id):return 400,{"error":"bad id"}
         if not isinstance(snapshot,dict) or not isinstance(snapshot.get("resident"),dict) or not isinstance(snapshot.get("world"),dict):return 400,{"error":"bad snapshot"}
+        if deadline_ms is not None and (isinstance(deadline_ms,bool) or not isinstance(deadline_ms,int) or deadline_ms<0):return 400,{"error":"bad deadline"}
         with self.lock:
-            now=time.monotonic()
+            now=time.monotonic();remaining=26 if deadline_ms is None else max(0,min(26,deadline_ms/1000-time.time()))
             for k,v in list(self.jobs.items()):
                 if v["status"] in {"ready","failed"} and now-v["created"]>300:del self.jobs[k]
             if id in self.jobs:
                 # Idempotent request; do not re-execute or accept changed payload.
-                if self.jobs[id]["snapshot"]!=snapshot:return 409,{"error":"request ID conflict"}
+                if self.jobs[id]["snapshot"]!=snapshot or self.jobs[id]["deadline_ms"]!=deadline_ms:return 409,{"error":"request ID conflict"}
                 return 202,{"status":self.jobs[id]["status"],"id":id}
             if len(self.jobs)>=128 or self.q.full():return 503,{"error":"decision queue full"}
-            self.jobs[id]={"status":"working","created":now,"snapshot":snapshot}
+            self.jobs[id]={"status":"working","created":now,"snapshot":snapshot,"deadline_ms":deadline_ms,"deadline":now+remaining}
             self.seq+=1;self.q.put_nowait((0 if str(snapshot["world"].get("replyTarget","")).startswith("player:") else 1,self.seq,id))
         return 202,{"status":"accepted","id":id}
     def status(self,id):
@@ -210,21 +211,34 @@ class Service:
             job=self.jobs.get(id)
             if job is None:return 200,{"status":"unknown"}
             return 200,{k:v for k,v in job.items() if k in {"status","decision","error","code"}}
+    def health(self):
+        with self.lock:return {"ok":True,"service":"lanternmap-brain","mode":self.processor.__name__,"pending":sum(v["status"]=="working" for v in self.jobs.values()),"queued":self.q.qsize(),"expired":self.expired,"started":self.started,"last_ms":self.last_ms,"blocked_reason":self.block_code if time.monotonic()<self.block_until else None}
     def worker(self):
         while True:
             _,_,id=self.q.get()
-            with self.lock: job=self.jobs[id];snapshot=job["snapshot"];age=time.monotonic()-job["created"]
+            with self.lock: job=self.jobs[id];snapshot=job["snapshot"];age=time.monotonic()-job["created"];deadline=job["deadline"]
             try:
+                remaining=deadline-time.monotonic()
+                if remaining<2:raise BrainError("deadline_expired")
                 if age>20:raise BrainError("queue_timeout")
                 with self.lock:
                     if time.monotonic()<self.block_until:raise BrainError(self.block_code)
+                if deadline-time.monotonic()<2:raise BrainError("deadline_expired")
                 if self.budget:self.budget.reserve(str(snapshot["world"].get("replyTarget","")).startswith("player:"))
-                result=validate(self.processor(snapshot),snapshot)
-                with self.lock:job.update(status="ready",decision=result)
+                remaining=deadline-time.monotonic()
+                if remaining<=.5:raise BrainError("deadline_expired")
+                with self.lock:self.started+=1
+                t0=time.monotonic()
+                result=validate(self.processor(snapshot,timeout=remaining-.4) if self.deadline_aware else self.processor(snapshot),snapshot)
+                with self.lock:
+                    self.last_ms=round((time.monotonic()-t0)*1000)
+                    if time.monotonic()>=deadline:raise BrainError("deadline_expired")
+                    job.update(status="ready",decision=result)
             except Exception as exc:
-                code=exc.code if isinstance(exc,BrainError) else "invalid_decision"
+                code=exc.code if isinstance(exc,BrainError) else "deadline_expired" if time.monotonic()>=deadline-.5 else "request_timeout" if isinstance(exc,(TimeoutError,subprocess.TimeoutExpired)) else "invalid_decision"
                 with self.lock:
                     job.update(status="failed",error=type(exc).__name__,code=code)
+                    if code in {"deadline_expired","queue_timeout"}:self.expired+=1
                     if code in {"credit_balance_exhausted","insufficient_quota","invalid_api_key","budget_exhausted","rate_limit_exceeded"}:
                         self.block_code=code;self.block_until=time.monotonic()+(600 if code!="rate_limit_exceeded" else 60)
             finally:self.q.task_done()
@@ -239,12 +253,12 @@ def handler_for(service):
             try:
                 n=int(self.headers.get("Content-Length","0"))
                 if n<1 or n>MAX_BODY:raise ValueError("invalid size")
-                request=json.loads(self.rfile.read(n));status,value=service.submit(request.get("id"),request.get("snapshot"))
+                request=json.loads(self.rfile.read(n));status,value=service.submit(request.get("id"),request.get("snapshot"),request.get("deadline_ms"))
             except Exception:status,value=400,{"error":"bad request"}
             self.send_json(status,value)
         def do_GET(self):
             path=urlsplit(self.path).path
-            if path=="/health":self.send_json(200,{"ok":True,"service":"lanternmap-brain","mode":service.processor.__name__});return
+            if path=="/health":self.send_json(200,service.health());return
             if path.startswith("/requests/"):self.send_json(*service.status(path.removeprefix("/requests/")));return
             self.send_json(404,{"error":"not found"})
     return Handler
@@ -254,5 +268,5 @@ def main():
     if args.openai and not os.environ.get("OPENAI_API_KEY"):raise SystemExit("OPENAI_API_KEY is not configured")
     budget=Budget(Path(__file__).resolve().parent/"api_budget.json") if args.openai or args.model else None
     print("Lantern Map decision service (loopback): "+p.__name__,flush=True)
-    ThreadingHTTPServer(("127.0.0.1",args.port),handler_for(Service(p,budget))).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1",args.port),handler_for(Service(p,budget,deadline_aware=True))).serve_forever()
 if __name__=="__main__":main()

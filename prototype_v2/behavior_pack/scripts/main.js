@@ -10,11 +10,13 @@ import {conversationChoices} from "./conversation_menu.js";
 import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat,interactTreasure,treasureBlock} from "./treasure.js";
 import {ConversationSessions,partnerOf,isPlayer,NPC_TURNS} from "./conversation_sessions.js";
 import {verifiedSites,restrictResidentSites,chooseLeisure,resolveSite,routeCrossesDanger} from "./destinations.js";
-import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailable,operateResidentMachine,civicWorkSummary} from "./machinery.js";
+import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailable,operateResidentMachine,civicWorkSummary,machineHealthStatus} from "./machinery.js";
 import {DUTIES as MAINTENANCE_DUTIES} from "./civic_rules.js";
 import {CITY_DUTIES_MAP,availableDevelopment,performDevelopment,developmentStatus,carriedMaterial,developmentBoard,developmentCue,developmentTap,developmentSummary,developmentFacts} from "./development.js";
 const DUTIES={...CITY_DUTIES_MAP,...MAINTENANCE_DUTIES};
 import {DRAIN_PLAN} from "./drain_plan.js";
+import {clockStatus,clockSummary} from "./dayclock.js";
+import {forageBlock,fieldTap,fieldCue,fieldStatus,fieldSummary} from "./forage.js";
 import {beginCrossing,crossingStep,advanceCrossing} from "./crossing.js";
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
@@ -210,6 +212,9 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"home_install"){if(isServerEvent(ev))system.run(()=>log("home install "+JSON.stringify(beginHomeInterior(world,dim()))));else log("home install refused: dedicated console only")}
  if(ev.id===NS+"home_status"&&isServerEvent(ev))system.run(()=>log("home status "+JSON.stringify(homeInteriorStatus(world))));
  if(ev.id===NS+"interior_status"&&isServerEvent(ev))system.run(()=>log("interior status "+JSON.stringify(interiorStatus(world))));
+ if(ev.id===NS+"machine_health"&&isServerEvent(ev))system.run(()=>log("machine health status "+JSON.stringify(machineHealthStatus())));
+ if(ev.id===NS+"clock_status"&&isServerEvent(ev))system.run(()=>log("clock status "+JSON.stringify(clockStatus())));
+ if(ev.id===NS+"field_status"&&isServerEvent(ev))system.run(()=>log("field status "+JSON.stringify(fieldStatus())));
  if(ev.id===NS+"development_status"&&isServerEvent(ev))system.run(()=>log("development status "+JSON.stringify(developmentStatus())));
  if(ev.id===NS+"status"&&isServerEvent(ev)){for(const p of PROFILES){const s=state(p.id), e=actorMap().get(p.id); log(JSON.stringify({id:p.id,pos:e?.location,lying:e?.getProperty(NS+"lying"),quarantined:quarantined.has(p.id),action:s?.action,revision:s?.revision,needs:s?.needs,pending:pending.has(p.id)}))}}
 });
@@ -251,7 +256,7 @@ function queueDecision(id,e,s,actors){
   snap.resident.messages=s.inbox.filter(m=>req.replyIds.includes(m.id));snap.resident.memory=snap.resident.memory.filter(m=>!(m.from?.startsWith("player:")&&m.from!==direct.from)&&!(m.to?.startsWith("player:")&&m.to!==direct.from));}
  if(!direct){snap.world.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide");snap.resident.memory=snap.resident.memory.filter(m=>!m.from?.startsWith("player:")&&!m.to?.startsWith("player:"));snap.resident.messages=[]}
  pending.set(id,req);due.set(id,system.currentTick+100);nextThought.set(id,system.currentTick+20*90);
- brain.submit(req.id,snap).then(r=>{
+ brain.submit(req.id,snap,req.expires).then(r=>{
    if(pending.get(id)!==req)return;
    if(["accepted","working","ready"].includes(r?.status)){req.submitted=true;return}
    throw Error("会話AIが要求を受理できない")
@@ -264,7 +269,7 @@ function pollDecisions(actors){
   brain.poll(req.id).then(r=>{req.polling=false;if(pending.get(id)!==req)return;
    if(r.status==="working"||r.status==="accepted")return;pending.delete(id);
    system.run(()=>{const live=actorMap(),e=live.get(id),s=state(id);if(!e||!s)return;
-    if(r.status!=="ready"){due.set(id,system.currentTick+100);const quota=r.code==="credit_balance_exhausted"||r.code==="insufficient_quota";const budget=r.code==="budget_exhausted";if(r.code==="background_budget_exhausted"){nextThought.set(id,system.currentTick+20*300);if(req.replyToId){replyFailed(s,req,"会話AIの余暇利用上限",live);clearLease(sessions.release(id),"budget")};return}const reason=quota?"会話AIのAPI残高不足":budget?"会話AIの利用上限に到達":"会話AIが応答できません";
+    if(r.status!=="ready"){due.set(id,system.currentTick+100);const quota=r.code==="credit_balance_exhausted"||r.code==="insufficient_quota";const budget=r.code==="budget_exhausted";if(r.code==="background_budget_exhausted"){nextThought.set(id,system.currentTick+20*300);if(req.replyToId){replyFailed(s,req,"会話AIの余暇利用上限",live);clearLease(sessions.release(id),"budget")};return}const reason=quota?"会話AIのAPI残高不足":budget?"会話AIの利用上限に到達":["deadline_expired","queue_timeout","request_timeout"].includes(r.code)?"会話AIの期限内に応答できませんでした":"会話AIが応答できません";
      if(quota||budget){brainUnavailable(reason,600);brainReason=reason}
      log(id+" AI failed: "+clean(r.code||r.error,100));replyFailed(s,req,reason,live);return}
     if(req.sessionId&&sessions.get(id)?.id!==req.sessionId){replyFailed(s,req,"会話相手が離れました",live);return}
@@ -458,7 +463,8 @@ function act(e,s,actors){
    if((a.phaseTicks)%20>=4)return;
    const result=operateResidentMachine(a.target,e,a.id,time());
    if(result.status==="complete"){complete(s,e,DUTIES[a.target].label+"を完了した（実動作確認）",{site:a.target,cycle:result.cycle});return}
-   if(result.status==="running"){return}
+   if(result.status==="interrupted"){fail(s,e,"設備の占有が続いたため作業を中断した");return}
+    if(result.status==="running"){return}
    if(a.phaseTicks>240){fail(s,e,"保守設備が利用できない");return}
    return;
   }
@@ -567,7 +573,7 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary(),log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary(),fieldSummary,clockSummary,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
@@ -602,7 +608,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
+  const storyHint=drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
@@ -651,11 +657,12 @@ function onPlayerInput(player,entity,id,source="interact"){
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const lastOpeningTap=new Map();
- function investigationBlock(b){return developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(developmentBoard(live)){kind="development";ok=developmentTap(p,live)}
+  if(forageBlock(live)){kind="forage";ok=fieldTap(p,live)}
+   else if(developmentBoard(live)){kind="development";ok=developmentTap(p,live)}
    else if(drainTarget(live)){kind="drain";ok=drainTap(world,p,live)}
   else if(openingBlock(live)){kind="label";ok=openingTap(world,p,live)}
   else if(surveyBlock(live)){kind="survey";ok=surveyTap(world,p,live)}
@@ -667,6 +674,7 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&drainTarget(event.block))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&forageBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(surveyBlock(event.block)||developmentBoard(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
