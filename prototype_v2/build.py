@@ -17,6 +17,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_field.py")],cwd=here,che
 subprocess.run([sys.executable,str(here/"tools/generate_highland.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_trial.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_region.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_coast_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_coast.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"
