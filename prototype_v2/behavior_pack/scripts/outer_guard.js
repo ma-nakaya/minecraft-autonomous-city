@@ -1,3 +1,5 @@
+import {SLUICE_PLAN} from './sluice_plan.js';
+import {sluiceReady} from './sluice.js';
 import {EAST_PLAN} from './east_plan.js';
 import {eastReady} from './east.js';
 import {world,system} from '@minecraft/server';
@@ -9,8 +11,9 @@ import {outsideGround,spawnBudget,mayFade,OUTER_RISK,OUTER_CAP} from './outer_ru
 const TYPE='lanternmap:outer_stalker',BASE='outer-ephemeral:',SESSION=BASE+Date.now().toString(36);
 const authored=new Set(P.height.map(([x,z])=>x+','+z));
 const eastAuthored=new Set(EAST_PLAN.height.map(([x,z])=>x+','+z));
-let eastCheckTick=-1,eastComplete=false;
-const has=(x,z)=>{const k=x+','+z;if(authored.has(k))return true;if(!eastAuthored.has(k))return false;if(eastCheckTick!==system.currentTick){eastCheckTick=system.currentTick;eastComplete=eastReady()}return eastComplete},dim=()=>world.getDimension('overworld');
+const sluiceAuthored=new Set(SLUICE_PLAN.height.map(([x,z])=>x+','+z));
+let eastCheckTick=-1,eastComplete=false,sluiceComplete=false;
+const has=(x,z)=>{const k=x+','+z;if(authored.has(k))return true;if(!eastAuthored.has(k)&&!sluiceAuthored.has(k))return false;if(eastCheckTick!==system.currentTick){eastCheckTick=system.currentTick;eastComplete=eastReady();sluiceComplete=sluiceReady()}return eastComplete&&eastAuthored.has(k)||sluiceComplete&&sluiceAuthored.has(k)},dim=()=>world.getDimension('overworld');
 const tracked=new Map(),hits=new Map(),warn=new Map();let scanAt=-100,health='idle';
 const over=d=>['overworld','minecraft:overworld'].includes(d?.id);
 function playable(p){try{return over(p.dimension)&&groundMode(p)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}

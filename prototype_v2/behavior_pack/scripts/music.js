@@ -1,3 +1,4 @@
+import {sluiceReady} from './sluice.js';
 import {eastReady} from './east.js';
 import {world,system} from '@minecraft/server';
 import {groundMode} from './ocean.js';
@@ -26,7 +27,7 @@ function scene(p,now){
  const loc=p.location,ground=groundMode(p)&&loc.y<-12,over=['overworld','minecraft:overworld'].includes(p.dimension.id);
  if(!over)return null;
  // Look only for relevant loaded nearby creatures, and remember actual damage briefly.
- const inland=eastReady()&&loc.x>=84&&loc.x<=155&&loc.z>=-205&&loc.z<=-147;
+ const inland=eastReady()&&loc.x>=84&&loc.x<=155&&loc.z>=-205&&loc.z<=-147||sluiceReady()&&loc.x>=156&&loc.x<=205&&loc.z>=-194&&loc.z<=-156;
  const baseline=sceneFor({...loc,ground,sea:seaArea(loc),danger:false,inland,over});
  const dangerous=(combat.get(p.id)??0)>now||(baseline!=='town'&&nearHostile(p))||(ground&&huntArea(loc));
  return sceneFor({...loc,ground,sea:seaArea(loc),danger:dangerous,inland,over});

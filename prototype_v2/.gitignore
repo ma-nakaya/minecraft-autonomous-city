@@ -47,3 +47,6 @@ __pycache__/
 /behavior_pack/scripts/east_plan.js
 /behavior_pack/items/scent_lantern.json
 /behavior_pack/recipes/east_scent_lantern.json
+
+/behavior_pack/scripts/sluice_plan.js
+/behavior_pack/items/sluice_seal.json
