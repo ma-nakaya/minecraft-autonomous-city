@@ -1,0 +1,90 @@
+// Route planning uses verified map waypoints rather than arbitrary teleports; no vanilla AI scheduler.
+export function horizontal(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+export function nearest(points,pos,max=Infinity){let key=null,best=max;for(const [k,p] of Object.entries(points)){const d=horizontal(pos,p)+Math.abs(pos.y-p.y)*3;if(d<=best){best=d;key=k}}return key}
+export function pathBetween(points,edges,from,to){
+ if(!points[from]||!points[to])return null;if(from===to)return [from];
+ const g=Object.fromEntries(Object.keys(points).map(k=>[k,[]]));
+ for(const [a,b] of edges){if(!g[a]||!g[b])continue;const d=horizontal(points[a],points[b])+Math.abs(points[a].y-points[b].y);g[a].push([b,d]);g[b].push([a,d])}
+ const costs=new Map([[from,0]]),prev=new Map(),open=new Set([from]),visited=new Set();
+ while(open.size){let u=[...open].sort((x,y)=>costs.get(x)-costs.get(y))[0];open.delete(u);if(u===to){const route=[to];while(route[0]!==from)route.unshift(prev.get(route[0]));return route}if(visited.has(u))continue;visited.add(u);
+  for(const [v,d] of g[u]){const n=costs.get(u)+d;if(!costs.has(v)||n<costs.get(v)){costs.set(v,n);prev.set(v,u);open.add(v)}}}
+ return null;
+}
+export function planRoute(layout,from,to){const a=nearest(layout.waypoints,from,12),b=nearest(layout.waypoints,to,12);if(!a||!b)return null;const ids=pathBetween(layout.waypoints,layout.edges,a,b);if(!ids)return null;return [...ids.map(key=>({...layout.waypoints[key]})),{...to}].filter((p,i,a)=>!i||horizontal(p,a[i-1])>0.1||p.y!==a[i-1].y)}
+const AIR=new Set(["minecraft:air","minecraft:cave_air","minecraft:void_air"]);
+const unsafe=t=>!t||AIR.has(t)||/(?:water|lava|fire|cactus|magma|powder_snow|bed(?:_foot)?$|lanternmap:home_)/.test(t);
+export function typeAt(dim,p){try{return dim.getBlock({x:Math.floor(p.x),y:Math.floor(p.y+1e-4),z:Math.floor(p.z)})?.typeId??null}catch{return null}}
+function footY(y){return Math.floor(y+.06)}
+export function clearAt(dim,p){
+ const y=footY(p.y),a=typeAt(dim,{...p,y}),b=typeAt(dim,{...p,y:y+1}),floor=typeAt(dim,{...p,y:y-1});
+ return AIR.has(a)&&AIR.has(b)&&!unsafe(floor)
+}
+export function bodyClear(dim,p,r=.29){
+ const y=footY(p.y),seen=new Set();
+ for(const [dx,dz] of [[0,0],[-r,-r],[-r,r],[r,-r],[r,r]]){
+  const q={x:Math.floor(p.x+dx),y,z:Math.floor(p.z+dz)},k=q.x+","+q.z;if(seen.has(k))continue;seen.add(k);if(!clearAt(dim,q))return false;
+ }
+ return true
+}
+export function clearLine(dim,from,to){if(Math.abs(from.y-to.y)>.24)return false;const n=Math.max(1,Math.ceil(horizontal(from,to)*4));for(let i=0;i<=n;i++){const t=i/n,p={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,z:from.z+(to.z-from.z)*t};if(!bodyClear(dim,p))return false}return true}
+export function canSee(dim,from,to){const a={...from,y:from.y+1.5},b={...to,y:to.y+1.5};const n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)*3));for(let i=1;i<n;i++){const t=i/n;const v=typeAt(dim,{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});if(!AIR.has(v))return false}return true}
+const point=(x,y,z)=>({x:x+.5,y,z:z+.5});
+const key=(x,y,z)=>x+","+y+","+z;
+const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
+// Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
+export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,allow=()=>true}={}){
+ const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0;
+ const underlying=dim,blocks=new Map();
+ dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
+ const [sx,sy,sz]=coord(from),[tx,ty,tz]=coord(to);
+ if(!talk&&Math.abs(from.y-to.y)<=.24){
+  const n=Math.max(1,Math.ceil(horizontal(from,to)*4));let clear=true;
+  for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,z:from.z+(to.z-from.z)*t};
+   if(!allow(q)||!bodyClear(dim,q)){clear=false;break}if(i>0&&i%batch===0)yield
+  }
+  if(clear)return [{...to}]
+ }
+ const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,allow(point(x,y,z))&&bodyClear(dim,point(x,y,z)));return cache.get(k)};
+ const goals=new Set();
+ for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
+  if(!talk&&(dx!==0||dz!==0||dy!==0))continue;if(++checks%batch===0)yield;const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
+  if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>2.6||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;
+  if(solid(x,y,z))goals.add(key(x,y,z))
+ }
+ if(!goals.size||!solid(sx,sy,sz))return null;
+ const start=key(sx,sy,sz),scores=new Map([[start,0]]),prev=new Map(),open=[{x:sx,y:sy,z:sz,k:start,f:0,h:Infinity}],closed=new Set();
+ const h=(x,y,z)=>Math.max(0,Math.abs(x-tx)+Math.abs(z-tz)-(talk?2:0))+Math.abs(y-ty)*1.2;
+ const minx=Math.min(sx,tx)-16,maxx=Math.max(sx,tx)+16,minz=Math.min(sz,tz)-16,maxz=Math.max(sz,tz)+16;
+ let count=0;
+ while(open.length&&count<maxNodes){
+  open.sort((a,b)=>b.f-a.f||b.h-a.h);const a=open.pop();if(closed.has(a.k))continue;closed.add(a.k);count++;if(count%batch===0)yield;
+  if(goals.has(a.k)){
+   const route=[];let k=a.k;while(k!==start){const [x,y,z]=k.split(",").map(Number);route.unshift(point(x,y,z));k=prev.get(k)}
+   if(!route.length)route.push(point(sx,sy,sz));
+   // Do not cut a wall at a corner; merge only straight segments with a verified body width.
+   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(!clearLine(dim,last,route[k])||!allow(route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield}
+   if(!talk&&clearLine(dim,merged.at(-1),to)&&horizontal(merged.at(-1),to)>.1)merged.push({...to});
+   return merged
+  }
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=a.x+dx,z=a.z+dz;if(x<minx||x>maxx||z<minz||z>maxz)continue;
+   for(const dy of [0,1,-1]){const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z))continue;
+    // Up: headspace above current tile; down: headspace above lower destination.
+    if(dy===1&&!AIR.has(typeAt(dim,{x:a.x,y:a.y+2,z:a.z})))continue;
+    if(dy===-1&&!AIR.has(typeAt(dim,{x,y:a.y+1,z})))continue;
+    const n=scores.get(a.k)+1+Math.abs(dy)*.5;if(n>=(scores.get(k)??Infinity))continue;scores.set(k,n);prev.set(k,a.k);{const estimate=h(x,y,z);open.push({x,y,z,k,f:n+estimate,h:estimate})};break
+   }
+  }
+ }
+ return null
+}
+// Synchronous wrapper for offline verification and small bounded probes; live actor
+// movement consumes the generator across game ticks.
+export function planWalk(dim,from,to,opts){const gen=planWalkSteps(dim,from,to,opts);let r=gen.next();while(!r.done)r=gen.next();return r.value}
+export function faceToward(entity,wp){const loc=entity.location,dx=wp.x-loc.x,dz=wp.z-loc.z;if(Math.hypot(dx,dz)>.01)try{entity.setRotation({x:0,y:Math.atan2(-dx,dz)*180/Math.PI})}catch{}}
+export function nextMotion(entity,dim,wp){const loc=entity.location,d=horizontal(loc,wp);if(d<.08)return {ok:true};const vx=(wp.x-loc.x)/d,vz=(wp.z-loc.z)/d;
+ const ahead={x:loc.x+vx*Math.min(.52,d),y:loc.y,z:loc.z+vz*Math.min(.52,d)};
+ const delta=Math.round(wp.y-footY(loc.y));
+ let hop=false;if(!bodyClear(dim,ahead)){if(delta>0&&bodyClear(dim,{...ahead,y:footY(loc.y)+1}))hop=true;else if(delta<0&&bodyClear(dim,{...ahead,y:footY(loc.y)-1})){}else return {ok:false,reason:"blocked or unloaded"}}
+ const speed=Math.min(.19,Math.max(.065,d*.20));try{const v=entity.getVelocity();entity.applyImpulse({x:vx*speed-v.x,y:hop?Math.max(0,.40-v.y):0,z:vz*speed-v.z});faceToward(entity,wp);return {ok:true}}catch(e){return {ok:false,reason:"motion API failed: "+e}}
+}
+export function stopMotion(entity){try{const v=entity.getVelocity();entity.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}

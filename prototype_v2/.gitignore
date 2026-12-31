@@ -1,0 +1,29 @@
+# Generated, reproducible via tools/generate_assets.py
+/behavior_pack/blocks/
+/behavior_pack/entities/
+/resource_pack/animations/
+/resource_pack/animation_controllers/
+/resource_pack/entity/
+/resource_pack/models/
+/resource_pack/render_controllers/
+/resource_pack/texts/
+/resource_pack/textures/
+/resource_pack/blocks.json
+*.png
+__pycache__/
+/dist/
+*.mcaddon
+*.mcpack
+
+/tools/api_budget.json
+/tools/api_budget.tmp
+
+/resource_pack/particles/
+
+# Generated ecology item and recipe
+/behavior_pack/items/binding_whistle.json
+/behavior_pack/recipes/binding_whistle.json
+/behavior_pack/items/guard_staff.json
+/behavior_pack/recipes/guard_staff.json
+
+/behavior_pack/items/adventure_journal.json

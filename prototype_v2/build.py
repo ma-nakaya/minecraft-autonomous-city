@@ -1,0 +1,34 @@
+"""Generate deterministic original art, then build a standalone .mcaddon and BDS pack bundle."""
+import json, shutil, subprocess, sys, zipfile
+from pathlib import Path
+here=Path(__file__).resolve().parent
+subprocess.run([sys.executable,str(here/"tools/generate_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_work_particles.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_outer.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_machinery.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_treasure.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ecology.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_interior.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_system_menu.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_home_interior.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_opening.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_drain.py")],cwd=here,check=True)
+out=here/"dist"
+out.mkdir(exist_ok=True)
+bp=here/"behavior_pack";rp=here/"resource_pack"
+def pack(src,target):
+    with zipfile.ZipFile(target,"w",compression=zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(src.rglob("*")):
+            if p.is_file():z.write(p,p.relative_to(src).as_posix())
+for src,name in [(bp,"lantern_map_bp"),(rp,"lantern_map_rp")]:
+    pack(src,out/(name+".mcpack"))
+    root=out/"bds"/src.name/"lantern_map"
+    shutil.copytree(src,root,dirs_exist_ok=True)
+with zipfile.ZipFile(out/"lantern_map_prototype.mcaddon","w",compression=zipfile.ZIP_DEFLATED) as z:
+    for name in ("lantern_map_bp.mcpack","lantern_map_rp.mcpack"):z.write(out/name,name)
+world=out/"bds"/"worlds"/"lantern_map_scratch"
+world.mkdir(parents=True,exist_ok=True)
+for src,name in [(bp,"world_behavior_packs.json"),(rp,"world_resource_packs.json")]:
+    manifest=json.loads((src/"manifest.json").read_text(encoding="utf-8")); h=manifest["header"]
+    (world/name).write_text(json.dumps([{"pack_id":h["uuid"],"version":h["version"]}],indent=2),encoding="utf-8")
+print("Built",out/"lantern_map_prototype.mcaddon")
