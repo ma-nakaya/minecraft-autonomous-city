@@ -165,8 +165,27 @@ def validate():
         if name!="coast_sand":assert c["minecraft:collision_box"] is False
         tex=c["minecraft:material_instances"]["*"]["texture"];assert tex in texture
         png(RP/(texture[tex]["textures"]+".png"),(32,32))
+    # Original abyss glider geometry, animated bones and deterministic sound bindings.
+    e=read(BP/"entities/abyss_glider.json")["minecraft:entity"]
+    c=read(RP/"entity/abyss_glider.entity.json")["minecraft:client_entity"]["description"]
+    assert e["description"]["identifier"]==c["identifier"]=="lanternmap:abyss_glider"
+    g=geometry[c["geometry"]["default"]];bones={b["name"] for b in g["bones"]}
+    assert {"jaw","tail1","tail2","tail3","fin_left","fin_right"}<=bones
+    png(RP/(c["textures"]["default"]+".png"),(256,256))
+    for v in read(RP/"animations/abyss_glider.animation.json")["animations"].values():assert set(v["bones"])<=bones
+    import wave
+    defs=read(RP/"sounds/sound_definitions.json")["sound_definitions"]
+    assert set(defs)=={"lanternmap.abyss_call","lanternmap.abyss_windup","lanternmap.current"}
+    for item in defs.values():
+        with wave.open(str(RP/(item["sounds"][0]["name"]+".wav")),"rb") as f:
+            assert f.getnchannels()==1 and f.getsampwidth()==2 and f.getframerate()==22050 and f.getnframes()>22050
+    og=read(BP/"entities/outer_stalker.json")["minecraft:entity"]
+    oc=read(RP/"entity/outer_stalker.entity.json")["minecraft:client_entity"]["description"]
+    assert og["components"]["minecraft:health"]["max"]==180 and oc["identifier"]=="lanternmap:outer_stalker"
+    assert oc["geometry"]["default"] in geometry
+    png(RP/(oc["textures"]["default"]+".png"),(128,128))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==66,len(pngs)
+    assert len(pngs)==68,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":
