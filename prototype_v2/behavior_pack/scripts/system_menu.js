@@ -64,7 +64,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",musicSummary=()=>"",onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -101,8 +101,9 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
     {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
     {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
-    page('物語の全操作','story_all'),page('遊び方','help')
+    page('物語の全操作','story_all'),page('音楽設定','music'),page('遊び方','help')
    ]),
+  music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
   guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
    R('少し待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
   ]:[])},
@@ -188,8 +189,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
 }
 // Register components at startup (V2 custom component), native item use as fallback.
 // Dedupe by player's shared form lock and short cooldown. Do not open a menu from a random item.
-export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",log=()=>{}}){
- const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,clockSummary,onError:()=>log('system menu form failed')});
+export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,clockSummary=()=>"",musicSummary=()=>"",log=()=>{}}){
+ const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,clockSummary,musicSummary,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
  function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
  function give(p){
