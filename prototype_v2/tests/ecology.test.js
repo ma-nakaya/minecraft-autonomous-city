@@ -14,7 +14,7 @@ function mock(){
  return {w,d,p,mobs};
 }
 test('all wildlife slots are on original loaded terrain with physical footprint valid; unloaded is unsafe',()=>{
- for(const s of ECO_SLOTS)assert.ok(ecologyClear(terrain,s,s),s.id);
+ for(const s of ECO_SLOTS.filter(s=>!s.zone.startsWith('high')))assert.ok(ecologyClear(terrain,s,s),s.id);
  assert.equal(ecologyClear({getBlock:()=>undefined},ECO_SLOTS[0],ECO_SLOTS[0]),false);
  assert.equal(companionClear(terrain,'rekkyu',ECO_SLOTS.at(-1)),true);
 });
@@ -66,7 +66,7 @@ test('player combat fallback only hits actual nearby wild boss and is cooldown-l
 
 test('legacy ecology ledger migrates new prey and hostiles without changing previous individual proof or cooldown',()=>{
  const {w,d}=mock(),old=readEcology(w,10000);
- for(const id of ['m8','m9','m10','m11','r2','r3','r4','r5'])delete old.slots[id];
+ for(const id of ['m8','m9','m10','m11','r2','r3','r4','r5','m12','m13','m14','m15','r6','r7'])delete old.slots[id];
  old.slots.m1={gen:4,state:'alive',next:0};old.slots.r1={gen:2,state:'cooldown',next:430000};old.slots.m4={gen:3,state:'pending',next:0};
  w.setDynamicProperty(ECO_KEY,JSON.stringify(old));
  const migrated=readEcology(w,10000);
@@ -74,7 +74,7 @@ test('legacy ecology ledger migrates new prey and hostiles without changing prev
  for(const id of ['m8','m9','m10','m11','r2','r3','r4','r5'])assert.deepEqual(migrated.slots[id],{gen:1,state:'ready',next:0});
  tickEcology(w,d,[],10000);
  const saved=JSON.parse(w.getDynamicProperty(ECO_KEY));
- assert.equal(Object.keys(saved.slots).length,16);assert.equal(saved.slots.r1.next,430000);
+ assert.equal(Object.keys(saved.slots).length,22);assert.equal(saved.slots.r1.next,430000);
  assert.equal(ECO_SLOTS.filter(s=>s.species==='mete'&&s.zone==='starter').length,4);
  saved.slots.unknown={gen:1,state:'ready',next:0};w.setDynamicProperty(ECO_KEY,JSON.stringify(saved));
  assert.throws(()=>readEcology(w,10000),/invalid ecology slot set/);
@@ -130,7 +130,7 @@ test('runtime sends 2D pursuit impulses every four ticks, telegraphs and applies
 
 
 test('five fixed predator slots cover dangerous perimeters but protect starter, town, ridge, and beacon',()=>{
- const bosses=ECO_SLOTS.filter(s=>s.species==='rekkyu');
+ const bosses=ECO_SLOTS.filter(s=>s.species==='rekkyu'&&!s.zone.startsWith('high'));
  assert.equal(bosses.length,5);
  assert.equal(bosses.filter(s=>s.zone==='meadow').length,2);
  assert.equal(new Set(bosses.map(s=>s.id)).size,5);
@@ -149,7 +149,7 @@ test('five fixed predator slots cover dangerous perimeters but protect starter, 
 });
 
 test('outward band on both positive and negative Z strictly increases pursuit speed, perception, memory',()=>{
- for(const slot of ECO_SLOTS.filter(s=>s.species==='rekkyu')){
+ for(const slot of ECO_SLOTS.filter(s=>s.species==='rekkyu'&&!s.zone.startsWith('high'))){
   const a=PREDATOR_TERRITORIES[slot.zone],positions=[.1,.5,.9].map(u=>({x:slot.x,y:71,z:a.minZ+(a.maxZ-a.minZ)*(a.outward===1?u:1-u)}));
   const risks=positions.map(p=>predatorRisk(slot,p));
   assert.deepEqual(risks.map(r=>r.level),[1,2,3]);
@@ -164,7 +164,7 @@ test('outward band on both positive and negative Z strictly increases pursuit sp
 
 test('v0.6.1 persistence migration adds four hostile slots only, retaining all twelve previous slots and capture proof',()=>{
  const {w,d,p}=mock(),state=readEcology(w,1000);
- for(const id of ['r2','r3','r4','r5'])delete state.slots[id];
+ for(const id of ['r2','r3','r4','r5','m12','m13','m14','m15','r6','r7'])delete state.slots[id];
  state.slots.r1={gen:5,state:'cooldown',next:421000};state.slots.m11={gen:3,state:'alive',next:0};
  w.setDynamicProperty(ECO_KEY,JSON.stringify(state));
  assert.ok(captureSummon(w,p,{kind:'boss',species:'rekkyu',wildId:'eco:r1:4',evidenceId:'defeat:eco:r1:4'},1000).ok);

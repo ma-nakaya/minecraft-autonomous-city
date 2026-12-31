@@ -8,6 +8,14 @@ export const NODES=Object.freeze([
 ]);
 export const BENCH={id:"field_bench",pos:P(3,10),block:N+"field_bench",label:"旅人の作業台"};
 export const RELIC={id:"field_relic",pos:P(92,-12),block:N+"field_relic",label:"旧宿場の夜光碑"};
+// Physically surveyed side-spots, not main path or wildlife enclosure.
+const highNode=(id,x,y,z,kind,label)=>({id,pos:{x,y,z},block:N+"gather_"+kind,item:N+"material_"+kind,label});
+export const HIGHLAND_NODES=Object.freeze([
+ highNode("high_wood",151,62,-21,"wood","落ち枝"),
+ highNode("high_resin",169,63,25,"resin","樹脂"),
+ highNode("high_crystal",213,55,7,"crystal","光晶")
+]);
+export const HIGHLAND_BENCH={id:"high_bench",pos:{x:166,y:64,z:22},block:N+"field_bench",label:"高原の作業台"};
 export const LAMP=N+"field_lantern";
 export const REGEN=3600;
 export const air=t=>["minecraft:air","minecraft:cave_air","minecraft:void_air"].includes(t);

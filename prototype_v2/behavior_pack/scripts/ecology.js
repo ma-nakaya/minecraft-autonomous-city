@@ -22,13 +22,20 @@ export const ECO_SLOTS=Object.freeze([
  {id:'r3',species:'rekkyu',zone:'westSouth',x:17.5,y:71,z:27.0},
  {id:'r4',species:'rekkyu',zone:'westNorth',x:-12.5,y:71,z:-26.7},
  {id:'r5',species:'rekkyu',zone:'eastNorth',x:93.3,y:71,z:-23.8},
+ // Highland herds and a predator share finite resources; paths and the camp remain neutral.
+ {id:'m12',species:'mete',zone:'highGrove',x:156.5,y:62,z:-23.5},
+ {id:'m13',species:'mete',zone:'highGrove',x:158.5,y:62,z:-24.5},
+ {id:'m14',species:'mete',zone:'highCamp',x:160.5,y:64,z:16.5},
+ {id:'m15',species:'mete',zone:'highCamp',x:162.5,y:64,z:21.5},
+ {id:'r6',species:'rekkyu',zone:'highGrove',x:157.5,y:62,z:-18.5},
+ {id:'r7',species:'rekkyu',zone:'highRuin',x:194.5,y:59,z:-18.5},
  {id:'r1',species:'rekkyu',zone:'meadow',x:71.5,y:71,z:29.5}
 ]);
 const IDS=new Set(ECO_SLOTS.map(s=>s.id)),speciesType={mete:'lanternmap:mete',rekkyu:'lanternmap:rekkyu'};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
 const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path']);
 // Bounds lie on existing plateau; northern edge excludes town buildings/streets.
-const areas={meadow:{x:[62.5,76.5],z:[26.5,29.5]},refuge:{x:[83.5,93.5],z:[26.5,29.5]},starter:{x:[-19.5,-3.5],z:[25.5,27.5]}};
+const areas={meadow:{x:[62.5,76.5],z:[26.5,29.5]},refuge:{x:[83.5,93.5],z:[26.5,29.5]},starter:{x:[-19.5,-3.5],z:[25.5,27.5]},highGrove:{x:[155.5,159.5],z:[-24.5,-16.5]},highCamp:{x:[159.5,163.5],z:[14.5,23.5]}};
 // The outside-facing edge is the local plateau cliff, not a radius around spawn.
 // The negative/positive Z orientation is explicit. Never include the ridge
 // connection, the beacon story route, the neutral northern shelf, or town interiors.
@@ -38,6 +45,8 @@ export const PREDATOR_TERRITORIES=Object.freeze({
  westSouth:Object.freeze({minX:7.0,maxX:22.5,minZ:24.5,maxZ:27.75,outward:1}),
  westNorth:Object.freeze({minX:-20.5,maxX:-5.5,minZ:-27.5,maxZ:-23.8,outward:-1}),
  eastNorth:Object.freeze({minX:88.5,maxX:95.5,minZ:-24.3,maxZ:-19.7,outward:-1}),
+ highGrove:Object.freeze({minX:155.7,maxX:159.3,minZ:-24.3,maxZ:-16.7,outward:-1,y:62}),
+ highRuin:Object.freeze({minX:192.7,maxX:196.3,minZ:-19.3,maxZ:-15.7,outward:-1,y:59}),
 });
 export const RISK_PROFILES=Object.freeze({
  safe:Object.freeze({level:0,name:'safe',acquire:0,retain:0,hear:0,memory:0,speed:0,windup:0,grace:0,cooldown:0,damage:0}),
@@ -47,6 +56,10 @@ export const RISK_PROFILES=Object.freeze({
 });
 const LEGACY_IDS=new Set(['m1','m2','m3','m4','m5','m6','m7','r1']);
 const PREVIOUS_IDS=new Set([...LEGACY_IDS,'m8','m9','m10','m11']);
+const V012_IDS=new Set([...PREVIOUS_IDS,'r2','r3','r4','r5']);
+const OLD_FORAGE=['meadow','refuge','starter'];
+const highland=slot=>slot.zone.startsWith('high');
+export function highlandReady(w){try{const s=JSON.parse(w.getDynamicProperty('lanternmap:region.wind_highland.v1'));return s?.phase==='complete'&&s.cursor===6353&&s.digest==='07319da4f132953fd625460e25b0fe0d019d8eef93ace2553930d9adafd7500f'}catch{return false}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const finite=n=>Number.isSafeInteger(n)&&n>=0;
 const tag=(slot,record)=>'eco:'+slot.id+':'+record.gen;
@@ -59,9 +72,12 @@ export function readEcology(world,now=Date.now()){
  if(typeof raw!=='string')throw Error('invalid ecology state');
  const s=JSON.parse(raw);
  if(s.v!==1||!finite(s.last)||!finite(s.food)||s.food>100||!finite(s.hunger)||s.hunger>100||!s.slots)throw Error('invalid ecology state');
- if(s.forage===undefined){s.forage=freshForage();Object.defineProperty(s,"_forageUpgraded",{value:true})}else if(!validForage(s.forage))throw Error("invalid forage");
+ if(s.forage===undefined){s.forage=freshForage();Object.defineProperty(s,"_forageUpgraded",{value:true})}else if(!validForage(s.forage)){
+  const f=s.forage;if(Object.keys(f).length!==OLD_FORAGE.length||!OLD_FORAGE.every(z=>finite(f[z]?.units)&&f[z].units<=80&&finite(f[z].at)))throw Error("invalid forage");
+  s.forage={...freshForage(),...f};Object.defineProperty(s,"_forageUpgraded",{value:true});
+ }
  const keys=Object.keys(s.slots),matches=set=>keys.length===set.size&&keys.every(id=>set.has(id));
- const prior=matches(LEGACY_IDS)?LEGACY_IDS:matches(PREVIOUS_IDS)?PREVIOUS_IDS:null;
+ const prior=matches(LEGACY_IDS)?LEGACY_IDS:matches(PREVIOUS_IDS)?PREVIOUS_IDS:matches(V012_IDS)?V012_IDS:null;
  if(!prior&&!matches(IDS))throw Error('invalid ecology slot set');
  for(const id of (prior||IDS)){const x=s.slots[id];if(!x||!finite(x.gen)||x.gen<1||!knownState.has(x.state)||!finite(x.next)||(x.life!==undefined&&!validateLife(x.life,x.gen)))throw Error('invalid wildlife slot')}
  if(prior){
@@ -87,10 +103,11 @@ export function canRegrow(s,slot,now){
  return r.state==='ready'||(r.state==='cooldown'&&now>=r.next&&(slot.species==='rekkyu'||s.food>=25&&(s.forage?.[slot.zone]?.units??60)>=12));
 }
 const inXZ=(a,p)=>!!a&&p.x>=a.minX&&p.x<=a.maxX&&p.z>=a.minZ&&p.z<=a.maxZ;
-const preyWithin=(slot,p)=>{const a=areas[slot.zone];return p.x>=a.x[0]-.08&&p.x<=a.x[1]+.08&&p.z>=a.z[0]-.08&&p.z<=a.z[1]+.08&&Math.abs(p.y-71)<.28};
-const predatorBodyIn=(slot,p)=>inXZ(PREDATOR_TERRITORIES[slot.zone],p)&&Math.abs(p.y-71)<.35;
+const preyWithin=(slot,p)=>{const a=areas[slot.zone];return p.x>=a.x[0]-.08&&p.x<=a.x[1]+.08&&p.z>=a.z[0]-.08&&p.z<=a.z[1]+.08&&Math.abs(p.y-slot.y)<.28};
+const predatorBodyIn=(slot,p)=>inXZ(PREDATOR_TERRITORIES[slot.zone],p)&&Math.abs(p.y-slot.y)<.35;
 // A jumping player remains trackable; the hostile itself requires ground footprint.
-export const predatorTerritory=(p,slot=null)=>p.y>=70.7&&p.y<=73.3&&(slot?inXZ(PREDATOR_TERRITORIES[slot.zone],p):Object.values(PREDATOR_TERRITORIES).some(a=>inXZ(a,p)));
+const inTerritory=(p,a)=>{const y=a?.y??71;return p.y>=y-.3&&p.y<=y+2.3&&inXZ(a,p)};
+export const predatorTerritory=(p,slot=null)=>slot?inTerritory(p,PREDATOR_TERRITORIES[slot.zone]):Object.values(PREDATOR_TERRITORIES).some(a=>inTerritory(p,a));
 export const predatorDangerAt=p=>predatorTerritory(p);
 export function predatorRisk(slot,p){
  if(!predatorTerritory(p,slot))return RISK_PROFILES.safe;
@@ -98,8 +115,8 @@ export function predatorRisk(slot,p){
  return depth<.34?RISK_PROFILES.boundary:depth<.70?RISK_PROFILES.fringe:RISK_PROFILES.outer;
 }
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const preyPoint=(slot,x,z)=>{const a=areas[slot.zone];return {x:clamp(x,...a.x),y:71,z:clamp(z,...a.z)}};
-const predatorPoint=(slot,p,pad=.18)=>{const a=PREDATOR_TERRITORIES[slot.zone];return {x:clamp(p.x,a.minX+pad,a.maxX-pad),y:71,z:clamp(p.z,a.minZ+pad,a.maxZ-pad)}};
+const preyPoint=(slot,x,z)=>{const a=areas[slot.zone];return {x:clamp(x,...a.x),y:slot.y,z:clamp(z,...a.z)}};
+const predatorPoint=(slot,p,pad=.18)=>{const a=PREDATOR_TERRITORIES[slot.zone];return {x:clamp(p.x,a.minX+pad,a.maxX-pad),y:slot.y,z:clamp(p.z,a.minZ+pad,a.maxZ-pad)}};
 const homePoint=slot=>({x:slot.x,y:slot.y,z:slot.z});
 export function ecologyClear(d,slot,p,cache=new Map()){
  if(slot.species==='rekkyu'?!predatorBodyIn(slot,p):!preyWithin(slot,p))return false;
@@ -108,8 +125,8 @@ export function ecologyClear(d,slot,p,cache=new Map()){
  const cached=(x,y,z)=>{const k=x+','+y+','+z;if(!cache.has(k))cache.set(k,typeAt(d,{x,y,z}));return cache.get(k)};
  for(const dx of [-r,r])for(const dz of [-r,r]){
   const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);
-  if(!FLOOR.has(cached(x,70,z)))return false;
-  for(let y=71;y<71+h;y++)if(!AIR.has(cached(x,y,z)))return false;
+  if(!FLOOR.has(cached(x,slot.y-1,z)))return false;
+  for(let y=slot.y;y<slot.y+h;y++)if(!AIR.has(cached(x,y,z)))return false;
  }
  return true;
 }
@@ -152,7 +169,7 @@ export function chooseWildIntent(slot,pos,others,hunger,now,players=[],track=nul
  const a=PREDATOR_TERRITORIES[slot.zone];
  return {kind:'rest',goal:predatorPoint(slot,{x:pos.x+((Math.floor(now/12000+slot.x)%2)?-1.5:1.5),z:slot.z-a.outward*.75}),alert:false,track:null};
 }
-function wildTag(e){try{return e.getTags().find(t=>/^eco:(?:m(?:[1-9]|1[01])|r[1-5]):[1-9]\d*$/.test(t))}catch{return undefined}}
+function wildTag(e){try{return e.getTags().find(t=>{const m=/^eco:([mr]\d+):([1-9]\d*)$/.exec(t);return m&&IDS.has(m[1])})}catch{return undefined}}
 export function ecoIdentity(e){
  const k=wildTag(e);if(!k)return null;const [,id,gen]=k.split(':');const slot=ECO_SLOTS.find(v=>v.id===id);if(!slot||e.typeId!==speciesType[slot.species])return null;
  return {slot,wildId:k,gen:Number(gen)};
@@ -255,14 +272,15 @@ let reported=false;
 export function tickEcology(world,d,players,now=Date.now()){
  let s;
  try{s=readEcology(world,now)}catch{if(!reported){console.warn('[lanternmap] ecology ledger invalid; paused');reported=true}return}
- const wild=loadedWild(d),observed=ECO_SLOTS.some(q=>makeSeen(d,players,q).length>0);
+ const ready=highlandReady(world),activeSlots=ECO_SLOTS.filter(q=>!highland(q)||ready);
+ const wild=loadedWild(d),observed=activeSlots.some(q=>!highland(q)&&makeSeen(d,players,q).length>0);
  for(const [id,until] of playerHitAt)if(now>=until)playerHitAt.delete(id);
  let dirty=evolveEcology(s,now,{observed,grazing:wild.filter(x=>x.slot.species==='mete'&&x.slot.zone==='meadow').length})||s._upgraded===true||s._forageUpgraded===true;
- for(const zone of Object.keys(areas)){const f=s.forage[zone];if(!ECO_SLOTS.some(q=>q.zone===zone&&makeSeen(d,players,q).length>0))continue;if(now-f.at>=10000){f.at=now;f.units=Math.min(80,f.units+2);dirty=true}}
+ for(const zone of Object.keys(areas)){const f=s.forage[zone];if(!activeSlots.some(q=>q.zone===zone&&makeSeen(d,players,q).length>0))continue;if(now-f.at>=10000){f.at=now;f.units=Math.min(80,f.units+2);dirty=true}}
  for(const id of predatorMotions.keys())if(!wild.some(v=>v.e.id===id&&v.slot.species==='rekkyu'))clearPredator(id);
  // Nothing is spawned or moved outside observed, loaded habitat.
  for(const stale of wild){const r=s.slots[stale.slot.id];if(stale.gen!==r.gen&&isCapturedWild(world,stale.wildId)===true)safeRemove(stale.e)}
- for(const slot of ECO_SLOTS){
+ for(const slot of activeSlots){
   const r=s.slots[slot.id],matches=wild.filter(v=>v.slot.id===slot.id&&v.gen===r.gen),e=matches[0]?.e;
   if(matches.length>1){for(const v of matches){stop(v.e);clearPredator(v.e.id)}continue}
   if(!makeSeen(d,players,slot).length){if(e&&lastObserved.has(slot.id))stop(e);if(e)clearPredator(e.id);lastObserved.delete(slot.id);continue}
@@ -302,7 +320,7 @@ export function tickEcology(world,d,players,now=Date.now()){
   }else{
    const decision=chooseWildIntent(slot,e.location,others,s.hunger,now,[],null,life);
    // A meal is counted only when the individual is physically in its grazing habitat on moss/ground.
-   const floor=typeAt(d,{...e.location,y:70}),forage=s.forage[slot.zone],grazed=decision.kind==="graze"&&forage.units>0&&["lanternmap:moss","lanternmap:ground"].includes(floor)&&ecologyClear(d,slot,e.location);
+   const floor=typeAt(d,{...e.location,y:slot.y-1}),forage=s.forage[slot.zone],grazed=decision.kind==="graze"&&forage.units>0&&["lanternmap:moss","lanternmap:ground"].includes(floor)&&ecologyClear(d,slot,e.location);
    if(evolveLife(life,slot.species,now,{kind:decision.kind,grazed,threat:decision.kind==="flee"})){if(grazed)forage.units--;dirty=true;}
    try{if(e.getProperty('lanternmap:alert')!==decision.alert)e.setProperty('lanternmap:alert',decision.alert)}catch{}
    moveWild(d,e,slot,decision);
