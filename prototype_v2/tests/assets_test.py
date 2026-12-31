@@ -27,11 +27,14 @@ def validate():
     for path in RP.glob("models/**/*.json"):
         for obj in read(path)["minecraft:geometry"]:
             desc=obj["description"];geometry[desc["identifier"]]=obj
-            assert all(
-                u[0]>=0 and u[1]>=0 and u[0]+s[0]<=desc["texture_width"] and u[1]+s[1]<=desc["texture_height"]
-                for bone in obj["bones"] for cube in bone.get("cubes",[])
-                for face in cube["uv"].values() for u,s in [(face["uv"],face["uv_size"])]
-            ),path
+            for bone in obj["bones"]:
+                for cube in bone.get("cubes",[]):
+                    uv=cube["uv"]
+                    if isinstance(uv,list):
+                        w,h,d=cube["size"]
+                        assert uv[0]>=0 and uv[1]>=0 and uv[0]+2*(w+d)<=desc["texture_width"] and uv[1]+h+d<=desc["texture_height"],path
+                    else:
+                        assert all(u[0]>=0 and u[1]>=0 and u[0]+s[0]<=desc["texture_width"] and u[1]+s[1]<=desc["texture_height"] for face in uv.values() for u,s in [(face["uv"],face["uv_size"])]),path
     blocks=["ground","stone","plaster","beam","roof","path","lamp","glass","bed","bed_foot","metal","moss","foliage"]
     for name in blocks:
         entity=read(BP/"blocks"/(name+".json"))["minecraft:block"]
@@ -65,6 +68,10 @@ def validate():
             props=entity["description"]["properties"]
             assert props["lanternmap:lying"]=={"type":"bool","default":False,"client_sync":True}
             assert props["lanternmap:variant"]["range"]==[0,3]
+            for prop in ("lanternmap:working","lanternmap:talking"):
+                assert props[prop]=={"type":"bool","default":False,"client_sync":True}
+            for alias in ["talk"]+["work"+str(i) for i in range(4)]:
+                assert client["animations"][alias] in anims
         if name=="kokuashi":
             assert entity["description"]["properties"]["lanternmap:alert"]=={"type":"bool","default":False,"client_sync":True}
             assert "alert" in client["animations"]
@@ -82,7 +89,12 @@ def validate():
                 assert client["geometry"]["form"+str(i)]=="geometry.lanternmap.resident_"+str(i)
                 variant=geometry[client["geometry"]["form"+str(i)]]
                 assert {b["name"] for b in variant["bones"]}==names
+                props_bones={b["name"]:b for b in variant["bones"]}
+                for side in ("left","right"):
+                    prop=props_bones["work_tool_"+side]
+                    assert prop["parent"]==side+"arm" and prop["cubes"]
                 for b in variant["bones"]:
+                    if b["name"].startswith("work_tool_"):continue # hidden outside active work
                     for cube in b["cubes"]:
                         for flags in product((0,1),repeat=3):
                             x,y,z=[o+f*size for o,f,size in zip(cube["origin"],flags,cube["size"])]
@@ -97,6 +109,25 @@ def validate():
             assert len({json.dumps(geometry[client["geometry"]["form"+str(i)]]["bones"],sort_keys=True) for i in range(4)})==4
             assert obj["bones"]==geometry[client["geometry"]["form0"]]["bones"]
             assert client["materials"]["default"]=="entity"
+            states=controllers[client["animations"]["behavior"]]["states"]
+            assert set(states)=={"idle","lie","walk","work","talk"}
+            assert states["work"]["animations"]==[{"work"+str(i):"query.property('lanternmap:variant') == "+str(i)} for i in range(4)]
+            visibility=renders[client["render_controllers"][0]]["part_visibility"]
+            assert list(visibility[0])==["work_tool*"]
+            def condition(expr, lying, talking, moving, working):
+                import re
+                for prop,value in (("lying",lying),("talking",talking),("working",working)):
+                    expr=expr.replace("query.property('lanternmap:"+prop+"')",str(value))
+                expr=expr.replace("query.modified_move_speed",str(.1 if moving else 0))
+                expr=expr.replace("&&"," and ").replace("||"," or ")
+                expr=re.sub(r"!(?!=)"," not ",expr)
+                return eval(expr.strip(),{"__builtins__":{}},{})
+            for lying,talking,moving,working in product((False,True),repeat=4):
+                expected="lie" if lying else "talk" if talking else "walk" if moving else "work" if working else "idle"
+                for state,data in states.items():
+                    targets=[target for tr in data["transitions"] for target,expr in tr.items() if condition(expr,lying,talking,moving,working)]
+                    assert targets==([] if expected==state else [expected]),(state,expected,targets)
+                assert condition(visibility[0]["work_tool*"],lying,talking,moving,working)==(expected=="work")
             assert renders[client["render_controllers"][0]]["arrays"]["geometries"]["Array.forms"]==["Geometry.form"+str(i) for i in range(4)]
         for texturepath in client["textures"].values():png(RP/(texturepath+".png"),(128,128),opaque=name=="resident")
         for anim in client["animations"].values():
@@ -105,11 +136,11 @@ def validate():
             else:assert anim in controllers,anim
         for render in client["render_controllers"]:assert render in renders,render
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==18,len(pngs)
+    assert len(pngs)==26,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":
     before=validate()
-    subprocess.run([sys.executable,str(BASE/"tools"/"generate_assets.py")],check=True,cwd=BASE)
+    subprocess.run([sys.executable,str(BASE/"build.py")],check=True,cwd=BASE)
     assert before==validate(),"nondeterministic PNG content"
-    print("PASS: geometry UVs, texture paths, animation/model bindings, 13 custom blocks, 2 entities, 18 distinct valid deterministic PNGs")
+    print("PASS: geometry UVs, texture paths, animation/model bindings, base blocks and resident/creature bindings; extended distinct deterministic PNGs")

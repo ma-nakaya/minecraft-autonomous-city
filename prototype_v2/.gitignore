@@ -17,3 +17,5 @@ __pycache__/
 
 /tools/api_budget.json
 /tools/api_budget.tmp
+
+/resource_pack/particles/

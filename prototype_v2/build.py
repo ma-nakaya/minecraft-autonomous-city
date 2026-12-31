@@ -3,6 +3,10 @@ import json, shutil, subprocess, sys, zipfile
 from pathlib import Path
 here=Path(__file__).resolve().parent
 subprocess.run([sys.executable,str(here/"tools/generate_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_work_particles.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_outer.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_machinery.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_treasure.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"

@@ -218,6 +218,22 @@ def resident_texture(i):
             col=hair if y<8 or x>20 else skin
             a.px(80+x,40+y,shade(col,r.randint(-3,3)))
     a.rect(94,56,6,9,shade(skin,-14));a.rect(95,57,3,6,shade(skin,8))
+    # Handcrafted, neutral tool palette, separate from the clothing UVs.
+    # x=0..112 / y=80: hardwood, steel, bronze, copper, soup, paper, oil, glowing glass.
+    tool_cols=[(116,76,46),(104,129,139),(184,145,70),(145,84,53),(175,124,62),(214,194,148),(51,99,96),(247,195,90)]
+    for k,col in enumerate(tool_cols):
+        x=k*16; y=80
+        a.noise(x,y,16,16,col,r,4)
+        a.line(x,y,x+15,y,shade(col,19));a.line(x,y+15,x+15,y+15,shade(col,-20))
+        if k==0:
+            for xx in (3,8,13):a.line(x+xx,y,x+xx-2,y+15,shade(col,-16))
+        elif k in (1,2,3):
+            for xx in (2,12):a.rect(x+xx,y+5,2,2,shade(col,-29))
+        elif k==4:
+            for xx,yy in ((3,5),(11,8),(6,12)):a.rect(x+xx,y+yy,2,2,(102,124,61))
+        elif k==5:
+            for yy in (4,7,10):a.line(x+3,y+yy,x+12,y+yy,shade(col,-30))
+        elif k==7:a.rect(x+5,y+3,6,10,(255,229,149))
     a.save(RP/"textures/entity"/("resident_"+str(i)+".png"))
 
 def resident_geometry():
@@ -261,6 +277,29 @@ def resident_geometry():
             by["torso"] += [part([-4.45,20,-2.45],[8.9,1.7,5.1],(16,0)),part([-3.9,12.5,2.05],[7.8,7.8,1],(0,16)),part([-.65,18.2,-2.9],[1.3,1.6,.55],(64,0))]
             by["satchel"] += [part([-3.5,15,2.8],[1.7,2.4,1.1],(16,16))]
             by["hips"] += [part([-3.9,7.7,1.7],[3.7,4.1,1.1],(0,16)),part([.2,7.7,1.7],[3.7,4.1,1.1],(0,16))]
+        # Props are children of the hand/arm bones and have no collision or gameplay item.
+        # They are shown only when the render controller says the NPC is actually working.
+        R=-width-1.1; L=width+1.1
+        def prop_at(x,y,z,parts):
+            return [part([x+o[0],y+o[1],z+o[2]],sz,(material*16,80))
+                    for o,sz,material in parts]
+        # Hands in neutral local coordinates; state animation raises them in front of the torso.
+        if i==0: # Innkeeper: soup kettle and long ladle
+            left=[([-2.1,-1.9,-2.3],[4.2,2.5,3.8],3),([-2.4,.45,-2.6],[4.8,.45,4.4],2),([-1.8,.9,-1.9],[3.6,.25,3.2],4),([-2.6,-1.1,-.9],[.6,1.5,1.2],1),([2,-1.1,-.9],[.6,1.5,1.2],1)]
+            right=[([-.24,-.5,-.24],[.48,6,.48],0),([-.8,5,-.9],[1.6,.75,1.8],1),([-.55,5.75,-.65],[1.1,.18,1.3],3)]
+        elif i==1: # Workshop apprentice: forge hammer + metal fitting
+            right=[([-.36,-.7,-.38],[.72,5.9,.76],0),([-1.65,4.35,-1.1],[3.3,1.8,2.2],1),([-1.75,4.25,-1.18],[.55,2,2.36],2),([1.2,4.25,-1.18],[.55,2,2.36],2)]
+            left=[([-1.2,-.7,-1.3],[2.4,.6,2.6],1),([-1.3,-.1,-1.4],[.55,1,2.8],2),([.75,-.1,-1.4],[.55,1,2.8],2),([-.7,.1,-.7],[1.4,.5,1.4],1)]
+        elif i==2: # Courier: small parcel with reinforced edges, address card and rope tie
+            left=[([-4.3,-2.2,-2.75],[5.8,3.8,4.6],0),([-4.45,-2.3,-2.9],[6.1,.35,4.9],2),([-4.45,1.25,-2.9],[6.1,.35,4.9],2),([-2.05,1.6,-2.5],[.4,.18,4.3],3),([-1.5,.15,-2.92],[2.3,1.15,.12],5)]
+            right=[([-.35,-.25,-.7],[.7,.5,1.4],0)] # no separate carried item; grip near parcel
+        else: # Shelter resident: oil flask and glazed lantern
+            left=[([-1.5,-2.7,-1.5],[3,2.7,3],7),([-1.68,-3,-1.68],[3.36,.45,3.36],2),([-1.68,-.15,-1.68],[3.36,.45,3.36],2),([-.9,.25,-.9],[1.8,.55,1.8],1),([-.3,.8,-.3],[.6,1.05,.6],2)]
+            for xx in (-1.6,1.25):
+                for zz in (-1.6,1.25):left.append(([xx,-2.65,zz],[.35,2.6,.35],2))
+            right=[([-1.05,-2.25,-1.05],[2.1,2.6,2.1],6),([-.8,.1,-.8],[1.6,.6,1.6],3),([-.45,.7,-.45],[.9,1.3,.9],6),([-.55,1.8,-.55],[1.1,.45,1.1],2)]
+        bones.extend([bone("work_tool_left",[L,11.6,0],prop_at(L,11.6,-.5,left),"leftarm"),
+                      bone("work_tool_right",[R,11.6,0],prop_at(R,11.6,-.5,right),"rightarm")])
         # Scale silhouette without changing the shared parent graph. Preserve root
         # pivot for sleep alignment; keep tallest character inside the bed span.
         sx,sy=[(1.0,1.0),(.95,.94),(1.035,.99),(.91,.96)][i]
@@ -273,9 +312,9 @@ def resident_geometry():
         return bones
     # Full Nagi fallback if a client does not yet receive the synchronized variant.
     base=person(0)
-    emit(RP/"models/entity/resident.geo.json",geometry("resident",base,128,128,3,3,[0,1.0,0]))
+    emit(RP/"models/entity/resident.geo.json",geometry("resident",base,128,128,4,3,[0,1.0,0]))
     for i in range(4):
-        emit(RP/"models/entity"/("resident_"+str(i)+".geo.json"),geometry("resident_"+str(i),person(i),128,128,3,3,[0,1.0,0]))
+        emit(RP/"models/entity"/("resident_"+str(i)+".geo.json"),geometry("resident_"+str(i),person(i),128,128,4,3,[0,1.0,0]))
 def monster_texture():
     a=Art(128,128);r=random.Random("kokuashi")
     for x,y,col in [(0,0,(46,67,79)),(16,0,(83,125,129)),(32,0,(171,146,99)),(48,0,(62,43,62)),(64,0,(110,76,110)),(80,0,(166,174,146)),(96,0,(41,45,58)),(112,0,(122,180,160))]:
@@ -309,18 +348,29 @@ def entities():
     mon={"format_version":"1.21.0","minecraft:entity":{"description":{"identifier":"lanternmap:kokuashi","is_spawnable":False,"is_summonable":True,"properties":{"lanternmap:alert":{"type":"bool","default":False,"client_sync":True}}},"components":{"minecraft:type_family":{"family":["lanternmap_kokuashi"]},"minecraft:health":{"value":36,"max":36},"minecraft:collision_box":{"width":1.45,"height":1.7},"minecraft:physics":{"has_gravity":True,"has_collision":True},"minecraft:movement":{"value":.11},"minecraft:movement.basic":{},"minecraft:jump.static":{},"minecraft:navigation.walk":{"avoid_water":True,"avoid_damage_blocks":True},"minecraft:behavior.random_stroll":{"priority":3,"speed_multiplier":.6,"xz_dist":6,"y_dist":2},"minecraft:behavior.random_look_around":{"priority":4},"minecraft:persistent":{}}}}
     for key in ("minecraft:behavior.random_stroll","minecraft:behavior.random_look_around"): mon["minecraft:entity"]["components"].pop(key,None)
     resident=res["minecraft:entity"]
+    for prop in ("lanternmap:working","lanternmap:talking"):
+        resident["description"]["properties"][prop]={"type":"bool","default":False,"client_sync":True}
     resident["components"]["minecraft:interact"]={"interactions":[{"cooldown":0.0,"use_item":False,"swing":False,"interact_text":"action.interact.lanternmap.talk","on_interact":{"filters":{"test":"is_family","subject":"other","value":"player"},"event":"lanternmap:talk","target":"self"}}]}
     resident["events"]={"lanternmap:talk":{}}
     emit(BP/"entities/resident.json",res);emit(BP/"entities/kokuashi.json",mon)
     def client(id,textures,animations,controller):
         return {"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"lanternmap:"+id,"materials":{"default":"entity" if id=="resident" else "entity_alphatest"},"textures":textures,"geometry":{"default":"geometry.lanternmap."+id,**({"form"+str(i):"geometry.lanternmap.resident_"+str(i) for i in range(4)} if id=="resident" else {})},"animations":animations,"scripts":{"animate":["behavior"]},"render_controllers":[controller]}}}
-    emit(RP/"entity/resident.entity.json",client("resident",{"skin"+str(i):"textures/entity/resident_"+str(i) for i in range(4)},{"walk":"animation.lanternmap.resident.walk","idle":"animation.lanternmap.resident.idle","lie":"animation.lanternmap.resident.lie","behavior":"controller.animation.lanternmap.resident"},"controller.render.lanternmap.resident"))
+    emit(RP/"entity/resident.entity.json",client("resident",{"skin"+str(i):"textures/entity/resident_"+str(i) for i in range(4)},{"walk":"animation.lanternmap.resident.walk","idle":"animation.lanternmap.resident.idle","lie":"animation.lanternmap.resident.lie","talk":"animation.lanternmap.resident.talk",**{"work"+str(i):"animation.lanternmap.resident.work"+str(i) for i in range(4)},"behavior":"controller.animation.lanternmap.resident"},"controller.render.lanternmap.resident"))
     emit(RP/"entity/kokuashi.entity.json",client("kokuashi",{"default":"textures/entity/kokuashi"},{"walk":"animation.lanternmap.kokuashi.walk","idle":"animation.lanternmap.kokuashi.idle","alert":"animation.lanternmap.kokuashi.alert","behavior":"controller.animation.lanternmap.kokuashi"},"controller.render.lanternmap.kokuashi"))
-    emit(RP/"render_controllers/lanternmap.render_controllers.json",{"format_version":"1.8.0","render_controllers":{"controller.render.lanternmap.resident":{"arrays":{"textures":{"Array.skins":["Texture.skin0","Texture.skin1","Texture.skin2","Texture.skin3"]},"geometries":{"Array.forms":["Geometry.form0","Geometry.form1","Geometry.form2","Geometry.form3"]}},"geometry":"Array.forms[query.property('lanternmap:variant')]","materials":[{"*":"Material.default"}],"textures":["Array.skins[query.property('lanternmap:variant')]"]},"controller.render.lanternmap.kokuashi":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]}}})
+    emit(RP/"render_controllers/lanternmap.render_controllers.json",{"format_version":"1.8.0","render_controllers":{"controller.render.lanternmap.resident":{"arrays":{"textures":{"Array.skins":["Texture.skin0","Texture.skin1","Texture.skin2","Texture.skin3"]},"geometries":{"Array.forms":["Geometry.form0","Geometry.form1","Geometry.form2","Geometry.form3"]}},"geometry":"Array.forms[query.property('lanternmap:variant')]","part_visibility":[{"work_tool*":"query.property('lanternmap:working') && !query.property('lanternmap:lying') && !query.property('lanternmap:talking') && query.modified_move_speed <= 0.03"}],"materials":[{"*":"Material.default"}],"textures":["Array.skins[query.property('lanternmap:variant')]"]},"controller.render.lanternmap.kokuashi":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]}}})
     anims={
       "animation.lanternmap.resident.idle":{"loop":True,"bones":{"torso":{"rotation":[0,0,"math.sin(query.anim_time * 82) * 0.8"],"position":[0,"math.sin(query.anim_time * 82) * 0.18",0]},"head":{"rotation":["math.sin(query.anim_time * 53) * 1.8","math.sin(query.anim_time * 43) * 3",0]},"leftarm":{"rotation":[0,0,-2]},"rightarm":{"rotation":[0,0,2]}}},
       "animation.lanternmap.resident.walk":{"loop":True,"bones":{"rightleg":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"leftleg":{"rotation":["math.cos(query.anim_time * 380 + 180) * 22",0,0]},"rightarm":{"rotation":["math.cos(query.anim_time * 380 + 180) * 16",0,0]},"leftarm":{"rotation":["math.cos(query.anim_time * 380) * 22",0,0]},"torso":{"rotation":[2,0,0]}}},
       "animation.lanternmap.resident.lie":{"loop":True,"bones":{"root":{"rotation":[90,0,0],"position":[0,5.9,-14],"scale":[0.92,0.92,0.92]},"rightarm":{"rotation":[0,0,9]},"leftarm":{"rotation":[0,0,-9]}}},
+      # Relaxed conversational gestures (no locomotion, no seated pose). Server owns
+      # the character's yaw/actual conversation-target selection.
+      "animation.lanternmap.resident.talk":{"loop":True,"bones":{"head":{"rotation":["-3 + math.sin(query.anim_time * 113) * 3","math.sin(query.anim_time * 42) * 2",0]},"torso":{"rotation":[1,0,"math.sin(query.anim_time * 60) * 1.1"]},"rightarm":{"rotation":["18 + math.sin(query.anim_time * 125) * 12",0,6]},"leftarm":{"rotation":["8 + math.sin(query.anim_time * 88) * 5",0,-4]}}},
+      # Positive X makes hands move towards model front. Every job has a distinct
+      # stance and pace; only tools/limbs move while feet remain planted.
+      "animation.lanternmap.resident.work0":{"loop":True,"bones":{"head":{"rotation":[12,0,0]},"torso":{"rotation":[4,0,0]},"leftarm":{"rotation":[64,0,-16]},"rightarm":{"rotation":["58 + math.sin(query.anim_time * 140) * 8","math.sin(query.anim_time * 140) * 9",20]},"work_tool_left":{"rotation":[-63,0,15]},"work_tool_right":{"rotation":[-28,0,0]}}},
+      "animation.lanternmap.resident.work1":{"loop":True,"bones":{"head":{"rotation":[9,0,0]},"torso":{"rotation":["3 + math.sin(query.anim_time * 220) * 2",0,0]},"leftarm":{"rotation":[63,0,-18]},"rightarm":{"rotation":["65 + math.sin(query.anim_time * 220) * 26",0,13]},"work_tool_left":{"rotation":[-63,0,18]},"work_tool_right":{"rotation":[-10,0,0]}}},
+      "animation.lanternmap.resident.work2":{"loop":True,"bones":{"head":{"rotation":["8 + math.sin(query.anim_time * 65) * 5","math.sin(query.anim_time * 45) * 7",0]},"torso":{"rotation":[3,0,0]},"leftarm":{"rotation":[58,0,-18]},"rightarm":{"rotation":[58,0,18]},"work_tool_left":{"rotation":[-58,0,18]},"work_tool_right":{"rotation":[-58,0,-18]}}},
+      "animation.lanternmap.resident.work3":{"loop":True,"bones":{"head":{"rotation":[11,0,"math.sin(query.anim_time * 52) * 3"]},"torso":{"rotation":[4,0,0]},"leftarm":{"rotation":[63,0,-13]},"rightarm":{"rotation":["62 + math.sin(query.anim_time * 90) * 8",0,18]},"work_tool_left":{"rotation":[-62,0,13]},"work_tool_right":{"rotation":["-55 + math.sin(query.anim_time * 90) * 23",0,-18]}}},
       "animation.lanternmap.kokuashi.idle":{"loop":True,"bones":{"membrane":{"rotation":["math.sin(query.anim_time * 180) * 9",0,"math.sin(query.anim_time * 170) * 7"]},**{"shell_"+s+str(j):{"rotation":[0,0,f"math.sin(query.anim_time * 120 + {j*30}) * {10 if s=='l' else -10}"]} for s in ("l","r") for j in range(2)}}},
       "animation.lanternmap.kokuashi.alert":{"loop":True,"bones":{"chassis":{"position":[0,"math.sin(query.anim_time * 250) * 1.2",0]},"membrane":{"rotation":["math.sin(query.anim_time * 440) * 20",0,"math.sin(query.anim_time * 350) * 12"],"scale":[1.1,1.25,1]} ,**{"shell_"+s+str(j):{"rotation":[0,0,f"{36 if s=='l' else -36} + math.sin(query.anim_time * 280 + {j*30}) * 12"]} for s in ("l","r") for j in range(2)}}},
       "animation.lanternmap.kokuashi.walk":{"loop":True,"bones":{**{"leg_"+s+str(j):{"rotation":[f"math.cos(query.anim_time * 320 + {j*120+(180 if s=='r' else 0)}) * 20",0,0]} for s in ("l","r") for j in range(3)},**{"leg_"+s+str(j)+"_shin":{"rotation":[f"math.sin(query.anim_time * 320 + {j*120+(180 if s=='r' else 0)}) * 17",0,0]} for s in ("l","r") for j in range(3)},"membrane":{"rotation":["math.sin(query.anim_time * 320) * 10",0,0]}}}
@@ -328,8 +378,19 @@ def entities():
     emit(RP/"animations/lanternmap.animation.json",{"format_version":"1.8.0","animations":anims})
     moving="query.modified_move_speed > 0.03"
     lying="query.property('lanternmap:lying')"
+    talking="query.property('lanternmap:talking')"
+    working="query.property('lanternmap:working')"
+    # Every state uses the same ordered target selection. Conditions explicitly exclude
+    # higher-priority states; no intermediate idle transition on simultaneous changes.
+    predicates={"lie":lying,"talk":"!"+lying+" && "+talking,
+                "walk":"!"+lying+" && !"+talking+" && ("+moving+")",
+                "work":"!"+lying+" && !"+talking+" && !("+moving+") && "+working,
+                "idle":"!"+lying+" && !"+talking+" && !("+moving+") && !"+working}
+    resident_states={state:{"animations":([{"work"+str(i):"query.property('lanternmap:variant') == "+str(i)} for i in range(4)] if state=="work" else [state]),
+                         "transitions":[{target:cond} for target,cond in predicates.items() if target!=state],"blend_transition":.12}
+                     for state in predicates}
     emit(RP/"animation_controllers/lanternmap.animation_controllers.json",{"format_version":"1.10.0","animation_controllers":{
-      "controller.animation.lanternmap.resident":{"initial_state":"idle","states":{"idle":{"animations":["idle"],"transitions":[{"lie":lying},{"walk":moving}],"blend_transition":.12},"walk":{"animations":["walk"],"transitions":[{"lie":lying},{"idle":"!("+moving+")"}],"blend_transition":.12},"lie":{"animations":["lie"],"transitions":[{"idle":"!"+lying}],"blend_transition":.12}}},
+      "controller.animation.lanternmap.resident":{"initial_state":"idle","states":resident_states},
       "controller.animation.lanternmap.kokuashi":{"initial_state":"idle","states":{"idle":{"animations":["idle"],"transitions":[{"alert":"query.property('lanternmap:alert')"},{"walk":moving}],"blend_transition":.2},"walk":{"animations":["walk"],"transitions":[{"alert":"query.property('lanternmap:alert')"},{"idle":"!("+moving+")"}],"blend_transition":.2},"alert":{"animations":["alert"],"transitions":[{"idle":"!query.property('lanternmap:alert')"}],"blend_transition":.12}}}
     }})
 def language():
