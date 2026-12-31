@@ -10,7 +10,9 @@ export const MAX_LEDGER_BYTES=30_000;
 export const SPECIES=Object.freeze({
  mete:Object.freeze({name:"芽蹄",capture:"craft",role:"探索・採食"}),
  kokuashi:Object.freeze({name:"刻脚",capture:"mission",role:"振動を感じる探索支援"}),
- rekkyu:Object.freeze({name:"裂穹",capture:"boss",role:"大型異形・防衛"})
+ rekkyu:Object.freeze({name:"裂穹",capture:"boss",role:"大型異形・防衛"}),
+ veilback:Object.freeze({name:"霞背獣",capture:"craft",role:"薄霞花の探索・重り"}),
+ cinderling:Object.freeze({name:"燈尾虫",capture:"defeat",role:"設備探索・共闘"})
 });
 const ACTIVITY=Object.freeze({explore:6,work:10,battle:20});
 const ID_PATTERN=/^[a-zA-Z0-9_.:-]{1,100}$/;

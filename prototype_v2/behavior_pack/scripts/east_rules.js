@@ -1,8 +1,8 @@
 // Pure world rules for East Reach. No Bedrock dependencies.
 export const AIR='minecraft:air',NS='lanternmap:',REGEN=90000;
 export const SPECIES=Object.freeze({
- veilback:{label:'霞背獣',type:NS+'veilback',diet:'veilflower',speed:.15,attack:0,activity:'day',description:'薄霞花を食べる草食。人や燈尾虫が近づくと逃げる。'},
- cinderling:{label:'燈尾虫',type:NS+'cinderling',diet:'veilback',speed:.21,attack:2,activity:'night',description:'夜行性。霞背獣を追うが、人には警戒して間合いを取る。'}
+ veilback:{label:'霞背獣',type:NS+'veilback',diet:'veilflower',speed:.15,attack:0,activity:'day',description:'薄霞花を食べる草食。人や燈尾虫が近づくと逃げる。香灯で落ち着かせ、観察後に契約できる。'},
+ cinderling:{label:'燈尾虫',type:NS+'cinderling',diet:'veilback',speed:.21,attack:2,activity:'night',description:'夜行性。霞背獣を追うが、人には警戒して間合いを取る。護身杖や召喚獣で実際に討伐し、結び笛を持っていれば契約できる。'}
 });
 export function installExpected(v,i,cursor,existing){return !existing||i>cursor?[AIR]:i<cursor?[v[6]]:[AIR,v[6]]}
 export function nodeRecord(raw){

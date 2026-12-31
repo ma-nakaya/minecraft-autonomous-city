@@ -1,6 +1,6 @@
 import {beginSluiceInstall,sluiceStatus,sluiceMechStatus,sluiceBlock,sluiceTap,sluiceCue,sluiceSummary} from './sluice.js';
-import {beginEastInstall,eastStatus,eastFieldStatus,eastBlock,eastTap,eastCue,eastSummary} from './east.js';
-import {eastObserve,eastObserveNearest,eastWildStatus} from './east_wildlife.js';
+import {eastNodeState,beginEastInstall,eastStatus,eastFieldStatus,eastBlock,eastTap,eastCue,eastSummary} from './east.js';
+import {eastObserve,eastObserveNearest,eastWildStatus,setEastCompanionOwner,eastCaptureVeilback,eastHostiles} from './east_wildlife.js';
 import {musicStatus,musicCommand,musicSummary} from './music.js';
 import {world,system,ItemStack} from "@minecraft/server";
 import {ModalFormData,ActionFormData} from "@minecraft/server-ui";
@@ -42,7 +42,7 @@ import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js
 import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue} from "./drain.js";
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
-import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
+import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons} from "./summon_game.js";
 import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt,wildlifeFactsFor} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
@@ -744,7 +744,9 @@ system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=in
 const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicProperty(INIT)===true,
  resolve:e=>{if(e.typeId!==NS+"resident")return null;const id=residentId(e);return PROFILE_BY_ID[id]?id:null},
  open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
-try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if(eastObserve(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
+setEastCompanionOwner(companionOwnerFor);
+configureEastSummons({capture:eastCaptureVeilback,hostiles:eastHostiles,node:eastNodeState});
+try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if(ev.target.typeId===NS+'cinderling'&&ev.player.getComponent('minecraft:inventory')?.container?.getItem(ev.player.selectedSlotIndex)?.typeId===NS+'guard_staff'){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}if(eastObserve(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
 try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)})}catch(err){log("ecology death event unavailable")}
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);
