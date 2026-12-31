@@ -22,7 +22,7 @@ export function musicCommand(p,m){
 export function musicStatus(){return {...director.status(),preferences:read()===null?'corrupt':'ready'}}
 const nearHostile=p=>HOSTILE.some(type=>(type!=='lanternmap:abyss_glider'||seaArea(p.location))&&p.dimension.getEntities({type,location:p.location,maxDistance:type==='lanternmap:abyss_glider'?29:15}).length>0);
 function scene(p,now){
- const loc=p.location,ground=groundMode(p),over=['overworld','minecraft:overworld'].includes(p.dimension.id);
+ const loc=p.location,ground=groundMode(p)&&loc.y<-12,over=['overworld','minecraft:overworld'].includes(p.dimension.id);
  if(!over)return null;
  // Look only for relevant loaded nearby creatures, and remember actual damage briefly.
  const baseline=sceneFor({...loc,ground,sea:seaArea(loc),danger:false,over});
