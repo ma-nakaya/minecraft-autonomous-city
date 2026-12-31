@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {grantMenuItem,MENU_ITEM,MENU_GRANT,menuController,menuChatCommand,hasMenuSelected,installSystemMenu} from '../behavior_pack/scripts/system_menu.js';
 import {captureSummon,offerSummon} from '../behavior_pack/scripts/summon_ledger.js';
-function fixture(){
+function fixture(guideStatus=()=>null){
  const dp=new Map([['lanternmap:initialized_v2',true]]),pd=new Map(),inv=[];
  const world={getDynamicProperty:k=>dp.get(k),setDynamicProperty:(k,v)=>dp.set(k,v),getAllPlayers:()=>players};
  const dim={id:'minecraft:overworld',getBlock:()=>({typeId:'minecraft:air'})};
@@ -13,7 +13,7 @@ function fixture(){
  const events=[],commands=[],seen=[],formSteps=[];
  class Form {title(v){this.t=v;return this}body(v){this.b=v;return this}button(v){(this.rows??=[]).push(v);return this}async show(){seen.push(this);const sel=formSteps.shift();if(typeof sel==='function')return sel(this);return sel===undefined?{canceled:true}:{canceled:false,selection:sel}}}
  const system={currentTick:0,runTimeout:f=>queueMicrotask(f),run:f=>queueMicrotask(f),runInterval:f=>events.push(f)};
- const openForms=new Set(),c=menuController({world,system,ActionFormData:Form,openForms,dispatch:(p,m)=>commands.push([p.id,m])});
+ const openForms=new Set(),c=menuController({world,system,ActionFormData:Form,openForms,guideStatus,dispatch:(p,m)=>commands.push([p.id,m])});
  return {world,p,q,players,seen,commands,formSteps,c,openForms,system,Form,events};
 }
 const stack=id=>({typeId:id,amount:1});
@@ -93,4 +93,12 @@ test('native registration handles exact menu item; repeated use queues one sessi
  subs.use({source:f.p,itemStack:stack('other')});subs.use({source:f.p,itemStack:stack(MENU_ITEM)});components['lanternmap:open_journal'].onUse({source:f.p});
  await new Promise(r=>setImmediate(r));assert.equal(f.seen.length,1);
  f.events[0]();assert.equal(f.p.slots[0].typeId,MENU_ITEM);f.events[0]();assert.equal(f.p.slots.filter(Boolean).length,1);
+});
+
+test('active guide controls capture the exact guide identity; other players see no guide controls',async()=>{
+ const f=fixture(p=>p.id==='A'?{id:'guide-123',npc:'ミツ',place:'保守記録',waiting:true}:null);
+ f.formSteps.push(6,2);f.c.open(f.p);await finish(f);
+ assert.deepEqual(f.commands,[['A','案内操作:guide-123:cancel']]);assert.match(f.seen[1].b,/待機中/);
+ f.formSteps.push(undefined);f.c.open(f.q);await finish(f);
+ assert.ok(!f.seen.at(-1).rows.includes('案内・同行を管理'));
 });

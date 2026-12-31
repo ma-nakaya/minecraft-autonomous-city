@@ -12,7 +12,7 @@ export function pathBetween(points,edges,from,to){
 }
 export function planRoute(layout,from,to){const a=nearest(layout.waypoints,from,12),b=nearest(layout.waypoints,to,12);if(!a||!b)return null;const ids=pathBetween(layout.waypoints,layout.edges,a,b);if(!ids)return null;return [...ids.map(key=>({...layout.waypoints[key]})),{...to}].filter((p,i,a)=>!i||horizontal(p,a[i-1])>0.1||p.y!==a[i-1].y)}
 const AIR=new Set(["minecraft:air","minecraft:cave_air","minecraft:void_air"]);
-const unsafe=t=>!t||AIR.has(t)||/(?:water|lava|fire|cactus|magma|powder_snow|bed(?:_foot)?$)/.test(t);
+const unsafe=t=>!t||AIR.has(t)||/(?:water|lava|fire|cactus|magma|powder_snow|bed(?:_foot)?$|lanternmap:home_)/.test(t);
 export function typeAt(dim,p){try{return dim.getBlock({x:Math.floor(p.x),y:Math.floor(p.y+1e-4),z:Math.floor(p.z)})?.typeId??null}catch{return null}}
 function footY(y){return Math.floor(y+.06)}
 export function clearAt(dim,p){
@@ -32,7 +32,7 @@ const point=(x,y,z)=>({x:x+.5,y,z:z+.5});
 const key=(x,y,z)=>x+","+y+","+z;
 const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
-export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16}={}){
+export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,allow=()=>true}={}){
  const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0;
  const underlying=dim,blocks=new Map();
  dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
@@ -40,11 +40,11 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
  if(!talk&&Math.abs(from.y-to.y)<=.24){
   const n=Math.max(1,Math.ceil(horizontal(from,to)*4));let clear=true;
   for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,z:from.z+(to.z-from.z)*t};
-   if(!bodyClear(dim,q)){clear=false;break}if(i>0&&i%batch===0)yield
+   if(!allow(q)||!bodyClear(dim,q)){clear=false;break}if(i>0&&i%batch===0)yield
   }
   if(clear)return [{...to}]
  }
- const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,bodyClear(dim,point(x,y,z)));return cache.get(k)};
+ const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,allow(point(x,y,z))&&bodyClear(dim,point(x,y,z)));return cache.get(k)};
  const goals=new Set();
  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
   if(!talk&&(dx!==0||dz!==0||dy!==0))continue;if(++checks%batch===0)yield;const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
@@ -52,17 +52,17 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
   if(solid(x,y,z))goals.add(key(x,y,z))
  }
  if(!goals.size||!solid(sx,sy,sz))return null;
- const start=key(sx,sy,sz),scores=new Map([[start,0]]),prev=new Map(),open=[{x:sx,y:sy,z:sz,k:start,f:0}],closed=new Set();
+ const start=key(sx,sy,sz),scores=new Map([[start,0]]),prev=new Map(),open=[{x:sx,y:sy,z:sz,k:start,f:0,h:Infinity}],closed=new Set();
  const h=(x,y,z)=>Math.max(0,Math.abs(x-tx)+Math.abs(z-tz)-(talk?2:0))+Math.abs(y-ty)*1.2;
  const minx=Math.min(sx,tx)-16,maxx=Math.max(sx,tx)+16,minz=Math.min(sz,tz)-16,maxz=Math.max(sz,tz)+16;
  let count=0;
  while(open.length&&count<maxNodes){
-  open.sort((a,b)=>b.f-a.f);const a=open.pop();if(closed.has(a.k))continue;closed.add(a.k);count++;if(count%batch===0)yield;
+  open.sort((a,b)=>b.f-a.f||b.h-a.h);const a=open.pop();if(closed.has(a.k))continue;closed.add(a.k);count++;if(count%batch===0)yield;
   if(goals.has(a.k)){
    const route=[];let k=a.k;while(k!==start){const [x,y,z]=k.split(",").map(Number);route.unshift(point(x,y,z));k=prev.get(k)}
    if(!route.length)route.push(point(sx,sy,sz));
    // Do not cut a wall at a corner; merge only straight segments with a verified body width.
-   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(!clearLine(dim,last,route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield}
+   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(!clearLine(dim,last,route[k])||!allow(route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield}
    if(!talk&&clearLine(dim,merged.at(-1),to)&&horizontal(merged.at(-1),to)>.1)merged.push({...to});
    return merged
   }
@@ -71,7 +71,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
     // Up: headspace above current tile; down: headspace above lower destination.
     if(dy===1&&!AIR.has(typeAt(dim,{x:a.x,y:a.y+2,z:a.z})))continue;
     if(dy===-1&&!AIR.has(typeAt(dim,{x,y:a.y+1,z})))continue;
-    const n=scores.get(a.k)+1+Math.abs(dy)*.5;if(n>=(scores.get(k)??Infinity))continue;scores.set(k,n);prev.set(k,a.k);open.push({x,y,z,k,f:n+h(x,y,z)});break
+    const n=scores.get(a.k)+1+Math.abs(dy)*.5;if(n>=(scores.get(k)??Infinity))continue;scores.set(k,n);prev.set(k,a.k);{const estimate=h(x,y,z);open.push({x,y,z,k,f:n+estimate,h:estimate})};break
    }
   }
  }

@@ -1,12 +1,13 @@
+import {newExperience,validateExperience,recallGuideSites} from "./experience.js";
 // Pure game rules. No Bedrock API or AI provider is allowed to mutate these facts implicitly.
-export const ACTIONS = Object.freeze(["wait","move","inspect","work","restock","eat","sleep","approach_talk","reply","offer_letter"]);
+export const ACTIONS = Object.freeze(["wait","move","inspect","work","restock","eat","sleep","approach_talk","reply","offer_letter","guide"]);
 export const MAX_INPUT = 240, MAX_SPEECH = 240, MAX_MEMORY = 24;
 const clamp = (n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 export const clean = (v,max=240)=> typeof v==="string" ? v.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,"").replace(/§./g,"").trim().slice(0,max) : "";
 export const isNight = (tod)=>tod>=12000&&tod<22500;
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 export function createState(profile,tick=0) {
- return {version:1,id:profile.id,revision:0,seq:0,lastTime:tick,needs:{hunger:.30,fatigue:.18,social:.45},stock:{...profile.stock},action:null,history:[],inbox:[],cooldowns:{},knownSites:[],lastReason:""};
+ return {version:1,id:profile.id,revision:0,seq:0,lastTime:tick,needs:{hunger:.30,fatigue:.18,social:.45},stock:{...profile.stock},action:null,history:[],inbox:[],cooldowns:{},knownSites:[],lastReason:"",experience:newExperience()};
 }
 export function loadState(raw,profile,time=0) {
  if(raw===undefined||raw===null)return createState(profile,time);
@@ -16,6 +17,8 @@ export function loadState(raw,profile,time=0) {
  if(!["hunger","fatigue","social"].every(k=>Number.isFinite(s.needs[k])&&s.needs[k]>=0&&s.needs[k]<=1)||!Object.values(s.stock).every(x=>Number.isSafeInteger(x)&&x>=0)||typeof s.lastTime!=="number"||!Number.isFinite(s.lastTime))throw Error("invalid saved values "+profile.id);
  if(s.lastRestock!==undefined&&!Number.isSafeInteger(s.lastRestock))throw Error("invalid resupply time "+profile.id);
  if(s.action&&(!ACTIONS.includes(s.action.kind)||typeof s.action.id!=="string"||!["travel","acting","sleeping","waiting","sleeping_pending","waking_pending"].includes(s.action.phase)))throw Error("invalid saved action "+profile.id);
+ if(s.action?.kind==="guide"&&(!s.action.recipient?.startsWith("player:")||typeof s.action.target!=="string"))throw Error("invalid saved guide "+profile.id);
+ s.experience=validateExperience(s.experience);
  return s;
 }
 export function record(state,kind,text,tick,fields={}) {
@@ -38,7 +41,13 @@ export function receiveMessage(s,message,tick) {
  s.inbox=s.inbox.slice(-8);record(s,"heard",text,tick,{from,sourceId:id});return true;
 }
 export function makeSnapshot(profile,s,view) {
- return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>a!=="offer_letter"||view.canOfferLetter),letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
+ return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,selfModel:{identity:profile.name,role:profile.job,personalGoal:profile.goal,experience:recallGuideSites(s),commitment:s.action?.kind==="guide"?{kind:"guide",site:s.action.target}:null},needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>(a!=="offer_letter"||view.canOfferLetter)&&(a!=="guide"||Object.keys(view.guideSites??{}).length>0)),guideSites:view.guideSites??{},letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
+}
+// A conversational promise is not a world action. Explicit offers/questions are
+// permitted; common unconditional escort commitments must use the guide contract.
+export function truthfulReply(text){
+ const promise=/(?:案内するね|案内するよ|案内します|案内するから|案内してあげる|連れて[い行]く(?:ね|よ|から)|連れて[い行]きます|ついてきて(?:ね|ください)|一緒に[い行]こう|いっしょに[い行]こう)(?:[。！!、\s]|$)/;
+ return promise.test(text)?"どの場所へ案内してほしい？ 行ける場所か確認するね。":text
 }
 export function validateDecision(raw,view,s) {
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return {ok:false,error:"invalid decision"};
@@ -50,23 +59,29 @@ export function validateDecision(raw,view,s) {
   if(kind==="reply"&&!s.inbox.some(x=>x.from===target))return {ok:false,error:"no message to reply to"};
   if((kind==="approach_talk"||kind==="offer_letter")&&Number.isFinite(s.cooldowns[target])&&s.cooldowns[target]>view.time)return {ok:false,error:"conversation cooldown"};
  }
+ if(kind==="guide"){
+  const recipient=clean(raw.recipient,100);
+  if(!recipient.startsWith("player:")||!Object.prototype.hasOwnProperty.call(view.guideSites??{},target)||!view.actors.some(a=>a.id===recipient&&a.near&&!a.busy)||!s.inbox.some(m=>m.from===recipient))return {ok:false,error:"guide unavailable"};
+  return {ok:true,decision:{kind,target,recipient,reason,text:null}};
+ }
  if(kind==="sleep"&&!isNight(view.tod))return {ok:false,error:"daytime sleep not permitted"};
  if(kind==="restock"&&(target!==view.restockSite||!target||!Object.prototype.hasOwnProperty.call(view.sites,target)||(s.stock.supply??0)>0||view.time<(s.lastRestock??-1800)+1800))return {ok:false,error:"resupply unavailable"};
  if(kind==="work"&&(s.stock.supply??0)<1)return {ok:false,error:"work material unavailable"};
  if(kind==="eat"&&(s.stock.meal??0)<1)return {ok:false,error:"food unavailable"};
- return {ok:true,decision:{kind,target:["move","inspect","restock","approach_talk","reply","offer_letter"].includes(kind)?target:null,reason,text:["approach_talk","reply","offer_letter"].includes(kind)?text:null}};
+ return {ok:true,decision:{kind,target:["move","inspect","restock","approach_talk","reply","offer_letter"].includes(kind)?target:null,reason,text:["approach_talk","reply","offer_letter"].includes(kind)?(kind==="reply"&&target.startsWith("player:")?truthfulReply(text):text):null}};
 }
 // Optimistic decision application: incoming messages / action results invalidate earlier AI plans.
 export function beginDecision(s,request,raw,view,time) {
  if(request.replyToId){
-  if(raw?.action!=="reply"||raw.target!==request.replyTarget||!s.inbox.some(m=>m.id===request.replyToId&&m.from===request.replyTarget))return {ok:false,error:"invalid conversation reply"};
- }else if(request.revision!==s.revision)return {ok:false,error:"stale decision"};
+  if(!((raw?.action==="reply"&&raw.target===request.replyTarget)||(raw?.action==="guide"&&raw.recipient===request.replyTarget&&request.replyTarget.startsWith("player:")&&Object.prototype.hasOwnProperty.call(request.guideSites??{},raw.target)))||!s.inbox.some(m=>m.id===request.replyToId&&m.from===request.replyTarget))return {ok:false,error:"invalid conversation reply"};
+ }else if(raw?.action==="guide")return {ok:false,error:"guide requires direct request"};
+ else if(request.revision!==s.revision)return {ok:false,error:"stale decision"};
  if(!Number.isFinite(request.expires)||request.expires<view.wallTime)return {ok:false,error:"expired decision"};
  const v=validateDecision(raw,view,s);if(!v.ok)return v;
  const a=v.decision;
  if(s.action&&["sleeping","sleeping_pending","waking_pending"].includes(s.action.phase))return {ok:false,error:"sleeping"};
- s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time,replyIds:a.kind==="reply"?(request.replyIds??s.inbox.filter(m=>m.from===a.target).map(m=>m.id)):[]};
- s.lastReason=a.reason;record(s,"decision",a.reason,time,{action:a.kind,target:a.target});
+ s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time,replyIds:["reply","guide"].includes(a.kind)?(request.replyIds??s.inbox.filter(m=>m.from===(a.recipient??a.target)).map(m=>m.id)):[]};
+ s.lastReason=a.reason;record(s,"decision",a.reason,time,{action:a.kind,target:a.target,...(a.kind==="guide"?{to:a.recipient}:{})});
  return {ok:true,action:s.action};
 }
 export function setPhase(s,phase,time){if(!s.action)return false;s.action.phase=phase;s.action.phaseAt=time;s.revision++;return true}

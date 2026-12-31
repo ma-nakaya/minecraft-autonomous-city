@@ -60,6 +60,16 @@ export function dynamicSites(dim,location,{dangerAt=()=>false,limit=4,probe=true
  }
  return result;
 }
+// The NPC's ordinary local duties should not offer the opposite settlement just
+// because its chunks happen to be loaded by someone else in multiplayer.
+export function restrictResidentSites(verified,location,{dangerAt=()=>false,failed=()=>false}={}){
+ const side=p=>p.x<=36?"west":p.x>=58?"east":null,own=side(location);
+ for(const [name,p] of Object.entries(verified.sites)){
+  if(["home","work","meeting"].includes(name))continue;
+  if(horizontal(location,p)>42||(own&&side(p)&&side(p)!==own)||dangerAt(p)||failed(name)){delete verified.sites[name];delete verified.siteDetails[name]}
+ }
+ return verified
+}
 export function verifiedSites(dim,baseSites,location,{dangerAt=()=>false,dynamic=true,probe=true}={}){
  const sites={},siteDetails={};
  for(const [id,p] of Object.entries(baseSites))if(bodyClear(dim,p))sites[id]=p;

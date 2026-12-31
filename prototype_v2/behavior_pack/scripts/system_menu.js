@@ -61,7 +61,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -78,17 +78,21 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,o
  const basic=(title,body,rows)=>({title,body,rows:[...rows,{label:'← メインメニュー',page:'main'}]});
  const R=(label,command)=>({label,command});
  const page=(label,page)=>({label,page});
- const main=()=>({title:'旅の手帳',body:'灯のない地図\n行き先や遊び方、召喚獣を確認できます。',rows:[
+ const main=p=>({title:'旅の手帳',body:'灯のない地図\n行き先や遊び方、召喚獣を確認できます。',rows:[
   {...page('物語・目標','story'),icon:'textures/items/journal_story'},
   {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
   {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
   {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
   {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
   {...page('遊び方','help'),icon:'textures/items/adventure_journal'},
+  ...(guideStatus(p)?[page('案内・同行を管理','guide')]:[]),
   {label:'閉じる'}
  ]});
  const pages={
   main,
+  guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
+   R('少し待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
+  ]:[])},
   story:p=>basic('物語・目標',journal(world,p),[R('周辺を調べる','物語:調べる'),page('近くの住民の証言を聞く','witness'),R('帰還報告をする','物語:報告'),R('開拓計画を確認','物語:計画')]),
   witness:()=>basic('住民の証言','起きている相手の近く（見える位置・5m以内）で選んでください。',Object.values(roles).map(v=>R(v+' の証言','物語:'+v))),
   facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。':''),[
@@ -165,8 +169,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,o
 }
 // Register components at startup (V2 custom component), native item use as fallback.
 // Dedupe by player's shared form lock and short cooldown. Do not open a menu from a random item.
-export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,log=()=>{}}){
- const controller=menuController({world,system,ActionFormData,openForms,dispatch,onError:()=>log('system menu form failed')});
+export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,log=()=>{}}){
+ const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
  function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
  function give(p){

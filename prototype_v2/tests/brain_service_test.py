@@ -67,6 +67,21 @@ class BrainTest(unittest.TestCase):
             restarted.reserve(True);restarted.reserve(True)
             with self.assertRaises(BrainError) as e:restarted.reserve(True)
             self.assertEqual(e.exception.code,"budget_exhausted")
+    def test_guide_requires_offered_site_and_exact_direct_player(self):
+        snap=sample()
+        snap["world"]["replyTarget"]="player:a"
+        snap["world"]["guideSites"]={"westCargoWest":{"label":"保守記録","position":{"x":6.5,"y":71,"z":-19.5}}}
+        for actor in snap["world"]["visibleActors"]:
+            if actor["id"]=="player:a":actor["near"]=True
+        snap["resident"]["messages"]=[{"id":"m","from":"player:a","text":"保守記録まで案内して"}]
+        result=validate(fixture(snap),snap)
+        self.assertEqual(result["action"],"guide")
+        self.assertEqual(result["recipient"],"player:a")
+        self.assertEqual(result["target"],"westCargoWest")
+        for bad in [{"recipient":"player:b"},{"target":"fake_site"}]:
+            with self.assertRaises(ValueError):validate(dict(result,**bad),snap)
+        with self.assertRaises(ValueError):validate(result,dict(snap,world=dict(snap["world"],replyTarget=None)))
+        with self.assertRaises(ValueError):validate(result,dict(snap,world=dict(snap["world"],guideSites={})))
     def test_provider_quota_is_not_retried(self):
         calls=[]
         def fail(s):calls.append(1);raise BrainError("credit_balance_exhausted")

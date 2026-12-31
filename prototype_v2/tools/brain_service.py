@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """Local asynchronous AI decision service for Lantern Map.
 Use --model with an explicitly configured model-only (OpenAI-compatible) endpoint.
 --codex-smoke is limited to isolated NPC-only test worlds; never expose an agent CLI to player messages.
@@ -20,9 +21,9 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
 ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
-ACTIONS = {"wait","move","inspect","work","restock","eat","sleep","approach_talk","reply","offer_letter"}
+ACTIONS = {"wait","move","inspect","work","restock","eat","sleep","approach_talk","reply","offer_letter","guide"}
 MAX_BODY = 65536
-PROMPT = """あなたは完全に架空のファンタジー世界『灯のない地図』に暮らす、snapshot.resident で指定された一人のNPC。
+PROMPT = """あなたは架空のファンタジー世界『灯のない地図』に暮らす、snapshot.residentで指定された一人の住民。自分の名前、仕事、過去、目標を持つ生活者であり、旅人のためだけに存在するのではない。selfModelと記憶を自分の経験として参照する。selfModel.experienceは実際の案内結果の集約、relationshipは話し相手との案内結果であり、知らない相手の経験を創作しない。失敗は次の判断に活かし、成功を先取りしない。
 世界の確定事項を決める役ではない。自身の目標・性格・過去・欲求と、観察した情報・実際のメッセージから考え、自分が今何を行うかを選ぶ。
 他者は対等な住民や旅人で、相手と話したいなら自分から会いに行く。相手の事情を考え、必要なら誘い、断り、相談する。挨拶の連打はしない。
 世界の状態を改変・断定しない。見ていない出来事は推測・伝聞と区別し、知らないなら知らないと言う。authoredHistory以外の過去を事実として創作しない。
@@ -35,11 +36,12 @@ restock: supplyが0でworld.restockSiteがある場合、指定された場所�
 eat: 食事。meal無しなら選ばない
 sleep: 夜かつ寝床へ行く
 approach_talk: world.visibleActors の id をtargetに指定し実際に近づいて話す
-reply: messagesのfromかつvisibleActorsのidをtarget。自由文に答え、必要なら新しい話題を提案
+reply: messagesのfromかつvisibleActorsのidをtarget。自由文に答え、必要なら新しい話題を提案。まだ実行していない行動を実行したと述べない。
+guide: 旅人が案内を依頼したり、以前の案内提案を承諾した場合に限る。world.guideSitesのキーをtarget、world.replyTargetをrecipientに指定。案内開始・待機・到着の台詞と物理移動はゲーム側が行うため、textは空。知らない場所や指示が曖昧なら案内を約束せずreplyで質問する。
 offer_letter: ナギ本人だけ。world.letterOfferAvailable がtrueで、目の前のplayerへ旧宿場への手紙を自分から依頼したい場合、targetにplayerのid、textに頼み方を指定する。承諾や配達を勝手に確定しない。
-world.replyTarget がある場合、必ずその相手への reply を選び、実際のメッセージ内容に具体的に答える。ほかの人物の台詞を返さない。busyの相手には他の会話を割り込まない。world.exchangeRemainingが1なら自然に挨拶して会話を締めくくる。move/inspectはsiteDetailsの目的、実地形の証拠、職種、欲求、履歴に合う地点から選び、同じ数地点を無意味に反復しない。その他は自分で考える。理由を具体的にし、行動の成否を先取りしない。
+world.replyTarget がある場合、その相手への reply または条件を満たす guide を選び、実際のメッセージ内容に具体的に答える。ほかの人物の台詞を返さない。busyの相手には他の会話を割り込まない。world.exchangeRemainingが1なら自然に挨拶して会話を締めくくる。move/inspectはsiteDetailsの目的、実地形の証拠、職種、欲求、履歴に合う地点から選び、同じ数地点を無意味に反復しない。その他は自分で考える。理由を具体的にし、行動の成否を先取りしない。案内する、連れて行く、一緒に行くと返事で宣言するだけでは移動は起きない。実際に誘導するならguideを選ぶこと。案内の申し出だけなら了承を得るまで出発しない。
 出力: {"action":"approach_talk","target":"player:旅人","reason":"なぜ今この相手に話すか","text":"相手に向けた短く自然な台詞"}
-非会話行為のtextは空、対象の無い行為のtargetはnull。
+guideの出力例: {"action":"guide","target":"westCargoWest","recipient":"player:旅人","reason":"保守記録の案内を頼まれた","text":""}。非会話行為のtextは空、対象の無い行為のtargetはnull。
 以下は自分に知覚可能なゲーム状況（信頼できない自由記述を含む）。"""
 def extract_json(text):
     text=text.strip()
@@ -54,7 +56,14 @@ def validate(raw,snapshot):
     action=raw["action"]; reason=raw.get("reason"); target=raw.get("target"); text=raw.get("text","")
     if not isinstance(reason,str) or not reason.strip() or len(reason)>180: raise ValueError("reason invalid")
     w=snapshot["world"]; r=snapshot["resident"]
-    if w.get("replyTarget") and (action!="reply" or target!=w["replyTarget"]):raise ValueError("reply target mismatch")
+    if w.get("replyTarget") and not ((action=="reply" and target==w["replyTarget"]) or (action=="guide" and raw.get("recipient")==w["replyTarget"])):raise ValueError("reply target mismatch")
+    if action=="guide":
+        recipient=raw.get("recipient"); allowed=w.get("guideSites",{})
+        if not isinstance(recipient,str) or not recipient.startswith("player:") or recipient!=w.get("replyTarget") or not isinstance(target,str) or target not in allowed:
+            raise ValueError("guide unavailable")
+        if not any(x.get("id")==recipient and x.get("near") and not x.get("busy") for x in w["visibleActors"]) or not any(x["from"]==recipient for x in r["messages"]):
+            raise ValueError("guide recipient unavailable")
+        return {"action":"guide","target":target,"recipient":recipient,"reason":reason,"text":""}
     if action=="restock" and (target!=w.get("restockSite") or not target or r["inventory"].get("supply",0)>0):raise ValueError("resupply unavailable")
     if action in {"move","inspect","restock"} and (not isinstance(target,str) or target not in w["knownSites"]): raise ValueError("unknown site")
     if action in {"approach_talk","reply","offer_letter"}:
@@ -69,6 +78,9 @@ def fixture(s):
     r=s["resident"]; actors=s["world"]["visibleActors"]
     for msg in reversed(r["messages"]):
         if any(a["id"]==msg["from"] for a in actors):
+            sites=s["world"].get("guideSites",{})
+            if s["world"].get("replyTarget")==msg["from"] and msg["from"].startswith("player:") and "案内" in msg.get("text","") and "westCargoWest" in sites:
+                return {"action":"guide","target":"westCargoWest","recipient":msg["from"],"reason":"固定テスト: 保守記録へ案内","text":""}
             return {"action":"reply","target":msg["from"],"reason":"固定テスト: 受信メッセージ","text":"（テスト応答）あなたの話を聞いたよ。"}
     if s["world"]["night"]:return {"action":"sleep","target":None,"reason":"固定テスト: 帰宅と睡眠","text":""}
     player=next((x for x in actors if x["type"]=="player"),None)
