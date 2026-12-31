@@ -1,6 +1,7 @@
 import {world,system} from '@minecraft/server';
 import {MACHINES,initialMachine,validMachine,startMachine,finishMachine,siteValid,machineDiscovery} from './machine_rules.js';
-import {typeAt,canSee} from './navigation.js';
+import {typeAt,canSee,bodyClear} from './navigation.js';
+import {DUTIES,dueDuty,startResidentCycle,completeResidentCycle,machineOutcome} from './civic_rules.js';
 const NS='lanternmap:',INIT=NS+'initialized_v2',runs=new Map(),nextInstall=new Map();
 const dim=()=>world.getDimension('overworld');const key=d=>NS+'machine.'+d.id;
 const close=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=r;
@@ -16,7 +17,7 @@ function announce(d,text){for(const p of world.getAllPlayers())if(['minecraft:ov
 function press(d,player,target){if(!world.getDynamicProperty(INIT)||!close(player.location,target.location,5))return;
  const pair=checked(d),s=state(d);if(!pair||!s||pair.control.id!==target.id||!validSite(d)){player.sendMessage('装置の状態が確認できない。');return;}
  if(s.to!==null){player.sendMessage('装置は作動中。動きを観察しよう。');return;}
- const next=startMachine(s);if(!next)return;save(d,next);runs.set(d.id,{started:system.currentTick,from:pair.part.location});announce(d,'機構が動き始めた。');}
+ const next=startMachine(s);if(!next)return;save(d,{...next,operator:null});runs.set(d.id,{started:system.currentTick,from:pair.part.location});announce(d,'機構が動き始めた。');}
 function tick(d){let s=state(d);if(!s){
   if(system.currentTick>=(nextInstall.get(d.id)||0)){
    nextInstall.set(d.id,system.currentTick+100);
@@ -32,7 +33,7 @@ function tick(d){let s=state(d);if(!s){
  const occupied=world.getAllPlayers().some(p=>['minecraft:overworld','overworld'].includes(p.dimension.id)&&close(p.location,next,.85))||dim().getEntities({type:NS+'resident'}).some(e=>close(e.location,next,.85));
  if(occupied){run.started+=4;return;}
  pair.part.teleport(next,{keepVelocity:false});
- if(t>=1&&close(pair.part.location,goal,.15)){const after=finishMachine(s);if(!after)return;save(d,after);runs.delete(d.id);announce(d,`端点${after.endpoint+1}に到着。${d.hint}`);announce(d,machineDiscovery(d,after).text);}
+ if(t>=1&&close(pair.part.location,goal,.15)){const basic=finishMachine(s);if(!basic)return;const after=completeResidentCycle(s,basic);save(d,after);runs.delete(d.id);if(s.operator)console.log("[lanternmap] civic machine completed "+d.id+" by "+s.operator.resident+" cycle "+after.cycle);announce(d,`端点${after.endpoint+1}に到着。${d.hint}`);announce(d,machineDiscovery(d,after).text);}
 }
 export function machineFactsFor(entity){return MACHINES.filter(d=>close(entity.location,d.controlPos,18)).flatMap(d=>{try{const s=state(d);return s&&s.cycle>0?[{id:'machine-'+d.id+'-'+s.cycle,site:d.id,text:`${d.title}が端点${s.endpoint+1}まで動いた記録が残っている。`},machineDiscovery(d,s)]:[]}catch{return []}});}
 function nativePress(ev,before){
@@ -71,4 +72,36 @@ export function handleMachineChat(player,message){
  if(cmd==="operate")press(d,player,pair.control);
  else if(!inspectMachineTarget(player,pair.control))player.sendMessage("装置の状態を確認できません。");
  return true
+}
+
+export function machineDutyAvailable(id,tick){
+ const job=DUTIES[id],def=job&&MACHINES.find(x=>x.id===job.machine);
+ if(!def)return false;
+ try{const s=state(def);return !!(dueDuty(s,tick)&&bodyClear(dim(),job.pos)&&checked(def)&&validSite(def)&&canSee(dim(),job.pos,def.controlPos))}catch{return false}
+}
+export function operateResidentMachine(id,e,actionId,tick){
+ const job=DUTIES[id],def=job&&MACHINES.find(x=>x.id===job.machine);
+ try{
+  if(!def||e.typeId!==NS+"resident"||!e.hasTag(NS+"npc."+job.resident)||e.dimension.id!==dim().id||!close(e.location,job.pos,.85)||!canSee(dim(),e.location,def.controlPos))return {status:"unavailable"};
+  const s=state(def),pair=checked(def);if(!s||!pair||!validSite(def))return {status:"unavailable"};
+  const existing=machineOutcome(s,job.resident,actionId);if(existing.status!=="unclaimed")return existing;
+  const next=startResidentCycle(s,job,job.resident,actionId,tick);if(!next)return {status:"busy"};
+  save(def,next);runs.set(def.id,{started:system.currentTick,from:pair.part.location});
+  announce(def,job.resident==="mitsu"?"ミツが保守運転を開始した。":"ユノが灯油設備の保守運転を開始した。");
+  console.log("[lanternmap] civic machine started "+def.id+" by "+job.resident);
+  return {status:"running"};
+ }catch{return {status:"unavailable"}}
+}
+
+export function civicWorkSummary(){
+ const out=[];
+ for(const def of MACHINES)try{
+  const s=state(def),job=Object.values(DUTIES).find(x=>x.machine===def.id);
+  if(s?.to!==null&&s?.operator)out.push(job.label+"：保守運転中");
+  else if(s?.lastResident)out.push(job.label+"："+(s.lastResident.resident==="mitsu"?"ミツ":"ユノ")+"が実地運転を確認");
+ }catch{}
+ try{const raw=world.getDynamicProperty(NS+"brain.mitsu"),v=raw&&JSON.parse(raw),r=v?.cognition?.places?.find(x=>x.key==="civicDrain");
+  if(Number.isSafeInteger(r?.success)&&r.success>0)out.push("地下水路：ミツが点検室まで到達し、現地を確認した記録");
+ }catch{}
+ return out.length?"\n街の作業記録：\n"+out.join("\n"):"";
 }

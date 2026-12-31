@@ -1,5 +1,6 @@
 // Stable semantic outdoor destinations. Every offered location is verified against loaded blocks.
 import {bodyClear,planWalk,typeAt,horizontal,clearLine} from './navigation.js';
+import {siteLearningPenalty} from "./cognition.js";
 const P=(x,z,y=71)=>({x:x+.5,y,z:z+.5});
 const spot=(id,purpose,label,pos,evidence,roles=[])=>({id,purpose,label,pos,evidence,roles});
 const e=(x,y,z,type)=>({x,y,z,type});
@@ -86,7 +87,7 @@ export function chooseLeisure(dim,profile,state,view,{dangerAt=()=>false,probe=t
  const failed=new Set(history.slice(-4).filter(h=>h.kind==='action_failed').map(h=>h.target));
  const recent=history.slice(-8).map(h=>h.target);
  const candidates=Object.entries(view.siteDetails??{}).filter(([id])=>view.sites[id]&&!failed.has(id)&&horizontal(view.location,view.sites[id])>2&&horizontal(view.location,view.sites[id])<40);
- const score=([id,d])=>(d.roles.includes(profile.id)?4:0)+(state.needs.fatigue>.55&&d.purpose==='rest'?6:d.purpose==='inspect'?3:d.purpose==='observe'?2:1)-(recent.includes(id)?8:0)-horizontal(view.location,view.sites[id])*.06;
+ const score=([id,d])=>(d.roles.includes(profile.id)?4:0)+(state.needs.fatigue>.55&&d.purpose==='rest'?6:d.purpose==='inspect'?3:d.purpose==='observe'?2:1)-(recent.includes(id)?8:0)-siteLearningPenalty(state.cognition,id,view.time??0)-horizontal(view.location,view.sites[id])*.06;
  candidates.sort((a,b)=>score(b)-score(a)||a[0].localeCompare(b[0]));
  for(const [id,d] of candidates.slice(0,2)){
   if(probe){const route=planWalk(dim,view.location,view.sites[id],{maxNodes:220});

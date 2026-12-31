@@ -19,7 +19,7 @@ export function clearAt(dim,p){
  const y=footY(p.y),a=typeAt(dim,{...p,y}),b=typeAt(dim,{...p,y:y+1}),floor=typeAt(dim,{...p,y:y-1});
  return AIR.has(a)&&AIR.has(b)&&!unsafe(floor)
 }
-export function bodyClear(dim,p,r=.29){
+export function bodyClear(dim,p,r=.34){
  const y=footY(p.y),seen=new Set();
  for(const [dx,dz] of [[0,0],[-r,-r],[-r,r],[r,-r],[r,r]]){
   const q={x:Math.floor(p.x+dx),y,z:Math.floor(p.z+dz)},k=q.x+","+q.z;if(seen.has(k))continue;seen.add(k);if(!clearAt(dim,q))return false;
@@ -33,21 +33,21 @@ const key=(x,y,z)=>x+","+y+","+z;
 const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
 export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,allow=()=>true}={}){
- const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0;
+ const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0,sliceStart=Date.now();const due=()=>Date.now()-sliceStart>=8;
  const underlying=dim,blocks=new Map();
  dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
  const [sx,sy,sz]=coord(from),[tx,ty,tz]=coord(to);
  if(!talk&&Math.abs(from.y-to.y)<=.24){
   const n=Math.max(1,Math.ceil(horizontal(from,to)*4));let clear=true;
   for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,z:from.z+(to.z-from.z)*t};
-   if(!allow(q)||!bodyClear(dim,q)){clear=false;break}if(i>0&&i%batch===0)yield
+   if(!allow(q)||!bodyClear(dim,q)){clear=false;break}if(i>0&&(i%batch===0||due())){yield;sliceStart=Date.now()}
   }
   if(clear)return [{...to}]
  }
  const cache=new Map(),solid=(x,y,z)=>{const k=key(x,y,z);if(!cache.has(k))cache.set(k,allow(point(x,y,z))&&bodyClear(dim,point(x,y,z)));return cache.get(k)};
  const goals=new Set();
  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
-  if(!talk&&(dx!==0||dz!==0||dy!==0))continue;if(++checks%batch===0)yield;const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
+  if(!talk&&(dx!==0||dz!==0||dy!==0))continue;if(++checks%batch===0||due()){yield;sliceStart=Date.now()};const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
   if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>2.6||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;
   if(solid(x,y,z))goals.add(key(x,y,z))
  }
@@ -57,17 +57,17 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
  const minx=Math.min(sx,tx)-16,maxx=Math.max(sx,tx)+16,minz=Math.min(sz,tz)-16,maxz=Math.max(sz,tz)+16;
  let count=0;
  while(open.length&&count<maxNodes){
-  open.sort((a,b)=>b.f-a.f||b.h-a.h);const a=open.pop();if(closed.has(a.k))continue;closed.add(a.k);count++;if(count%batch===0)yield;
+  open.sort((a,b)=>b.f-a.f||b.h-a.h);const a=open.pop();if(closed.has(a.k))continue;closed.add(a.k);count++;if(count%batch===0||due()){yield;sliceStart=Date.now()};
   if(goals.has(a.k)){
    const route=[];let k=a.k;while(k!==start){const [x,y,z]=k.split(",").map(Number);route.unshift(point(x,y,z));k=prev.get(k)}
-   if(!route.length)route.push(point(sx,sy,sz));
+   if(!route.length)route.push(point(sx,sy,sz));else if(horizontal(from,point(sx,sy,sz))>.12&&!clearLine(dim,from,route[0]))route.unshift(point(sx,sy,sz));
    // Do not cut a wall at a corner; merge only straight segments with a verified body width.
-   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(!clearLine(dim,last,route[k])||!allow(route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield}
+   const merged=[];let last=from,idx=0;while(idx<route.length){let j=idx;for(let k=idx+1;k<route.length&&k<=idx+7;k++){if(due()){yield;sliceStart=Date.now()}if(!clearLine(dim,last,route[k])||!allow(route[k]))break;j=k}merged.push(route[j]);last=route[j];idx=j+1;yield;sliceStart=Date.now()}
    if(!talk&&clearLine(dim,merged.at(-1),to)&&horizontal(merged.at(-1),to)>.1)merged.push({...to});
    return merged
   }
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=a.x+dx,z=a.z+dz;if(x<minx||x>maxx||z<minz||z>maxz)continue;
-   for(const dy of [0,1,-1]){const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z))continue;
+   for(const dy of [0,1,-1]){if(due()){yield;sliceStart=Date.now()}const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z))continue;
     // Up: headspace above current tile; down: headspace above lower destination.
     if(dy===1&&!AIR.has(typeAt(dim,{x:a.x,y:a.y+2,z:a.z})))continue;
     if(dy===-1&&!AIR.has(typeAt(dim,{x,y:a.y+1,z})))continue;
@@ -81,10 +81,20 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
 // movement consumes the generator across game ticks.
 export function planWalk(dim,from,to,opts){const gen=planWalkSteps(dim,from,to,opts);let r=gen.next();while(!r.done)r=gen.next();return r.value}
 export function faceToward(entity,wp){const loc=entity.location,dx=wp.x-loc.x,dz=wp.z-loc.z;if(Math.hypot(dx,dz)>.01)try{entity.setRotation({x:0,y:Math.atan2(-dx,dz)*180/Math.PI})}catch{}}
+// At a one-block stair the swept footprint legitimately straddles two floor heights.
+// Check the destination footprint and upper-level body/head corridor, rather than
+// requiring all corners to stand on the same height during the transition.
+export function stepCorridor(dim,from,to){
+ const dx=Math.abs(to.x-from.x),dz=Math.abs(to.z-from.z),dy=to.y-from.y;
+ if(Math.hypot(dx,dz)>1.75||Math.min(dx,dz)>.38||Math.abs(dy)>1.15||Math.abs(dy)<.08||!bodyClear(dim,to))return false;
+ const top=Math.max(Math.ceil(from.y-.06),Math.round(to.y));
+ for(let i=0;i<=4;i++){const t=i/4,c={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t};for(const x of [-.34,.34])for(const z of [-.34,.34])for(const y of [top,top+1])if(!AIR.has(typeAt(dim,{x:c.x+x,y,z:c.z+z})))return false}
+ return true
+}
 export function nextMotion(entity,dim,wp){const loc=entity.location,d=horizontal(loc,wp);if(d<.08)return {ok:true};const vx=(wp.x-loc.x)/d,vz=(wp.z-loc.z)/d;
  const ahead={x:loc.x+vx*Math.min(.52,d),y:loc.y,z:loc.z+vz*Math.min(.52,d)};
  const delta=Math.round(wp.y-footY(loc.y));
- let hop=false;if(!bodyClear(dim,ahead)){if(delta>0&&bodyClear(dim,{...ahead,y:footY(loc.y)+1}))hop=true;else if(delta<0&&bodyClear(dim,{...ahead,y:footY(loc.y)-1})){}else return {ok:false,reason:"blocked or unloaded"}}
- const speed=Math.min(.19,Math.max(.065,d*.20));try{const v=entity.getVelocity();entity.applyImpulse({x:vx*speed-v.x,y:hop?Math.max(0,.40-v.y):0,z:vz*speed-v.z});faceToward(entity,wp);return {ok:true}}catch(e){return {ok:false,reason:"motion API failed: "+e}}
+ let hop=false;if(!bodyClear(dim,ahead)){if(delta>0&&bodyClear(dim,{...ahead,y:footY(loc.y)+1}))hop=true;else if(delta<0&&bodyClear(dim,{...ahead,y:footY(loc.y)-1})){}else if(stepCorridor(dim,loc,wp)){hop=wp.y>loc.y+.12}else return {ok:false,reason:"blocked or unloaded"}}
+ const speed=Math.min(.16,Math.max(.026,d*.19));try{const v=entity.getVelocity();entity.applyImpulse({x:vx*speed-v.x,y:hop?Math.max(0,.40-v.y):0,z:vz*speed-v.z});faceToward(entity,wp);return {ok:true}}catch(e){return {ok:false,reason:"motion API failed: "+e}}
 }
 export function stopMotion(entity){try{const v=entity.getVelocity();entity.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}

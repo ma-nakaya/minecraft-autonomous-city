@@ -1,4 +1,5 @@
 import {newExperience,validateExperience,recallGuideSites} from "./experience.js";
+import {newCognition,validateCognition,rememberOutcome,recallCognition} from "./cognition.js";
 // Pure game rules. No Bedrock API or AI provider is allowed to mutate these facts implicitly.
 export const ACTIONS = Object.freeze(["wait","move","inspect","work","restock","eat","sleep","approach_talk","reply","offer_letter","guide"]);
 export const MAX_INPUT = 240, MAX_SPEECH = 240, MAX_MEMORY = 24;
@@ -7,7 +8,7 @@ export const clean = (v,max=240)=> typeof v==="string" ? v.replace(/[\x00-\x08\x
 export const isNight = (tod)=>tod>=12000&&tod<22500;
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 export function createState(profile,tick=0) {
- return {version:1,id:profile.id,revision:0,seq:0,lastTime:tick,needs:{hunger:.30,fatigue:.18,social:.45},stock:{...profile.stock},action:null,history:[],inbox:[],cooldowns:{},knownSites:[],lastReason:"",experience:newExperience()};
+ return {version:1,id:profile.id,revision:0,seq:0,lastTime:tick,needs:{hunger:.30,fatigue:.18,social:.45},stock:{...profile.stock},action:null,history:[],inbox:[],cooldowns:{},knownSites:[],lastReason:"",experience:newExperience(),cognition:newCognition()};
 }
 export function loadState(raw,profile,time=0) {
  if(raw===undefined||raw===null)return createState(profile,time);
@@ -18,7 +19,8 @@ export function loadState(raw,profile,time=0) {
  if(s.lastRestock!==undefined&&!Number.isSafeInteger(s.lastRestock))throw Error("invalid resupply time "+profile.id);
  if(s.action&&(!ACTIONS.includes(s.action.kind)||typeof s.action.id!=="string"||!["travel","acting","sleeping","waiting","sleeping_pending","waking_pending"].includes(s.action.phase)))throw Error("invalid saved action "+profile.id);
  if(s.action?.kind==="guide"&&(!s.action.recipient?.startsWith("player:")||typeof s.action.target!=="string"))throw Error("invalid saved guide "+profile.id);
- s.experience=validateExperience(s.experience);
+ if(s.action){for(const key of ["activeTicks","phaseTicks"]){if(s.action[key]===undefined)s.action[key]=0;else if(!Number.isSafeInteger(s.action[key])||s.action[key]<0)throw Error("invalid active action clock")}}
+ s.experience=validateExperience(s.experience);s.cognition=validateCognition(s.cognition);
  return s;
 }
 export function record(state,kind,text,tick,fields={}) {
@@ -41,7 +43,7 @@ export function receiveMessage(s,message,tick) {
  s.inbox=s.inbox.slice(-8);record(s,"heard",text,tick,{from,sourceId:id});return true;
 }
 export function makeSnapshot(profile,s,view) {
- return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,selfModel:{identity:profile.name,role:profile.job,personalGoal:profile.goal,experience:recallGuideSites(s),commitment:s.action?.kind==="guide"?{kind:"guide",site:s.action.target}:null},needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>(a!=="offer_letter"||view.canOfferLetter)&&(a!=="guide"||Object.keys(view.guideSites??{}).length>0)),guideSites:view.guideSites??{},letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
+ return {resident:{id:s.id,name:profile.name,job:profile.job,goal:profile.goal,personality:profile.personality,authoredHistory:profile.history,selfModel:{identity:profile.name,role:profile.job,personalGoal:profile.goal,experience:recallGuideSites(s),learned:recallCognition(s.cognition),commitment:s.action?.kind==="guide"?{kind:"guide",site:s.action.target}:null},needs:Object.fromEntries(Object.entries(s.needs).map(([k,v])=>[k,Math.round(v*100)/100])),inventory:{...s.stock},currentAction:s.action?{kind:s.action.kind,target:s.action.target,phase:s.action.phase}:null,memory:s.history.slice(-16),messages:s.inbox.slice(-8)},world:{timeOfDay:view.tod,location:view.location,visibleActors:view.actors,knownSites:view.sites,availableActions:ACTIONS.filter(a=>(a!=="offer_letter"||view.canOfferLetter)&&(a!=="guide"||Object.keys(view.guideSites??{}).length>0)),guideSites:view.guideSites??{},letterOfferAvailable:!!view.canOfferLetter,night:isNight(view.tod),workLocation:view.workSite,homeLocation:view.homeSite},revision:s.revision};
 }
 // A conversational promise is not a world action. Explicit offers/questions are
 // permitted; common unconditional escort commitments must use the guide contract.
@@ -53,6 +55,7 @@ export function validateDecision(raw,view,s) {
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return {ok:false,error:"invalid decision"};
  const kind=raw.action,reason=clean(raw.reason,180),text=clean(raw.text,MAX_SPEECH),target=clean(raw.target,100);
  if(!ACTIONS.includes(kind)||!reason)return {ok:false,error:"unknown action or absent reason"};
+ if(kind==="move"&&view.siteDetails?.[target]?.civicDuty)return {ok:false,error:"civic site requires inspect"};
  if(["move","inspect"].includes(kind)&&!Object.prototype.hasOwnProperty.call(view.sites,target))return {ok:false,error:"unknown location"};
  if(["approach_talk","reply","offer_letter"].includes(kind)){ if(kind==="offer_letter"&&(!view.canOfferLetter||!target.startsWith("player:")))return {ok:false,error:"letter offer unavailable"};
   if(!text||target===s.id||!view.actors.some(a=>a.id===target&&!a.busy))return {ok:false,error:"unavailable conversation target"};
@@ -80,13 +83,16 @@ export function beginDecision(s,request,raw,view,time) {
  const v=validateDecision(raw,view,s);if(!v.ok)return v;
  const a=v.decision;
  if(s.action&&["sleeping","sleeping_pending","waking_pending"].includes(s.action.phase))return {ok:false,error:"sleeping"};
- s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time,replyIds:["reply","guide"].includes(a.kind)?(request.replyIds??s.inbox.filter(m=>m.from===(a.recipient??a.target)).map(m=>m.id)):[]};
+ s.action={...a,id:request.id,phase:a.kind==="wait"?"waiting":"travel",startedAt:time,phaseAt:time,activeTicks:0,phaseTicks:0,replyIds:["reply","guide"].includes(a.kind)?(request.replyIds??s.inbox.filter(m=>m.from===(a.recipient??a.target)).map(m=>m.id)):[]};
  s.lastReason=a.reason;record(s,"decision",a.reason,time,{action:a.kind,target:a.target,...(a.kind==="guide"?{to:a.recipient}:{})});
  return {ok:true,action:s.action};
 }
-export function setPhase(s,phase,time){if(!s.action)return false;s.action.phase=phase;s.action.phaseAt=time;s.revision++;return true}
+// Active work time advances only while the resident is loaded and actually scheduled.
+export function advanceActionClock(a,ticks=4){if(!a)return;const n=Math.min(4,Math.max(0,Math.floor(ticks)));a.activeTicks=Math.min(100000,(a.activeTicks??0)+n);a.phaseTicks=Math.min(100000,(a.phaseTicks??0)+n)}
+export function setPhase(s,phase,time){if(!s.action)return false;s.action.phase=phase;s.action.phaseAt=time;s.action.phaseTicks=0;s.revision++;return true}
 export function endAction(s,ok,detail,time,fields={}) {
  const a=s.action;if(!a)return null;
+ rememberOutcome(s,a,ok,detail,time);
  const e=record(s,ok?"action_complete":"action_failed",detail,time,{action:a.kind,target:a.target,actionId:a.id,...fields});
  s.action=null;return e;
 }

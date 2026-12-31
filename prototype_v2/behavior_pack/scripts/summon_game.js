@@ -4,6 +4,8 @@ import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './
 import {storyMissionEligible} from './story_chapter.js';
 import {typeAt,canSee,nextMotion,stopMotion,planWalk} from './navigation.js';
 import {LAYOUT} from './layout.js';
+import {SURVEYS,SURVEY_TYPE} from './investigation.js';
+import {DRAIN_PLAN} from './drain_plan.js';
 const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu'};
 const width={mete:.32,kokuashi:.78,rekkyu:.68},height={mete:2,kokuashi:3,rekkyu:3};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
@@ -172,6 +174,20 @@ function follow(d,e,p,c,now){
  if(!companionClear(d,c.species,q)){stopMotion(e);routes.delete(c.id);return}
  nextMotion(e,d,target);
 }
+const explorationCues=new Map();
+function companionSense(d,e,p,c,now){
+ // Optional ability, not a quest unlock. A companion may detect an actual nearby
+ // marker in line of sight; no shared player progress or artificial teleport.
+ if(!["mete","kokuashi"].includes(c.species)||gap(e.location,p.location)>7)return;
+ const key=p.id+":"+c.id;
+ if((explorationCues.get(key)??0)>now)return;
+ const candidates=c.species==="mete"?SURVEYS.map(x=>({p:x.pos,type:SURVEY_TYPE})):DRAIN_PLAN.sites.map(x=>({p:x.p,type:x.type}));
+ const found=candidates.find(x=>gap(e.location,x.p)<=6&&typeAt(d,x.p)===x.type&&canSee(d,e.location,x.p));
+ if(!found)return;
+ explorationCues.set(key,now+60000);
+ say(p,c.name+(c.species==="mete"?"が近くの調査札に気づき、そちらを見た。":"が近くの水路設備の振動を感じ取った。"));
+ try{const a=e.location,b=found.p;e.setRotation({x:0,y:Math.atan2(a.x-b.x,b.z-a.z)*180/Math.PI})}catch{}
+}
 const exploreSites=['overlook','oldSettlement','ridgeTrail','oldCargoLine','lightView'];
 export function tickSummons(world,d,players,now=Date.now()){
  const all=entities(d);owners.clear();
@@ -198,7 +214,7 @@ export function tickSummons(world,d,players,now=Date.now()){
     const step={x:a.x+(q.x-a.x)/n*.45,y:a.y,z:a.z+(q.z-a.z)/n*.45};if(companionClear(d,c.species,step)){nextMotion(e,d,q);continue}
    }
   }
-  follow(d,e,p,c,now);
+  follow(d,e,p,c,now);companionSense(d,e,p,c,now);
   for(const site of exploreSites){
    const pos=LAYOUT.sites[site];if(!pos||gap(p.location,pos)>4||gap(e.location,pos)>6||!companionClear(d,c.species,e.location))continue;
    const ev='explore:'+id+':'+site;
@@ -206,6 +222,7 @@ export function tickSummons(world,d,players,now=Date.now()){
    if(r.ok)say(p,c.name+' が探索で '+r.awarded+' XP を得た'+(r.levelUp?'！レベルアップ':'。'));
   }
  }
+ for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
 }

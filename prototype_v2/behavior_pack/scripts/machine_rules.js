@@ -5,7 +5,8 @@ export const MACHINES=[
  {id:'pump',title:'灯油汲上げ機',control:'oil_pump',part:'oil_piston',controlPos:pos(89.5,71,-17.5),ends:[pos(89.5,72,-17.5),pos(89.5,73.5,-17.5)],duration:70,evidence:[{p:pos(91,71,-17),type:'lanternmap:stone'}],hint:'ピストンが伸びて、槽の保守札を調べた。',discovery:'灯油汲上げ機の保守札: ここは旧集落の灯台用の油を汲む設備だった。管が向く先の灯塔は、谷を渡る人の目印として保守されていた。'}
 ];
 export const initialMachine=()=>({version:1,endpoint:0,to:null,cycle:0});
-export function validMachine(s){return s?.version===1&&[0,1].includes(s.endpoint)&&(s.to===null||[0,1].includes(s.to)&&s.to!==s.endpoint)&&Number.isSafeInteger(s.cycle)&&s.cycle>=0;}
+import {validOperator} from "./civic_rules.js";
+export function validMachine(s){return s?.version===1&&[0,1].includes(s.endpoint)&&(s.to===null||[0,1].includes(s.to)&&s.to!==s.endpoint)&&Number.isSafeInteger(s.cycle)&&s.cycle>=0&&(s.operator===undefined||validOperator(s.operator))&&(s.residentDue===undefined||Number.isSafeInteger(s.residentDue)&&s.residentDue>=0)&&(s.lastResident===undefined||validOperator(s.lastResident)&&s.lastResident!==null&&Number.isSafeInteger(s.lastResident.cycle)&&s.lastResident.cycle>0&&s.lastResident.cycle<=s.cycle&&[0,1].includes(s.lastResident.endpoint));}
 export function startMachine(s){if(!validMachine(s)||s.to!==null)return null;return {...s,to:1-s.endpoint};}
 export function finishMachine(s){if(!validMachine(s)||s.to===null)return null;return {...s,endpoint:s.to,to:null,cycle:s.cycle+1};}
 export function interpolate(def,s,progress){const a=def.ends[s.endpoint],b=def.ends[s.to??s.endpoint],t=Math.max(0,Math.min(1,progress));return pos(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);}
