@@ -139,7 +139,7 @@ def validate():
             else:assert anim in controllers,anim
         for render in client["render_controllers"]:assert render in renders,render
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==37,len(pngs)
+    assert len(pngs)==46,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
 if __name__=="__main__":

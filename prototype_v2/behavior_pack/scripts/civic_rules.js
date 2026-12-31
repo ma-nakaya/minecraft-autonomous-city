@@ -16,6 +16,7 @@ export function completeResidentCycle(s,after){
  return {...after,operator:null,lastResident:{...s.operator,cycle:after.cycle,endpoint:after.endpoint}};
 }
 export function machineOutcome(s,resident,actionId){
+ if(s?.interruptedResident?.resident===resident&&s.interruptedResident.actionId===actionId)return {status:"interrupted"};
  if(s?.lastResident?.resident===resident&&s.lastResident.actionId===actionId&&Number.isSafeInteger(s.lastResident.cycle)&&s.lastResident.cycle<=s.cycle)return {status:"complete",cycle:s.lastResident.cycle};
  if(s?.operator?.resident===resident&&s.operator.actionId===actionId&&s.to!==null)return {status:"running"};
  return {status:"unclaimed"};

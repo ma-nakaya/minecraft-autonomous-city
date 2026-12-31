@@ -6,18 +6,23 @@ export const MACHINES=[
 ];
 export const initialMachine=()=>({version:1,endpoint:0,to:null,cycle:0});
 import {validOperator} from "./civic_rules.js";
-export function validMachine(s){return s?.version===1&&[0,1].includes(s.endpoint)&&(s.to===null||[0,1].includes(s.to)&&s.to!==s.endpoint)&&Number.isSafeInteger(s.cycle)&&s.cycle>=0&&(s.operator===undefined||validOperator(s.operator))&&(s.residentDue===undefined||Number.isSafeInteger(s.residentDue)&&s.residentDue>=0)&&(s.lastResident===undefined||validOperator(s.lastResident)&&s.lastResident!==null&&Number.isSafeInteger(s.lastResident.cycle)&&s.lastResident.cycle>0&&s.lastResident.cycle<=s.cycle&&[0,1].includes(s.lastResident.endpoint));}
-export function startMachine(s){if(!validMachine(s)||s.to!==null)return null;return {...s,to:1-s.endpoint};}
-export function finishMachine(s){if(!validMachine(s)||s.to===null)return null;return {...s,endpoint:s.to,to:null,cycle:s.cycle+1};}
+const validPause=p=>p===undefined||p&&["occupied","changed","missing"].includes(p.reason)&&Number.isSafeInteger(p.at)&&p.at>=0;
+const validInstall=i=>i===undefined||["control_pending","part_unattempted","part_pending"].includes(i);
+export function validMachine(s){return s?.version===1&&[0,1].includes(s.endpoint)&&(s.to===null||[0,1].includes(s.to)&&s.to!==s.endpoint)&&Number.isSafeInteger(s.cycle)&&s.cycle>=0&&validPause(s.pause)&&validInstall(s.installing)&&(s.interruptedResident===undefined||validOperator(s.interruptedResident)&&s.interruptedResident!==null)&&(s.pause===undefined||s.to!==null&&(!s.operator))&&(s.operator===undefined||validOperator(s.operator))&&(s.residentDue===undefined||Number.isSafeInteger(s.residentDue)&&s.residentDue>=0)&&(s.lastResident===undefined||validOperator(s.lastResident)&&s.lastResident!==null&&Number.isSafeInteger(s.lastResident.cycle)&&s.lastResident.cycle>0&&s.lastResident.cycle<=s.cycle&&[0,1].includes(s.lastResident.endpoint));}
+export function startMachine(s){if(!validMachine(s)||s.to!==null||s.installing!==undefined)return null;return {...s,to:1-s.endpoint};}
+export function finishMachine(s){if(!validMachine(s)||s.to===null||s.pause||s.installing!==undefined)return null;return {...s,endpoint:s.to,to:null,cycle:s.cycle+1};}
 export function interpolate(def,s,progress){const a=def.ends[s.endpoint],b=def.ends[s.to??s.endpoint],t=Math.max(0,Math.min(1,progress));return pos(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);}
 const air=t=>['minecraft:air','minecraft:cave_air','minecraft:void_air'].includes(t);
-export function siteValid(def,typeAt){if(!def.evidence.every(v=>typeAt(v.p)===v.type))return false;
- const c=def.controlPos;for(let y=0;y<2;y++)if(!air(typeAt({...c,y:c.y+y})))return false;
- const floor=typeAt({...c,y:c.y-1});if(!floor||air(floor)||/water|lava/.test(floor))return false;
+export function siteCheck(def,typeAt){for(const v of def.evidence){const t=typeAt(v.p);if(!t)return "unloaded";if(t!==v.type)return "changed"}
+ const c=def.controlPos;for(let y=0;y<2;y++){const t=typeAt({...c,y:c.y+y});if(!t)return "unloaded";if(!air(t))return "changed"}
+ const floor=typeAt({...c,y:c.y-1});if(!floor)return "unloaded";if(air(floor)||/water|lava/.test(floor))return "changed";
  // Platform and shaft volume remain entirely free before movement. Check endpoints and the swept volume.
- for(let i=0;i<=40;i++){const t=i/40,a=def.ends[0],b=def.ends[1],p=pos(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);for(let dy=0;dy<2;dy++)if(!air(typeAt({...p,y:p.y+dy})))return false;}
- return true;
+ for(let i=0;i<=40;i++){const t=i/40,a=def.ends[0],b=def.ends[1],p=pos(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);for(let dy=0;dy<2;dy++){const t=typeAt({...p,y:p.y+dy});if(!t)return "unloaded";if(!air(t))return "changed"}}
+ return "ready";
 }
 
+export const siteValid=(def,typeAt)=>siteCheck(def,typeAt)==="ready";
+export function pauseMachine(s,tick,reason="occupied"){if(!validMachine(s)||s.to===null||s.pause||!Number.isSafeInteger(tick)||tick<0)return null;if(!["occupied","changed","missing"].includes(reason))return null;return {...s,pause:{reason,at:tick},operator:null,...(s.operator?{interruptedResident:s.operator}:{})}}
+export function resumeMachine(s){if(!validMachine(s)||!s.pause)return null;const {pause,...next}=s;return {...next,operator:null}}
 // Authored maintenance records become discoveries only after a physically verified completed cycle.
 export function machineDiscovery(def,s){return validMachine(s)&&s.cycle>0?{id:"machine-discovery-"+def.id,site:def.id,kind:"machine_record",text:def.discovery}:null;}

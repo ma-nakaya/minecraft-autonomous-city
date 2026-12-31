@@ -1,0 +1,64 @@
+import {world,system,ItemStack} from "@minecraft/server";
+import {NODES,BENCH,RELIC,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "./forage_rules.js";
+import {visibleBlock} from "./investigation.js";
+import {typeAt} from "./navigation.js";
+const NS="lanternmap:",INIT=NS+"initialized_v2",KEY=NS+"forage.v1.",FOUND=NS+"field_relic_found",over=d=>["minecraft:overworld","overworld"].includes(d?.id);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),center=p=>({x:p.x+.5,y:p.y+.5,z:p.z+.5}),dim=()=>world.getDimension("overworld");
+const read=id=>{const raw=world.getDynamicProperty(KEY+id);if(raw===undefined)return null;try{const s=JSON.parse(raw);return validNode(s)?s:undefined}catch{return undefined}};
+function save(id,s){if(!validNode(s))throw Error("bad forage state");const raw=JSON.stringify(s);world.setDynamicProperty(KEY+id,raw);if(world.getDynamicProperty(KEY+id)!==raw)throw Error("forage state not confirmed")}
+const now=()=>world.getDynamicProperty(NS+"sim_clock");
+const validFloor=(d,x)=>support(typeAt(d,{...x.pos,y:x.pos.y-1}));
+function vacant(d,x){const p=center(x.pos);return !world.getAllPlayers().some(e=>e.dimension.id===d.id&&dist(e.location,p)<1.35)&&!d.getEntities({location:p,maxDistance:1.35}).length}
+function ensureNode(d,x,tick){
+ let s=read(x.id);if(s===undefined||!validFloor(d,x))return;
+ const type=typeAt(d,x.pos);if(type!==x.block&&!air(type))return;
+ if(!s){if(!air(type))return;s=freshNode();save(x.id,s)}
+ const transition=nodeTransition(s,type,typeAt(d,{...x.pos,y:x.pos.y-1}),tick);
+ if(s.phase==="installing"&&type===x.block){save(x.id,{...s,phase:"ready"});return}
+ if(transition==="lost"){save(x.id,{...s,phase:"cooldown",due:tick+REGEN});return}
+ if(transition==="cooldown"){save(x.id,cooldown(s));return}
+ if(!["install","regrow"].includes(transition)||!air(type)||!vacant(d,x))return;
+ if(s.phase==="cooldown"){s={...s,phase:"installing"};save(x.id,s)}
+ const b=d.getBlock(x.pos);if(!b||!air(b.typeId)||!validFloor(d,x))return;
+ b.setType(x.block);if(typeAt(d,x.pos)===x.block){save(x.id,{...s,phase:"ready"});console.log("[lanternmap] forage ready "+x.id)}
+}
+function ensureFixture(d,x){
+ const k=KEY+x.id,s=world.getDynamicProperty(k),type=typeAt(d,x.pos);
+ if(s==="installed"||!validFloor(d,x)||!type)return;
+ if(s==="pending"&&type===x.block){world.setDynamicProperty(k,"installed");return}
+ if(!air(type)||!vacant(d,x)||s!==undefined&&s!=="pending")return;
+ world.setDynamicProperty(k,"pending");const b=d.getBlock(x.pos);if(!b||!air(b.typeId))return;b.setType(x.block);if(typeAt(d,x.pos)===x.block){world.setDynamicProperty(k,"installed");console.log("[lanternmap] forage fixture installed "+x.id)}
+}
+const errors=new Set();
+system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;try{const t=now(),d=dim(),ps=world.getAllPlayers().filter(p=>over(p.dimension));if(!Number.isSafeInteger(t)||!ps.length)return;
+ for(const x of NODES)if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureNode(d,x,t)}catch(e){if(!errors.has(x.id)){errors.add(x.id);console.warn("[lanternmap] forage paused "+x.id)}}
+ for(const x of [BENCH,RELIC])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureFixture(d,x)}catch{}
+}catch{}},100);
+const identify=b=>b&&NODES.find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
+export function forageBlock(b){return !!identify(b)||!!(b&&sameCell(b.location,RELIC.pos)&&b.typeId===RELIC.block)}
+function canFit(inv,item){for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(!s||s.typeId===item&&s.amount<64)return true}return false}
+export function fieldTap(player,b){
+ if(world.getDynamicProperty(INIT)!==true||!over(player.dimension)||!forageBlock(b))return false;
+ const d=player.dimension,inv=player.getComponent("minecraft:inventory")?.container;if(!inv||!visibleBlock(player,b.location,.35,4))return false;
+ if(b.typeId===RELIC.block){
+  if(world.getDynamicProperty(KEY+RELIC.id)!=="installed"||!validFloor(d,RELIC))return false;
+  if(player.getDynamicProperty(FOUND)===true){player.sendMessage("夜光碑：旅人のための旧い道標。記録は手帳に残っています。");return true}
+  if(inv.getItem(player.selectedSlotIndex)?.typeId!==LAMP){player.sendMessage("文字が暗くて読めない。旅人の作業台で調査灯を作り、手に持ってここを調べよう。");return true}
+  player.setDynamicProperty(FOUND,true);if(player.getDynamicProperty(FOUND)!==true)return false;
+  player.sendMessage("【夜光碑の発見】灯晶で照らすと古い刻印が浮かんだ。『荷を運ぶ者は灯塔を目印に、道が閉じれば南の尾根へ。』この記録を手帳に残した。");try{player.spawnParticle(NS+"opening_glint",center(RELIC.pos))}catch{};logField("relic discovered");return true
+ }
+ const x=identify(b),s=x&&read(x.id),t=now();if(!x||!s||s.phase!=="ready"||!Number.isSafeInteger(t)||!validFloor(d,x)||typeAt(d,x.pos)!==x.block){player.sendMessage("まだ採取できない状態です。");return true}
+ if(!canFit(inv,x.item)){player.sendMessage("持ち物に空きを作ってから採取しよう。");return true}
+ const next=reserveHarvest(s,t);if(!next)return false;
+ try{
+  // Reservation before depleting the node and granting inventory. An interrupted award is never replayed.
+  save(x.id,next);const live=d.getBlock(x.pos);if(!live||live.typeId!==x.block)return false;live.setType("minecraft:air");if(!air(typeAt(d,x.pos)))return false;
+  const left=inv.addItem(new ItemStack(x.item,1));save(x.id,cooldown(next));
+  if(left){player.sendMessage("素材は採取したが、持ち物に入らなかった。");return true}
+  player.sendMessage("採取：" + x.label +" ×1");try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
+ }catch{player.sendMessage("採取の結果を確認できないため、再付与せず待機します。");return true}
+}
+function logField(s){console.log("[lanternmap] field "+s)}
+export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
+export function fieldSummary(p){try{const inv=p.getComponent("minecraft:inventory")?.container;const counts={};for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(s)counts[s.typeId]=(counts[s.typeId]??0)+s.amount}return "落ち枝 "+(counts[NS+"material_wood"]??0)+"　樹脂 "+(counts[NS+"material_resin"]??0)+"　灯晶 "+(counts[NS+"material_crystal"]??0)+"\n調査灯 "+(counts[LAMP]??0)+"\n夜光碑："+(p.getDynamicProperty(FOUND)===true?"記録発見済み":"未発見")+"\n\n落ち枝は宿・果樹園付近、樹脂は南の広場、灯晶は尾根道前。素材をタップして採取し、到着地点の東にある旅人の作業台で3種から調査灯を作る。旧宿場の灯塔近くに、調査灯で読める夜光碑がある。"}catch{return "持ち物を確認できません"}}
+export function fieldStatus(){try{const d=dim();return {nodes:NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),fixtures:[BENCH,RELIC].map(x=>({id:x.id,state:world.getDynamicProperty(KEY+x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})}))}}catch{return {error:"unavailable"}}}

@@ -112,4 +112,28 @@ class BrainTest(unittest.TestCase):
             if service.status("second")[1]["status"]=="failed":break
             time.sleep(.01)
         self.assertEqual(service.status("second")[1]["code"],"credit_balance_exhausted");self.assertEqual(len(calls),1)
+    def test_expired_queued_request_never_reserves_budget_or_invokes_provider(self):
+        calls=[];reserves=[]
+        class CountingBudget:
+            def reserve(self,priority):reserves.append(priority)
+        service=Service(lambda s:calls.append(s) or fixture(s),budget=CountingBudget(),workers=1)
+        status,result=service.submit("expired",sample(),int(time.time()*1000)-5)
+        self.assertEqual(status,202)
+        for _ in range(100):
+            if service.status("expired")[1]["status"]=="failed":break
+            time.sleep(.01)
+        self.assertEqual(service.status("expired")[1]["code"],"deadline_expired")
+        self.assertEqual(calls,[]);self.assertEqual(reserves,[])
+        self.assertEqual(service.health()["expired"],1)
+    def test_provider_timeout_matches_remaining_game_deadline(self):
+        seen=[]
+        def processor(s,timeout):seen.append(timeout);return fixture(s)
+        service=Service(processor,workers=1,deadline_aware=True)
+        service.submit("bounded",sample(),int(time.time()*1000)+4500)
+        for _ in range(100):
+            if service.status("bounded")[1]["status"]=="ready":break
+            time.sleep(.01)
+        self.assertEqual(service.status("bounded")[1]["status"],"ready")
+        self.assertEqual(len(seen),1);self.assertGreater(seen[0],0);self.assertLessEqual(seen[0],4.5)
+        self.assertEqual(service.health()["started"],1)
 if __name__=="__main__":unittest.main()
