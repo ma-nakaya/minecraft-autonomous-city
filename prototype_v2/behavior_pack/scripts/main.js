@@ -14,6 +14,10 @@ import {machineFactsFor,machineChatCommand,handleMachineChat} from "./machinery.
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
 import {brain} from "./brain_client.js";
+import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
+import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack} from "./summon_game.js";
+import {tickEcology,onEcologyDeath} from "./ecology.js";
+import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat} from "./interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
 import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent} from "./gameplay.js";
 const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"initialized_v2";
@@ -156,6 +160,8 @@ function initialize(){
 }
 system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"init"){if(isServerEvent(ev))system.run(initialize);else log("init refused: dedicated console only")}
+ if(ev.id===NS+"interior_install"){if(isServerEvent(ev))system.run(()=>log("interior install "+JSON.stringify(beginInteriorInstall(world,dim()))));else log("interior install refused: dedicated console only")}
+ if(ev.id===NS+"interior_status"&&isServerEvent(ev))system.run(()=>log("interior status "+JSON.stringify(interiorStatus(world))));
  if(ev.id===NS+"status"&&isServerEvent(ev)){for(const p of PROFILES){const s=state(p.id), e=actorMap().get(p.id); log(JSON.stringify({id:p.id,pos:e?.location,lying:e?.getProperty(NS+"lying"),quarantined:quarantined.has(p.id),action:s?.action,revision:s?.revision,needs:s?.needs,pending:pending.has(p.id)}))}}
 });
 function queueDecision(id,e,s,actors){
@@ -346,6 +352,10 @@ function acceptPlayerSpeech(player,id,msg){
 try{
  world.beforeEvents.chatSend.subscribe(ev=>{
   const p=ev.sender;if(!world.getDynamicProperty(INIT)||!p||!ev.message||ev.message.startsWith("/"))return;
+  if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleCombatChat(world,p,m));return}
+  if(interiorChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleInteriorChat(world,p,m));return}
+  if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleStoryChat(world,p,m));return}
+  if(summonChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleSummonChat(world,p,m));return}
   if(machineChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleMachineChat(p,m));return}
   if(treasureChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleTreasureChat(world,p,m));return}
   const actors=actorMap(),key=playerKey(p),near=[];
@@ -353,13 +363,14 @@ try{
   const f=focus.get(key),people=[...actors].some(([id,e])=>id.startsWith("player:")&&id!==key&&e.dimension.id===p.dimension.id);
   const route=selectChatTarget(ev.message,near,f&&f.until>=system.currentTick?f.id:null,people);
   if(!route){const explicit=PROFILES.find(x=>[x.name+":",x.name+"：","@"+x.name+" ","＠"+x.name+" "].some(prefix=>ev.message.trim().startsWith(prefix)));if(explicit){ev.cancel=true;system.run(()=>notifyPlayer(p,explicit.id,"相手の近くで話しかけてください"))};return}
-  ev.cancel=true;system.run(()=>{if(route.text==="話題"||route.text==="話題を選ぶ"){onPlayerInput(p,actorMap().get(route.id),route.id);return}acceptPlayerSpeech(p,route.id,route.text)})
+  ev.cancel=true;system.run(()=>{if(route.text==="話題"||route.text==="話題を選ぶ"){onPlayerInput(p,actorMap().get(route.id),route.id);return}if(["物語","手がかり"].includes(route.text)){handleStoryChat(world,p,"物語:"+PROFILE_BY_ID[route.id].name);return}acceptPlayerSpeech(p,route.id,route.text)})
  });log("native chat route registered")
 }catch(err){log("native chat route unavailable: "+err)}
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
+  const storyHint=storyNearbyHint(world,p)||summonNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | 名前: 話す内容 / 名前: 話題")}catch{}}
  }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
 },40);
@@ -374,12 +385,16 @@ function onPlayerInput(player,entity,id){
  }
  openForms.add(key);
  const letter=optionsFor(key,id,time()),choices=conversationChoices(PROFILE_BY_ID[id],{working:wasWorking,letterOptions:letter.options});
+ choices.unshift({label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
+ if(id==="mitsu")choices.unshift({label:"召喚獣について",kind:"summon_help"});
  let selected=false;
  async function choose(){
   const menu=new ActionFormData().title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
   for(const item of choices)menu.button(item.label);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
   const item=choices[res.selection];
+  if(item.kind==="summon_help"){system.run(()=>handleSummonChat(world,player,"召喚獣"));return}
+  if(item.kind==="story"||item.kind==="story_report"){system.run(()=>handleStoryChat(world,player,item.kind==="story_report"?"物語:報告":"物語:"+PROFILE_BY_ID[id].name));return}
   if(item.kind==="letter"){
    selected=true;system.run(()=>{
     const e=actorMap().get(id),now=state(id);if(!e||!now||player.dimension.id!==e.dimension.id||distance(player.location,e.location)>4||!canSee(dim(),e.location,player.location)){player.sendMessage("相手が離れました。");return}
@@ -401,8 +416,11 @@ try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registe
 try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.itemStack)handleTreasureBefore(world,system,ev)})}catch(err){log("treasure interaction unavailable")}
 let lastTreasureCount=-1;
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=installTreasureBoxes(world,dim());if(r.installed!==lastTreasureCount){lastTreasureCount=r.installed;log("treasure caches ready "+r.installed+"/"+r.total)}}catch(err){log("treasure installation check failed")}},100);
-try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{const id=residentId(ev.target);if(id)system.run(()=>onPlayerInput(ev.player,ev.target,id))})}catch(err){log("interact unavailable: "+err)}
+try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}const id=residentId(ev.target);if(id)system.run(()=>onPlayerInput(ev.player,ev.target,id))})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
+try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)})}catch(err){log("ecology death event unavailable")}
+system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();tickEcology(world,dim(),ps);tickSummons(world,dim(),ps)}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);
+system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{tickInteriorInstall(world,dim());tickWarehouseGate(world,dim())}catch{if(system.currentTick%200===0)log("interior tick unavailable")}},20);
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;
  const actors=actorMap();tickCreatures(dim(),world.getAllPlayers(),system.currentTick);try{tickOuter(world,dim(),system.currentTick,m=>log("outer: "+m))}catch(err){if(system.currentTick%200===0)log("outer creature: "+err)}
@@ -424,9 +442,9 @@ system.runInterval(()=>{
 },4);
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;
- const actors=actorMap();pollDecisions(actors);if([...actors.keys()].some(isPlayer))tickWorld();
+ const actors=actorMap();pollDecisions(actors);if([...actors.keys()].some(isPlayer)){tickWorld();tickStory(world,dim())}
  for(const [id,e] of actors){if(!PROFILE_BY_ID[id])continue;const s=state(id);if(!s)continue;
- try{for(const fact of [...worldFactsFor(e),...machineFactsFor(e)]){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
+ try{for(const fact of [...worldFactsFor(e),...machineFactsFor(e),...storyFactsFor(world,e)]){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
  const lr=sessions.get(id);const filtered=s.inbox.filter(m=>isPlayer(m.from)?actors.has(m.from)&&time()-m.tick<20*90:!!lr&&!lr.human&&partnerOf(lr,id)===m.from&&time()-m.tick<20*90);if(filtered.length!==s.inbox.length){s.inbox=filtered;record(s,"conversation_expired","会話の有効期限切れ",time())}
  if(store(s))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
 },40);
