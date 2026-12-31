@@ -50,7 +50,7 @@ function tickInstall(){
  }}catch(e){task=null;report("blocked",String(e).slice(0,160))}
 }
 system.runInterval(tickInstall,1);
-const texts={grove:"風に削られた古い道標。先の土地に住む者が、自分たちの道を隠したと刻まれている。",camp:"旅人の手記。旧い観測塔には消された街道の記録が残っている。暗い文字には調査灯が必要だ。",ruin:"調査灯が石板を照らした。街道は崩れたのではなく、住民が通行を閉じた場所がある。次の旅では、その理由を確かめられそうだ。",lookout:"見晴らし台。さらに東へ続く山の輪郭が見える。街道の先は、まだ地図に載っていない。"};
+const texts={grove:"風に削られた古い道標。先の土地に住む者が、自分たちの道を隠したと刻まれている。",camp:"旅人の手記。旧い観測塔には消された街道の記録が残っている。暗い文字には調査灯が必要だ。",ruin:"調査灯が石板を照らした。街道は崩れたのではなく、住民が通行を閉じた場所がある。次の旅では、その理由を確かめられそうだ。",lookout:"見晴らし台。さらに東へ続く山の輪郭が見える。街道の先は、まだ地図に載っていない。風見台を直すには、観測塔の石板を読み、休み場の作業台で風見のレンズを作る必要がある。"};
 const names={grove:"風標の森",camp:"街道の休み場",ruin:"記憶の観測塔",lookout:"東の見晴らし台"};
 function marker(b){return b?.typeId===NS+"survey_tag"&&REGION_PLAN.markers.find(m=>m.x===b.location.x&&m.y===b.location.y&&m.z===b.location.z)}
 function found(p){const raw=p.getDynamicProperty(FOUND);if(raw===undefined)return [];try{const a=JSON.parse(raw);return Array.isArray(a)&&a.every(x=>Object.hasOwn(names,x))&&new Set(a).size===a.length?a:null}catch{return null}}

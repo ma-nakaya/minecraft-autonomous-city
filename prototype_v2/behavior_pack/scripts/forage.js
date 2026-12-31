@@ -1,5 +1,6 @@
 import {world,system,ItemStack} from "@minecraft/server";
-import {NODES,BENCH,RELIC,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "./forage_rules.js";
+import {NODES,BENCH,RELIC,HIGHLAND_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "./forage_rules.js";
+import {highlandReady} from "./ecology.js";
 import {visibleBlock} from "./investigation.js";
 import {typeAt} from "./navigation.js";
 const NS="lanternmap:",INIT=NS+"initialized_v2",KEY=NS+"forage.v1.",FOUND=NS+"field_relic_found",over=d=>["minecraft:overworld","overworld"].includes(d?.id);
@@ -31,10 +32,10 @@ function ensureFixture(d,x){
 }
 const errors=new Set();
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;try{const t=now(),d=dim(),ps=world.getAllPlayers().filter(p=>over(p.dimension));if(!Number.isSafeInteger(t)||!ps.length)return;
- for(const x of NODES)if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureNode(d,x,t)}catch(e){if(!errors.has(x.id)){errors.add(x.id);console.warn("[lanternmap] forage paused "+x.id)}}
- for(const x of [BENCH,RELIC])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureFixture(d,x)}catch{}
+ for(const x of [...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureNode(d,x,t)}catch(e){if(!errors.has(x.id)){errors.add(x.id);console.warn("[lanternmap] forage paused "+x.id)}}
+ for(const x of [BENCH,RELIC,...(highlandReady(world)?[HIGHLAND_BENCH]:[])])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureFixture(d,x)}catch{}
 }catch{}},100);
-const identify=b=>b&&NODES.find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
+const identify=b=>b&&[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])].find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
 export function forageBlock(b){return !!identify(b)||!!(b&&sameCell(b.location,RELIC.pos)&&b.typeId===RELIC.block)}
 function canFit(inv,item){for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(!s||s.typeId===item&&s.amount<64)return true}return false}
 export function fieldTap(player,b){
@@ -59,6 +60,8 @@ export function fieldTap(player,b){
  }catch{player.sendMessage("採取の結果を確認できないため、再付与せず待機します。");return true}
 }
 function logField(s){console.log("[lanternmap] field "+s)}
-export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
+export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC,...(highlandReady(world)?HIGHLAND_NODES:[])]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
 export function fieldSummary(p){try{const inv=p.getComponent("minecraft:inventory")?.container;const counts={};for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(s)counts[s.typeId]=(counts[s.typeId]??0)+s.amount}return "落ち枝 "+(counts[NS+"material_wood"]??0)+"　樹脂 "+(counts[NS+"material_resin"]??0)+"　灯晶 "+(counts[NS+"material_crystal"]??0)+"\n調査灯 "+(counts[LAMP]??0)+"\n夜光碑："+(p.getDynamicProperty(FOUND)===true?"記録発見済み":"未発見")+"\n\n落ち枝は宿・果樹園付近、樹脂は南の広場、灯晶は尾根道前。素材をタップして採取し、到着地点の東にある旅人の作業台で3種から調査灯を作る。旧宿場の灯塔近くに、調査灯で読める夜光碑がある。"}catch{return "持ち物を確認できません"}}
 export function fieldStatus(){try{const d=dim();return {nodes:NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),fixtures:[BENCH,RELIC].map(x=>({id:x.id,state:world.getDynamicProperty(KEY+x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})}))}}catch{return {error:"unavailable"}}}
+
+export function highlandFieldStatus(){try{const d=dim();return {nodes:HIGHLAND_NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),bench:{state:world.getDynamicProperty(KEY+HIGHLAND_BENCH.id)??null,type:typeAt(d,HIGHLAND_BENCH.pos)}}}catch{return {error:"unavailable"}}}
