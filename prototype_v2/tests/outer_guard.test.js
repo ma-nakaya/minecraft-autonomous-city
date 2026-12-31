@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {outsideGround,spawnBudget,mayFade,OUTER_HEALTH} from '../behavior_pack/scripts/outer_rules.js';
+test('outside requires actual native flat ground and clearance buffer from authored land',()=>{const p={x:1,y:-60,z:1};assert.ok(outsideGround(p,()=>false,'minecraft:grass_block'));assert.ok(!outsideGround(p,()=>false,'lanternmap:ground'));assert.ok(!outsideGround({...p,y:49},()=>false,'minecraft:grass_block'));assert.ok(!outsideGround(p,(x,z)=>x===4&&z===1,'minecraft:grass_block'))});
+test('multiple guards bounded and natural fade requires sustained absence',()=>{assert.equal(spawnBudget(0,0),3);assert.equal(spawnBudget(5,0),1);assert.equal(spawnBudget(3,3),0);assert.equal(spawnBudget(6,0),0);assert.ok(!mayFade(100,30,true));assert.ok(mayFade(100,30,false));assert.equal(OUTER_HEALTH,180)});

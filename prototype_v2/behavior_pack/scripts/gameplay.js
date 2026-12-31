@@ -1,4 +1,5 @@
 import {world,system,ItemStack,GameMode} from "@minecraft/server";
+import {oceanWaterSafe,groundSafe} from './ocean.js';
 import {coastWaterSafe} from './coast.js';
 import {LAYOUT} from "./layout.js";
 import {bodyClear,clearAt,typeAt,horizontal} from "./navigation.js";
@@ -96,7 +97,7 @@ system.runInterval(()=>{
   if(!overworld(p))continue;live.add(p.id);
   const mode=String(p.getGameMode()).toLowerCase();if(!["adventure","survival"].includes(mode))continue;
   const loc=p.location;
-  if(rescueRequired(loc)&&!coastWaterSafe(p)){
+  if(rescueRequired(loc)&&!coastWaterSafe(p)&&!oceanWaterSafe(p)&&!groundSafe(p)){
    const saved=safePositions.get(p.id),target=saved&&bodyClear(d,saved,.42)?saved:LAYOUT.arrival;
    if(bodyClear(d,target,.42)){p.teleport(target,{keepVelocity:false,checkForBlocks:true});p.clearVelocity?.();p.sendMessage("§7谷の外に落ちたため、安全な道へ戻りました。§r")}
    continue
