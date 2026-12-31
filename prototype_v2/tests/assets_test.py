@@ -175,10 +175,19 @@ def validate():
     for v in read(RP/"animations/abyss_glider.animation.json")["animations"].values():assert set(v["bones"])<=bones
     import wave
     defs=read(RP/"sounds/sound_definitions.json")["sound_definitions"]
-    assert set(defs)=={"lanternmap.abyss_call","lanternmap.abyss_windup","lanternmap.current"}
-    for item in defs.values():
+    assert set(defs)=={"lanternmap.abyss_call","lanternmap.abyss_windup","lanternmap.current"}|{f"lanternmap.music.{scene}_{i}" for scene in ("town","field","harbor","sea","danger") for i in (1,2)}
+    for key,item in defs.items():
         with wave.open(str(RP/(item["sounds"][0]["name"]+".wav")),"rb") as f:
             assert f.getnchannels()==1 and f.getsampwidth()==2 and f.getframerate()==22050 and f.getnframes()>22050
+            if key.startswith("lanternmap.music."):
+                assert 30*22050<f.getnframes()<55*22050 and item["category"]=="music" and item["sounds"][0]["stream"]
+    import numpy as np
+    for key,item in defs.items():
+        if not key.startswith("lanternmap.music."):continue
+        p=RP/(item["sounds"][0]["name"]+".wav")
+        with wave.open(str(p),"rb") as f: pcm=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype(float)/32768
+        assert .65<np.max(np.abs(pcm))<.8 and .03<np.sqrt(np.mean(pcm**2))<.4
+        assert np.max(np.abs(pcm[:20]))<.01 and np.max(np.abs(pcm[-20:]))<.01
     og=read(BP/"entities/outer_stalker.json")["minecraft:entity"]
     oc=read(RP/"entity/outer_stalker.entity.json")["minecraft:client_entity"]["description"]
     assert og["components"]["minecraft:health"]["max"]==180 and oc["identifier"]=="lanternmap:outer_stalker"
@@ -187,9 +196,9 @@ def validate():
     pngs=list(RP.glob("textures/**/*.png"))
     assert len(pngs)==68,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
-    return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
+    return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":
     before=validate()
     subprocess.run([sys.executable,str(BASE/"build.py")],check=True,cwd=BASE)
-    assert before==validate(),"nondeterministic PNG content"
+    assert before==validate(),"nondeterministic PNG or WAV content"
     print("PASS: geometry UVs, texture paths, animation/model bindings, base blocks and resident/creature bindings; extended distinct deterministic PNGs")

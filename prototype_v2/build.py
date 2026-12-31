@@ -21,6 +21,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_coast_assets.py")],cwd=h
 subprocess.run([sys.executable,str(here/"tools/generate_coast.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ocean_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ocean.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_music.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"

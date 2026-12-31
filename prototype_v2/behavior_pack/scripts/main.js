@@ -1,3 +1,4 @@
+import {musicStatus,musicCommand,musicSummary} from './music.js';
 import {world,system,ItemStack} from "@minecraft/server";
 import {ModalFormData,ActionFormData} from "@minecraft/server-ui";
 import {LAYOUT} from "./layout.js";
@@ -227,6 +228,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"machine_health"&&isServerEvent(ev))system.run(()=>log("machine health status "+JSON.stringify(machineHealthStatus())));
  if(ev.id===NS+"clock_status"&&isServerEvent(ev))system.run(()=>log("clock status "+JSON.stringify(clockStatus())));
  if(ev.id===NS+"ocean_install"&&isServerEvent(ev))system.run(()=>log("ocean install "+beginOceanInstall()));
+ if(ev.id===NS+"music_status"&&isServerEvent(ev))system.run(()=>log("music status "+JSON.stringify(musicStatus())));
  if(ev.id===NS+"ocean_status"&&isServerEvent(ev))system.run(()=>log("ocean status "+JSON.stringify(oceanStatus())));
  if(ev.id===NS+"outer_status"&&isServerEvent(ev))system.run(()=>log("outer status "+JSON.stringify(outerStatus())));
  if(ev.id===NS+"abyss_status"&&isServerEvent(ev))system.run(()=>log("abyss status "+JSON.stringify(abyssStatus())));
@@ -605,9 +607,10 @@ function acceptPlayerSpeech(player,id,msg){
  }
  queueDecision(id,e,s,actors)
 }
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>regionSummary(p)+coastSummary(p)+oceanSummary(p),trialSummary,clockSummary,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>regionSummary(p)+coastSummary(p)+oceanSummary(p),trialSummary,clockSummary,musicSummary,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,place:GUIDE_PLACES[s.action.target].label,waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
+ if(musicCommand(p,m))return;
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
  if(c){if(!controlGuide(p,c[2],c[1]))p.sendMessage("案内はすでに終了しました。");return}
  if(storyChatCommand(m))handleStoryChat(world,p,m);
@@ -621,6 +624,7 @@ try{
  world.beforeEvents.chatSend.subscribe(ev=>{
   const p=ev.sender;if(!world.getDynamicProperty(INIT)||!p||!ev.message||ev.message.startsWith("/"))return;
   const cmd=guideControl(ev.message);if(cmd&&guideByPlayer(playerKey(p))){ev.cancel=true;system.run(()=>controlGuide(p,cmd));return}
+  if(/^音楽:(0|30|60|100)$/.test(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>musicCommand(p,m));return}
   if(menuChatCommand(ev.message)){ev.cancel=true;system.run(()=>menu.request(p));return}
   if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>{if(!trialCombatRequest(p))handleCombatChat(world,p,m)});return}
   if(interiorChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleInteriorChat(world,p,m));return}
