@@ -129,3 +129,5 @@ tile.lanternmap:trial_shrine_seal.name=古い門のしまった扉
 entity.lanternmap:merchant.name=商店のリコ
 action.interact.lanternmap.shop=買い物
 tile.lanternmap:shop_door.name=商店の自動扉
+item.lanternmap:guard_whistle.name=守りの笛
+item.lanternmap:life_whistle.name=癒やしの笛

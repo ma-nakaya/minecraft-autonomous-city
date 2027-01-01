@@ -59,7 +59,7 @@ test('facility journal describes physical inspections but no remote facility req
 });
 test('whistle menu selects own creature by stable ID and confirms summons',async()=>{
  const f=fixture(),r=captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:test-a',evidenceId:'ev:test-a'});
- assert.equal(r.ok,true);f.formSteps.push(0,0);f.c.open(f.p,'summon_controls');await finish(f);
+ assert.equal(r.ok,true);f.p.slots[0]=stack("lanternmap:binding_whistle");f.formSteps.push(0,0);f.c.open(f.p,'summon_controls');await finish(f);
  assert.deepEqual(f.commands,[['A','召喚獣:召喚 '+r.creature.id]]);
 });
 test('trade selects nearby partner, two stable IDs and explicit confirmation',async()=>{

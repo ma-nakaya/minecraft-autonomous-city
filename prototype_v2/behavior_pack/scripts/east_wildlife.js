@@ -1,3 +1,4 @@
+import {inventoryWhistle} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system} from '@minecraft/server';
@@ -149,7 +150,7 @@ try{world.beforeEvents.entityHurt.subscribe(ev=>{const p=ev.damageSource?.damagi
 try{world.afterEvents.entityDie.subscribe(ev=>{if(!eastReady())return;const e=ev.deadEntity;for(const s of P.slots){const r=read(s);if(r?.phase!=='alive'||!matching(e,s,r))continue;const next=retired(r,Date.now());if(next&&!save(s,next)){warn(s.id);return}const killer=ev.damageSource?.damagingEntity;
  if(s.species==='cinderling'&&killer){
   const owner=killer.typeId==='minecraft:player'?killer:companionOwner(killer);
-  if(owner&&playable(owner)&&distance(owner.location,s)<36&&has(owner,'binding_whistle')&&(killer.typeId==='minecraft:player'||(()=>{const a=getActiveSummon(world,owner);return a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)})())){
+  if(owner&&playable(owner)&&distance(owner.location,s)<36&&inventoryWhistle(owner)&&(killer.typeId==='minecraft:player'||(()=>{const a=getActiveSummon(world,owner);return a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)})())){
    const wid=slotTag(s.id,r),result=recordDefeatProof(world,owner,{species:'cinderling',wildId:wid,evidenceId:'eastbind:'+wid});
      if(result.ok)sendReadable(owner,'トウビムシを倒した証 '+result.count+'/'+result.required+'。そろったら街の共同商店で仲間にできます。')
    if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,owner);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)){const xp=recordSummonActivity(world,owner,{creatureId:a.creature.id,kind:'battle',evidenceId:'eastbattle:'+slotTag(s.id,r)});if(xp.ok)sendReadable(owner,a.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}}

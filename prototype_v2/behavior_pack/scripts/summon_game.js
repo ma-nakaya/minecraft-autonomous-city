@@ -1,3 +1,4 @@
+import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
 import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS} from './summon_ability_rules.js';
@@ -46,7 +47,7 @@ function say(p,t){try{sendReadable(p,t)}catch{}}
 const failText={not_owned:'自分の召喚獣を指定してください。',trade_locked:'交換予約中です。',wild_captured:'この個体はすでに捕獲されています。',evidence_used:'すでに報酬を受け取っています。',active_trade:'交換する2体は先に召還してください。',trade_pending:'進行中の交換があります。',offer_closed:'交換の期限切れ・終了です。',not_recipient:'この交換を承諾できる相手ではありません。',storage_uncertain:'記録状態が不明なため再実行しません。図鑑を確認してください。'};
 const tellFailure=(p,r)=>say(p,r.reason==='recovering'?'戦闘不能からの回復中：あと'+Math.max(1,Math.ceil(r.remainingMs/1000))+'秒。別の仲間を選べます。':failText[r.reason]||'操作を確定できませんでした。図鑑を確認してください。');
 const detail=c=>c.id+' '+c.name+' Lv'+c.level+' ('+c.xp+' XP)'+(c.recoverUntil>Date.now()?' [回復中 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':'');
-function hasWhistle(p){const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return false;for(let i=0;i<inv.size;i++)if(inv.getItem(i)?.typeId==='lanternmap:binding_whistle')return true;return false}
+const hasWhistle=p=>inventoryWhistle(p);
 export function companionClear(d,species,p){
  const r=width[species],h=height[species];if(!r||!h)return false;const seen=new Set(),y=Math.floor(p.y+.06);
  for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z})))return false}return true;
@@ -112,22 +113,22 @@ const heldType=p=>{try{return p.getComponent('minecraft:inventory')?.container?.
 const catchable=e=>{try{return !!e&&['lanternmap:mete','lanternmap:veilback'].includes(e.typeId)&&!bondTag(e)&&e.isValid}catch{return false}};
 export function captureLookTarget(p){try{const hit=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;return catchable(hit)?hit:null}catch{return null}}
 export function directCaptureTarget(world,p,e){if(!validSummonPlayer(p)||!catchable(e))return false;try{
- if(e.typeId==='lanternmap:mete'){if(heldType(p)!=='lanternmap:binding_whistle'){say(p,'芽蹄：結び笛を手に持って「捕獲」を選ぼう。建材2個を縦に並べて作れる。');return true}return captureMete(world,p,e)}
- if(e.typeId==='lanternmap:veilback'&&['lanternmap:binding_whistle','lanternmap:scent_lantern'].includes(heldType(p)))return eastCaptureVeilback(p,e);
+ if(e.typeId==='lanternmap:mete'){if(!isWhistle(heldType(p))){say(p,'芽蹄：結び笛を手に持って「捕獲」を選ぼう。建材2個を縦に並べて作れる。');return true}return captureMete(world,p,e)}
+ if(e.typeId==='lanternmap:veilback'&&(isWhistle(heldType(p))||heldType(p)==='lanternmap:scent_lantern'))return eastCaptureVeilback(p,e);
  return false
  }catch{say(p,'対象の状態が確かめられなかった。');return true}}
 export function summonNearbyHint(world,p){
  try{if(!validSummonPlayer(p))return null;
- const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return heldType(p)==='lanternmap:binding_whistle'?'芽蹄：笛を持って個体をタップ・捕獲':'芽蹄：結び笛が必要（建材2個）';
+ const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return isWhistle(heldType(p))?'芽蹄：笛を持って個体をタップ・捕獲':'芽蹄：結び笛が必要（建材2個）';
  if(e?.typeId==='lanternmap:veilback')return '霞背獣：調査と香灯で契約';
- if(heldType(p)==='lanternmap:binding_whistle')return '結び笛：振る＝召喚/帰還｜使う＝仲間を選ぶ';
+ if(isWhistle(heldType(p)))return '結び笛：振る＝召喚/帰還｜使う＝仲間を選ぶ';
  if(Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;
  const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地：結び笛を持って個体をタップ";
  return null}catch{return null}
 }
 
 export function requestForageSense(world,p,now=Date.now()){
- try{if(!validSummonPlayer(p)||heldType(p)!=='lanternmap:binding_whistle'){say(p,'結び笛を手に持って指示してください。');return 'invalid'}
+ try{if(!validSummonPlayer(p)||!isWhistle(heldType(p))){say(p,'結び笛を手に持って指示してください。');return 'invalid'}
  const active=activeCompanion(world,p,7,true);if(!active||!canForage(active.creature)){say(p,'Lv3以上のメテを近くに呼ぶと、落ち枝さがしを使えます。');return 'locked'}
  const k='lanternmap:summon.forage.v1',old=p.getDynamicProperty(k);if(old!==undefined&&(!Number.isSafeInteger(old)||old<0)){say(p,'採食探索の記録を確認できません。');return 'unknown'}
  if(old>now){say(p,'落ち枝さがしはあと'+Math.ceil((old-now)/1000)+'秒で使えます。');return 'cooldown'}
@@ -170,13 +171,14 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    const c=state.creatures.find(v=>v.id===cmd.id);if(!c){say(p,'自分の図鑑の個体IDを指定してね。');return true}
    if(c.recoverUntil>Date.now()){tellFailure(p,{reason:'recovering',remainingMs:c.recoverUntil-Date.now()});return true}
    if(state.active===c.id&&entities(p.dimension).some(e=>bondTag(e)===c.id&&e.typeId===types[c.species]&&matchesManifest(world,e,c.id)&&alive(e))){say(p,c.name+' はすでに召喚中。');return true}
-    const charge=true,h=hungerSnapshot(p),cost=summonCost(h);if(cost===null){say(p,'おなかがすいていて仲間を呼べません。'+FOOD_GUIDE);return true}
+    const profile=selectedWhistle(p)??(inventoryWhistle(p,true)?whistleProfile(BASIC_WHISTLE):null);if(!profile){say(p,'召喚の笛を手に持ってください。');return true}if(!allowsSummon(profile,c.species)){say(p,profile.name+'ではこの仲間を召喚できません。');return true}
+    const charge=true,h=hungerSnapshot(p),cost=summonCost(h,profile.cost);if(cost===null){say(p,'おなかがすいていて仲間を呼べません。'+FOOD_GUIDE);return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
    if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！'+(charge?'（空腹 -2）':''))}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }
@@ -210,10 +212,10 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
  }catch{say(p,'状態の照合に失敗したため操作を中止しました。');return true}
 }
 export function useSummonWhistle(world,p,mode="toggle"){
- if(!validSummonPlayer(p)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!=="lanternmap:binding_whistle")return false;
+ const profile=selectedWhistle(p);if(!validSummonPlayer(p)||!profile)return false;
  const state=readSummonLedger(world,p);if(!state.ok){tellFailure(p,state);return false}
  if(state.active&&manifestGeneration(world,state.active)===undefined){say(p,'召喚実体の記録が破損しているため操作を停止しました。');return true}
- const c=state.creatures.find(v=>v.id===state.active)??state.creatures.find(v=>v.id===lastSelected(world,p))??state.creatures[0];
+ const eligible=state.creatures.filter(v=>allowsSummon(profile,v.species));const c=state.creatures.find(v=>v.id===state.active)??eligible.find(v=>v.id===lastSelected(world,p))??eligible[0];if(!state.active&&state.creatures.length&&!c){say(p,profile.name+'で呼べる仲間はいません。');return true}
  const loaded=state.active&&c?entities(p.dimension).filter(e=>bondTag(e)===state.active&&e.typeId===types[c.species]&&matchesManifest(world,e,state.active)&&alive(e)):[];
  const distance=loaded.length===1?gap(loaded[0].location,p.location):NaN;
  const intent=whistleIntent({active:state.active,loaded:loaded.length,distance,mode,hasCreatures:!!c});

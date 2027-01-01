@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "lanternmap:guard_whistle"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "lanternmap:beam"
+      },
+      {
+        "item": "lanternmap:beam"
+      },
+      {
+        "item": "lanternmap:material_pipe_shell"
+      },
+      {
+        "item": "lanternmap:material_pipe_shell"
+      }
+    ],
+    "result": {
+      "item": "lanternmap:guard_whistle",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}
