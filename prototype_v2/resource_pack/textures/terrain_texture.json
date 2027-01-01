@@ -219,6 +219,9 @@
     },
     "lanternmap_workshop_sign": {
       "textures": "textures/blocks/workshop_sign"
+    },
+    "lanternmap_trial_shrine_seal": {
+      "textures": "textures/blocks/trial_shrine_seal"
     }
   }
 }
