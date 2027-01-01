@@ -100,7 +100,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
     page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region')
    ]),
-   shop:p=>basic('灯里の共同商店','所持金：'+(shopBalance(p)??'確認待ち')+' 灯貨\n西の畑そばの青緑の庇と看板が目印。共同商店（X=-11 Z=5）の受付台か食料箱をタップして売買。落ち枝4個を2灯貨、管殻片1個を3灯貨で売却。旅糧2灯貨、建材3灯貨。住民の生産在庫に限り販売します。',[]),
+   shop:p=>basic('灯里の共同商店','所持金：'+(shopBalance(p)??'確認待ち')+' 灯貨\n北の共同商店（X=-5 Z=-20）の店員リコか受付をタップして売買。東側の自動扉から入る。落ち枝4個を2灯貨、管殻片1個を3灯貨で売却。旅糧2灯貨、建材3灯貨。住民の生産在庫に限り販売します。',[]),
    field:p=>basic('素材とクラフト',BASIC_RECIPE_GUIDE+'\n\n'+MATERIAL_GUIDE+'\n\n'+fieldSummary(p)+"\n"+FOOD_GUIDE+'\n'+clockSummary(),[]),
   region:p=>basic('地域の探索',regionSummary(p),[]),
    other:()=>basic('世界・仲間・記録','ここは情報の参照用。行動は現場や道具から。',[
