@@ -1,17 +1,17 @@
-import {springViewCandidate,springViewClear} from './spring_life_rules.js';
+import {springViewCandidate,springViewClear,hareFootprint,hareSweep,hareRecoveryCandidates,hareVelocity} from './spring_life_rules.js';
 import {world,system} from '@minecraft/server';
 import {SPRING_LIFE_PLAN as P} from './spring_life_plan.js';
 import {groundTileReady} from './ground_tile.js';
 import {groundMode} from './ocean.js';
 import {slotRecord,spawnDecision,prepareSpawn,retired} from './east_rules.js';
 import {allowed,center,coord,distance} from './northwood_life_rules.js';
-import {bodyClear,clearLine,nextMotion,stopMotion,typeAt} from './navigation.js';
+import {bodyClear,clearLine,nextMotion,stopMotion,typeAt,faceToward} from './navigation.js';
 import {living} from './combat_targets.js';
 import {sendReadable} from './display_ja.js';
 const N='lanternmap:',KEY=N+'spring.life.slot.v1.',OBS=N+'spring.life.observed.v1.',d=()=>world.getDimension('overworld'),ready=()=>groundTileReady('springwood_06');
 const TYPES={fish:N+'spring_dart',hare:N+'moss_hare'},labels={fish:'イズミヒレ',hare:'コモリウサ'};
 const slots=new Map(P.slots.map(s=>[s.id,s])),areas=new Map(Object.entries(P.areas).map(([k,a])=>[k,new Map(a.cells.map(([x,y,z])=>[x+','+z,y]))]));
-const active=new Map(),motion=new Map(),health=new Map(),stats={spawns:0,moved:0,fishMoves:0,hareMoves:0,flees:0,rested:0,observations:0,scanMaxMs:0,motionMaxMs:0,over40:0};let cursor=0;
+const active=new Map(),motion=new Map(),health=new Map(),stats={spawns:0,moved:0,fishMoves:0,hareMoves:0,flees:0,rested:0,observations:0,recoveries:0,recoveryMoves:0,outside:0,scanMaxMs:0,motionMaxMs:0,over40:0};let cursor=0;
 const tag=(s,r)=>'springlife:'+s.id+':'+r.gen;
 const read=s=>slotRecord(world.getDynamicProperty(KEY+s.id));
 function save(s,r){try{const raw=JSON.stringify(r);world.setDynamicProperty(KEY+s.id,raw);return world.getDynamicProperty(KEY+s.id)===raw}catch{return false}}
@@ -19,7 +19,7 @@ function mark(s,v){if(health.get(s.id)!==v){health.set(s.id,v);if(!['ready','ina
 const matches=(e,s,r)=>{try{return e.typeId===TYPES[s.kind]&&e.hasTag(tag(s,r))}catch{return false}};
 const water=t=>['minecraft:water','minecraft:flowing_water'].includes(t);
 const area=s=>areas.get(s.habitat);
-function clear(dim,s,p){return allowed(area(s),p,.45)&&(s.kind==='fish'?water(typeAt(dim,p))&&typeAt(dim,{...p,y:p.y+1})==='minecraft:air':bodyClear(dim,p,.26))}
+function clear(dim,s,p){return s.kind==='fish'?allowed(area(s),p,.45)&&water(typeAt(dim,p))&&typeAt(dim,{...p,y:p.y+1})==='minecraft:air':hareFootprint(area(s),p)&&bodyClear(dim,p,.26)}
 function players(){return world.getAllPlayers().filter(p=>{try{return p.dimension.id===d().id&&groundMode(p)&&p.location.x>=484&&p.location.x<684&&p.location.z>=-12&&p.location.z<188&&p.location.y>=-64&&p.location.y<-12&&living(p)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}})}
 const near=(p,s)=>distance(p.location,center(s.spawn))<28;
 const who=p=>p.name.normalize('NFC').toLowerCase();
@@ -54,7 +54,7 @@ system.runInterval(()=>{
   const op=spawnDecision(r,own.length,Date.now(),ps.some(p=>distance(p.location,center(s.spawn))<24));
   if(op==='conflict'){active.delete(s.id);mark(s,'identity conflict');continue}
   if(op==='confirm'&&!save(s,{...r,phase:'alive'})){mark(s,'pending');continue}
-  if(own.length===1){active.set(s.id,own[0]);mark(s,'ready');continue}
+  if(own.length===1){active.set(s.id,own[0]);if(!health.has(s.id)||health.get(s.id)==='inactive')mark(s,'ready');continue}
   active.delete(s.id);motion.delete(s.id);
   if(op==='unobserved'){mark(s,'unresolved');continue}
   const q=center(s.spawn);if(s.kind==='fish')q.y+=.12;
@@ -74,31 +74,45 @@ function options(dim,s,p,neighbors,threat){
   if(distance(q,p)>2.25||!clear(dim,s,q)||neighbors.some(v=>distance(v,q)<.60)||threat&&distance(q,threat)<distance(p,threat)+.15)continue;
   // All intermediate water/land cells are real, loaded and in the habitat. Hares may climb one safe block.
   if(s.kind==='fish'){const n=Math.ceil(distance(q,p)*4);let ok=true;for(let i=1;i<=n;i++){const f=i/n,k={x:p.x+(q.x-p.x)*f,y:q.y,z:p.z+(q.z-p.z)*f};if(!clear(dim,s,k)){ok=false;break}}if(!ok)continue}
-  else if(Math.abs(q.y-p.y)>.3){if(Math.abs(dx)+Math.abs(dz)!==1||Math.abs(q.y-p.y)>1.2)continue}
-  else if(!clearLine(dim,p,q))continue;
+  else if(!hareSweep(a,p,q)||!clearLine(dim,p,q))continue;
   rows.push(q)
  }
  return rows
 }
 function moveFish(dim,s,e,q){const p=e.location,dx=q.x-p.x,dz=q.z-p.z,n=Math.hypot(dx,dz),speed=Math.min(.065,n/7),v=e.getVelocity(),vx=n>.02?dx/n*speed:0,vz=n>.02?dz/n*speed:0,next={x:p.x+vx*8,y:q.y,z:p.z+vz*8};if(!clear(dim,s,next)){brake(e);return false}e.applyImpulse({x:vx-v.x,y:Math.max(-.06,Math.min(.06,(q.y-p.y)*.12))-v.y,z:vz-v.z});if(n>.02)e.setRotation({x:0,y:Math.atan2(-dx,dz)*180/Math.PI});return true}
+function moveHare(dim,s,e,goal,recover=false){
+ const p=e.location;if(Math.abs(p.y-goal.y)>.3||!bodyClear(dim,goal,.26)||!clearLine(dim,p,goal)||!recover&&!hareSweep(area(s),p,goal)){stop(s,e);return false}
+ const v=hareVelocity(p,goal),pred={x:p.x+v.x*8,y:p.y,z:p.z+v.z*8};
+ if(!clearLine(dim,p,pred)||!recover&&!hareSweep(area(s),p,pred)){stop(s,e);return false}
+ const current=e.getVelocity();e.applyImpulse({x:v.x-current.x,y:0,z:v.z-current.z});faceToward(e,goal);return true
+}
+function recoverHare(dim,s,e,m){
+ const p=e.location;if(Math.abs(e.getVelocity().y)>.07){stop(s,e);return}
+ const goal=hareRecoveryCandidates(area(s),p).find(q=>bodyClear(dim,q,.26)&&clearLine(dim,p,q));
+ if(!goal){if(m.mode!=='isolated')stats.outside++;m.mode='isolated';stop(s,e);mark(s,'outside habitat blocked');return}
+ if(m.mode!=='recover'){stats.outside++;m.mode='recover';m.goal=null}
+ if(moveHare(dim,s,e,goal,true)){stats.recoveryMoves++;mark(s,'recovering habitat')}else mark(s,'outside habitat blocked')
+}
 system.runInterval(()=>{
  if(!active.size)return;const start=Date.now(),dim=d(),ps=players(),now=system.currentTick,day=world.getTimeOfDay()<12000,entries=[...active];
  for(let i=0;i<Math.min(entries.length,6);i++){if(Date.now()-start>7)break;const [id,e]=entries[(cursor+i)%entries.length],s=slots.get(id);try{
   const r=read(s);if(!r||r.phase!=='alive'||!matches(e,s,r)||!living(e)){active.delete(id);continue}
   const p=e.location,neighbors=entries.filter(([k,v])=>k!==id&&slots.get(k).habitat===s.habitat&&living(v)).map(([,v])=>v.location);
-  if(!allowed(area(s),p,.8)){stop(s,e);mark(s,'outside habitat');continue}
   const m=motion.get(id)??{index:0,goal:null,until:0,mode:'idle'};motion.set(id,m);
+  if(s.kind==='hare'&&!hareFootprint(area(s),p)){recoverHare(dim,s,e,m);continue}
+  if(!allowed(area(s),p,.8)){stop(s,e);mark(s,'outside habitat');continue}
+  if(m.mode==='recover'||m.mode==='isolated'){stats.recoveries++;m.mode='idle';m.goal=null;mark(s,'ready')}
   const threat=ps.filter(v=>distance(v.location,p)<(s.kind==='fish'?3.8:5)).sort((a,b)=>distance(a.location,p)-distance(b.location,p))[0]?.location;
-  if(s.kind==='hare'&&!day&&!threat){if(m.mode!=='rest')stats.rested++;m.mode='rest';stop(s,e);continue}
+  if(s.kind==='hare'&&!day&&!threat){if(m.mode!=='rest')stats.rested++;m.mode='rest';m.goal=null;stop(s,e);continue}
   if(!m.goal||now>=m.until||distance(p,m.goal)<.25||threat&&distance(m.goal,threat)<distance(p,threat)+.1){
    const rows=options(dim,s,p,neighbors,threat);m.goal=rows.length?rows[m.index++%rows.length]:null;m.until=now+65;
   }
   m.mode=threat?'flee':s.kind==='fish'?'swim':'forage';setWarn(e,!!threat);
   if(!m.goal){stop(s,e);continue}
-  const ok=s.kind==='fish'?moveFish(dim,s,e,m.goal):clear(dim,s,m.goal)&&nextMotion(e,dim,m.goal).ok;
+  const ok=s.kind==='fish'?moveFish(dim,s,e,m.goal):clear(dim,s,m.goal)&&moveHare(dim,s,e,m.goal);
   if(ok){stats.moved++;stats[s.kind==='fish'?'fishMoves':'hareMoves']++;if(threat)stats.flees++;mark(s,'ready')}else{m.goal=null;stop(s,e)}
  }catch{mark(s,'motion unavailable')}}
  cursor=(cursor+6)%Math.max(1,entries.length);const ms=Date.now()-start;stats.motionMaxMs=Math.max(stats.motionMaxMs,ms);if(ms>40)stats.over40++;
 },4);
 try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(!Object.values(TYPES).includes(e.typeId))return;for(const s of P.slots){const r=read(s);if(r?.phase==='alive'&&matches(e,s,r)){const next=retired(r,Date.now());if(next&&save(s,next)){active.delete(s.id);motion.delete(s.id)}return}}})}catch{}
-export function springLifeStatus(){return {ready:ready(),stats:{...stats},slots:P.slots.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:active.get(s.id)?.location??null,mode:motion.get(s.id)?.mode??null})),active:active.size}}
+export function springLifeStatus(){return {ready:ready(),stats:{...stats},slots:P.slots.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:living(active.get(s.id))?active.get(s.id).location:null,mode:motion.get(s.id)?.mode??null})),active:active.size}}

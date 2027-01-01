@@ -75,3 +75,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [泉の森の水番イオ・渡り商会 v0.104.0](docs/SPRING_KEEPER_V1040.md)：実際の生活動作・書付と章進行。
 
 - [巡り手の使いとの遭遇 v0.105.0](docs/SPRING_DISPATCH_V1050.md)：実際の攻防・退避と個人別の荷札。
+
+- [泉の森の小動物の移動修正 v0.106.0](docs/SPRING_HARE_MOTION_V1060.md)：実測生息地内の行動、復帰と生態回帰試験。
