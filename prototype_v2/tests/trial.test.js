@@ -43,3 +43,10 @@ test("legacy player trial progress is promoted once and survives a new player ha
  assert.deepEqual(personal(p,w)?.steps,["root","light"]);
  w.setDynamicProperty("lanternmap:trial.personal.v2.oldplayer","bad");assert.equal(personal(p,w),undefined)
 });
+import {replaceTrialCompanion} from "../behavior_pack/scripts/trial_rules.js";
+test("active trial switch keeps player proof but new companion must contribute itself",()=>{
+ let s=register(initial(),"a","s1",100,"shrine");s={...s,encounter:{...s.encounter,phase:"active"}};s=strike(s,"a","s1","player",101);s=strike(s,"a","s1","summon",102);
+ const next=replaceTrialCompanion(s,"a","s2",103);assert(next);assert.equal(next.encounter.members[0].player,1);assert.equal(next.encounter.members[0].summon,0);assert.equal(strike(next,"a","s1","summon",104),null);assert.equal(victory(next,1).cleared.length,0);
+ const proof=strike(next,"a","s2","summon",104);assert.equal(victory(proof,1).cleared[0].cid,"s2");
+ assert.equal(replaceTrialCompanion(s,"b","s2",103),null);
+});

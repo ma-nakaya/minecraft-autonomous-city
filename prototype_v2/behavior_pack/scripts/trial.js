@@ -1,3 +1,4 @@
+import {updateHealthTag} from "./entity_health_tag.js";
 import {shrineCenter,shrineFront,shrineReentry,REENTRY_PADS,activeShrineFight,reconcileSeal,SEAL_TYPE,SEAL_CELLS} from "./shrine_battle_gate.js";
 import {SHRINE_SPAWN,SHRINE_FLOOR,SHRINE_EXIT,SHRINE_ALTAR,ENTRY_PADS,RETURN_PADS,shrineInside,shrineArena,shrineMarker} from "./shrine_plan.js";
 import {shrinePhysicalReady,shrineStatus,shrineInstallKick} from "./trial_shrine.js";
@@ -109,7 +110,7 @@ function manifest(e){
  const existing=d().getEntities({type:GUARDIAN}),q=loadedGuardian(d(),e);
  if(existing.length===1&&q)return saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}});
  if(existing.length||!safeTrialGround(d(),spawn,arena)||d().getEntities({location:spawn,maxDistance:1.3}).length)return false;
- const g=d().spawnEntity(GUARDIAN,spawn);g.addTag(guardianTag(e.gen));g.nameTag="古門の守り手";
+ const g=d().spawnEntity(GUARDIAN,spawn);g.addTag(guardianTag(e.gen));updateHealthTag(g,"古門の守り手");
  if(!g.getTags().includes(guardianTag(e.gen)))return false;
  if(!saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}}))return false;
  console.log("[lanternmap] trial guardian manifest "+e.gen);return true;
@@ -274,7 +275,7 @@ function combat(){
   return;
  }
  if(!here){if(!absentAt)absentAt=Date.now();if(Date.now()-absentAt>=(arena==="shrine"?20000:120000)&&arenaLoaded(arena)){const all=d().getEntities({type:GUARDIAN});if(all.length===0||all.length===1&&loadedGuardian(d(),l))saveTrial(world,{...l,encounter:{...enc,phase:"retiring"}})}}else absentAt=0;
- const g=loadedGuardian(d(),l);if(!g)return;
+ const g=loadedGuardian(d(),l);if(!g)return;updateHealthTag(g,"古門の守り手");
  if(enc.phase==="pending"){saveTrial(world,{...l,encounter:{...enc,phase:"active"}});return}
  if(!here){brake(g);combatState=null;return}
  const now=system.currentTick,a=g.location;if(arena==="shrine"&&!trialPlayerArea(a,arena)){brake(g);return}

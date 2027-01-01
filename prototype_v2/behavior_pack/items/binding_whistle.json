@@ -1,0 +1,24 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "lanternmap:binding_whistle",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "lanternmap_binding_whistle"
+        }
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "item.lanternmap:binding_whistle.name"
+      },
+      "minecraft:interact_button": "仲間を選ぶ",
+      "lanternmap:use_whistle": {}
+    }
+  }
+}

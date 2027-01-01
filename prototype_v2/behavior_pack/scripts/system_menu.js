@@ -18,7 +18,7 @@ const key=p=>'player:'+p.name;
 const near=(a,b,n)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=n;
 const roles={nagi:'ナギ',oru:'オル',mitsu:'ミツ',yuno:'ユノ'};
 const label=c=>c.name+' Lv'+c.level+' 〔'+c.id+'〕';
-const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）');
+const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'');
 const message=(p,m)=>{try{p.sendMessage(m)}catch{}};
 export const menuChatCommand=m=>typeof m==='string'&&['メニュー','手帳'].includes(m.trim());
 export function hasMenuSelected(p){try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId===MENU_ITEM}catch{return false}}
@@ -122,12 +122,12 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
    page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
-  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n空振りで召喚・帰還。仲間を選ぶと召喚する個体を変更できます。':'契約を確認できません。',[page('召喚する仲間を選ぶ','creatures'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
+  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
   capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
    page('← 召喚獣','summon')
   ]),
   creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと個体の詳細が表示されます。':'まだ仲間がいません。'):'記録を確認できません。',[
-   ...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':''),creature:c})):[]),page('← 召喚獣','summon')
+   ...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),page('← 召喚獣','summon')
   ])},
   trade:p=>{const s=readSummonLedger(world,p);return basic('交換',s.ok?'共同商店の交換受付。双方を帰還させ、受付付近で相手を選びます。60秒以内の承諾が必要です。':'記録を確認できません。',[
    page('新しい交換を提案する','partners'),...(s.ok?s.offers.map(o=>({label:(o.direction==='received'?'受信：':'送信：')+label(o.give)+' ⇄ '+label(o.want),offer:o})):[]),page('← 召喚獣','summon')
@@ -166,7 +166,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     if(selected.command==='箱:手掛かり'&&!await confirm(p,'手掛かりを購入','探索片を消費して手掛かりを購入しますか？'))return;
     run(p,selected.command);return
    }
-   if(selected.creature){const c=selected.creature;const r=await pick(p,'仲間の詳細',detail(c),[...(context==='whistle'?[{label:'この仲間を召喚する',command:'召喚獣:召喚 '+c.id}]:[]),{label:'← 仲間の一覧',page:'creatures'}]);if(!r)return;if(r.page){name=r.page;continue}if(r.command)run(p,r.command);return}
+   if(selected.creature){const c=selected.creature;const r=await pick(p,'仲間の詳細',detail(c),[...(context==='whistle'&&!(c.recoverUntil>Date.now())?[{label:'この仲間を召喚・切替',command:'召喚獣:召喚 '+c.id}]:[]),{label:'← 仲間の一覧',page:'creatures'}]);if(!r)return;if(r.page){name=r.page;continue}if(r.command)run(p,r.command);return}
    if(selected.partner&&context==='trade'){await exchange(p,selected.partner);return}
    if(selected.offer&&context==='trade'){
     const o=selected.offer,received=o.direction==='received';

@@ -47,6 +47,13 @@ export function register(s,who,c,now,arena=undefined){
  const e=s.encounter;if(e.arena!==arena||e.phase!=="active"||e.members.length>=4||e.members.some(x=>x.who===who))return null;
  return {...s,encounter:{...e,last:Math.max(e.last,now),members:[...e.members,member]}}
 }
+// A replacement is recorded only after the server has manifested the owner's
+// selected individual. The new companion must earn its own combat proof.
+export function replaceTrialCompanion(s,who,nextCid,now){
+ const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!cid(nextCid)||!integer(now))return null;
+ const m=e.members.find(x=>x.who===who);if(!m||m.cid===nextCid)return null;
+ return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(v=>v.who===who?{...v,cid:nextCid,summon:0}:v)}};
+}
 export function strike(s,who,id,kind,now){const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!["player","summon"].includes(kind)||!integer(now)||!e.members.some(m=>m.who===who&&m.cid===id))return null;return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(m=>m.who===who?{...m,[kind]:Math.min(100,m[kind]+1)}:m)}}}
 export function victory(s,gen){if(!valid(s)||s.encounter?.phase!=="active"||s.gen!==gen)return null;const next=[...s.cleared,...s.encounter.members.filter(m=>!m.replay&&m.player>0&&m.summon>0).map(m=>({who:m.who,cid:m.cid,gen}))];if(next.length>48)return null;return {...s,encounter:null,cleared:next}}
 const tag=e=>{try{return e.getTags().find(t=>/^trial:g[1-9]\d*$/.test(t))}catch{return null}};
