@@ -235,8 +235,22 @@ def validate():
     for v in read(RP/"animations/pipe_shell.animation.json")["animations"].values():assert set(v["bones"])<=bones
     png(RP/"textures/entity/pipe_shell.png",(96,96))
     png(RP/"textures/items/material_pipe_shell.png",(32,32))
+    for name in ("cloud_swift","sailfin"):
+        e=read(BP/("entities/"+name+".json"))["minecraft:entity"]
+        client=read(RP/("entity/"+name+".entity.json"))["minecraft:client_entity"]["description"]
+        assert e["description"]["identifier"]==client["identifier"]=="lanternmap:"+name
+        assert not e["components"]["minecraft:physics"]["has_gravity"]
+        assert e["components"]["minecraft:damage_sensor"]["triggers"][0]["deals_damage"] is False
+        assert "minecraft:loot" not in e["components"]
+        assert client["geometry"]["default"] in geometry
+        bones={b["name"] for b in geometry[client["geometry"]["default"]]["bones"]}
+        anim=read(RP/("animations/"+name+".animation.json"))["animations"]
+        assert client["animations"]["flight"] in anim
+        assert set(anim[client["animations"]["flight"]]["bones"])<=bones
+        assert {"left","right"}<=set(anim[client["animations"]["flight"]]["bones"])
+        png(RP/("textures/entity/"+name+".png"),(64,64))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==88,len(pngs)
+    assert len(pngs)==90,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":
