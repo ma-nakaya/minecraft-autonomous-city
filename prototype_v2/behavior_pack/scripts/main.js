@@ -1,3 +1,4 @@
+import {hasTrace,reportTrace,familySummary,familyCue} from './family_clue.js';
 import {erasureInstall,erasureStatus,erasureBlock,erasureTap,erasureProtected,erasurePlaceProtected,erasureSummary,erasureCue} from './erasure_scene.js';
 import {noviceGuideGoal,noviceGuideCue,observeNoviceCompanion} from './novice_companion.js';
 import {stationInstall,stationStatus,stationBlock,stationTap,stationPlaceProtected,stationProtected,stationCue} from './opening_station.js';
@@ -824,7 +825,7 @@ function acceptPlayerSpeech(player,id,msg){
 // One concise initial orientation per join; no reward or progression mutation.
 try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
 const travelerMap=installTravelerMap({openForms,blocked:introActive});
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==='導入を見る'){replayIntro(p);return}
@@ -869,7 +870,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(introActive(p)||hasBattleDisplay(p))continue;observeNoviceCompanion(world,p);const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=(openingPhase(world,p)==='label'?stationCue(p):null)||noviceGuideCue(world,p)||openingCue(world,p)||tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||erasureCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
+  const storyHint=(openingPhase(world,p)==='label'?stationCue(p):null)||noviceGuideCue(world,p)||openingCue(world,p)||tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||erasureCue(p)||familyCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{readableActionBar(p,next)}catch{};continue}
   if(nearby.length){try{readableActionBar(p,"近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
@@ -884,6 +885,7 @@ function onPlayerInput(player,entity,id,source="interact"){
   form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
  }
  if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
+ if(id==="nagi"&&hasTrace(player,true)&&reportTrace(player,entity))return;
  const wasWorking=s.action?.kind==="work"&&s.action.phase==="acting",wasCommitted=!!(s.action?.phase==="acting"&&["work","inspect","restock","eat"].includes(s.action.kind))||!!(carriedMaterial(id)||economyCargo(id)),prior=sessions.get(id),req=pending.get(id);
  let menuLease=null;
  if(!prior||!prior.human||partnerOf(prior,id)===key||(!req?.replyToId&&s.action?.kind!=="reply")){
@@ -894,6 +896,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  const novice=noviceGuideGoal(world,player);
  choices.unshift({label:"行き先を選んで案内を頼む",kind:"guide"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
  if(!wasCommitted)choices.unshift({label:"近くを一緒に冒険に行こう",kind:"expedition"});
+ if(id==="nagi"&&hasTrace(player))choices.unshift({label:"名前の消えた札の写しを見せる",kind:"family_trace"});
  if(id==="mitsu")choices.unshift({label:"契約報酬を受け取る",kind:"summon_report"},{label:"召喚獣について",kind:"summon_help"});
  const opening=openingPhase(world,player);if(opening==='witness'||id==='nagi'&&opening==='label'){const i=choices.findIndex(c=>c.kind==='story');if(i>=0){const item=choices.splice(i,1)[0];choices.unshift({...item,label:'困っていることを聞く（手がかり）'})}}
  if(novice?.site&&sideAt(entity.location)==='west')choices.unshift({label:novice.phase==='capture'?'メテの草地へ案内して':novice.phase==='food'?'休憩できる場所へ案内して':'笛を作る作業台へ案内して',kind:'novice_guide',site:novice.site,phase:novice.phase});
@@ -904,6 +907,7 @@ function onPlayerInput(player,entity,id,source="interact"){
   if(source==="tap")log("resident tap conversation form offered "+id);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
   const item=choices[res.selection];
+  if(item.kind==="family_trace"){system.run(()=>{if(!reportTrace(player,actorMap().get(id)))sendReadable(player,"写しと、近くにいるナギを確認しよう。")});return}
   if(item.kind==="summon_report"){system.run(()=>handleSummonChat(world,player,"召喚獣:報告"));return}
   if(item.kind==="summon_help"){system.run(()=>handleSummonChat(world,player,"召喚獣"));return}
   if(item.kind==="story"||item.kind==="story_report"){system.run(()=>handleStoryChat(world,player,item.kind==="story_report"?"物語:報告":"物語:"+PROFILE_BY_ID[id].name));return}

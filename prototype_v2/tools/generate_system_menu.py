@@ -77,3 +77,16 @@ icon('traveler_map',travel_map)
 p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8'));v['texture_data']['lanternmap_traveler_map']={'textures':'textures/items/traveler_map'};emit(p,v)
 for lang,txt in [('ja_JP','旅の地図'),('en_US','Traveler Map')]:
  p=RP/f'texts/{lang}.lang';key='item.lanternmap:traveler_map.name=';raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
+
+emit(BP/'items/erased_trace.json',{'format_version':'1.21.90','minecraft:item':{'description':{'identifier':'lanternmap:erased_trace','menu_category':{'category':'none'}},'components':{'minecraft:icon':{'textures':{'default':'lanternmap_erased_trace'}},'minecraft:display_name':{'value':'item.lanternmap:erased_trace.name'},'minecraft:max_stack_size':1,'minecraft:interact_button':'写しを見せる','lanternmap:show_trace':{}}}})
+def erased_trace(d):
+ d.polygon([(5,3),(25,4),(28,26),(24,29),(6,27),(3,8)],fill=ink)
+ d.polygon([(6,5),(23,6),(26,25),(23,27),(7,25),(5,8)],fill=cream)
+ d.line([(9,10),(20,11)],fill=(164,153,133,255),width=2)
+ d.line([(9,14),(18,14)],fill=(164,153,133,255),width=1)
+ d.polygon([(11,22),(16,16),(21,22)],outline=brick,width=2)
+ d.line((16,18,16,23),fill=brick,width=2)
+icon('erased_trace',erased_trace)
+p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8'));v['texture_data']['lanternmap_erased_trace']={'textures':'textures/items/erased_trace'};emit(p,v)
+for lang,txt in [('ja_JP','名前の消えた札の写し'),('en_US','Rubbing of the erased tag')]:
+ p=RP/f'texts/{lang}.lang';key='item.lanternmap:erased_trace.name=';raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')

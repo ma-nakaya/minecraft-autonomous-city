@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {CLUE_ITEM,OWNER,clueKey,clueRead,clueNext,ownedClue,familyFact,REPORT} from '../behavior_pack/scripts/family_clue_rules.js';
+test('evidence transition requires verified collection and report and no foreign owner',()=>{const a=clueRead(undefined,'A');assert.equal(clueNext(a,'report',true),null);assert.equal(clueNext(a,'collect',false),null);const c=clueNext(a,'collect',true);assert.equal(c.phase,'collected');assert.equal(clueRead(JSON.stringify(c),'B'),null);assert.equal(clueNext(c,'report',true).phase,'reported');assert.notEqual(clueKey('A'),clueKey('B'))});
+test('physical clue single protected stack and bound owner',()=>{const item={typeId:CLUE_ITEM,amount:1,keepOnDeath:true,lockMode:'inventory',getDynamicProperty:k=>k===OWNER?'a':undefined};assert(ownedClue(item,'a'));assert(!ownedClue(item,'b'));assert(!ownedClue({...item,keepOnDeath:false},'a'));assert(!ownedClue({...item,amount:2},'a'))});
+test('Nagi only receives fact after actual report readback',()=>{assert.equal(familyFact({getDynamicProperty:()=>undefined}),null);assert(familyFact({getDynamicProperty:k=>k===REPORT}).id==='story2-nagi-trace')});
