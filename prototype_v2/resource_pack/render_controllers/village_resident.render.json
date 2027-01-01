@@ -1,0 +1,46 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.lanternmap.village_resident": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.skin0",
+            "Texture.skin1"
+          ]
+        },
+        "geometries": {
+          "Array.forms": [
+            "Geometry.form0",
+            "Geometry.form1",
+            "Geometry.sleep0",
+            "Geometry.sleep1"
+          ]
+        }
+      },
+      "geometry": "Array.forms[query.property('lanternmap:variant') + (query.property('lanternmap:lying') ? 2 : 0)]",
+      "part_visibility": [
+        {
+          "work_tool*": "query.property('lanternmap:working') && !query.property('lanternmap:lying') && !query.property('lanternmap:talking') && query.modified_move_speed <= 0.03 && query.property('lanternmap:carrying') == 0 && (!query.property('lanternmap:civic_work') || query.property('lanternmap:variant') == 1)"
+        },
+        {
+          "cargo_wood": "query.property('lanternmap:carrying') == 1 && !query.property('lanternmap:lying')"
+        },
+        {
+          "cargo_parts": "query.property('lanternmap:carrying') == 2 && !query.property('lanternmap:lying')"
+        },
+        {
+          "cargo_grain": "query.property('lanternmap:carrying') == 3 && !query.property('lanternmap:lying')"
+        }
+      ],
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[query.property('lanternmap:variant')]"
+      ]
+    }
+  }
+}

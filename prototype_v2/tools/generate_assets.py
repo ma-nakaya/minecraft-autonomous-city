@@ -144,6 +144,8 @@ PALETTES=[
  ((92,82,112),(54,71,89),(155,104,80),(62,53,47),(193,158,105)), # Oru: violet leather
  ((115,120,80),(189,98,89),(206,160,123),(43,43,51),(226,204,148)), # Yuno: olive, coral
  ((141,75,53),(79,126,97),(189,143,105),(73,41,28),(223,194,123)), # Merchant: russet apron, jade collar
+ ((102,57,86),(208,167,116),(214,163,127),(66,37,43),(226,211,161)), # Runa: plum dress, linen apron
+ ((64,110,77),(153,104,57),(166,119,86),(41,37,30),(188,164,92)), # Toma: green work coat, ochre belt
 ]
 # Original four-character atlas: each garment surface is directional and opaque.
 # 32px face art, 32px tailored waistcoat, 16px material panels; no mirrored eyes on other faces.
@@ -168,7 +170,7 @@ def resident_texture(i):
         for x in range(32):
             light=12-round(abs(x-15.5)*1.25)-(5 if y>22 else 0)
             a.px(fx+x,fy+y,shade(skin,light+r.randint(-2,2)))
-    irises=[(64,132,144),(142,101,50),(81,96,64),(121,91,124),(123,161,95)]
+    irises=[(64,132,144),(142,101,50),(81,96,64),(121,91,124),(123,161,95),(110,87,145),(88,132,74)]
     for cx in (9,22):
         brow_y=10+(1 if i==2 else 0)
         a.line(cx-4,fy+brow_y+1,cx+3,fy+brow_y-(1 if cx==9 else -1),shade(hair,-8))
@@ -192,7 +194,7 @@ def resident_texture(i):
     a.line(14,fy+28,17,fy+28,shade(skin,15))
     # unique hairline silhouettes across the textured forehead.
     for x in range(32):
-        depth=[4+((31-x)//7),5+(x%10<3)*3,3,4+abs(x-15)//5,5+abs(x-10)//7][i]
+        depth=[4+((31-x)//7),5+(x%10<3)*3,3,4+abs(x-15)//5,5+abs(x-10)//7,5+abs(x-16)//8,3+(x%8<2)*2][i]
         for y in range(depth):a.px(x,fy+y,shade(hair,8+(x%5)*3))
     # front of coat: shaped panels, embroidered collar, diagonal closure, brass.
     x0,y0=40,40

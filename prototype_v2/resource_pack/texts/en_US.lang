@@ -131,3 +131,4 @@ action.interact.lanternmap.shop=Shop
 tile.lanternmap:shop_door.name=Shop Door
 item.lanternmap:guard_whistle.name=Ward Whistle
 item.lanternmap:life_whistle.name=Mending Whistle
+entity.lanternmap:village_resident.name=Windgrain village resident
