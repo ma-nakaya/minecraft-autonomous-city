@@ -1,3 +1,4 @@
+import {validExpedition} from "./expedition_rules.js";
 import {newExperience,validateExperience,recallGuideSites} from "./experience.js";
 import {newCognition,validateCognition,rememberOutcome,recallCognition} from "./cognition.js";
 // Pure game rules. No Bedrock API or AI provider is allowed to mutate these facts implicitly.
@@ -20,6 +21,7 @@ export function loadState(raw,profile,time=0) {
  if(s.lastRestock!==undefined&&!Number.isSafeInteger(s.lastRestock))throw Error("invalid resupply time "+profile.id);
  if(s.action&&(!ACTIONS.includes(s.action.kind)||typeof s.action.id!=="string"||!["travel","acting","sleeping","waiting","sleeping_pending","waking_pending"].includes(s.action.phase)))throw Error("invalid saved action "+profile.id);
  if(s.action?.kind==="guide"&&(!s.action.recipient?.startsWith("player:")||typeof s.action.target!=="string"))throw Error("invalid saved guide "+profile.id);
+ if(s.action?.expedition!==undefined&&(s.action.kind!=="guide"||!validExpedition(s.action.expedition)))throw Error("invalid expedition state");
  if(s.action){for(const key of ["activeTicks","phaseTicks"]){if(s.action[key]===undefined)s.action[key]=0;else if(!Number.isSafeInteger(s.action[key])||s.action[key]<0)throw Error("invalid active action clock")}}
  s.experience=validateExperience(s.experience);s.cognition=validateCognition(s.cognition);
  return s;
@@ -49,7 +51,7 @@ export function makeSnapshot(profile,s,view) {
 // A conversational promise is not a world action. Explicit offers/questions are
 // permitted; common unconditional escort commitments must use the guide contract.
 export function truthfulReply(text){
- const promise=/(?:案内するね|案内するよ|案内します|案内するから|案内してあげる|連れて[い行]く(?:ね|よ|から)|連れて[い行]きます|ついてきて(?:ね|ください)|一緒に[い行]こう|いっしょに[い行]こう)(?:[。！!、\s]|$)/;
+ const promise=/(?:同行するね|同行します|ついていくね|ついて行くね|案内するね|案内するよ|案内します|案内するから|案内してあげる|連れて[い行]く(?:ね|よ|から)|連れて[い行]きます|ついてきて(?:ね|ください)|一緒に[い行]こう|いっしょに[い行]こう)(?:[。！!、\s]|$)/;
  return promise.test(text)?"どの場所へ案内してほしい？ 行ける場所か確認するね。":text
 }
 export function validateDecision(raw,view,s) {

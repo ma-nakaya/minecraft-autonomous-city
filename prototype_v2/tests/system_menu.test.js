@@ -114,3 +114,10 @@ test('journey is the first page instead of unrelated optional trial, and a direc
  assert.match(f.seen[0].b,/旅の地図師/);assert.equal(f.seen[0].rows[0],'次にすること');
  assert.deepEqual(f.commands,[['A','物語:調べる']]);
 });
+test("expedition journal controls are labeled for following and do not resume a returning resident",async()=>{
+ const f=fixture(p=>p.id==="A"?{id:"guide-exp",npc:"ナギ",place:"街道の休憩所",waiting:true,expedition:true}:null);
+ f.formSteps.push(3,2);f.c.open(f.p);await finish(f);
+ assert.equal(f.seen[1].t,"冒険同行");assert.deepEqual(f.commands,[["A","案内操作:guide-exp:cancel"]]);
+ const r=fixture(p=>p.id==="A"?{id:"guide-exp",npc:"ナギ",place:"帰還中",expedition:true,returning:true}:null);
+ r.formSteps.push(3,undefined);r.c.open(r.p);await finish(r);assert.equal(r.seen[1].rows.length,1);assert.equal(r.commands.length,0);
+});
