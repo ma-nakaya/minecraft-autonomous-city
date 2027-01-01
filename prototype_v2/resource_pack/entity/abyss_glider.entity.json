@@ -1,0 +1,46 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:abyss_glider",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/abyss_glider"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.abyss_glider"
+      },
+      "animations": {
+        "swim": "animation.lanternmap.abyss_glider.swim",
+        "bite_open": "animation.lanternmap.abyss_glider.bite_open",
+        "bite_snap": "animation.lanternmap.abyss_glider.bite_snap",
+        "tail_coil": "animation.lanternmap.abyss_glider.tail_coil",
+        "tail_swipe": "animation.lanternmap.abyss_glider.tail_swipe"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "swim": "query.property('lanternmap:attack_phase') == 0"
+          },
+          {
+            "bite_open": "query.property('lanternmap:attack_phase') == 1"
+          },
+          {
+            "bite_snap": "query.property('lanternmap:attack_phase') == 2"
+          },
+          {
+            "tail_coil": "query.property('lanternmap:attack_phase') == 3"
+          },
+          {
+            "tail_swipe": "query.property('lanternmap:attack_phase') == 4"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.abyss_glider"
+      ]
+    }
+  }
+}
