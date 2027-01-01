@@ -15,7 +15,13 @@ defs={
  "trial_lens_lit":((221,174,54),"灯火台（点灯）","Lit lens",[(16,3,16,29),(3,16,29,16),(7,7,25,25),(7,25,25,7)]),
  "trial_vane_north":((75,130,169),"風見：北","Vane - North",[(16,26,16,6),(16,6,8,14),(16,6,24,14)]),
  "trial_vane_south":((181,115,61),"風見：南","Vane - South",[(16,6,16,26),(16,26,8,18),(16,26,24,18)]),
- "trial_vane_east":((74,173,124),"風見：東","Vane - East",[(6,16,26,16),(26,16,18,8),(26,16,18,24)])
+ "trial_vane_east":((74,173,124),"風見：東","Vane - East",[(6,16,26,16),(26,16,18,8),(26,16,18,24)]),
+ "trial_shrine_tile":((74,80,98),"祠の床石","Shrine basalt tile",[(1,1,30,1),(1,30,30,30),(1,1,1,30),(30,1,30,30),(5,5,27,5),(5,27,27,27)]),
+ "trial_shrine_wall":((68,79,98),"祠の彫刻壁","Shrine carved wall",[(3,1,3,31),(29,1,29,31),(7,5,25,5),(7,26,25,26),(16,6,16,26),(8,16,24,16)]),
+ "trial_shrine_inlay":((104,90,57),"祠の黄銅紋","Shrine brass inlay",[(4,4,28,4),(4,28,28,28),(4,4,4,28),(28,4,28,28),(0,16,32,16),(16,0,16,32),(8,8,24,24),(24,8,8,24)]),
+ "trial_shrine_lamp":((161,120,57),"祠の結晶灯","Shrine crystal sconce",[(3,3,29,3),(3,29,29,29),(3,3,3,29),(29,3,29,29),(16,3,16,29),(3,16,29,16)]),
+ "trial_shrine_exit":((65,143,137),"帰還碑","Shrine return stone",[(5,16,27,16),(5,16,13,8),(5,16,13,24),(24,7,24,25)]),
+ "trial_shrine_altar":((126,86,155),"古門の祭壇","Ancient shrine altar",[(16,3,29,16),(29,16,16,29),(16,29,3,16),(3,16,16,3),(8,16,24,16),(16,8,16,24)])
 }
 for name,(col,ja,en,lines) in defs.items():
  a=Art(32,32);a.noise(0,0,32,32,col,random.Random(name),9)
@@ -23,12 +29,16 @@ for name,(col,ja,en,lines) in defs.items():
  a.save(RP/"textures/blocks"/(name+".png"));tt["texture_data"]["lanternmap_"+name]={"textures":"textures/blocks/"+name}
  parts=[([-6,0,-6],[12,2,12]),([-5,2,-2],[10,12,4]),([-6,14,-3],[12,2,6])]
  if name.startswith("trial_lens_"):parts=[([-7,0,-7],[14,3,14]),([-4,3,-4],[8,8,8]),([-6,11,-2],[12,5,4])]
+ if name=="trial_shrine_altar":parts=[([-7,0,-7],[14,3,14]),([-5,3,-5],[10,7,10]),([-7,10,-7],[14,4,14]),([-2,14,-2],[4,2,4])]
  if name.startswith("trial_vane_"):parts=[([-6,0,-6],[12,2,12]),([-1,2,-1],[2,10,2]),([-7,12,-2],[14,4,4])]
  emit(RP/"models/blocks"/(name+".geo.json"),geometry(name,[bone("root",[0,0,0],[cube(o,h,(0,0),uvsize=(32,32)) for o,h in parts])],32,32,2,2,[0,.5,0]))
  c={"minecraft:geometry":"geometry.lanternmap."+name,"minecraft:material_instances":{"*":{"texture":"lanternmap_"+name,"render_method":"opaque","face_dimming":False}},"minecraft:collision_box":False,"minecraft:selection_box":{"origin":[-6,0,-6],"size":[12,16,12]},"minecraft:destructible_by_mining":{"seconds_to_destroy":2},"minecraft:destructible_by_explosion":{"explosion_resistance":100},"minecraft:loot":"loot_tables/blocks/field_empty.json","lanternmap:survey_inspect":{},"minecraft:light_emission":2 if name!="trial_gate" else 4}
  format_version="1.21.90"
  if name=="trial_root_plate":c["minecraft:geometry"]="geometry.lanternmap.block";c["minecraft:collision_box"]=True;c["minecraft:selection_box"]={"origin":[-8,0,-8],"size":[16,16,16]}
- if name.startswith(("trial_lens_","trial_vane_")) or name=="trial_root_plate":c["minecraft:destructible_by_mining"]=False
+ if name.startswith(("trial_lens_","trial_vane_","trial_shrine_")) or name=="trial_root_plate":c["minecraft:destructible_by_mining"]=False
+ if name in ("trial_shrine_tile","trial_shrine_wall","trial_shrine_inlay","trial_shrine_lamp"):
+  c["minecraft:geometry"]="geometry.lanternmap.block";c["minecraft:collision_box"]=True;c["minecraft:selection_box"]={"origin":[-8,0,-8],"size":[16,16,16]};c.pop(N+"survey_inspect",None);c["minecraft:light_emission"]=14 if name=="trial_shrine_lamp" else 2 if name=="trial_shrine_inlay" else 0;c["minecraft:destructible_by_explosion"]={"explosion_resistance":1000}
+
  if name=="trial_lens_lit":c["minecraft:light_emission"]=12
  if name=="trial_lens_dark":c["minecraft:light_emission"]=0
  if name=="trial_vane_east":
