@@ -164,3 +164,4 @@ action.interact.lanternmap.ridge_keeper=Talk
 entity.lanternmap:mine_claw.name=Shade claw
 entity.lanternmap:glow_crawler.name=Glow burrower
 item.lanternmap:branch_staff.name=Branch staff
+tile.lanternmap:cart_wheel.name=Cart wheel
