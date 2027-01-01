@@ -18,7 +18,7 @@ function glint(p,q){try{p.spawnParticle(N+'opening_glint',{x:q[0]+.5,y:q[1]+.8,z
 export function stationGoalFor(p){if(!stationReady()||!over(p.dimension)||!near(p.location,center,28))return null;return stationGoal(stationPlayer(p),signal(p.dimension))}
 export function stationBlock(b){return stationReady()&&over(b?.dimension)&&(same(b,P.lever)&&b.typeId==='minecraft:lever'||same(b,P.switch)&&b.typeId===N+'opening_switch'||same(b,P.tag)&&b.typeId===N+'faded_tag')}
 export const stationProtected=b=>stationReady()&&over(b?.dimension)&&cells.has([b.location.x,b.location.y,b.location.z].join(','));
-export const stationPlaceProtected=q=>stationReady()&&q.x>=-6&&q.x<=-2&&q.y>=70&&q.y<=74&&q.z>=11&&q.z<=14;
+export const stationPlaceProtected=(q,d)=>over(d)&&stationReady()&&q.x>=-6&&q.x<=-2&&q.y>=70&&q.y<=74&&q.z>=11&&q.z<=14;
 export function stationTap(p,b){
  if(!stationBlock(b)||!visibleBlock(p,b.location,.35,4))return false;
  const s=signal(p.dimension);if(!s){sendReadable(p,'配達台の灯を確認できません。');return false}

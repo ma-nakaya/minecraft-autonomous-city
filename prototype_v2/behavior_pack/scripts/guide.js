@@ -3,6 +3,7 @@
 import {distance} from "./engine.js";
 import {resolveSite} from "./destinations.js";
 export const GUIDE_PLACES=Object.freeze({
+ firstWorkbench:{label:"広場の作業台",detail:"結び笛を作れる共用の作業台",side:"west"},
  westCargoWest:{label:"旧荷車路の保守記録",detail:"荷運び機・保守札を調べられる場所",side:"west"},
  westCargoSouth:{label:"旧荷車路南側",detail:"荷運び機の路線を確認する場所",side:"west"},
  workshopYard:{label:"工房の作業場",detail:"ミツの仕事場の外側",side:"west"},

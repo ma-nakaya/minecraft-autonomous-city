@@ -5,6 +5,7 @@ const P=(x,z,y=71)=>({x:x+.5,y,z:z+.5});
 const spot=(id,purpose,label,pos,evidence,roles=[])=>({id,purpose,label,pos,evidence,roles});
 const e=(x,y,z,type)=>({x,y,z,type});
 export const LOCAL_SPOTS=Object.freeze([
+ spot('firstWorkbench','walk','Public craft bench',P(2,10),e(3,71,10,'field_bench'),['nagi','mitsu','oru']),
  spot('westInnGarden','rest','Inn garden edge',P(-17,24),e(-18,74,21,'foliage'),['nagi']),
  spot('westOrchard','rest','Orchard edge',P(-12,24),e(-12,74,22,'foliage'),['nagi']),
  spot('westCargoSouth','inspect','South side of old cargo line',P(16,-19),e(16,71,-20,'metal'),['oru','mitsu']),

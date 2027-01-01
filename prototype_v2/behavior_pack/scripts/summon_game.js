@@ -109,6 +109,13 @@ function captureMete(world,p,target=null){
    if(r.ok){retireCaptured(world,t.e);say(p,detail(r.creature)+' が仲間になった！');}else{if(isCapturedWild(world,t.wildId)===true)retireCaptured(world,t.e);tellFailure(p,r)}
    return true;
 }
+// First-time Use fallback only: actual nearby visible wild individual, not a free grant.
+export function firstWhistleCapture(world,p){
+ try{if(!validSummonPlayer(p)||!selectedWhistle(p))return false;const state=readSummonLedger(world,p);if(!state.ok||state.creatures.length)return false;
+ const eco=readEcology(world),candidate=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&near(p,v.e,3)&&ecologyClear(p.dimension,v.slot,v.e.location)&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen).sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location))[0];
+ return candidate?captureMete(world,p,candidate.e):false
+ }catch{return false}
+}
 const heldType=p=>{try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId}catch{return null}};
 const catchable=e=>{try{return !!e&&['lanternmap:mete','lanternmap:veilback'].includes(e.typeId)&&!bondTag(e)&&e.isValid}catch{return false}};
 export function captureLookTarget(p){try{const hit=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;return catchable(hit)?hit:null}catch{return null}}
