@@ -45,3 +45,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [天空の空白空間を探索ダンジョンへ（候補）](docs/SKY_BASIN_DUNGEON_DESIGN.md)
 
 [天空の谷の旧集水場 v0.58](docs/SKY_BASIN_V0580.md)（坑道・生物は続編）
+
+[北の旧坑道・固有生物 v0.59](docs/SKY_NORTH_MINE_V0590.md)

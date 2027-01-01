@@ -42,6 +42,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_northwood_assets.py")],c
 subprocess.run([sys.executable,str(here/"tools/generate_ground_northwood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_archive_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_northwood_archive.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_sky_basin.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)

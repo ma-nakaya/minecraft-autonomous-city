@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:mine_claw",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mine_claw"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.mine_claw"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.mine_claw.walk",
+        "idle": "animation.lanternmap.mine_claw.idle",
+        "warning": "animation.lanternmap.mine_claw.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.mine_claw"
+      ]
+    }
+  }
+}
