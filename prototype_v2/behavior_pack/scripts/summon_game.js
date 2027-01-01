@@ -2,7 +2,7 @@ import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
-import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS} from './summon_ability_rules.js';
+import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase} from './summon_ability_rules.js';
 import {NODES,HIGHLAND_NODES} from './forage_rules.js';
 import {highlandReady} from './ecology.js';
 import {activeCompanion} from './trial_rules.js';
@@ -36,7 +36,7 @@ const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.sl
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const stairMotions=new Map();
-const playerAttackAt=new Map(),puzzleHolds=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
+const playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 const lastKey=p=>'lanternmap:summon.last.v1.'+encodeURIComponent(principal(p));
@@ -139,15 +139,20 @@ export function summonNearbyHint(world,p){
 
 export function requestForageSense(world,p,now=Date.now()){
  try{if(!validSummonPlayer(p)||!isWhistle(heldType(p))){say(p,'結び笛を手に持って指示してください。');return 'invalid'}
- const active=activeCompanion(world,p,7,true);if(!active||!canForage(active.creature)){say(p,'Lv3以上のメテを近くに呼ぶと、落ち枝さがしを使えます。');return 'locked'}
  const k='lanternmap:summon.forage.v1',old=p.getDynamicProperty(k);if(old!==undefined&&(!Number.isSafeInteger(old)||old<0)){say(p,'採食探索の記録を確認できません。');return 'unknown'}
  if(old>now){say(p,'落ち枝さがしはあと'+Math.ceil((old-now)/1000)+'秒で使えます。');return 'cooldown'}
+ const active=activeCompanion(world,p,7,true);if(!active||!canForage(active.creature)){say(p,'Lv3以上のメテを近くに呼ぶと、落ち枝さがしを使えます。');return 'locked'}
+ if(puzzleHolds.has(active.creature.id)){say(p,'相棒は仕掛けを押さえている。先に追従に戻そう。');return 'busy'}
  p.setDynamicProperty(k,now+FORAGE_COOLDOWN_MS);if(p.getDynamicProperty(k)!==now+FORAGE_COOLDOWN_MS)return 'unknown';
  const d=p.dimension,e=active.entity,read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);if(v===undefined)return null;try{return JSON.parse(v)}catch{return undefined}};
  const result=locateReadyWood([...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])],e.location,read,pos=>typeAt(d,pos));
  if(result.status!=='found'){say(p,result.status==='unknown'?'メテは周囲の気配を確かめられなかった。':'メテは近くに採れる落ち枝の気配を感じなかった。');return result.status}
- say(p,'メテの落ち枝さがし：'+result.direction+'、約'+result.meters+'mに落ち枝の気配。');
- try{e.setRotation({x:0,y:Math.atan2(-result.dx,result.dz)*180/Math.PI});p.spawnParticle('lanternmap:opening_glint',result.pos)}catch{}
+ const c=active.creature,node=[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])].find(n=>n.id===result.id);
+ const target=node&&woodApproach(node,e.location,q=>companionClear(d,c.species,q));
+ if(!node||!target){say(p,'メテは'+result.direction+'、約'+result.meters+'mに落ち枝の気配を感じたが、安全な足場への案内はできなかった。');return 'found'}
+ forageLeads.set(c.id,{entityId:e.id,owner:p.id,node,target,until:now+25000,shown:false});routes.delete(c.id);routeJobs.delete(c.id);
+ say(p,'メテが落ち枝の気配を見つけた。ついて行こう（'+result.direction+'、約'+result.meters+'m）。');
+ try{faceToward(e,target)}catch{}
  return 'found';
  }catch{return 'unknown'}
 }
@@ -174,7 +179,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -186,7 +191,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
+   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
    let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
@@ -194,7 +199,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='護衛'||cmd.kind==='追従'){
    if(!state.active){say(p,'先に召喚してください。');return true}
-   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
+   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
@@ -240,7 +245,7 @@ export function portalCompanion(world,p,bond,target){
   if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
   const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
   if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||!matchesManifest(world,e,id)||entities(p.dimension).filter(q=>bondTag(q)===id&&matchesManifest(world,q,id)).length!==1)return false;
-  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);
+  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);forageLeads.delete(id);
   return gap(e.location,target)<.75
  }catch{return false}
 }
@@ -273,9 +278,21 @@ export function holdSummonOnPlate(world,p,target){
   if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:north_plate_off','lanternmap:north_plate_on'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
   const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;
   const path=planWalk(d,es[0].location,target,{maxNodes:180});if(gap(es[0].location,target)>.38&&!path?.length)return false;
-  puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
+  forageLeads.delete(c.id);puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
  }catch{return false}
 }
+function cancelForage(id,p,text){if(!forageLeads.has(id))return;forageLeads.delete(id);routes.delete(id);routeJobs.delete(id);if(text)say(p,text)}
+function forageTick(world,d,e,p,c,now){const h=forageLeads.get(c.id);if(!h)return false;
+ const read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);try{return v===undefined?null:JSON.parse(v)}catch{return null}};
+ const ok=h.entityId===e.id&&h.owner===p.id&&canForage(c)&&matchesManifest(world,e,c.id)&&readyWood(h.node,read,q=>typeAt(d,q))&&companionClear(d,c.species,h.target);
+ const phase=leadPhase({valid:ok,remaining:h.until-now,ownerDistance:gap(p.location,e.location),atTarget:gap(e.location,h.target)<.55,ownerNear:gap(p.location,h.target)<4,shown:h.shown});
+ if(phase==='cancel'){cancelForage(c.id,p,h.shown?null:'メテは案内をやめた。落ち枝さがしをもう一度使えるまで待とう。');stopMotion(e);return false}
+ if(phase==='wait'){stopMotion(e);return true}
+ if(phase==='arrive'){h.shown=true;h.until=Math.min(h.until,now+4000);stopMotion(e);faceToward(e,{x:h.node.pos.x+.5,y:h.node.pos.y,z:h.node.pos.z+.5});say(p,'メテが実際に落ち枝を見つけた。光った枝をタップして採取しよう。');try{p.spawnParticle('lanternmap:opening_glint',{x:h.node.pos.x+.5,y:h.node.pos.y+.5,z:h.node.pos.z+.5})}catch{};return true}
+ if(phase==='hold'){stopMotion(e);return true}
+ routedMove(d,e,c,h.target,now,false,.35);return true;
+}
+export function forageLeadStatus(){return [...forageLeads].map(([id,h])=>({id,node:h.node.id,target:h.target,shown:h.shown,until:h.until}))}
 function holdTick(d,e,p,c,now){
  const h=puzzleHolds.get(c.id);if(!h)return false;
  if(h.owner!==p.id||h.until<now||gap(p.location,h.target)>12||!companionClear(d,c.species,h.target)){puzzleHolds.delete(c.id);return false}
@@ -370,6 +387,7 @@ export function tickSummons(world,d,players,now=Date.now()){
  for(const id of followOnly)if(!active.has(id))followOnly.delete(id);for(const id of guards)if(!active.has(id))guards.delete(id);
  for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
+ for(const [id,h] of forageLeads)if(!active.has(id)||h.until+5000<now)forageLeads.delete(id);
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
@@ -394,6 +412,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     enemy=wild?.e;
    }
    if(enemy){
+    cancelForage(id,p,'敵が近いので、メテは案内を中断した。');
     const reach=trial&&enemy.id===trial.id?2.4:2.1;
     if(gap(e.location,enemy.location)<=reach&&canSee(d,e.location,enemy.location)){
      stopMotion(e);routes.delete(id);routeJobs.delete(id);
@@ -402,6 +421,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     }
     routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1);continue
    }
+   if(forageTick(world,d,e,p,c,now))continue;
    follow(d,e,p,c,now)
   }catch{stopMotion(e);routes.delete(id);routeJobs.delete(id)}
  }

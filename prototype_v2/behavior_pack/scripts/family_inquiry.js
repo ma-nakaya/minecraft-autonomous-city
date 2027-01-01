@@ -1,4 +1,4 @@
-import {world} from '@minecraft/server';
+import {world,system} from '@minecraft/server';
 import {INQUIRY,inquiryRead,inquiryPlayer,inquiryNext} from './family_inquiry_rules.js';
 import {clueRecord,tracePresent,setTraceFollowup} from './family_clue.js';
 import {workshopReady,workshopStatus} from './east_workshop.js';
@@ -38,4 +38,10 @@ export function inquiryCue(p){try{
  return null;
 }catch{return null}}
 
-setTraceFollowup(p=>{try{if(!tracePresent(p,true))return false;for(const id of ['nagi','yuno'])if(inquiryOption(p,id)){const e=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:4}).find(x=>awakeNear(p,x,id));if(e)return inquiryTalk(p,e,id)}return false}catch{return false}});
+const traceActivation=new Map();
+setTraceFollowup(p=>{try{
+ if(!tracePresent(p,true))return false;const tick=system.currentTick,k=who(p);if((traceActivation.get(k)??-100)>tick-10)return true;
+ for(const [owner,at] of traceActivation)if(tick-at>200)traceActivation.delete(owner);
+ for(const id of ['nagi','yuno'])if(inquiryOption(p,id)){const e=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:4}).find(x=>awakeNear(p,x,id));if(e&&inquiryTalk(p,e,id)){traceActivation.set(k,tick);return true}}
+ return false;
+}catch{return false}});
