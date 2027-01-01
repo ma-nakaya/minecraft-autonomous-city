@@ -31,7 +31,8 @@
       "minecraft:destructible_by_explosion": {
         "explosion_resistance": 100
       },
-      "minecraft:loot": "loot_tables/blocks/field_empty.json"
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:field_interact": {}
     }
   }
 }

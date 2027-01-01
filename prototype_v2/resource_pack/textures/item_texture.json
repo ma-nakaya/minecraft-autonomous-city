@@ -52,6 +52,12 @@
     },
     "lanternmap_life_whistle": {
       "textures": "textures/items/life_whistle"
+    },
+    "lanternmap_north_petals": {
+      "textures": "textures/items/north_petals"
+    },
+    "lanternmap_north_fiber": {
+      "textures": "textures/items/north_fiber"
     }
   }
 }

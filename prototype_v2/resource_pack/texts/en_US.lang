@@ -134,3 +134,5 @@ item.lanternmap:life_whistle.name=Mending Whistle
 entity.lanternmap:village_resident.name=Windgrain village resident
 tile.lanternmap:north_bellflower.name=Woodland bellflower
 tile.lanternmap:north_reed.name=Watershade reed
+item.lanternmap:north_petals.name=Bellflower petals
+item.lanternmap:north_fiber.name=Watershade fiber

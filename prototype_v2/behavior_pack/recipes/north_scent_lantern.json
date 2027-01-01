@@ -1,0 +1,36 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "lanternmap:north_scent_lantern"
+    },
+    "tags": [
+      "lanternmap_field",
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "lanternmap:north_petals"
+      },
+      {
+        "item": "lanternmap:north_petals"
+      },
+      {
+        "item": "lanternmap:north_fiber"
+      },
+      {
+        "item": "lanternmap:north_fiber"
+      },
+      {
+        "item": "lanternmap:material_resin"
+      }
+    ],
+    "result": {
+      "item": "lanternmap:scent_lantern",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}
