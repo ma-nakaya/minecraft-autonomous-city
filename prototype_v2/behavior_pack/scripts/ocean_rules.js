@@ -27,7 +27,7 @@ export function tagOf(s){return TAG+s.gen}
 export function nextSpawn(s){return {...s,gen:s.gen+(s.phase==='cooldown'?1:0),phase:'pending',due:0}}
 export function markDeath(s,tag,now){return s?.phase==='alive'&&tag===tagOf(s)?{...s,phase:'cooldown',due:now+20*60000}:null}
 export function chooseTarget(pos,players,retained){
- const known=players.find(v=>v.id===retained&&v.eligible&&v.sensed&&distance(pos,v.pos)<=RISK.retain);
+ const known=players.find(v=>v.id===retained&&v.eligible&&(v.sensed||v.retainable===true)&&distance(pos,v.pos)<=RISK.retain);
  return known||players.filter(v=>v.eligible&&v.sensed&&distance(pos,v.pos)<=RISK.acquire).sort((a,b)=>distance(pos,a.pos)-distance(pos,b.pos))[0]||null
 }
 // Models use local -Z for the head and +Z for the long tail. Bedrock yaw 0
@@ -69,3 +69,16 @@ export function channelOptions(edit,index,cursor,resume,start){const before=edit
 
 // Engine scales mob attack damage by difficulty. Easy was measured at 10 HP for raw 18.
 export function damageForDifficulty(d){const k=String(d).toLowerCase();return k==='easy'?34:k==='hard'?12:k==='peaceful'?0:RISK.damage}
+
+// Heading in world coordinates: server yaw 0 -> +Z. Geometry front is local -Z.
+export const pursuitYaw=(a,b)=>Math.atan2(a.x-b.x,b.z-a.z)*180/Math.PI;
+export function headingAlignment(yaw,dx,dz){const n=Math.hypot(dx,dz);if(!Number.isFinite(yaw)||!(n>.05))return null;const z=yaw*Math.PI/180;return (dx*-Math.sin(z)+dz*Math.cos(z))/n}
+export function detourGoals(a,wanted){
+ const dx=wanted.x-a.x,dz=wanted.z-a.z,n=Math.hypot(dx,dz);if(n<.1)return [];
+ const f={x:dx/n,z:dz/n},dy=Math.max(-1.6,Math.min(1.6,wanted.y-a.y));
+ // Direct step already failed; try short vertical/diagonal alternatives first.
+ const out=[];
+ for(const y of [1.2,-1.2])out.push({x:a.x+f.x*1.6,y:a.y+y,z:a.z+f.z*1.6});
+ for(const angle of [45,-45,85,-85]){const t=angle*Math.PI/180;out.push({x:a.x+(f.x*Math.cos(t)-f.z*Math.sin(t))*2,y:a.y+dy*.35,z:a.z+(f.x*Math.sin(t)+f.z*Math.cos(t))*2})}
+ return out;
+}
