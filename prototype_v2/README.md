@@ -61,3 +61,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [ヨシの沼：水路の時間制謎解き v0.65](docs/REED_CISTERN_V0650.md)
 
 [赤土の古街道 v0.66](docs/EASTWAY_V0660.md)
+
+[東の街道・古い荷物工房 v0.81](docs/EAST_WORKSHOP_V0810.md)（既存地域の密度・物理謎解き）
