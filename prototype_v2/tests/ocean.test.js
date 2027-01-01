@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {OCEAN_PLAN as P,OCEAN_SHA} from '../behavior_pack/scripts/ocean_plan.js';
-import {seaWet,currentZone,huntArea,beastArea,spawnRecord,spawnAllowed,nextSpawn,markDeath,tagOf,chooseTarget,attackAllowed,attackChoice,attackFrame,strikeVolume,channelOptions,verifyOptions,RISK,HOME,damageForDifficulty} from '../behavior_pack/scripts/ocean_rules.js';
+import {seaWet,currentZone,huntArea,beastArea,spawnRecord,spawnAllowed,nextSpawn,markDeath,tagOf,chooseTarget,attackAllowed,attackChoice,attackFrame,strikeVolume,pursuitArea,sightSamples,channelOptions,verifyOptions,RISK,HOME,damageForDifficulty} from '../behavior_pack/scripts/ocean_rules.js';
 test('air-only region and exact channel original cells disjoint, all outer edges except channel contained',()=>{
  assert.equal(P.columns,18008);assert.ok(P.volumes.every(v=>v[1]>=-60&&v[4]<=-6&&v[5]<-95));assert.ok(P.edits.every(v=>v[1]>=50&&v[2]===-81&&v[3]==='minecraft:air'));
  assert.equal(new Set(P.edits.map(v=>v.slice(0,3).join(','))).size,P.edits.length);
@@ -29,4 +29,9 @@ test('mouth and tail attack locked local frames, broad but distinct and vertical
  const p=pt(2,1.45,4),bite=attackChoice(a,p,null),tail=attackChoice(a,p,'bite');assert.equal(bite.kind,'bite');assert.equal(tail.kind,'tail');
  assert.ok(strikeVolume(p,a,bite.yaw,'bite'));assert.ok(strikeVolume(p,a,tail.yaw,'tail'));assert.ok(!strikeVolume(p,a,bite.yaw,'tail'));
  assert.equal(attackChoice(a,pt(0,1.45,10),null),null);assert.equal(attackChoice(a,pt(0,1.45,6.5),null),null);assert.ok(strikeVolume(pt(0,1.45,6.5),a,0,'bite'));
+});
+
+test('pursuit covers observed sea including shallows, but not shore outside the water envelope',()=>{
+ assert.ok(pursuitArea({x:40,y:-26,z:-150}));assert.ok(!huntArea({x:40,y:-26,z:-150}));assert.ok(!pursuitArea({x:8,y:-22,z:-148}));assert.ok(RISK.acquire>=90);
+ const pts=sightSamples({x:0,y:0,z:0},0);assert.equal(pts[1].z,3.3);assert.equal(pts[3].z,-6.7);
 });
