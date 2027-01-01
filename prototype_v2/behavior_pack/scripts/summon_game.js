@@ -25,7 +25,7 @@ export function configureEastSummons(adapter){({capture:eastCaptureVeilback,host
 const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu',veilback:'lanternmap:veilback',cinderling:'lanternmap:cinderling'};
 const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
-const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay','lanternmap:north_plate_off','lanternmap:north_plate_on','minecraft:stone_bricks']);
+const FLOOR=new Set(["lanternmap:clay_ground",'lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay','lanternmap:north_plate_off','lanternmap:north_plate_on','minecraft:stone_bricks']);
 export const PLAYER_ATTACK_REACH=4.2,ACQUIRE=8,RETAIN=12,OWNER_LEASH=18;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const principal=p=>p.name.normalize('NFC').toLowerCase();

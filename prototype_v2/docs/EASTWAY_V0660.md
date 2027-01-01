@@ -1,0 +1,9 @@
+# v0.66 Eastway: red-clay hills and old waystation
+
+The fifth authored surface land tile, east of the reed basin at x368..511,z16..159 (144x144, 20,736 columns). Actual BDS survey: all native grass floor y=-61, 81 chunk volumes clear above, no unloaded/conflicts/entities; west seam existing three-wide path x367,z108..110,y=-60. Extends the road without replacing old terrain.
+
+A distinct landscape: low dry hills, 1,584 cells in sinuous dry wash, original red clay texture, 76 trees in irregular clusters and 35 rock-spur cells. Main route curves through a natural stone arch and continues east; multiple north/south routes, and an actual roofed old waystation with front/rear entrances, seating blocks, lamps and personal marker. No constant cliff or uniform mountain corridor. 5,310 chunk-bounded volumes, SHA86e3815e972aff21035f359cfd3cf492c93ead2ebb92018ead01177f99c33d0a. Authored surface becomes 101,518 columns/469 visit cells, 3.30% of the planned 1920x1600 surface. Existing exploration records and other layers unchanged. Companion safe-floor logic now recognizes clay.
+
+- QA a fresh: obstruction refused before writes, interrupted cursor199/actual persisted556; resumed 5310 volumes, max9ms, exact native arch and marker. A physically walked from old reed seam to x380.98, B walked into station x473.08 and tapped actual marker; A traversed arch to x439.77; both HP20, A visit and B personal record retained on restart with no duplicate terrain writes. 
+- QA b on installed isolated copy: captured and summoned companion on actual red-clay floor at x434.5,z105.5; A walked and companion physically followed to z111.16 on same clay floor, both players HP20. 
+- Node377/assets/build passed. iOS look and actual gameplay feel remain unverified. Next: distinct dry-hill wildlife, hidden niches and further region/depth expansion.

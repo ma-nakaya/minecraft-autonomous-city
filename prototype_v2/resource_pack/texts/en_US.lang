@@ -136,6 +136,7 @@ tile.lanternmap:north_bellflower.name=Woodland bellflower
 tile.lanternmap:north_reed.name=Watershade reed
 item.lanternmap:north_petals.name=Bellflower petals
 item.lanternmap:north_fiber.name=Watershade fiber
+tile.lanternmap:clay_ground.name=Red clay ground
 tile.lanternmap:north_plate_off.name=Survey weight plate
 tile.lanternmap:north_plate_on.name=Survey weight plate active
 tile.lanternmap:north_lens_dark.name=Survey lens
