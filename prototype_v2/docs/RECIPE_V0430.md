@@ -1,0 +1,5 @@
+# v0.43.0: Basic recipe visibility and reference
+- Report: building material could be crafted but was absent from recipe book even with fallen branches already obtained.
+- Explicitly AlwaysUnlocked for five basic crafting recipes. Ingredient/result amounts, identifiers, existing station tags are unchanged. Building material: 4 branches -> 1; summoning whistle: 2 building materials vertically. The normal crafting table enforces material consumption.
+- Workshop/field bench and journal reference explain material sources, recipe filter and quantities; no item award from the journal.
+- Verification: Node 324/324; Python 12/12; add-on built. Isolated BDS QA43 e: two survival simulated users independently interacted with both existing native crafting tables, actual ready tree branch node gathered two branch items for one user only, then native table opening again. No server errors. Earlier attempts hit existing node cooldown, corrected fixture to wait for actual ready node. Simulated players cannot observe iOS client recipe book rendering or perform native crafting grid UI; user's client check remains open.

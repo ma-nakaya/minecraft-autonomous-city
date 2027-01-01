@@ -1,0 +1,33 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "lanternmap:field_lantern"
+    },
+    "tags": [
+      "lanternmap_field"
+    ],
+    "pattern": [
+      " C",
+      "RW"
+    ],
+    "key": {
+      "C": {
+        "item": "lanternmap:material_crystal"
+      },
+      "R": {
+        "item": "lanternmap:material_resin"
+      },
+      "W": {
+        "item": "lanternmap:material_wood"
+      }
+    },
+    "result": {
+      "item": "lanternmap:field_lantern",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}

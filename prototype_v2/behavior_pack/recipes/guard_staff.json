@@ -1,0 +1,27 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "lanternmap:guard_staff"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " B",
+      "BB"
+    ],
+    "key": {
+      "B": {
+        "item": "lanternmap:beam"
+      }
+    },
+    "result": {
+      "item": "lanternmap:guard_staff",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}
