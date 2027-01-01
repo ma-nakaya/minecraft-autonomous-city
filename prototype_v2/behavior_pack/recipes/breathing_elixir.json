@@ -1,0 +1,26 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "lanternmap:breathing_elixir"
+    },
+    "tags": [
+      "lanternmap_alchemy"
+    ],
+    "ingredients": [
+      {
+        "item": "lanternmap:material_pipe_shell"
+      },
+      {
+        "item": "lanternmap:material_veilflower"
+      }
+    ],
+    "result": {
+      "item": "lanternmap:breathing_elixir",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}

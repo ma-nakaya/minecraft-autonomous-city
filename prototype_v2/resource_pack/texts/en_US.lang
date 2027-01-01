@@ -122,6 +122,7 @@ tile.lanternmap:alchemy_door.name=Light-seal door
 tile.lanternmap:alchemy_rune.name=Light-seal rune
 tile.lanternmap:alchemy_archive.name=Dusk archive
 item.lanternmap:dusk_elixir.name=Dusk elixir
+item.lanternmap:breathing_elixir.name=Water-breathing draught
 tile.lanternmap:market_awning.name=Market awning
 tile.lanternmap:market_sign.name=Cooperative shop sign
 tile.lanternmap:market_display.name=Market goods display
