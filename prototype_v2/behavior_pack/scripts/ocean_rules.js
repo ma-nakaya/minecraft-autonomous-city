@@ -2,11 +2,12 @@ import {WATER,AIR} from './coast_rules.js';
 export const SEA_BOUNDS=Object.freeze({minX:-32,maxX:48,minZ:-207,maxZ:-143});
 export const HOME=Object.freeze({x:13.5,y:-35,z:-181.5});
 export const ENTITY='lanternmap:abyss_glider',TAG='abyss:';
-export const RISK={acquire:48,retain:58,hear:7,cruise:.24,pursuit:.70,outer:.84,wind:10,tailWind:14,cooldown:58,damage:18,reach:6.8};
+export const RISK={acquire:94,retain:105,hear:7,cruise:.24,pursuit:.70,outer:.84,wind:10,tailWind:14,cooldown:58,damage:18,reach:6.8};
 const inside=(p,b)=>p.x>=b.minX&&p.x<b.maxX&&p.z>=b.minZ&&p.z<b.maxZ;
 export function seaArea(p){return p&&Number.isFinite(p.y)&&p.y>=-48&&p.y<-22&&inside(p,SEA_BOUNDS)}
 export function seaWet(p,type){return seaArea(p)&&WATER.has(type)}
 export function huntArea(p){return seaArea(p)&&p.x>=-24&&p.x<=39&&p.z>=-198&&p.z<=-159&&p.y>=-47&&p.y<=-24}
+export function pursuitArea(p){return seaArea(p)}
 export function beastArea(p){return p.x>=-22&&p.x<=37&&p.z>=-196&&p.z<=-162&&p.y>=-43&&p.y<=-28.8}
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -31,6 +32,10 @@ export function chooseTarget(pos,players,retained){
 }
 // Models use local -Z for the head and +Z for the long tail. Bedrock yaw 0
 // faces world +Z; positive yaw turns toward -X. Attack frame locks at windup.
+export function sightSamples(a,yaw){
+ const angle=(Number.isFinite(yaw)?yaw:0)*Math.PI/180,f={x:-Math.sin(angle),z:Math.cos(angle)};
+ return [0,3.3,-3.8,-6.7].map(v=>({x:a.x+f.x*v,y:a.y+1.45,z:a.z+f.z*v}));
+}
 export function attackFrame(beast,target,kind='bite'){
  const yaw=Math.atan2(beast.x-target.x,target.z-beast.z)*180/Math.PI+(kind==='tail'?180:0);
  return {yaw:((yaw+540)%360)-180,kind};
