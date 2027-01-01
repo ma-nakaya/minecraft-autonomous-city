@@ -1,0 +1,13 @@
+# v0.42.0 - urban plan 01 and safe fixture egress
+
+## Survey and urban plan
+- Read-only isolated BDS survey of the actual v0.41 world: 64,759 sampled block reads across ten areas, zero unloaded. Overlapping samples are included, not unique blocks. `docs/map_survey_v0410.json` holds actual block columns; `docs/east_route_probe_v0410.json` records exact route diagnostic.
+- `tools/urban_plan.mjs` derives nine conceptual land-use districts, current route graph, real shop/food anchors, protected interiors/underground shrine, archive, waterworks and relation to ground regions from existing authoritative placement data. `docs/urban_plan_v0420.json` is a generated plan, not construction. `tools/render_urban_plan.py` produces the actual-sample map and clearly distinct proposed use-zone overlays in `docs/urban_plan_v0420.png`.
+- The first phase prioritizes the walkable town, then useful facilities and water/food logistics, then NPC-built development with verified resources. Existing geometry and player/state data are protected; new construction, interiors, environmental density and ground expansion are follow-on work.
+
+## Actual resident path failure
+- Actual Yuno log from `(94.9,71,21.5)` to `(71.5,71,-9.5)` reproduced in the read-only BDS copy. Start overlaps the meal box; the intended center `(95.5,71,21.5)` is clear, and the same target has a verified route. No path-budget increase or removal of the box is necessary.
+- `fixtureExit` only permits short egress on the same supported, loaded floor from an already overlapped, allowlisted small furniture/crate. Every sample must avoid new contact / unsafe terrain / unloaded blocks. No teleporting; normal path planning resumes after the verified exit. Economy arrival has a tighter tolerance and must have actual clear body at both station and worker before work receipt.
+- Existing geometry, owner summon ledgers, and NPC economic records remain unchanged. Isolated unit tests cover actual overlap geometry and reject new wall, unloaded floor, missing support and dangerous direction. Real BDS actor motion from the logged coordinate exercises the native motion engine with two players viewing.
+
+- QA42_PASS a: actual same resident-type actor at the exact logged overlap, no teleport after start, 10 verified waypoints to the home at (71.63,71,-9.50), no blocked movement. QA34_PASS v042 b: all 14 actual economy work positions have body-clear paths; actual Yuno starts at overlap, safely collects a real meal (served receipt advances once), walks home and actually eats it (personal meal 1?0; final 71.99,71,-9.49). Node323/Python12/build.
