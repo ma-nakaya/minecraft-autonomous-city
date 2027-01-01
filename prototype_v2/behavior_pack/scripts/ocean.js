@@ -76,7 +76,7 @@ export function oceanCurrentTick(){
 }
 system.runInterval(oceanCurrentTick,5);
 const names={signal:'遠潮の見張り台',wreck:'沈んだ荷船の航路板',gateway:'地上の風渡り駅'};
-const text={gateway:'地上の風渡り駅。天空へ戻れる。',signal:'見張り台の灯は地上の港への方位を示していた。西の杭は荷船の係留跡、港の先には深い海が広がる。沖の巨大な影を見たら岩礁の浅瀬へ逃れよう。',wreck:'壊れた船体と荷箱のそばに航路板が残る。北の遠潮を避け、見張り台の灯に沿って地上の港へ戻った記録がある。'};
+const text={gateway:'地上の風渡り駅。天空へ戻れる。',signal:'見張り台の灯は地上の港への方位を示していた。西の杭は荷船の係留跡、港の先には深い海が広がる。沖の巨大な影を見たら岩礁の浅瀬へ逃れよう。',wreck:'壊れた船体と荷箱のそばに航路板が残る。北の遠潮を避け、見張り台の灯に沿って地上の港へ戻った記録がある。折れた帆柱の奥には古い船室が残る。水の息の薬を調合して、逃げ道を確かめてから潜ろう。'};
 function marker(b){return b?.typeId==='lanternmap:survey_tag'&&P.markers.find(m=>m.x===b.location.x&&m.y===b.location.y&&m.z===b.location.z)}
 export function oceanBlock(b){return !!marker(b)}
 // Compact per-principal world record. Each hash collision is checked against the principal.

@@ -35,7 +35,7 @@ test("all 7 caches install once on original empty supported map without altering
  const {world,dim,changes,prop}=mockWorld();
  installTreasureBoxes(world,dim);
  assert.equal(changes.size,7,CHESTS.filter(c=>!changes.has(key(c))).map(c=>c.id+':'+dim.getBlock(c)?.typeId).join(','));
- for(const c of CHESTS.filter(c=>!c.requires)){
+ for(const c of CHESTS.filter(c=>!c.requires&&!c.site)){
   for(const [x,z] of [[-17,24],[-12,24],[16,-19],[6,-19],[0,23],[20,-18],[14,5],[26,0],[32,27],[52,27],[88,24],[94,24],[68,5],[89,6],[95,-7],[3,-22],[89,-18]])assert.ok(Math.hypot(c.x-x,c.z-z)>1.5,c.id+" crosses protected destination "+x+","+z);
   assert.ok(!(c.x>=5&&c.x<=20&&Math.abs(c.z+21)<=1),c.id+" crosses cargo platform");
   assert.equal(prop.get(TAG+".installed."+c.id),true,c.id);
@@ -128,3 +128,17 @@ test('silent treasure write and mismatched readback cannot commit or announce re
 });
 
 test("authored workshop cache is adopted only after physical gate completion, never recreated",()=>{const {world,dim,changes,prop}=mockWorld(),c=CHESTS.find(c=>c.id==="east_workshop"),p=player("A",dim);changes.set(key(c),"lanternmap:cache");changes.set(key({...c,y:c.y+1}),"minecraft:air");installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+".installed."+c.id),undefined);assert.equal(click(world,dim,p,c),false);prop.set(c.requires,"open");installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+".installed."+c.id),true);click(world,dim,p,c);assert.ok(data(p).opened[c.id]);changes.set(key(c),"minecraft:air");installTreasureBoxes(world,dim);assert.equal(changes.get(key(c)),"minecraft:air")});
+
+import {WRECK_PLAN,WRECK_KEY} from '../behavior_pack/scripts/wreck_plan.js';
+test('wreck cache uses exact site ledger and actual water sight, stable unique reward; no auto construction',()=>{
+ const {world,dim,prop,changes}=mockWorld(),c=CHESTS.find(c=>c.id==='wreck_cabin');
+ const p=player('Diver',dim),q={x:c.x+1.5,y:c.y+.5,z:c.z+.5};p.location=q;p.getHeadLocation=()=>q;
+ for(let x=c.x;x<=c.x+2;x++)for(let y=c.y;y<=c.y+2;y++)changes.set([x,y,c.z].join(','),'minecraft:water');
+ installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+'.installed.'+c.id),undefined);
+ changes.set(key(c),'lanternmap:cache');assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c)}),false);
+ prop.set(WRECK_KEY,JSON.stringify({v:1,digest:WRECK_PLAN.digest,phase:'complete',cursor:WRECK_PLAN.edits.length}));
+ installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+'.installed.'+c.id),true);
+ changes.set([c.x+1,c.y,c.z].join(','),'minecraft:stone');assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c)}),false);
+ changes.set([c.x+1,c.y,c.z].join(','),'minecraft:water');assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c)}),true);
+ const before=raw(p);assert.equal(data(p).opened[c.id].relic,'古い羅針盤');interactTreasure(world,{player:p,block:dim.getBlock(c)});assert.equal(raw(p),before);
+});
