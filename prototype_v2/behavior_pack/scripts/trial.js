@@ -1,3 +1,5 @@
+import {LEGACY_MARKS,ROOT_PAD,LENS,VANE,LENS_TYPES,VANE_TYPES,TRAIL_KEY,TRAIL_OPS,TRAIL_SIZE,trailRecord,initialTrail,trailPreflight,trailMarker,localTrail,HINTS,sameCell} from "./trial_trail.js";
+import {holdSummonOnPlate} from "./summon_game.js";
 import {publishBattle} from "./battle_display.js";
 import {world,system} from "@minecraft/server";
 import {MARKS,SPAWN,TRIAL_KEY,GUARDIAN,PERSONAL,personal,freshPersonal,savePersonal,puzzle,readTrial,saveTrial,register,strike,victory,principal,inside,playable,activeCompanion,loadedGuardian,guardianTag,isTrialGuardian,trialSource,distance,safeTrialGround,trialPlayerArea,TRIAL_PLAYER_REACH,TRIAL_SUMMON_REACH} from "./trial_rules.js";
@@ -8,31 +10,88 @@ const N="lanternmap:",INIT=N+"initialized_v2",FIX=N+"trial.fixtures.v1",ready=()
 const say=(p,s)=>{try{p.sendMessage("【地図継ぎ】"+s)}catch{}};
 const center=m=>({x:m.x+.5,y:m.y+.5,z:m.z+.5});
 const near=(p,m,range=4)=>distance(p.location,center(m))<=range&&visibleBlock(p,m,.35,range);
-const marker=b=>b&&MARKS.find(m=>m.type===b.typeId&&m.x===b.location.x&&m.y===b.location.y&&m.z===b.location.z);
+const marker=trailMarker;
 export const trialBlock=b=>!!marker(b);
 const names={board:"継ぎ手の石碑",root:"根の碑",light:"光の碑",wind:"風の碑",gate:"試練の門"};
 let health="idle",combatState=null;
 function fixtureState(){
  const v=world.getDynamicProperty(FIX);if(v===undefined)return {v:1,cursor:0,pending:false};
- try{const s=JSON.parse(v);return s.v===1&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=MARKS.length&&typeof s.pending==="boolean"&&!(s.cursor===MARKS.length&&s.pending)?s:null}catch{return null}
+ try{const s=JSON.parse(v);return s.v===1&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=LEGACY_MARKS.length&&typeof s.pending==="boolean"&&!(s.cursor===LEGACY_MARKS.length&&s.pending)?s:null}catch{return null}
 }
 function saveFix(s){const raw=JSON.stringify(s);world.setDynamicProperty(FIX,raw);return world.getDynamicProperty(FIX)===raw}
-function occupied(m){const q=center(m);return world.getAllPlayers().some(p=>playable(p)&&distance(p.location,q)<1.5)||d().getEntities({location:q,maxDistance:1.25}).length>0}
-function setup(){
- const s=fixtureState();if(!s)return "corrupt";if(s.cursor===MARKS.length)return MARKS.every(m=>typeAt(d(),m)===m.type)?"ready":"unloaded_or_changed";
+function occupied(m){const q=center(m);return world.getAllPlayers().some(p=>p.dimension.id===d().id&&distance(p.location,q)<1.5)||d().getEntities({location:q,maxDistance:1.25}).length>0}
+function setupLegacy(){
+ const s=fixtureState();if(!s)return "corrupt";if(s.cursor===LEGACY_MARKS.length)return LEGACY_MARKS.every(m=>typeAt(d(),m)===m.type)?"ready":"unloaded_or_changed";
  // Preflight entire target before the first write. No replacing another person's blocks.
- for(let i=0;i<MARKS.length;i++){const m=MARKS[i],t=typeAt(d(),m),f=typeAt(d(),{...m,y:m.y-1});if(!t||!f)return "unloaded";if(f!==N+"ground"||(i<s.cursor?t!==m.type:i===s.cursor&&s.pending?!(air(t)||t===m.type):!air(t)))return "conflict"}
- const m=MARKS[s.cursor],t=typeAt(d(),m);if(t===m.type&&s.pending)return saveFix({v:1,cursor:s.cursor+1,pending:false})?"progress":"uncertain";
+ for(let i=0;i<LEGACY_MARKS.length;i++){const m=LEGACY_MARKS[i],t=typeAt(d(),m),f=typeAt(d(),{...m,y:m.y-1});if(!t||!f)return "unloaded";if(f!==N+"ground"||(i<s.cursor?t!==m.type:i===s.cursor&&s.pending?!(air(t)||t===m.type):!air(t)))return "conflict"}
+ const m=LEGACY_MARKS[s.cursor],t=typeAt(d(),m);if(t===m.type&&s.pending)return saveFix({v:1,cursor:s.cursor+1,pending:false})?"progress":"uncertain";
  if(occupied(m))return "occupied";
  if(!s.pending&&!saveFix({...s,pending:true}))return "uncertain";
  const b=d().getBlock(m);if(!b||!air(b.typeId))return "conflict";b.setType(m.type);
  if(typeAt(d(),m)!==m.type||!saveFix({v:1,cursor:s.cursor+1,pending:false}))return "uncertain";return "progress";
 }
-export function trialStatus(){const s=readTrial(world);return {fixture:fixtureState(),health,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s)}}
-function installed(){return fixtureState()?.cursor===MARKS.length&&MARKS.every(m=>typeAt(d(),m)===m.type)}
+
+function installedLegacy(){return fixtureState()?.cursor===LEGACY_MARKS.length&&LEGACY_MARKS.every(m=>typeAt(d(),m)===m.type)}
+const readTrail=()=>trailRecord(world.getDynamicProperty(TRAIL_KEY));
+function saveTrail(s){const raw=JSON.stringify(s);world.setDynamicProperty(TRAIL_KEY,raw);return world.getDynamicProperty(TRAIL_KEY)===raw}
+const trailReady=()=>readTrail()?.cursor===TRAIL_SIZE;
+const seenPower={level:null,events:0,positive:0,zero:0,maxCallbackMs:0};
+const lightOwners=new Map(),windOwners=new Map();
+export function trialRedstoneStatus(){return {...seenPower}}
+export function trialInstallStep(){
+ if(!ready())return "uninitialized";
+ let s=readTrail();if(s===undefined)return "trail_corrupt";
+ if(s?.cursor===TRAIL_SIZE)return "ready_v2";
+ const l=readTrial(world);if(!l)return "trial_corrupt";if(l.encounter)return "encounter_active";
+ if(fixtureState()?.cursor!==LEGACY_MARKS.length){const v=setupLegacy();return v==="ready"?"legacy_ready":v}
+ for(const m of [LEGACY_MARKS[0],LEGACY_MARKS[4]]){
+  const t=typeAt(d(),m),floor=typeAt(d(),{...m,y:m.y-1});
+  if(!t||!floor)return "trail_unloaded";if(t!==m.type||floor!==N+"ground")return "trail_conflict";
+ }
+ s??=initialTrail();
+ const status=trailPreflight(s,m=>typeAt(d(),m));if(status!=="safe")return "trail_"+status;
+ // Avoid even the first write if any destination / old monument is occupied.
+ if(TRAIL_OPS.some(o=>occupied(o.m)))return "trail_occupied";
+ const o=TRAIL_OPS[s.cursor];const at=typeAt(d(),o.m);
+ if(s.pending&&at===o.after)return saveTrail({v:2,cursor:s.cursor+1,pending:false})?"trail_progress":"trail_uncertain";
+ if(!s.pending&&!saveTrail({...s,pending:true}))return "trail_uncertain";
+ const b=d().getBlock(o.m);if(!b||!((o.before==="minecraft:air"&&air(b.typeId))||b.typeId===o.before))return "trail_conflict";
+ b.setType(o.after);
+ if(typeAt(d(),o.m)!==o.after||!saveTrail({v:2,cursor:s.cursor+1,pending:false}))return "trail_uncertain";
+ return "trail_progress"
+}
+export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
+function stepHint(s){return s.steps.length===3?"古門へ戻ろう。":HINTS[["root","light","wind"][s.steps.length]]}
+const selected=p=>p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId;
+const freshProof=(m,p)=>{const t=m.get(principal(p));return Number.isFinite(t)&&t>=system.currentTick};
+const markProof=(m,p)=>m.set(principal(p),system.currentTick+600);
+const rootTarget={x:ROOT_PAD.x+.5,y:ROOT_PAD.y+1,z:ROOT_PAD.z+.5};
+function rootReady(p){const a=activeCompanion(world,p,8,false);return !!a&&distance(a.entity.location,rootTarget)<.55&&typeAt(d(),ROOT_PAD)===ROOT_PAD.type&&canSee(d(),p.location,a.entity.location)}
+function directRoot(p){
+ if(rootReady(p))return true;
+ if(holdSummonOnPlate(world,p,rootTarget)){say(p,"相棒に重し台へ移動してもらう。上に乗ったら根の碑を調べよう。");return false}
+ say(p,"相棒を取り出し、安全な足場から重し台の近くへ。");return false
+}
+function lightLens(p,b){
+ if(selected(p)!==N+"field_lantern"){say(p,"調査灯を手に持ち、灯火台をタップ。旅人の作業台で落ち枝（西の林）・樹脂（南西の草地）・結晶（東の尾根）から作れる。");return true}
+ if(b.typeId===LENS_TYPES[0])b.setType(LENS_TYPES[1]);if(typeAt(d(),LENS)!==LENS_TYPES[1])return false;
+ markProof(lightOwners,p);say(p,"灯火台が光った！ 隣の灯の碑に光が届いているうちに調べよう。");return true
+}
+function turnVane(p,b){const i=VANE_TYPES.indexOf(b.typeId);if(i<0)return false;const next=(i+1)%3;seenPower.level=null;b.setType(VANE_TYPES[next]);if(typeAt(d(),VANE)!==VANE_TYPES[next])return false;
+ if(next===2){markProof(windOwners,p);say(p,"東！ 風が橋へ流れる。風の碑に伝わったか調べよう。")}
+ else {windOwners.delete(principal(p));say(p,next===0?"北へ向いた。":"南へ向いた。")}return true
+}
+function poweredWind(){
+ if(typeAt(d(),VANE)!==VANE_TYPES[2])return false;
+ try{const v=d().getBlock(MARKS[3])?.getRedstonePower();if(typeof v==="number"&&v>0)return true}catch{}
+ return seenPower.level>0
+}
+try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent(N+"trial_redstone",{onRedstoneUpdate:e=>{
+ const start=Date.now();try{if(e.block.dimension.id===d().id&&sameCell(e.block.location,MARKS[3])&&e.block.typeId===MARKS[3].type){seenPower.level=e.powerLevel;seenPower.events++;if(e.powerLevel>0)seenPower.positive++;else seenPower.zero++;}}finally{seenPower.maxCallbackMs=Math.max(seenPower.maxCallbackMs,Date.now()-start)}
+}}));console.log("[lanternmap] trial redstone registered")}catch{console.warn("[lanternmap] trial redstone unavailable")}
 function intro(p){
- const s=personal(p);if(s!==null)return s;
- const v=freshPersonal();if(!savePersonal(p,v))return undefined;
+ const s=personal(p,world);if(s!==null)return s;
+ const v=freshPersonal();if(!savePersonal(p,v,world))return undefined;
  say(p,"あなたは忘れられた土地を地図に刻む旅人。持つ地図には、行き先の消えた印が残る。南の継ぎ手の石碑で、その印の意味を確かめよう。");
  return v;
 }
@@ -61,32 +120,44 @@ function start(p,s){
  return true;
 }
 export function trialTap(p,b){
- const m=marker(b);if(!m||!playable(p)||!near(p,m)||!installed())return false;
+ const m=marker(b);if(!m||!playable(p)||!near(p,m))return false;
  try{
-  const s=intro(p);if(!s){say(p,"記録が確認できない。");return true}
-  const win=available(p);if(win){reward(p,win);say(p,"継ぎ手の証：試練を克服。自らの地図を完成させる旅へ。");return true}
-  if(m.id==="board"){if(!s.clue&&!savePersonal(p,{...s,clue:true}))return false;say(p,"あなたの地図と同じ印がある。根は地を抱き、光は葉を育て、風は種を運ぶ。3つの碑を意味の順に調べよう。根の碑は相棒の耳を借りる必要がある。南西の草地で芽蹄を仲間にしよう（結び笛：建材2個を縦にクラフト）。");return true}
-  if(m.id==="gate"){if(s.steps.length!==3){say(p,"まだ封印が解けていない。継ぎ手の石碑と3つの碑を調べよう。");return true}return start(p,s)}
-  const out=puzzle(s,m.id,!!activeCompanion(world,p,7));
-  if(out.state!==s&&!savePersonal(p,out.state))return false;
-  if(out.code==="summon_needed")say(p,"根の奥から音がする。召喚中の相棒に近くで聞いてもらおう。");
-  else if(out.code==="wrong")say(p,"印が消えた。石碑の言葉を思い出して最初から試そう。");
-  else if(out.code==="blocked")say(p,s.steps.length===3?"封印は解けた。門へ向かおう。":"まず継ぎ手の石碑を調べよう。");
-  else {try{p.spawnParticle(N+"opening_glint",{x:m.x+.5,y:m.y+1,z:m.z+.5})}catch{};say(p,names[m.id]+"が応えた "+out.state.steps.length+"/3"+(out.code==="solved"?"。門の封印が解けた！":"。"))}
-  return true;
- }catch{say(p,"試練の状態を確認できない。");return true}
+  const s=intro(p);if(!s){say(p,"記録を確認できない。");return true}
+  const win=available(p);if(win){reward(p,win);say(p,"試練の証：獲得済み。");return true}
+  const active=readTrial(world)?.encounter;
+  if(!trailReady()){
+   if(m.id==="gate"&&active&&installedLegacy()&&s.steps.length===3)return start(p,s);
+   say(p,"碑の移設を確認中。これまでの記録は保存されている。");return true
+  }
+  if(![...MARKS,ROOT_PAD,LENS,VANE].some(x=>x.id===m.id&&localTrail(b,x)))return false;
+  if(m.id==="board"){if(!s.clue&&!savePersonal(p,{...s,clue:true},world))return false;say(p,"根は相棒の重さ、灯は調査灯、風は橋へ向かう方角。三つの碑は街の各所にある。 "+stepHint(s));return true}
+  if(m.id==="gate"){if(s.steps.length!==3){say(p,stepHint(s));return true}return start(p,s)}
+  if(!s.clue){say(p,"まず南の継承の石碑を調べよう。");return true}
+  const required=m.id==="rootPad"?"root":m.id==="lens"?"light":m.id==="vane"?"wind":m.id;
+  if(s.steps.length>=3||["root","light","wind"][s.steps.length]!==required){say(p,stepHint(s));return true}
+  if(m.id==="lens")return lightLens(p,b);
+  if(m.id==="vane")return turnVane(p,b);
+  if(m.id==="rootPad"){directRoot(p);return true}
+  if(m.id==="root"&&!directRoot(p))return true;
+  if(m.id==="light"&&!(freshProof(lightOwners,p)&&typeAt(d(),LENS)===LENS_TYPES[1])){say(p,"灯具を手に持って、自分で灯火台を照らそう。");return true}
+  if(m.id==="wind"&&!(freshProof(windOwners,p)&&poweredWind())){say(p,"風見の矢を自分で橋の方向へ向け、信号が届いたら調べよう。");return true}
+  const out=puzzle(s,m.id,m.id==="root"?rootReady(p):true);
+  if(out.state===s||!savePersonal(p,out.state,world))return false;
+  lightOwners.delete(principal(p));windOwners.delete(principal(p));try{p.spawnParticle(N+"opening_glint",{x:m.x+.5,y:m.y+1,z:m.z+.5})}catch{}
+  say(p,names[m.id]+" "+out.state.steps.length+"/3。 "+stepHint(out.state));return true
+ }catch{say(p,"試練の状態を確認できなかった。");return true}
 }
 export function trialSummary(p){
- const s=personal(p),l=readTrial(world),win=l?.cleared.find(x=>x.who===principal(p));if(win)return "あなたは地図継ぎ。初めての試練を克服し、証を得ました。\n消された土地の理由を見つけ、自分の地図に記録しよう。";
- if(s===undefined||!l)return "試練の記録を確認できません。";
- const m=l.encounter?.members.find(x=>x.who===principal(p));return "あなたは地図継ぎを目指す旅人。空白を残した地図の真相を確かめよう。\n"+(m?"守り手に挑戦中：自分の攻撃 "+m.player+"、相棒の攻撃 "+m.summon+"。両方で貢献して勝つ。":!s?.clue?"南の継ぎ手の石碑へ（荷運び拠点の南側）。":s.steps.length<3?"碑の謎 "+s.steps.length+"/3。相棒と一緒に解こう。":"封印解除済み。相棒を召喚したまま試練の門へ。")
+ const s=personal(p,world),l=readTrial(world),win=l?.cleared.find(x=>x.who===principal(p));if(win)return "あなたは地図継承者。試練の証は獲得済み。";
+ if(s===undefined||!l)return "試練の記録を確認できない。";
+ const m=l.encounter?.members.find(x=>x.who===principal(p));
+ return "地図継承の試練\n"+(m?"戦闘中：自分 "+m.player+" / 相棒 "+m.summon:!s?.clue?"継承の石碑へ（荷運び拠点の南）。":s.steps.length+"/3。"+stepHint(s))
 }
 export function trialCue(p){
- if(!playable(p))return null;const s=personal(p);if(!s||available(p))return null;
- const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location))return "試練：自分 "+member.player+" / 相棒 "+member.summon+" 回の攻撃";
- for(const m of MARKS){if(distance(p.location,center(m))<4&&typeAt(d(),m)===m.type&&near(p,m))return names[m.id]+"：タップで調べる"}
- if(!s.clue&&distance(p.location,center(MARKS[0]))<23)return "南の継ぎ手の石碑へ | 旅の手帳で試練";
- return null;
+ if(!playable(p))return null;const s=personal(p,world);if(!s||available(p))return null;
+ const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location))return "試練 "+member.player+" / "+member.summon;
+ for(const m of [...MARKS,ROOT_PAD,LENS,VANE]){if(distance(p.location,center(m))<4&&near(p,m)&&localTrail(d().getBlock(m),m))return (names[m.id]??{rootPad:"重し台",lens:"灯火台",vane:"風見"}[m.id])+": タップ"}
+ return null
 }
 export function trialAttack(p,e){
  try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!g||g.id!==e.id||distance(p.location,g.location)>TRIAL_PLAYER_REACH||!canSee(d(),p.location,g.location)||!trialSource(world,d(),l,p))return false;
@@ -182,6 +253,6 @@ function combat(){
  if(now<s.retry){brake(g);return}
  guardianWalk(g,t.e,s,now)
 }
-system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=setup();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}}}catch{}},60);
+system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);for(const map of [lightOwners,windOwners])for(const [key,at] of map)if(at<system.currentTick)map.delete(key);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=trialInstallStep();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}}}catch{}},60);
 system.runInterval(()=>{if(ready())try{combat()}catch{}},4);
 for(const [event,handler] of [[world.beforeEvents.entityHurt,beforeHurt],[world.afterEvents.entityHurt,afterHurt],[world.afterEvents.entityDie,death]]){try{event.subscribe(handler);console.log("[lanternmap] trial registered "+handler.name)}catch{console.warn("[lanternmap] trial unavailable "+handler.name)}}

@@ -31,7 +31,7 @@ import {beginOceanInstall,oceanStatus,oceanBlock,oceanTap,oceanCue,oceanSummary,
 import {outerStatus} from './outer_guard.js';
 import {abyssStatus} from './abyss.js';
 import {beginCoastInstall,coastStatus,coastBlock,coastTap,coastCue,coastSummary} from './coast.js';
-import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialAttack,trialCombatRequest,trialCombatMetrics} from "./trial.js";
+import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialInstallStep,trialAttack,trialCombatRequest,trialCombatMetrics} from "./trial.js";
 import {beginRegionInstall,regionStatus,regionBlock,regionTap,regionCue,regionSummary} from "./region.js";
 import {DRAIN_PLAN} from "./drain_plan.js";
 import {clockStatus,clockSummary} from "./dayclock.js";
@@ -259,6 +259,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"coast_install"&&isServerEvent(ev))system.run(()=>log("coast install "+beginCoastInstall()));
  if(ev.id===NS+"coast_status"&&isServerEvent(ev))system.run(()=>log("coast status "+JSON.stringify(coastStatus())));
  if(ev.id===NS+"region_install"&&isServerEvent(ev))system.run(()=>log("region install "+beginRegionInstall()));
+ if(ev.id===NS+"trial_migrate"&&isServerEvent(ev))system.run(()=>log("trial migrate "+trialInstallStep()));
  if(ev.id===NS+"trial_status"&&isServerEvent(ev))system.run(()=>log("trial status "+JSON.stringify(trialStatus())));
  if(ev.id===NS+"region_status"&&isServerEvent(ev))system.run(()=>log("region status "+JSON.stringify(regionStatus())));
  if(ev.id===NS+"economy_status"&&isServerEvent(ev))system.run(()=>log("economy status "+JSON.stringify(economyStatus())));

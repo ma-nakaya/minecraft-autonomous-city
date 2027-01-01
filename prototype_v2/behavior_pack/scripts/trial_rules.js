@@ -2,13 +2,7 @@
 import {getActiveSummon} from "./summon_ledger.js";
 import {typeAt,canSee,bodyClear} from "./navigation.js";
 export const TRIAL_KEY="lanternmap:trial.crossroads.v1",PERSONAL="lanternmap:trial.personal.v1",GUARDIAN="lanternmap:trial_guardian";
-export const MARKS=Object.freeze([
- {id:"board",x:12,y:71,z:20,type:"lanternmap:trial_board"},
- {id:"root",x:8,y:71,z:22,type:"lanternmap:trial_root"},
- {id:"light",x:15,y:71,z:20,type:"lanternmap:trial_light"},
- {id:"wind",x:21,y:71,z:22,type:"lanternmap:trial_wind"},
- {id:"gate",x:14,y:71,z:23,type:"lanternmap:trial_gate"}
-]);
+export {MARKS,LEGACY_MARKS} from "./trial_trail.js";
 export const SEQUENCE=["root","light","wind"],SPAWN={x:18.5,y:71,z:21.5};
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 export const principal=p=>p.name.normalize("NFC").toLowerCase();
@@ -26,8 +20,22 @@ export function valid(s){
 export function readTrial(w){try{const raw=w.getDynamicProperty(TRIAL_KEY);if(raw===undefined)return initial();const s=JSON.parse(raw);return valid(s)?s:null}catch{return null}}
 export function saveTrial(w,s){if(!valid(s))return false;const raw=JSON.stringify(s);w.setDynamicProperty(TRIAL_KEY,raw);return w.getDynamicProperty(TRIAL_KEY)===raw}
 export function freshPersonal(){return {v:1,clue:false,steps:[]}}
-export function personal(p){try{const raw=p.getDynamicProperty(PERSONAL);if(raw===undefined)return null;const s=JSON.parse(raw);return s.v===1&&typeof s.clue==="boolean"&&Array.isArray(s.steps)&&s.steps.length<=3&&s.steps.every((v,i)=>v===SEQUENCE[i])&&(s.clue||!s.steps.length)?s:undefined}catch{return undefined}}
-export function savePersonal(p,s){const raw=JSON.stringify(s);p.setDynamicProperty(PERSONAL,raw);return p.getDynamicProperty(PERSONAL)===raw}
+const personalKey=p=>"lanternmap:trial.personal.v2."+encodeURIComponent(principal(p));
+function validPersonal(s){return s?.v===1&&typeof s.clue==="boolean"&&Array.isArray(s.steps)&&s.steps.length<=3&&s.steps.every((v,i)=>v===SEQUENCE[i])&&(s.clue||!s.steps.length)}
+export function personal(p,w=null){try{
+ // World-backed identity survives client/restart changes. Promote a valid legacy
+ // player property only if no canonical record exists. Corruption is never reset.
+ const k=w?personalKey(p):null,canonical=w?.getDynamicProperty(k);
+ const raw=canonical===undefined?p.getDynamicProperty(PERSONAL):canonical;if(raw===undefined)return null;
+ const s=JSON.parse(raw);if(!validPersonal(s))return undefined;
+ if(w&&canonical===undefined){w.setDynamicProperty(k,raw);if(w.getDynamicProperty(k)!==raw)return undefined}
+ return s
+}catch{return undefined}}
+export function savePersonal(p,s,w=null){if(!validPersonal(s))return false;try{
+ const raw=JSON.stringify(s);
+ if(w){const k=personalKey(p);w.setDynamicProperty(k,raw);if(w.getDynamicProperty(k)!==raw)return false;try{p.setDynamicProperty(PERSONAL,raw)}catch{};return true}
+ p.setDynamicProperty(PERSONAL,raw);return p.getDynamicProperty(PERSONAL)===raw
+}catch{return false}}
 export function puzzle(s,mark,companion){if(!s||!s.clue||s.steps.length===3)return {state:s,code:"blocked"};if(mark==="root"&&!companion)return {state:s,code:"summon_needed"};if(SEQUENCE[s.steps.length]!==mark)return {state:{...s,steps:[]},code:"wrong"};const next={...s,steps:[...s.steps,mark]};return {state:next,code:next.steps.length===3?"solved":"progress"}}
 export function register(s,who,c,now){if(!valid(s)||s.cleared.some(x=>x.who===who)||!validName(who)||!cid(c)||!integer(now)||s.cleared.length+(s.encounter?.members.length??0)>=48)return null;const member={who,cid:c,player:0,summon:0};if(!s.encounter)return {...s,gen:s.gen+1,encounter:{gen:s.gen+1,phase:"pending",started:now,last:now,members:[member]}};const e=s.encounter;if(e.phase!=="active"||e.members.length>=4||e.members.some(x=>x.who===who))return null;return {...s,encounter:{...e,last:Math.max(e.last,now),members:[...e.members,member]}}}
 export function strike(s,who,id,kind,now){const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!["player","summon"].includes(kind)||!integer(now)||!e.members.some(m=>m.who===who&&m.cid===id))return null;return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(m=>m.who===who?{...m,[kind]:Math.min(100,m[kind]+1)}:m)}}}
