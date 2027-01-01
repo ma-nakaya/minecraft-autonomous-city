@@ -158,5 +158,6 @@ tile.lanternmap:cistern_outlet.name=排水弁
 entity.lanternmap:marsh_frog.name=ヌマピョン
 entity.lanternmap:reed_fish.name=ミズスジ
 entity.lanternmap:reed_stalker.name=アシカミ
+entity.lanternmap:ridge_lizard.name=イワセトカゲ
 entity.lanternmap:mine_claw.name=カゲヅメ
 entity.lanternmap:glow_crawler.name=ホタルモグリ

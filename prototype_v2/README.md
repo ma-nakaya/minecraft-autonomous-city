@@ -69,3 +69,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [札を追う旅・工房の修繕台帳 v0.83](docs/FAMILY_INQUIRY_V0830.md)
 
 [メテの落ち枝案内 v0.84](docs/METE_FORAGE_LEAD_V0840.md)
+
+[東の街道のイワセトカゲと岩陰 v0.85](docs/EASTWAY_RIDGE_LIFE_V0850.md)

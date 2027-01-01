@@ -158,5 +158,6 @@ tile.lanternmap:cistern_outlet.name=Outlet valve
 entity.lanternmap:marsh_frog.name=Marsh hopper
 entity.lanternmap:reed_fish.name=Reed glider
 entity.lanternmap:reed_stalker.name=Reed stalker
+entity.lanternmap:ridge_lizard.name=Mossridge lizard
 entity.lanternmap:mine_claw.name=Shade claw
 entity.lanternmap:glow_crawler.name=Glow burrower
