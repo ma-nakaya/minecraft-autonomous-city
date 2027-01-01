@@ -1,3 +1,5 @@
+import {groundDiscoveryMarks} from './ground_map_landmarks.js';
+import {groundTileReady} from './ground_tile.js';
 import {PIN_KINDS,PIN_LIMIT,pinKey,readPins,addPin,removePin} from './map_pin_rules.js';
 import {world,system,ItemStack} from '@minecraft/server';
 import {ActionFormData} from '@minecraft/server-ui';
@@ -23,6 +25,7 @@ function record(p){
 }
 function grant(p){if(!eligible(p))return 'unavailable';const result=mapGrant(p,id=>new ItemStack(id,1));if(result==='granted')sendReadable(p,'旅の地図を手に入れた。地図を持って開こう。');return result}
 function marks(p,layer,cells){
+ if(layer==='ground')return groundDiscoveryMarks(p.name,cells,groundTileReady,read);
  if(layer!=='sky')return [];
  try{const s=readStory(read(STORY_KEY)).players.find(x=>x.principal===principal(p.name));return MARKERS.filter(m=>s?.observed.includes(m.id)).map(m=>({cell:mapCell(m.anchor,layer),name:m.title})).filter(m=>cells.includes(m.cell))}catch{return []}
 }
