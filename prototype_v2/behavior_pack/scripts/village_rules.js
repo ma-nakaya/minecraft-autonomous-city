@@ -1,4 +1,4 @@
-import {fresh,validate,allowed,reserve,commit,physical,compare} from './economy_rules.js';
+import {fresh,validate,allowed,reserve,reserveTrade,commit,physical,compare} from './economy_rules.js';
 const P=(x,z)=>({x,y:-54,z}),at=(x,z)=>({x:x+.5,y:-54,z:z+.5});
 export const VILLAGE_ZONE=Object.freeze({id:'windgrain',worker:'toma',cookResident:'runa',artisan:'toma',residents:[],crop:P(303,-39),grain:P(277,-74),meal:P(274,-71),wood:P(304,-67),parts:P(315,-68),harvest:at(304,-39),deliver:at(278,-74),cook:at(274,-72)});
 export const ROLES=Object.freeze([
@@ -12,7 +12,7 @@ export function actorRecord(raw){
 }
 export function villageTask(role,s,tick,night){if(!validate(s,VILLAGE_ZONE)||!s.stock.installed)return 'home';if(s.pending)return s.pending.resident===role?s.pending.op:'home';if(role==='toma'&&s.stock.carried)return 'deliver';if(night)return 'rest';if(role==='toma'&&allowed(s,VILLAGE_ZONE,'harvest',role,tick))return 'harvest';if(role==='runa'&&allowed(s,VILLAGE_ZONE,'cook',role,tick))return 'cook';return 'home'}
 export function villageState(raw){if(raw===undefined)return fresh();try{const s=JSON.parse(raw);return validate(s,VILLAGE_ZONE)?s:null}catch{return null}}
-export const villageOps=Object.freeze({allowed:(s,op,id,tick)=>allowed(s,VILLAGE_ZONE,op,id,tick),reserve:(s,op,id,token,tick)=>reserve(s,VILLAGE_ZONE,op,id,token,tick),commit:s=>commit(s,VILLAGE_ZONE),physical:s=>physical(VILLAGE_ZONE,s),compare:(s,get)=>compare(VILLAGE_ZONE,s,get)});
+export const villageOps=Object.freeze({allowed:(s,op,id,tick)=>allowed(s,VILLAGE_ZONE,op,id,tick),reserve:(s,op,id,token,tick)=>reserve(s,VILLAGE_ZONE,op,id,token,tick),reserveTrade:(s,token,tick,plan)=>reserveTrade(s,VILLAGE_ZONE,token,tick,plan),commit:s=>commit(s,VILLAGE_ZONE),physical:s=>physical(VILLAGE_ZONE,s),compare:(s,get)=>compare(VILLAGE_ZONE,s,get)});
 
 const insideInn=p=>p.x>264&&p.x<280&&p.z>-83&&p.z<-69;
 export function villageRouteTarget(p,goal){

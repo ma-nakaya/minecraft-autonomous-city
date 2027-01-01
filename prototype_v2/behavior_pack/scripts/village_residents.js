@@ -1,5 +1,8 @@
 import {world,system} from '@minecraft/server';
 import {ActionFormData} from '@minecraft/server-ui';
+import {tradeOwner as owner,tradeInventory as inventory,inventorySignature as sig,writeInventorySlot as editSlot} from './trade_inventory.js';
+import {planTrade,inventoryPhase,exchangeWrites} from './market_rules.js';
+import {visibleBlock} from './investigation.js';
 import {groundTileReady} from './ground_tile.js';
 import {VILLAGE_ZONE as Z,ROLES,villageRouteTarget,villageWorkTarget,actorRecord,villageState,villageOps as ops,villageTask} from './village_rules.js';
 import {bodyClear,typeAt,planWalkSteps,nextMotion,stopMotion,canSee,horizontal,faceToward} from './navigation.js';
@@ -7,6 +10,7 @@ import {sendReadable,ReadableForm} from './display_ja.js';
 const N='lanternmap:',TYPE=N+'village_resident',KEY=N+'windgrain.food.v1',TAG='village:windgrain:',d=()=>world.getDimension('overworld');
 const region=p=>p.x>=240&&p.x<336&&p.z>=-104&&p.z<24&&p.y>=-61&&p.y<-45;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),at=(x,z)=>({x:x+.5,y:-54,z:z+.5});
+const COUNTER={x:278,y:-54,z:-81};let serviceUntil=0;
 const homes={runa:ROLES[0].home,toma:at(300,-70)},rests={runa:ROLES[0].rest,toma:at(300,-71)};
 const actors=new Map(ROLES.map(r=>[r.id,{r,entity:null,health:'idle',mode:'idle',route:[],planning:null,replan:0,workSince:0,talkUntil:0}]));
 const players=()=>world.getAllPlayers().filter(p=>['overworld','minecraft:overworld'].includes(p.dimension.id)&&region(p.location));
@@ -45,6 +49,7 @@ const point=c=>({x:c.x+.5,y:c.y+.5,z:c.z+.5});
 function occupied(dim,c){return dim.getEntities({location:point(c),maxDistance:2.2}).some(e=>{const p=e.location;return Math.abs(p.x-c.x-.5)<.8&&Math.abs(p.z-c.z-.5)<.8&&p.y<c.y+1&&p.y+1.8>c.y})}
 function floorState(dim,s){const v=ops.physical(s.stock).map(c=>typeAt(dim,{...c.pos,y:c.pos.y-1}));if(v.some(x=>!x))return 'unloaded';return v.every(x=>[N+'path',N+'ground',N+'moss',N+'stone'].includes(x))?'ready':'floor_changed'}
 function finish(s){
+ if(s?.pending?.op==='trade'&&s.pending.exchange.stage!=='inventory_done'){stockState('trade_pending');return false}
  const dim=d();if(!s){stockState('corrupt');return false}const floor=floorState(dim,s);if(floor!=='ready'){stockState(floor);return false}
  let phase=ops.compare(s,p=>typeAt(dim,p));if(phase==='committable'){const n=ops.commit(s);if(n&&save(KEY,n)){stockState('ready');console.log('[lanternmap] village committed '+s.pending.op+' '+n.seq);return true}stockState('save_failed');return false}
  if(!['reserved','partial'].includes(phase)){stockState(phase);return false}
@@ -57,7 +62,9 @@ function work(op,id,tick){const s=read();if(!s){stockState('corrupt');return fal
  const next=ops.reserve(s,op,id,op+'-'+(s.seq+1),tick);return !!next&&save(KEY,next)&&finish(next)
 }
 function stockTick(tick){const s=read();if(!s){stockState('corrupt');return}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return}
- if(s.pending){if(s.pending.resident==='system'||ops.compare(s,p=>typeAt(d(),p))==='committable')finish(s);return}
+ if(s.pending){
+  if(s.pending.op==='trade'){const p=world.getAllPlayers().find(p=>owner(p)===s.pending.exchange.owner);if(s.pending.exchange.stage==='inventory_done')finish(s);else if(p)finishLocalInventory(s,p);else stockState('trade_pending');return}
+  if(s.pending.resident==='system'||ops.compare(s,p=>typeAt(d(),p))==='committable')finish(s);return}
  const status=ops.compare(s,p=>typeAt(d(),p));stockState(status);if(status!=='ready')return;if(!s.stock.installed)work('install','system',tick);else if(ops.allowed(s,'regrow','system',tick))work('regrow','system',tick);
 }
 function move(a,goal,now){
@@ -76,7 +83,7 @@ function update(a,tick,now,night){
  const s=read();if(!s){stopMotion(e);return}
  const talk=now<a.talkUntil;sync(e,'talking',talk);sync(e,'carrying',a.r.id==='toma'&&s.stock.carried>0?3:0);
  if(talk){stopMotion(e);sync(e,'working',false);clearRoute(a);return}
- const task=villageTask(a.r.id,s,tick,night);
+ const task=a.r.id==='runa'&&now<serviceUntil&&!night&&!s.pending?'home':villageTask(a.r.id,s,tick,night);
  const goals={home:homes[a.r.id],rest:rests[a.r.id],harvest:Z.harvest,deliver:Z.deliver,cook:Z.cook};
  if(a.mode!==task){a.mode=task;clearRoute(a)}
  const goal=goals[task];if(!goal){stopMotion(e);return}
@@ -96,12 +103,56 @@ function loop(){
  for(const a of actors.values()){if(pos(a.entity)){if(ps.some(p=>dist(p.location,a.entity.location)<65))update(a,tick,now,night);else {stopMotion(a.entity);clearRoute(a)}}}
  if(now%200===0){const ids=new Set(ps.map(p=>p.id));for(const k of taps.keys())if(!ids.has(k))taps.delete(k);for(const k of openForms)if(!ids.has(k))openForms.delete(k)}
 }
+
+export function villageCounter(b){try{return groundTileReady('windgrain_02')&&b?.typeId===N+'market_counter'&&b.location.x===COUNTER.x&&b.location.y===COUNTER.y&&b.location.z===COUNTER.z}catch{return false}}
+function counterAccess(p){try{return groundTileReady('windgrain_02')&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&p.dimension.id===d().id&&region(p.location)&&typeAt(d(),COUNTER)===N+'market_counter'&&visibleBlock(p,COUNTER,.35,4)&&world.getAllPlayers().some(q=>q.id===p.id&&owner(q)===owner(p))}catch{return false}}
+function hostAvailable(){const a=actors.get('runa');const p=pos(a.entity);return p&&known(a,a.entity)&&dist(p,homes.runa)<1.25}
+function finishLocalInventory(s,p,{newTrade=false}={}){
+ const x=s?.pending?.exchange;if(s?.pending?.op!=='trade'||!p||owner(p)!==x.owner)return {status:'unavailable'};
+ const inv=inventory(p);if(!inv)return {status:'unavailable'};
+ if(x.stage==='inventory_done')return {status:finish(s)?'complete':'pending'};
+ const phase=inventoryPhase(x,i=>sig(inv,i));
+ if(phase==='ambiguous'){stockState('trade_uncertain');return {status:'uncertain'}}
+ if(phase==='before'&&!newTrade){if(save(KEY,{...s,pending:null})){stockState('ready');return {status:'cancelled'}}return {status:'pending'}}
+ try{
+  for(const v of exchangeWrites(x,phase))if(!editSlot(inv,v))throw Error('slot readback');
+  if(inventoryPhase(x,i=>sig(inv,i))!=='after')throw Error('inventory comparison');
+  const n={...s,pending:{...s.pending,exchange:{...x,stage:'inventory_done'}}};
+  if(!save(KEY,n))throw Error('inventory receipt');
+  return {status:finish(n)?'complete':'pending'}
+ }catch{stockState('trade_uncertain');return {status:'pending'}}
+}
+export function performVillageTrade(p){
+ if(!counterAccess(p)||!hostAvailable()||world.getTimeOfDay()>=13000&&world.getTimeOfDay()<=23000)return {status:'unavailable'};
+ const s=read(),tick=world.getDynamicProperty(N+'sim_clock'),dim=d();
+ if(!s||!Number.isSafeInteger(tick)||floorState(dim,s)!=='ready')return {status:'unavailable'};
+ if(s.pending)return s.pending.op==='trade'&&s.pending.exchange.owner===owner(p)?finishLocalInventory(s,p):{status:'busy'};
+ if(ops.compare(s,q=>typeAt(dim,q))!=='ready')return {status:'unavailable'};
+ if(!ops.allowed(s,'trade','player',tick))return {status:'stock'};
+ const inv=inventory(p),plan=inv&&planTrade(Array.from({length:inv.size},(_,i)=>sig(inv,i)),owner(p));if(!plan)return {status:'inventory'};
+ const n=ops.reserveTrade(s,'trade-'+(s.seq+1),tick,plan);if(!n)return {status:'unavailable'};
+ const before=ops.physical(s.stock),after=ops.physical(n.pending.next);if(after.some((v,i)=>v.type!==before[i].type&&occupied(dim,v.pos)))return {status:'occupied'};
+ if(!save(KEY,n))return {status:'pending'};
+ return finishLocalInventory(n,p,{newTrade:true})
+}
+const resultText={complete:'建材1個を渡して、携帯食1個を受け取った。',busy:'今は別の作業・交換を処理しているよ。',stock:'今は食料がないか、資材置き場がいっぱいだよ。',inventory:'建材1個と携帯食の入る空きが必要だよ。',occupied:'資材置き場のそばに誰かいるので待ってね。',pending:'交換を確認中。繰り返さず、しばらく待ってね。',uncertain:'前の交換を確認できないため保留中。',cancelled:'前の未実行交換を取り消したよ。',unavailable:'ルナが受付にいる時にもう一度来てね。'};
+export function villageCounterTap(p,b){
+ if(!villageCounter(b)||!counterAccess(p))return false;
+ const tod=world.getTimeOfDay();if(tod>=13000&&tod<=23000){sendReadable(p,'夜は宿の受付を休んでいるよ。朝に来てね。');return true}
+ serviceUntil=system.currentTick+360;
+ if(!hostAvailable()){sendReadable(p,'ルナが戻るまで少し待ってね。受付に来たらもう一度話そう。');return true}
+ if(openForms.has(p.id))return true;
+ const s=read();if(!s){sendReadable(p,'食料の記録を確認できないよ。');return true}
+ openForms.add(p.id);forms++;
+ const f=new ReadableForm(ActionFormData).title('ルナの宿・食料交換').body('食料の在庫 '+s.stock.meals+' 個\n建材1個を携帯食1個と交換できるよ。').button('建材1個で携帯食1個').button('閉じる');
+ f.show(p).then(r=>{if(!r.canceled&&r.selection===0){const result=performVillageTrade(p);sendReadable(p,resultText[result.status]??'交換を確認できません。')}}).catch(()=>{}).finally(()=>openForms.delete(p.id));return true
+}
 export function villageTap(p,e){try{if(e?.typeId!==TYPE)return false;const a=[...actors.values()].find(x=>known(x,e)),loc=pos(e);if(!a||!loc||!region(p.location)||dist(p.location,loc)>4.3||!canSee(d(),p.location,loc))return false;
  const now=system.currentTick;if((taps.get(p.id)??-100)+12>now)return true;taps.set(p.id,now);
  system.run(()=>{if(!known(a,e)||dist(p.location,e.location)>4.3)return;a.talkUntil=system.currentTick+80;faceToward(e,p.location);const s=read();if(!s){sendReadable(p,a.r.name+'：今は倉庫の記録を確認できないよ。');return}const text=a.r.id==='runa'?'宿へようこそ。休むなら食堂のイスを使ってね。':'この里の畑を育て、宿へ運んでいるよ。';sendReadable(p,a.r.name+'：'+text+'（食料 '+s.stock.meals+' / 穀物 '+s.stock.grain+'）');
  if(openForms.has(p.id))return;openForms.add(p.id);forms++;
- const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button('閉じる');
- f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
+ const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button(a.r.id==='runa'?'食料を交換する':'閉じる');
+ f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried);if(r.selection===2&&a.r.id==='runa')system.runTimeout(()=>{try{const b=d().getBlock(COUNTER);if(!villageCounterTap(p,b))sendReadable(p,'受付の前で話そう。')}catch{}},2)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
  }catch{return false}}
 try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId===TYPE&&ev.damageSource?.damagingEntity?.typeId==='minecraft:player'){ev.cancel=true;if(ev.damageSource.cause==='entityAttack')villageTap(ev.damageSource.damagingEntity,ev.hurtEntity)}})}catch{}
 try{world.afterEvents.entityHitEntity.subscribe(ev=>villageTap(ev.damagingEntity,ev.hitEntity))}catch{}

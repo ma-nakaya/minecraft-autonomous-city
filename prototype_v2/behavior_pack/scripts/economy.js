@@ -3,7 +3,8 @@ import {sendReadable,ReadableForm} from './display_ja.js';
 import {SHOP_OPS,shopOp,shopNext,balance,planShop,shopPhase} from "./shop_rules.js";
 import {ActionFormData} from "@minecraft/server-ui";
 import {WOOD,RATION,planTrade,inventoryPhase,exchangeWrites} from "./market_rules.js";
-import {world,system,ItemStack} from "@minecraft/server";
+import {world,system} from "@minecraft/server";
+import {tradeOwner as owner,tradeInventory as inventory,inventorySignature as sig,writeInventorySlot as editSlot} from "./trade_inventory.js";
 import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,reserveTrade,reserveShop,commit,physical,compare,receipt,settleMealReceipt,migrateMarket} from "./economy_rules.js";
 import {typeAt,bodyClear} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
@@ -105,17 +106,8 @@ export function economyManaged(id){return ZONES.some(z=>z.residents.includes(id)
 
 // An exchange is explicit and bound to a player, observed stock, and the exact
 // inventory cells. No reward is replayed when we cannot prove its previous state.
-const forms=new Set(),owner=p=>String(p.name).normalize("NFC").toLowerCase();
-function inventory(p){return p.getComponent("minecraft:inventory")?.container}
-function sig(inv,i){const item=inv.getItem(i);return item?{type:item.typeId,amount:item.amount}:null}
+const forms=new Set();
 function writable(p,z){try{return p.isValid&&over(p.dimension)&&["adventure","survival"].includes(String(p.getGameMode()).toLowerCase())&&venueAccess(p,z)&&world.getAllPlayers().some(q=>q.id===p.id&&owner(q)===owner(p))}catch{return false}}
-function editSlot(inv,c){
- const current=inv.getItem(c.slot);
- if(c.item===null)inv.setItem(c.slot,undefined);
- else if(current?.typeId===c.item.type){current.amount=c.item.amount;inv.setItem(c.slot,current)}
- else inv.setItem(c.slot,new ItemStack(c.item.type,c.item.amount))
- const value=sig(inv,c.slot);return c.item===null?value===null:value?.type===c.item.type&&value.amount===c.item.amount
-}
 function finishTradeInventory(z,s,p,d,{newTrade=false}={}){
  if(s.pending?.op!=="trade"||!p||owner(p)!==s.pending.exchange.owner)return {status:"unavailable"};
  const inv=inventory(p),exchange=s.pending.exchange;
