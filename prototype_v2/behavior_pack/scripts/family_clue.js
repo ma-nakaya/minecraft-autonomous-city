@@ -36,6 +36,7 @@ system.runInterval(()=>{for(const p of world.getAllPlayers())try{
  const s=clueRecord(p);if(s&&s.phase!=='new'&&validEvidence(p)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))materialize(p,s)
 }catch{}},100);
 export function hasTrace(p,held=false){try{const s=clueRecord(p);if(!(s?.phase==='collected'||s?.phase==='reported'&&world.getDynamicProperty(REPORT)!==true)||!validEvidence(p))return false;const v=scan(p,s);return !!v&&!v.foreign&&v.items.length===1&&(!held||v.items[0]===p.selectedSlotIndex)}catch{return false}}
+export function tracePresent(p,held=false){try{const s=clueRecord(p);if(!s||s.phase==='new'||!validEvidence(p))return false;const v=scan(p,s);return !!v&&!v.foreign&&v.items.length===1&&(!held||v.items[0]===p.selectedSlotIndex)}catch{return false}}
 function nearNagi(p,e){try{return !!e&&e.typeId===N+'resident'&&e.getTags().includes(N+'npc.nagi')&&e.getProperty(N+'lying')===false&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=4&&canSee(p.dimension,p.location,e.location)&&p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:4}).filter(x=>x.getTags().includes(N+'npc.nagi')).length===1}catch{return false}}
 export function reportTrace(p,e){
  try{
@@ -52,7 +53,10 @@ export function reportTrace(p,e){
 export function familySummary(p){const s=clueRecord(p);if(s?.phase==='collected')return '\n父の手がかり：札の写しをナギに見せる。';if(s?.phase==='reported')return world.getDynamicProperty(N+'basin.annex.discovery.v1.'+encodeURIComponent(s.who))===s.who?'\n父の手がかり：作業小屋の記録と札の写しを確認した。父の行方は未確認。':'\n父の手がかり：ナギは写しの印に見覚えがあった。谷の作業小屋の奥の記録を調べる。';return ''}
 export function familyCue(p){try{if(!hasTrace(p)||!over(p.dimension))return null;const e=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:12}).find(x=>x.getTags().includes(N+'npc.nagi')&&x.getProperty(N+'lying')===false&&canSee(p.dimension,p.location,x.location));if(e)return 'ナギに写しを見せよう（タップ）';return null}catch{return null}}
 
+let followupTrace=()=>false;
+export function setTraceFollowup(fn){if(typeof fn==='function')followupTrace=fn}
 function useTrace(p){try{
+ if(followupTrace(p))return;
  if(!hasTrace(p,true))return;
  const es=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:4}).filter(e=>nearNagi(p,e));
  if(es.length!==1){sendReadable(p,'近くにいるナギに写しを見せよう。');return}

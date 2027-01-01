@@ -65,3 +65,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [東の街道・古い荷物工房 v0.81](docs/EAST_WORKSHOP_V0810.md)（既存地域の密度・物理謎解き）
 
 [試練の個別証拠・復旧 v0.82](docs/TRIAL_RECOVERY_V0820.md)
+
+[札を追う旅・工房の修繕台帳 v0.83](docs/FAMILY_INQUIRY_V0830.md)

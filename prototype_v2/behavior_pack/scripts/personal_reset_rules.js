@@ -1,3 +1,4 @@
+import {INQUIRY,resetInquiryRaw} from './family_inquiry_rules.js';
 import {TUTORIAL_COOP_KEY,resetCoopRaw} from './tutorial_coop_rules.js';
 import {STORY_KEY,readStory} from './story_chapter.js';
 import {SUMMON_KEY,resetSummonRaw} from './summon_ledger.js';
@@ -22,6 +23,7 @@ export function resetPlan(world,who,archive){
  }
  const ss=world.getDynamicProperty(STORY_KEY);if(ss!==undefined){const s=readStory(ss),r=s.players.find(x=>x.principal===who);if(r){if(s.players.some(x=>x.principal===archive))throw Error('story archive collision');r.principal=archive;s.revision++;const out=JSON.stringify(s);readStory(out);add(STORY_KEY,out)}}
  const tr=world.getDynamicProperty(TRIAL_KEY);if(tr!==undefined){const s=JSON.parse(tr);if(!validTrial(s)||s.encounter?.members.some(x=>x.who===who))throw Error('active or invalid trial');if(s.cleared.some(x=>x.who===who)){if(s.cleared.some(x=>x.who===archive))throw Error('trial archive collision');s.cleared=s.cleared.map(x=>x.who===who?{...x,who:archive}:x);if(!validTrial(s))throw Error('trial reset invalid');add(TRIAL_KEY,JSON.stringify(s))}}
+ add(INQUIRY,resetInquiryRaw(world.getDynamicProperty(INQUIRY),who,archive));
  const co=world.getDynamicProperty(TUTORIAL_COOP_KEY);add(TUTORIAL_COOP_KEY,resetCoopRaw(co,who));
  const raw=world.getDynamicProperty(SUMMON_KEY);add(SUMMON_KEY,resetSummonRaw(raw,who,archive));
  for(const z of ZONES){const key=N+'economy.v1.'+z.id,raw=world.getDynamicProperty(key);if(raw===undefined)continue;const v=JSON.parse(raw),pk='p:'+who;if(!validateEconomy(v,z))throw Error('invalid economy');if(v.pending?.owner===who||v.pending?.exchange?.owner===who)throw Error('pending trade');if(v.stock?.wallets&&own(v.stock.wallets,pk)){delete v.stock.wallets[pk];if(!validateEconomy(v,z))throw Error('invalid wallet after');add(key,JSON.stringify(v))}}
