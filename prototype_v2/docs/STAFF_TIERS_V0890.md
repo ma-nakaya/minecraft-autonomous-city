@@ -1,0 +1,6 @@
+# v0.89.0 — Two staff tiers and recipe material value
+Refs #95 #62 #22 #14 #21.
+
+The old field_staff recipe made the same 96-durability guard staff as a recipe costing three processed beams. It now makes an original branch staff (小枝の杖), three fallen branches in the same L shape at the traveler workbench, durability 24. Guard staff (まもりの杖) remains three beams, durability 96, existing item IDs/owned tools unchanged. Four branches make one beam, so the two recipes provide equal ordinary uses per branch, while the guard staff is more durable and occupies one inventory slot for longer. The existing direct staff attack remains damage 2, with the same cooldown and range; both items use the same native input path. The separately defined trial attack remains unchanged. No new items are granted in production.
+
+Recipe IDs/tags/AlwaysUnlocked, actual two-tier item data and guide/journey text checked. Isolated BDS QA89 a: two players, real tutorial enemy HP6→4 using the branch staff, then 4→2 using guard staff; each consumed one durability only for its respective owner. At scratch fixture wear23, the last real branch hit defeated the enemy and consumed the branch staff, guard staff retained. Native Use successfully dispatched each time. Actual client recipe-book rendering/crafting and item visuals remain unverified; no simulated craft result claimed.

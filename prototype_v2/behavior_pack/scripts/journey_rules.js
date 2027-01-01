@@ -31,7 +31,7 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
  }
  if(!story.reported&&!has(story.observed,'east')&&tutorialReady&&drain?.cabinet){
   if(!tutorial)return WAIT;
-  if(!tutorial.defeated)return goal('tutorial_fight','地下の管殻虫を退治する','旧水路の西側に点検室がある。護身杖（落ち枝3個または建材3個を作業台でL字）を装備。管殻虫が膨らんだら一歩下がり、反撃しよう。相棒の護衛でも良い。先へ行く別ルートも自由。',underground?-18:-3,underground?15:21);
+  if(!tutorial.defeated)return goal('tutorial_fight','地下の管殻虫を退治する','旧水路の西側に点検室がある。小枝の杖（落ち枝3本を旅人の作業台でL字）またはまもりの杖（建材3個をL字）を装備。管殻虫が膨らんだら一歩下がり、反撃しよう。相棒の護衛でも良い。先へ行く別ルートも自由。',underground?-18:-3,underground?15:21);
   if(tutorial.reward==='new')return goal('tutorial_record','点検弁を回し奥の記録箱を調べる','管殻虫を倒した。点検室の弁をタップして扉を開け、奥の記録箱で管殻片と記録を受け取る。',-19,17);
   if(tutorial.reward==='pending')return goal('tutorial_uncertain','点検材料の受領結果を確認する','受領が未確定のため同じ素材は再付与しない。旧宿場への旅は続けられる。',-19,17);
  }

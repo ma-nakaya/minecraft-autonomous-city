@@ -1,3 +1,4 @@
+import {isStaff} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
@@ -78,7 +79,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   if(!selected)return {ok:false,reason:'not_in_range'};
   const key=principal(p);if((playerAttackAt.get(key)||0)>now)return {ok:false,reason:'cooldown'};
   const inv=p.getComponent('minecraft:inventory')?.container,slot=p.selectedSlotIndex,held=inv?.getItem(slot);
-  const staff=held?.typeId==='lanternmap:guard_staff';if(requireStaff&&!staff)return {ok:false,reason:'staff_required'};
+  const staff=isStaff(held?.typeId);if(requireStaff&&!staff)return {ok:false,reason:'staff_required'};
   let durability=null;if(staff){durability=held.getComponent('minecraft:durability');if(!durability||durability.damage>=durability.maxDurability)return {ok:false,reason:'staff_invalid'}}
   playerAttackAt.set(key,now+1200);
   const damage=staff?2:1;const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
