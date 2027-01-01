@@ -5,6 +5,7 @@ import {sluiceReady} from './sluice.js';
 import {groundTileReady} from './ground_tile.js';
 import {REGIONS,locateGround,visitKey,addVisit,coverage,principal,oldDiscovery} from './exploration_rules.js';
 import {typeAt} from './navigation.js';
+import {groundCells} from './traveler_map_rules.js';
 import {sendReadable} from './display_ja.js';
 const ready=id=>id==='ground_north_sea'?oceanReady():id==='ground_east'?eastReady():id==='ground_waterworks'?sluiceReady():groundTileReady(id);
 const tracked=new Map(),faults=new Set();
@@ -32,3 +33,5 @@ export function explorationCoverage(p){try{return coverage(p.name,ready,read)}ca
 export function explorationSummary(p){const s=explorationCoverage(p);if(!s)return '\n\n地上の探索記録：確認できません。';
  const who=principal(p.name),marks=[['東の草原','meadow_record'],['風穀の里','windgrain_record'],['北の森','northwood_record'],['ヨシの沼','reed_basin_record'],['赤土の古街道','eastway_record']].map(([name,id])=>{const status=who?oldDiscovery(p.name,read('lanternmap:ground_tile.'+id+'.v1.'+encodeURIComponent(who))):'unknown';return name+'：'+({discovered:'発見済み',undiscovered:'未発見',unknown:'確認できません'}[status])});
  return '\n\n【地上の踏破記録】\n'+(s.percent===null?'全体：確認できません。':'現在の地域：'+s.visited+'/'+s.total+' 区画（'+s.percent+'％）')+'\n'+s.regions.map(r=>r.name+'：'+(r.visited===null?'記録を確認できません':r.visited+'/'+r.total+'（'+r.percent+'％）')).join('\n')+'\n16×16の区画で、記録追加後の訪問のみ集計。天空・地下の探索は別の記録。\n【調査碑の記録】\n'+marks.join('\n');}
+
+export function mapGroundCells(p){try{return groundCells(p.name,ready,read)}catch{return null}}

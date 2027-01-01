@@ -1,0 +1,56 @@
+import {world,system,ItemStack} from '@minecraft/server';
+import {ActionFormData} from '@minecraft/server-ui';
+import {groundMode} from './ocean.js';
+import {mapGroundCells} from './exploration.js';
+import {typeAt} from './navigation.js';
+import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
+import {sendReadable,ReadableForm} from './display_ja.js';
+import {principal} from './exploration_rules.js';
+import {MAP_ITEM,LAYERS,SIZES,mapKey,mapLayer,mapCell,readMap,addMap,mapGrid,mapMove,mapGrant} from './traveler_map_rules.js';
+const N='lanternmap:',INIT=N+'initialized_v2',labels={sky:'天空',ground:'地上',under:'地下'},air=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']),tracked=new Map(),faults=new Set(),requests=new Map();
+const eligible=p=>world.getDynamicProperty(INIT)===true&&['overworld','minecraft:overworld'].includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase());
+const loc=p=>mapLayer(p.location,groundMode(p));
+const solidFloor=p=>{const q=p.location,d=p.dimension,feet=typeAt(d,q),floor=typeAt(d,{...q,y:q.y-1});return feet!==null&&floor!==null&&(!air.has(floor)||feet==='minecraft:water'||feet==='minecraft:flowing_water')};
+const read=k=>world.getDynamicProperty(k);
+function record(p){
+ if(!eligible(p)||!solidFloor(p)){tracked.delete(p.id);return}
+ const layer=loc(p),cell=mapCell(p.location,layer);if(!layer||!cell||layer==='ground'){tracked.delete(p.id);return}
+ const k=mapKey(p.name,layer),last=tracked.get(p.id);tracked.set(p.id,k+':'+cell);if(!k||last!==k+':'+cell)return;
+ const old=read(k),s=readMap(old,p.name,layer),next=addMap(old,p.name,layer,cell);if(!next){if(!faults.has(k)){faults.add(k);console.warn('[lanternmap] traveler map record quarantined')}return}
+ if(s.cells.includes(cell))return;
+ const value=JSON.stringify(next);world.setDynamicProperty(k,value);if(read(k)!==value){if(!faults.has(k)){faults.add(k);console.warn('[lanternmap] traveler map save uncertain')}return}faults.delete(k)
+}
+function grant(p){if(!eligible(p))return 'unavailable';const result=mapGrant(p,id=>new ItemStack(id,1));if(result==='granted')sendReadable(p,'旅の地図を手に入れた。地図を持って開こう。');return result}
+function marks(p,layer,cells){
+ if(layer!=='sky')return [];
+ try{const s=readStory(read(STORY_KEY)).players.find(x=>x.principal===principal(p.name));return MARKERS.filter(m=>s?.observed.includes(m.id)).map(m=>({cell:mapCell(m.anchor,layer),name:m.title})).filter(m=>cells.includes(m.cell))}catch{return []}
+}
+export function travelerMapSnapshot(p,layer=loc(p),center=null){
+ const currentLayer=loc(p);if(!LAYERS.includes(layer))layer='sky';
+ let cells,last;if(layer==='ground'){cells=mapGroundCells(p);last=cells?.at(-1)}else{const s=readMap(read(mapKey(p.name,layer)),p.name,layer);cells=s?.cells;last=s?.last}
+ const current=layer===currentLayer&&solidFloor(p)?mapCell(p.location,layer):null;
+ const actualCenter=center??current??last??null;
+ if(!cells)return {layer,current,center:actualCenter,error:true};const ms=marks(p,layer,cells);
+ return {layer,current,center:actualCenter,cells,marks:ms,grid:actualCenter?mapGrid({cells,current,center:actualCenter,marks:ms}):null}
+}
+let metric={requests:0,forms:0};
+export function travelerMapMetrics(){return {...metric}}
+export function installTravelerMap({openForms,blocked=()=>false}){
+ async function open(p,layer,center){const key='player:'+p.name;let acquired=false;try{
+  let s=travelerMapSnapshot(p,layer,center);if(!eligible(p)||blocked(p)||openForms.has(key))return false;openForms.add(key);acquired=true;
+  while(eligible(p)&&!blocked(p)){
+   const form=new ReadableForm(ActionFormData).title('旅の地図｜'+labels[s.layer]);
+   const counted=s.cells?.length??0,visible=s.marks?.filter(m=>{if(!s.center)return false;const [a,b]=s.center.split(',').map(Number),[x,z]=m.cell.split(',').map(Number);return Math.abs(x-a)<=4&&Math.abs(z-b)<=4})??[];
+   const body=s.error?'記録を確認できません。':!s.grid?'この層はまだ未探索。':'北↑　1マス '+SIZES[s.layer]+'m\n'+s.grid+'\n§e● 現在地 §a■ 探索済 §b◆ 発見 §8□ 未探索§r\n記録 '+counted+'マス'+(visible.length?'\n発見：'+visible.map(m=>m.name).join('、'):'');
+   form.body(body);const ops=LAYERS.map(l=>({label:labels[l],l}));if(s.center){ops.push({label:'北へ',dx:0,dz:-8},{label:'南へ',dx:0,dz:8},{label:'西へ',dx:-8,dz:0},{label:'東へ',dx:8,dz:0})}ops.push({label:'現在地へ',here:true},{label:'閉じる'});for(const o of ops)form.button(o.label);
+   metric.forms++;const result=await form.show(p);if(result.canceled||!ops[result.selection])break;const op=ops[result.selection];if(op.l)s=travelerMapSnapshot(p,op.l);else if(op.here)s=travelerMapSnapshot(p);else if(op.dx!==undefined)s=travelerMapSnapshot(p,s.layer,mapMove(s.center,op.dx,op.dz));else break;
+  }return true;
+ }catch{return false}finally{if(acquired)openForms.delete(key)}}
+ function request(p){try{if(!eligible(p)||blocked(p))return false;const k='player:'+p.name,now=system.currentTick;if(openForms.has(k)||(requests.get(k)??-1)>now)return false;requests.set(k,now+10);metric.requests++;system.run(()=>open(p));return true}catch{return false}}
+ system.beforeEvents.startup.subscribe(e=>e.itemComponentRegistry.registerCustomComponent(N+'open_traveler_map',{onUse:e=>request(e.source),onUseOn:e=>request(e.source)}));
+ world.afterEvents.itemUse.subscribe(e=>{if(e.itemStack?.typeId===MAP_ITEM)request(e.source)});
+ world.afterEvents.playerSpawn.subscribe(e=>system.runTimeout(()=>{try{grant(e.player)}catch{}},80));
+ system.runInterval(()=>{const ps=world.getAllPlayers(),active=new Set(ps.map(p=>p.id)),keys=new Set(ps.map(p=>'player:'+p.name));for(const p of ps)try{record(p)}catch{}for(const id of tracked.keys())if(!active.has(id))tracked.delete(id);for(const k of requests.keys())if(!keys.has(k)||requests.get(k)<system.currentTick)requests.delete(k)},40);
+ system.runInterval(()=>{for(const p of world.getAllPlayers())try{grant(p)}catch{}},200);
+ return {request,grant,snapshot:travelerMapSnapshot};
+}

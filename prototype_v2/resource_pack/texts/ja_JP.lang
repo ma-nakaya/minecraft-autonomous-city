@@ -26,6 +26,7 @@ item.lanternmap:guard_staff.name=まもりの杖
 item.lanternmap:binding_whistle.name=召喚の笛
 entity.lanternmap:bond_kokuashi.name=コクアシ
 item.lanternmap:adventure_journal.name=旅の手帳
+item.lanternmap:traveler_map.name=旅の地図
 tile.lanternmap:home_cupboard.name=収納棚
 tile.lanternmap:home_bookshelf.name=本棚
 tile.lanternmap:home_dining_table.name=食卓

@@ -64,3 +64,16 @@ for lang,txt in [('ja_JP','旅の手帳'),('en_US','Adventure Journal')]:
  p=RP/f'texts/{lang}.lang';key='item.lanternmap:adventure_journal.name='
  raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
 print('Generated original Adventure Journal and five menu icons')
+
+emit(BP/'items/traveler_map.json',{'format_version':'1.21.90','minecraft:item':{'description':{'identifier':'lanternmap:traveler_map','menu_category':{'category':'none'}},'components':{'minecraft:icon':{'textures':{'default':'lanternmap_traveler_map'}},'minecraft:display_name':{'value':'item.lanternmap:traveler_map.name'},'minecraft:max_stack_size':1,'minecraft:interact_button':'地図を開く','lanternmap:open_traveler_map':{}}}})
+def travel_map(d):
+ d.polygon([(2,5),(10,2),(21,5),(29,2),(29,26),(21,29),(10,26),(2,29)],fill=ink)
+ d.polygon([(4,7),(10,4),(21,7),(27,4),(27,24),(21,27),(10,24),(4,27)],fill=cream)
+ d.line([(10,5),(10,24),(21,27),(21,8)],fill=gold,width=1)
+ d.polygon([(5,16),(10,10),(15,17),(20,12),(26,17),(26,23),(20,25),(10,22),(5,25)],fill=teal)
+ d.line([(7,21),(12,16),(16,19),(24,12)],fill=navy,width=2)
+ d.ellipse((21,8,26,13),fill=brick)
+icon('traveler_map',travel_map)
+p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8'));v['texture_data']['lanternmap_traveler_map']={'textures':'textures/items/traveler_map'};emit(p,v)
+for lang,txt in [('ja_JP','旅の地図'),('en_US','Traveler Map')]:
+ p=RP/f'texts/{lang}.lang';key='item.lanternmap:traveler_map.name=';raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
