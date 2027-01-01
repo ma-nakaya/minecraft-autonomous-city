@@ -55,6 +55,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_reed_life_assets.py")],c
 subprocess.run([sys.executable,str(here/"tools/generate_eastway_life_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ridge_keeper_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_spring_keeper_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_spring_dispatcher_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/plan_reed_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,check=True)

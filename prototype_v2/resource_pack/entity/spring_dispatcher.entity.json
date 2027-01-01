@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:spring_dispatcher",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/spring_dispatcher"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.spring_dispatcher"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.spring_dispatcher.walk",
+        "idle": "animation.lanternmap.spring_dispatcher.idle",
+        "work": "animation.lanternmap.spring_dispatcher.work",
+        "rest": "animation.lanternmap.spring_dispatcher.rest"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "work": "query.property('lanternmap:warning')"
+          },
+          {
+            "rest": "query.property('lanternmap:retreating')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.spring_dispatcher"
+      ]
+    }
+  }
+}
