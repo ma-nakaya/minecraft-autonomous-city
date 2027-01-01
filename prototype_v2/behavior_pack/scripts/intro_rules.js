@@ -3,7 +3,7 @@ export const INTRO_SHOTS=Object.freeze([
  {at:0,location:{x:0.5,y:94,z:20.5},target:{x:0.5,y:72,z:0.5},title:'灯のない地図',subtitle:'空に浮かぶ街'},
  {at:120,location:{x:9.5,y:94,z:0.5},target:{x:12.5,y:72,z:4.5},title:'消えた人々',subtitle:'家族も記憶を失う'},
  {at:240,location:{x:28.5,y:98,z:-7.5},target:{x:42.5,y:74,z:-13.5},title:'異変のなぞ',subtitle:'何者かが動き出した'},
- {at:360,location:{x:16.5,y:73.5,z:10.5},target:{x:17.5,y:73,z:16.5},title:'最初の一歩',subtitle:'荷札をしらべよう'}
+ {at:360,location:{x:0.5,y:77.5,z:13.5},target:{x:-4.5,y:73,z:12.5},title:'最初の一歩',subtitle:'配達台の灯をつけよう'}
 ]);
 export function cameraVolume(location){
  const points=[];for(let x=-2;x<=2;x++)for(const y of [-1.5,-1,0,1,1.5])for(let z=-2;z<=2;z++)points.push({x:location.x+x,y:location.y+y,z:location.z+z});return points;

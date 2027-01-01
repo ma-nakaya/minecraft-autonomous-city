@@ -52,6 +52,12 @@
     "lanternmap_home_furniture": {
       "textures": "textures/blocks/home_furniture"
     },
+    "lanternmap_faded_tag": {
+      "textures": "textures/blocks/faded_tag"
+    },
+    "lanternmap_opening_switch": {
+      "textures": "textures/blocks/opening_switch"
+    },
     "lanternmap_wood_trade_crate": {
       "textures": "textures/blocks/wood_trade_crate"
     },
