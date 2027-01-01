@@ -1,0 +1,6 @@
+# v0.87.0 — Summon arrival & recall presentation
+Refs #100 #14 #45 #20 #21.
+
+On an actual verified manifest and verified hunger charge, the companion uses an original 0.7-second shared-root animation (scale 0.82 to 1, a gentle rise and settle), bounded blue-white sparks, and a short native cue. On verified physical recall of the exact generation, the previously occupied location emits amber sparks and a quiet cue. Rejected requests, duplicate/stale entities, death/reconciliation and startup do not play an apparent successful operation. No input lock, no gameplay delay, no artificial health or hitbox change. Visual API exceptions do not undo an actual operation. All five original companion models have the shared root; actual two-species testing and offline all-five binding checks. iOS render and sound not yet personally observed.
+
+Isolated BDS QA87 a: 3 actual arrivals and 2 recalls for two distinct players; 3 native animation calls / 5 particles / 5 sounds / 0 API errors, restricted whistle rejection emits nothing; existing hunger, bonus cooldown, HP recovery and death drops unchanged. Rejoin and restart of same scratch world: owner records remained; visual counters 0. Node 427/427 and asset contract pass. No QA evidence in production.

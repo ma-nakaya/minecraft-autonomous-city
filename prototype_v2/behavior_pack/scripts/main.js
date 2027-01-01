@@ -1,3 +1,4 @@
+import {summonPresentationStatus} from './summon_presentation.js';
 import {ridgeKeeperInstall,ridgeKeeperStatus,ridgeKeeperTap,ridgeKeeperBlock,ridgeKeeperNote,ridgeKeeperProtected,ridgeKeeperPlaceProtected} from './ridge_keeper.js';
 import {eastwayLifeInstall,eastwayLifeStatus,eastwayLifeSummary,eastwayLifePlaceProtected,eastwayLifeProtected} from './eastway_life.js';
 import {inquiryInstall,inquiryStatus,inquiryBlock,inquiryTap,inquiryOption,inquiryTalk,inquirySummary,inquiryCue} from './family_inquiry.js';
@@ -305,6 +306,7 @@ function initialize(){
 }
 system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'ridge_keeper_install'&&isServerEvent(ev))system.run(()=>log('ridge keeper install '+ridgeKeeperInstall()));
+ if(ev.id===NS+'summon_presentation_status'&&isServerEvent(ev))system.run(()=>log('summon presentation status '+JSON.stringify(summonPresentationStatus())));
  if(ev.id===NS+'ridge_keeper_status'&&isServerEvent(ev))system.run(()=>log('ridge keeper status '+JSON.stringify(ridgeKeeperStatus())));
  if(ev.id===NS+'eastway_life_install'&&isServerEvent(ev))system.run(()=>log('eastway life install '+eastwayLifeInstall()));
  if(ev.id===NS+'eastway_life_status'&&isServerEvent(ev))system.run(()=>log('eastway life status '+JSON.stringify(eastwayLifeStatus())));
