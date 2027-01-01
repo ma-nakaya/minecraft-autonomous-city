@@ -123,7 +123,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
    page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
-  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('芽蹄：採食探索','召喚獣:採食探索')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
+  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('メテ：落ち枝さがし','召喚獣:採食探索')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
   capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
    page('← 召喚獣','summon')
   ]),
@@ -131,7 +131,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    ...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),page('← 召喚獣','summon')
   ])},
   trade:p=>{const s=readSummonLedger(world,p);return basic('交換',s.ok?'共同商店の交換受付。双方を帰還させ、受付付近で相手を選びます。60秒以内の承諾が必要です。':'記録を確認できません。',[
-   page('新しい交換を提案する','partners'),...(s.ok?s.offers.map(o=>({label:(o.direction==='received'?'受信：':'送信：')+label(o.give)+' ⇄ '+label(o.want),offer:o})):[]),page('← 召喚獣','summon')
+   page('新しい交換を提案する','partners'),...(s.ok?(s.contracts??[]).filter(c=>c.count>0).map(c=>c.count>=c.required&&!c.owned?R(c.name+'を仲間にする ('+c.count+'/'+c.required+')','召喚獣:契約 '+c.species):{label:c.name+' を倒した証 '+c.count+'/'+c.required+(c.owned?' [契約済]':'')}):[]),...(s.ok?s.offers.map(o=>({label:(o.direction==='received'?'受信：':'送信：')+label(o.give)+' ⇄ '+label(o.want),offer:o})):[]),page('← 召喚獣','summon')
   ])},
   partners:p=>basic('交換相手','見える位置にいる6m以内のプレイヤーを選んでください。',[
    ...nearbyTradePartners(world,p).filter(tradeAccess).map(q=>({label:q.name,partner:{id:q.id,name:q.name}})),page('← 交換','trade')

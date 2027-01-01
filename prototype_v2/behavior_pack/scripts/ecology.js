@@ -3,7 +3,7 @@ import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targ
 // This module does not place blocks or use an AI API.
 import {typeAt,canSee} from './navigation.js';
 import {lifeFor,validateLife,evolveLife,verifiedMeal,preyBehavior} from './wildlife_mind.js';
-import {isCapturedWild,captureSummon,recordSummonActivity,getActiveSummon} from './summon_ledger.js';
+import {isCapturedWild,recordDefeatProof,recordSummonActivity,getActiveSummon} from './summon_ledger.js';
 export const ECO_KEY='lanternmap:ecology.v1';
 export const ECO_SLOTS=Object.freeze([
  {id:'m1',species:'mete',zone:'meadow',x:64.5,y:71,z:29.5},
@@ -347,8 +347,8 @@ export function onEcologyDeath(world,ev,ownerForCompanion=()=>null,now=Date.now(
   const owner=damager?.typeId==='minecraft:player'?damager:ownerForCompanion(damager);
   if(owner&&survival(owner)){
    if(slot.species==='rekkyu'){
-    const result=captureSummon(world,owner,{species:'rekkyu',kind:'boss',wildId:ident.wildId,evidenceId:'defeat:'+ident.wildId},now);
-    if(result.ok)owner.sendMessage('裂穹 Lv1 が召喚獣図鑑に登録された。召喚獣 と入力して確認。');
+    const result=recordDefeatProof(world,owner,{species:'rekkyu',wildId:ident.wildId,evidenceId:'defeat:'+ident.wildId},now);
+    if(result.ok)owner.sendMessage('レッキュウを倒した証を入手！ 街の共同商店で仲間にできます。');
     else if(result.reason==='storage_uncertain')owner.sendMessage('討伐報酬の記録状態を確認できないため、再付与しない。図鑑を確認してください。')
    }
    const active=getActiveSummon(world,owner,now);

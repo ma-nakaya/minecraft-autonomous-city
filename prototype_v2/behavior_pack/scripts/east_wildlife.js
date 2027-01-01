@@ -5,7 +5,7 @@ import {eastReady,eastNodeState,eastGraze,eastAnimalDiscovery,eastHasObservation
 import {groundMode} from './ocean.js';
 import {bodyClear,clearLine,canSee,typeAt} from './navigation.js';
 import {SPECIES,slotRecord,slotTag,spawnDecision,prepareSpawn,retired,withinZone} from './east_rules.js';
-import {captureSummon,isCapturedWild,getActiveSummon,recordSummonActivity} from './summon_ledger.js';
+import {captureSummon,recordDefeatProof,isCapturedWild,getActiveSummon,recordSummonActivity} from './summon_ledger.js';
 const NS='lanternmap:',K=NS+'east.life.v1.',dim=()=>world.getDimension('overworld'),over=d=>['overworld','minecraft:overworld'].includes(d?.id);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),slots=new Map(P.slots.map(x=>[x.id,x])),animals=new Map(),motions=new Map(),errors=new Set(),stats={spawn:0,grazes:0,hunts:0,observations:0,captures:0,combatHits:0,combatSummonHits:0};
 const read=x=>slotRecord(world.getDynamicProperty(K+x.id));
@@ -149,8 +149,8 @@ try{world.afterEvents.entityDie.subscribe(ev=>{if(!eastReady())return;const e=ev
  if(s.species==='cinderling'&&killer){
   const owner=killer.typeId==='minecraft:player'?killer:companionOwner(killer);
   if(owner&&playable(owner)&&distance(owner.location,s)<36&&has(owner,'binding_whistle')&&(killer.typeId==='minecraft:player'||(()=>{const a=getActiveSummon(world,owner);return a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)})())){
-   const result=capture(owner,s,r,'defeat');
-   if(result.ok){stats.captures++;owner.sendMessage('討伐契約：燈尾虫 '+result.creature.id+' が仲間になった！')}
+   const wid=slotTag(s.id,r),result=recordDefeatProof(world,owner,{species:'cinderling',wildId:wid,evidenceId:'eastbind:'+wid});
+     if(result.ok)owner.sendMessage('トウビムシを倒した証 '+result.count+'/'+result.required+'。そろったら街の共同商店で仲間にできます。')
    if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,owner);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)){const xp=recordSummonActivity(world,owner,{creatureId:a.creature.id,kind:'battle',evidenceId:'eastbattle:'+slotTag(s.id,r)});if(xp.ok)owner.sendMessage(a.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}}
   }
  }

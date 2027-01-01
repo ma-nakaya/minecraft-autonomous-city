@@ -9,12 +9,13 @@ export const RECOVERY_MS=30_000;
 // This deliberately leaves headroom for UTF-8 characters and engine limits.
 export const MAX_LEDGER_BYTES=30_000;
 export const SPECIES=Object.freeze({
- mete:Object.freeze({name:"芽蹄",capture:"craft",role:"探索・採食"}),
- kokuashi:Object.freeze({name:"刻脚",capture:"mission",role:"振動を感じる探索支援"}),
- rekkyu:Object.freeze({name:"裂穹",capture:"boss",role:"大型異形・防衛"}),
- veilback:Object.freeze({name:"霞背獣",capture:"craft",role:"薄霞花の探索・重り"}),
- cinderling:Object.freeze({name:"燈尾虫",capture:"defeat",role:"設備探索・共闘"})
+ mete:Object.freeze({name:"メテ",capture:"craft",role:"探索・採食"}),
+ kokuashi:Object.freeze({name:"コクアシ",capture:"mission",role:"振動を感じる探索支援"}),
+ rekkyu:Object.freeze({name:"レッキュウ",capture:"boss",role:"大型異形・防衛"}),
+ veilback:Object.freeze({name:"カスミ",capture:"craft",role:"薄霞花の探索・重り"}),
+ cinderling:Object.freeze({name:"トウビムシ",capture:"defeat",role:"設備探索・共闘"})
 });
+export const CONTRACT_REQUIRED=Object.freeze({rekkyu:1,cinderling:2});
 const ACTIVITY=Object.freeze({explore:6,work:10,battle:20});
 const ID_PATTERN=/^[a-zA-Z0-9_.:-]{1,100}$/;
 const CREATURE_PATTERN=/^s[1-9][0-9]*$/;
@@ -55,16 +56,17 @@ function assert(test){if(!test)throw Error("invalid summon ledger")}
 function validate(s){
  assert(s&&typeof s==="object"&&s.v===1&&isSafeInt(s.revision)&&isSafeInt(s.nextCreature,1)&&isSafeInt(s.nextOffer,1));
  for(const k of ["creatures","active","offers","activities"])assert(Array.isArray(s[k]));
+ if(s.defeatProofs!==undefined){assert(Array.isArray(s.defeatProofs));assert(unique(s.defeatProofs.map(p=>p.wildId))&&unique(s.defeatProofs.map(p=>p.evidenceId)));for(const p of s.defeatProofs)assert(p&&canonical(p.owner)&&own(CONTRACT_REQUIRED,p.species)&&token(p.wildId)&&token(p.evidenceId)&&typeof p.claimed==="boolean");}
  for(const c of s.creatures){
-  assert(c&&goodCreatureId(c.id)&&Number(c.id.slice(1))<s.nextCreature&&validSpecies(c.species)&&canonical(c.owner)&&token(c.wildId)&&token(c.captureEvidenceId)&&c.captureKind===SPECIES[c.species].capture&&isSafeInt(c.xp)&&c.xp<=MAX_XP&&c.level===levelFor(c.xp)&&(c.recoverUntil===undefined||isSafeInt(c.recoverUntil)));
+  assert(c&&goodCreatureId(c.id)&&Number(c.id.slice(1))<s.nextCreature&&validSpecies(c.species)&&canonical(c.owner)&&token(c.wildId)&&token(c.captureEvidenceId)&&c.captureKind===SPECIES[c.species].capture&&isSafeInt(c.xp)&&c.xp<=MAX_XP&&c.level===levelFor(c.xp)&&(c.recoverUntil===undefined||isSafeInt(c.recoverUntil))&&(c.retiredAt===undefined||isSafeInt(c.retiredAt)&&c.level===1&&c.xp===0));
  }
  assert(unique(s.creatures.map(c=>c.id))&&unique(s.creatures.map(c=>c.wildId))&&unique(s.creatures.map(c=>c.captureEvidenceId)));
  const byId=new Map(s.creatures.map(c=>[c.id,c]));
- for(const a of s.active)assert(a&&canonical(a.owner)&&byId.get(a.creatureId)?.owner===a.owner);
+ for(const a of s.active)assert(a&&canonical(a.owner)&&byId.get(a.creatureId)?.owner===a.owner&&byId.get(a.creatureId)?.retiredAt===undefined);
  assert(unique(s.active.map(a=>a.owner))&&unique(s.active.map(a=>a.creatureId)));
  // Both trade participants and both creatures are reserved while an offer is open.
  for(const o of s.offers){
-  assert(o&&goodOfferId(o.id)&&Number(o.id.slice(1))<s.nextOffer&&canonical(o.from)&&canonical(o.to)&&o.from!==o.to&&o.giveId!==o.wantId&&byId.get(o.giveId)?.owner===o.from&&byId.get(o.wantId)?.owner===o.to);
+  assert(o&&goodOfferId(o.id)&&Number(o.id.slice(1))<s.nextOffer&&canonical(o.from)&&canonical(o.to)&&o.from!==o.to&&o.giveId!==o.wantId&&byId.get(o.giveId)?.owner===o.from&&byId.get(o.wantId)?.owner===o.to&&byId.get(o.giveId)?.retiredAt===undefined&&byId.get(o.wantId)?.retiredAt===undefined);
   assert(validNow(o.createdAt)&&o.expiresAt===o.createdAt+TRADE_TTL_MS&&!s.active.some(a=>a.creatureId===o.giveId||a.creatureId===o.wantId));
  }
  assert(unique(s.offers.map(o=>o.id))&&unique(s.offers.flatMap(o=>[o.from,o.to]))&&unique(s.offers.flatMap(o=>[o.giveId,o.wantId])));
@@ -85,7 +87,7 @@ function load(world){
 function alive(o,now){return now>=o.createdAt&&now<o.expiresAt}
 function purge(s,now){s.offers=s.offers.filter(o=>alive(o,now))}
 function lookup(s,id){return s.creatures.find(c=>c.id===id)}
-function owned(s,id,owner){const c=lookup(s,id);return c?.owner===owner?c:undefined}
+function owned(s,id,owner){const c=lookup(s,id);return c?.owner===owner&&c.retiredAt===undefined?c:undefined}
 function activeOf(s,owner){return s.active.find(a=>a.owner===owner)?.creatureId??null}
 function locked(s,id){return s.offers.some(o=>o.giveId===id||o.wantId===id)}
 function used(s,id){return s.creatures.some(c=>c.captureEvidenceId===id)||s.activities.some(a=>a.evidenceId===id)}
@@ -130,9 +132,10 @@ export function readSummonLedger(world,player,now=Date.now()){
   if(!validNow(now))return fail("invalid_time");
   try{
    const s=load(world);
-   const creatures=s.creatures.filter(c=>c.owner===owner).map(publicCreature);
+   const creatures=s.creatures.filter(c=>c.owner===owner&&c.retiredAt===undefined).map(publicCreature);
    const offers=s.offers.filter(o=>alive(o,now)&&(o.from===owner||o.to===owner)).map(o=>publicOffer(s,o,owner));
-   return {ok:true,revision:s.revision,creatures,active:activeOf(s,owner),offers};
+   const contracts=Object.keys(CONTRACT_REQUIRED).map(species=>({species,name:SPECIES[species].name,count:(s.defeatProofs??[]).filter(p=>p.owner===owner&&p.species===species&&!p.claimed).length,required:CONTRACT_REQUIRED[species],owned:creatures.some(c=>c.species===species)}));
+   return {ok:true,revision:s.revision,creatures,active:activeOf(s,owner),offers,...(contracts.some(c=>c.count)?{contracts}: {})};
   }catch{return fail("invalid_ledger")}
  });
 }
@@ -144,7 +147,7 @@ export function captureSummon(world,player,proof,now=Date.now()){
  return withPlayer(player,owner=>{
   if(!proof||!validSpecies(proof.species)||SPECIES[proof.species].capture!==proof.kind||!token(proof.wildId)||!token(proof.evidenceId))return fail("invalid_capture_proof");
   return transaction(world,now,s=>{
-   if(used(s,proof.evidenceId))return fail("evidence_used");
+   if(used(s,proof.evidenceId)||(s.defeatProofs??[]).some(p=>p.evidenceId===proof.evidenceId||p.wildId===proof.wildId))return fail("evidence_used");
    if(s.creatures.some(c=>c.wildId===proof.wildId))return fail("wild_captured");
    if(s.nextCreature>=Number.MAX_SAFE_INTEGER)return fail("ledger_full");
    const c={id:"s"+s.nextCreature++,species:proof.species,owner,level:1,xp:0,wildId:proof.wildId,captureEvidenceId:proof.evidenceId,captureKind:proof.kind};
@@ -152,6 +155,33 @@ export function captureSummon(world,player,proof,now=Date.now()){
    return {ok:true,creature:publicCreature(c)};
   });
  });
+}
+// World evidence is issued by a verified actual death adapter. No individual
+// is granted by a kill, and a full proof set cannot accumulate more rewards.
+export function recordDefeatProof(world,player,proof,now=Date.now()){
+ return withPlayer(player,owner=>{if(!proof||!own(CONTRACT_REQUIRED,proof.species)||!token(proof.wildId)||!token(proof.evidenceId))return fail('invalid_capture_proof');return transaction(world,now,s=>{
+ if(s.creatures.some(c=>c.owner===owner&&c.species===proof.species&&c.retiredAt===undefined))return fail('already_owned');
+ s.defeatProofs??=[];if(s.creatures.some(c=>c.wildId===proof.wildId)||used(s,proof.evidenceId)||s.defeatProofs.some(p=>p.wildId===proof.wildId||p.evidenceId===proof.evidenceId))return fail('evidence_used');
+ const required=CONTRACT_REQUIRED[proof.species],count=s.defeatProofs.filter(p=>p.owner===owner&&p.species===proof.species&&!p.claimed).length;if(count>=required)return fail('proof_ready');
+ s.defeatProofs.push({owner,species:proof.species,wildId:proof.wildId,evidenceId:proof.evidenceId,claimed:false});return {ok:true,count:count+1,required};
+ })});
+}
+export function claimDefeatContract(world,player,species,now=Date.now()){
+ return withPlayer(player,owner=>{if(!own(CONTRACT_REQUIRED,species))return fail('invalid_capture_proof');return transaction(world,now,s=>{
+ if(s.creatures.some(c=>c.owner===owner&&c.species===species&&c.retiredAt===undefined))return fail('already_owned');
+ const all=(s.defeatProofs??[]).filter(p=>p.owner===owner&&p.species===species&&!p.claimed);if(all.length!==CONTRACT_REQUIRED[species])return fail('proof_required');
+ const proof=all.at(-1);if(s.creatures.some(c=>c.wildId===proof.wildId)||used(s,proof.evidenceId)||s.nextCreature>=Number.MAX_SAFE_INTEGER)return fail('evidence_used');
+ const c={id:'s'+s.nextCreature++,species,owner,level:1,xp:0,wildId:proof.wildId,captureEvidenceId:proof.evidenceId,captureKind:SPECIES[species].capture};for(const p of all)p.claimed=true;s.creatures.push(c);return {ok:true,creature:publicCreature(c)};
+ })});
+}
+// Retire only explicitly identified zero-XP duplicate individuals, never erase
+// evidence or history. Caller must protect story/trial references before invoking.
+export function retireInitialDuplicates(world,player,ids,protectedIds=[],now=Date.now()){
+ return withPlayer(player,owner=>{if(!Array.isArray(ids)||!ids.length||!unique(ids)||ids.some(x=>!goodCreatureId(x))||!Array.isArray(protectedIds))return fail('invalid_request');return transaction(world,now,s=>{
+ const targets=ids.map(id=>owned(s,id,owner));if(targets.some(c=>!c||c.level!==1||c.xp!==0||activeOf(s,owner)===c.id||locked(s,c.id)||protectedIds.includes(c.id)))return fail('protected_creature');
+ for(const c of targets)if(!s.creatures.some(other=>other.owner===owner&&other.species===c.species&&other.retiredAt===undefined&&!ids.includes(other.id)))return fail('last_species');
+ for(const c of targets)c.retiredAt=now;return {ok:true,retired:ids};
+ })});
 }
 export function setActiveSummon(world,player,creatureId,now=Date.now()){
  return withPlayer(player,owner=>{
