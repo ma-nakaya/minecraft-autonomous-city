@@ -37,3 +37,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [北の森・水鏡の湖 v0.54](docs/NORTHWOOD_V0540.md)（地上の新規地域）
 
 [風穀の里の食料交換 v0.55](docs/VILLAGE_TRADE_V0550.md)
+
+[北の森の素材採取 v0.56](docs/NORTHWOOD_PLANTS_V0560.md)

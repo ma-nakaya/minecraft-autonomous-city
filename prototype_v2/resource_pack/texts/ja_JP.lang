@@ -134,3 +134,5 @@ item.lanternmap:life_whistle.name=癒やしの笛
 entity.lanternmap:village_resident.name=風穀の里の住民
 tile.lanternmap:north_bellflower.name=モリスズ草
 tile.lanternmap:north_reed.name=ミズカゲ草
+item.lanternmap:north_petals.name=スズ草の花
+item.lanternmap:north_fiber.name=ミズカゲ草の繊維
