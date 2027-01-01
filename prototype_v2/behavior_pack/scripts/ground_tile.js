@@ -93,8 +93,8 @@ function villageDoors(){
  for(let k=0;k<VILLAGE.doors.length;k++)try{
   const cells=VILLAGE.doors[k].map(xyz),c={x:cells.reduce((n,v)=>n+v.x+.5,0)/cells.length,y:Math.min(...cells.map(v=>v.y)),z:cells.reduce((n,v)=>n+v.z+.5,0)/cells.length};
   const dist=p=>Math.hypot(p.location.x-c.x,p.location.y-c.y,p.location.z-c.z);
-  if(!ps.some(p=>dist(p)<16))continue;
-  const opening=ps.some(p=>dist(p)<3.1)||d.getEntities({location:c,maxDistance:2}).some(e=>dist(e)<2);
+  if(!ps.some(p=>dist(p)<65))continue;
+  const opening=ps.some(p=>dist(p)<3.1)||d.getEntities({location:c,maxDistance:3.1}).some(e=>dist(e)<2||e.typeId==="lanternmap:village_resident"&&dist(e)<3.1);
   const wanted=opening?'minecraft:air':'lanternmap:shop_door',types=cells.map(v=>typeAt(d,v));
   if(types.some(t=>!['minecraft:air','lanternmap:shop_door'].includes(t))){if(types.every(Boolean)&&!doorFault.has(k)){doorFault.add(k);console.warn('[lanternmap] village door blocked '+k)}continue}
   doorFault.delete(k);for(let i=0;i<cells.length;i++)if(types[i]!==wanted){d.getBlock(cells[i]).setType(wanted)}

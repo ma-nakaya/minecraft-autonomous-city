@@ -1,0 +1,111 @@
+import {world,system} from '@minecraft/server';
+import {ActionFormData} from '@minecraft/server-ui';
+import {groundTileReady} from './ground_tile.js';
+import {VILLAGE_ZONE as Z,ROLES,villageRouteTarget,villageWorkTarget,actorRecord,villageState,villageOps as ops,villageTask} from './village_rules.js';
+import {bodyClear,typeAt,planWalkSteps,nextMotion,stopMotion,canSee,horizontal,faceToward} from './navigation.js';
+import {sendReadable,ReadableForm} from './display_ja.js';
+const N='lanternmap:',TYPE=N+'village_resident',KEY=N+'windgrain.food.v1',TAG='village:windgrain:',d=()=>world.getDimension('overworld');
+const region=p=>p.x>=240&&p.x<336&&p.z>=-104&&p.z<24&&p.y>=-61&&p.y<-45;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),at=(x,z)=>({x:x+.5,y:-54,z:z+.5});
+const homes={runa:ROLES[0].home,toma:at(300,-70)},rests={runa:ROLES[0].rest,toma:at(300,-71)};
+const actors=new Map(ROLES.map(r=>[r.id,{r,entity:null,health:'idle',mode:'idle',route:[],planning:null,replan:0,workSince:0,talkUntil:0}]));
+const players=()=>world.getAllPlayers().filter(p=>['overworld','minecraft:overworld'].includes(p.dimension.id)&&region(p.location));
+const actorKey=id=>N+'windgrain.resident.'+id+'.v1';
+const readActor=id=>{try{return actorRecord(world.getDynamicProperty(actorKey(id)))}catch{return null}};
+const read=()=>{try{return villageState(world.getDynamicProperty(KEY))}catch{return null}};
+const save=(key,v)=>{try{const raw=JSON.stringify(v);world.setDynamicProperty(key,raw);return world.getDynamicProperty(key)===raw}catch{return false}};
+const pos=e=>{try{return e?.isValid===false?null:e?.location??null}catch{return null}};
+const tag=(id,s)=>TAG+id+':'+s.gen;
+let stockHealth='idle',scanAt=-100,stockAt=-100,forms=0;
+const taps=new Map(),openForms=new Set();
+function state(a,s){if(a.health!==s){a.health=s;console.log('[lanternmap] village resident '+a.r.id+' '+s)}}
+function stockState(s){if(stockHealth!==s){stockHealth=s;console.log('[lanternmap] village stock '+s)}}
+function known(a,e,s=readActor(a.r.id)){try{return !!s&&e?.typeId===TYPE&&e.hasTag(tag(a.r.id,s))}catch{return false}}
+function sync(e,k,v){try{if(e.getProperty(N+k)!==v)e.setProperty(N+k,v)}catch{}}
+function clearRoute(a){a.route=[];a.planning=null;a.goal=null;a.workSince=0}
+function scan(ps){
+ const dim=d(),es=dim.getEntities({type:TYPE});
+ if(es.some(e=>e.getTags().filter(t=>ROLES.some(r=>t.startsWith(TAG+r.id+':'))).length!==1)){for(const a of actors.values()){if(pos(a.entity))stopMotion(a.entity);a.entity=null;clearRoute(a);state(a,'identity_conflict')}return}
+ for(const a of actors.values()){
+  const s=readActor(a.r.id),home=homes[a.r.id];if(!s){a.entity=null;state(a,'corrupt');continue}
+  const prefix=TAG+a.r.id+':',own=es.filter(e=>e.getTags().some(t=>t.startsWith(prefix))),exact=own.filter(e=>known(a,e,s));
+  if(own.length!==exact.length||exact.length>1){a.entity=null;state(a,'identity_conflict');continue}
+  if(exact.length===1){if(s.phase==='pending'&&!save(actorKey(a.r.id),{...s,phase:'alive'})){state(a,'uncertain');continue}if(!['alive','pending'].includes(s.phase)){state(a,'identity_conflict');a.entity=null;continue}
+   a.entity=exact[0];a.entity.nameTag=a.r.name;sync(a.entity,'variant',a.r.variant);if(!['route_wait','work_wait'].includes(a.health))state(a,'alive');continue}
+  a.entity=null;clearRoute(a);
+  if(['alive','pending'].includes(s.phase)){state(a,'unobserved');continue}
+  if(s.phase==='cooldown'&&Date.now()<s.due)continue;
+  if(!ps.some(p=>dist(p.location,home)<50)||!bodyClear(dim,home)||dim.getEntities({location:home,maxDistance:.9}).length)continue;
+  const pending={v:1,gen:s.gen+(s.phase==='cooldown'?1:0),phase:'pending',due:0};
+  if(!save(actorKey(a.r.id),pending)){state(a,'save_failed');continue}
+  try{const e=dim.spawnEntity(TYPE,home);e.addTag(tag(a.r.id,pending));e.nameTag=a.r.name;sync(e,'variant',a.r.variant);if(!known(a,e,pending)||!save(actorKey(a.r.id),{...pending,phase:'alive'}))throw Error('identity');a.entity=e;state(a,'alive')}catch{state(a,'spawn_uncertain')}
+ }
+}
+const point=c=>({x:c.x+.5,y:c.y+.5,z:c.z+.5});
+function occupied(dim,c){return dim.getEntities({location:point(c),maxDistance:2.2}).some(e=>{const p=e.location;return Math.abs(p.x-c.x-.5)<.8&&Math.abs(p.z-c.z-.5)<.8&&p.y<c.y+1&&p.y+1.8>c.y})}
+function floorState(dim,s){const v=ops.physical(s.stock).map(c=>typeAt(dim,{...c.pos,y:c.pos.y-1}));if(v.some(x=>!x))return 'unloaded';return v.every(x=>[N+'path',N+'ground',N+'moss',N+'stone'].includes(x))?'ready':'floor_changed'}
+function finish(s){
+ const dim=d();if(!s){stockState('corrupt');return false}const floor=floorState(dim,s);if(floor!=='ready'){stockState(floor);return false}
+ let phase=ops.compare(s,p=>typeAt(dim,p));if(phase==='committable'){const n=ops.commit(s);if(n&&save(KEY,n)){stockState('ready');console.log('[lanternmap] village committed '+s.pending.op+' '+n.seq);return true}stockState('save_failed');return false}
+ if(!['reserved','partial'].includes(phase)){stockState(phase);return false}
+ const before=ops.physical(s.stock),after=ops.physical(s.pending.next),delta=after.filter((v,i)=>v.type!==before[i].type&&typeAt(dim,v.pos)!==v.type);
+ if(delta.some(v=>occupied(dim,v.pos))){stockState('occupied');return false}
+ try{for(const v of delta){const i=after.indexOf(v),b=dim.getBlock(v.pos);if(!b||b.typeId!==before[i].type)throw Error('changed');b.setType(v.type);if(typeAt(dim,v.pos)!==v.type)throw Error('readback')}if(ops.compare(s,p=>typeAt(dim,p))!=='committable')throw Error('postcondition');return finish(s)}catch{stockState('changed');return false}
+}
+function work(op,id,tick){const s=read();if(!s){stockState('corrupt');return false}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return false}if(s.pending)return s.pending.op===op&&s.pending.resident===id&&finish(s);
+ if(ops.compare(s,p=>typeAt(d(),p))!=='ready'||!ops.allowed(s,op,id,tick))return false;
+ const next=ops.reserve(s,op,id,op+'-'+(s.seq+1),tick);return !!next&&save(KEY,next)&&finish(next)
+}
+function stockTick(tick){const s=read();if(!s){stockState('corrupt');return}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return}
+ if(s.pending){if(s.pending.resident==='system'||ops.compare(s,p=>typeAt(d(),p))==='committable')finish(s);return}
+ const status=ops.compare(s,p=>typeAt(d(),p));stockState(status);if(status!=='ready')return;if(!s.stock.installed)work('install','system',tick);else if(ops.allowed(s,'regrow','system',tick))work('regrow','system',tick);
+}
+function move(a,goal,now){
+ const e=a.entity,p=pos(e),dim=d();if(!p)return false;
+ if(dist(p,goal)<.42){stopMotion(e);clearRoute(a);return true}
+ const target=villageRouteTarget(p,goal),key=target.x+':'+target.z;
+ if(a.goal!==key){clearRoute(a);a.goal=key;a.replan=0}
+ if(a.planning){const step=a.planning.next();if(step.done){a.planning=null;a.route=step.value??[];if(!a.route.length){a.replan=now+40;state(a,'route_wait')}}return false}
+ if(!a.route.length){stopMotion(e);if(now<a.replan)return false;a.replan=now+40;a.planning=planWalkSteps(dim,p,target,{maxNodes:720,nodesPerSlice:12,allow:region});return false}
+ if(dist(p,a.route[0])<.30)a.route.shift();if(!a.route.length)return false;
+ if(!nextMotion(e,dim,a.route[0]).ok){clearRoute(a);a.replan=now+30;stopMotion(e);state(a,'route_wait')}
+ return false
+}
+function update(a,tick,now,night){
+ const e=a.entity,p=pos(e);if(!p||!known(a,e))return;
+ const s=read();if(!s){stopMotion(e);return}
+ const talk=now<a.talkUntil;sync(e,'talking',talk);sync(e,'carrying',a.r.id==='toma'&&s.stock.carried>0?3:0);
+ if(talk){stopMotion(e);sync(e,'working',false);clearRoute(a);return}
+ const task=villageTask(a.r.id,s,tick,night);
+ const goals={home:homes[a.r.id],rest:rests[a.r.id],harvest:Z.harvest,deliver:Z.deliver,cook:Z.cook};
+ if(a.mode!==task){a.mode=task;clearRoute(a)}
+ const goal=goals[task];if(!goal){stopMotion(e);return}
+ if(dist(p,goal)>.42){sync(e,'working',false);a.workSince=0;const routed=villageWorkTarget(task,p,goal);move(a,routed,now);return}
+ stopMotion(e);state(a,'alive');const production=['harvest','deliver','cook'].includes(task);sync(e,'working',production);
+ if(!production)return;
+ if(!a.workSince){a.workSince=now;return}if(now-a.workSince<32)return;
+ if(work(task,a.r.id,tick))a.workSince=0;else {a.workSince=now;state(a,'work_wait')}
+}
+function loop(){
+ if(!groundTileReady('windgrain_02'))return;
+ const ps=players(),now=system.currentTick;if(!ps.length){for(const a of actors.values()){if(pos(a.entity))stopMotion(a.entity);a.entity=null;clearRoute(a)}return}
+ const tick=world.getDynamicProperty(N+'sim_clock');if(!Number.isSafeInteger(tick))return;
+ if(now-scanAt>=40){scanAt=now;scan(ps)}
+ if(now-stockAt>=40){stockAt=now;stockTick(tick)}
+ const t=world.getTimeOfDay(),night=t>=13000&&t<=23000;
+ for(const a of actors.values()){if(pos(a.entity)){if(ps.some(p=>dist(p.location,a.entity.location)<65))update(a,tick,now,night);else {stopMotion(a.entity);clearRoute(a)}}}
+ if(now%200===0){const ids=new Set(ps.map(p=>p.id));for(const k of taps.keys())if(!ids.has(k))taps.delete(k);for(const k of openForms)if(!ids.has(k))openForms.delete(k)}
+}
+export function villageTap(p,e){try{if(e?.typeId!==TYPE)return false;const a=[...actors.values()].find(x=>known(x,e)),loc=pos(e);if(!a||!loc||!region(p.location)||dist(p.location,loc)>4.3||!canSee(d(),p.location,loc))return false;
+ const now=system.currentTick;if((taps.get(p.id)??-100)+12>now)return true;taps.set(p.id,now);
+ system.run(()=>{if(!known(a,e)||dist(p.location,e.location)>4.3)return;a.talkUntil=system.currentTick+80;faceToward(e,p.location);const s=read();if(!s){sendReadable(p,a.r.name+'：今は倉庫の記録を確認できないよ。');return}const text=a.r.id==='runa'?'宿へようこそ。休むなら食堂のイスを使ってね。':'この里の畑を育て、宿へ運んでいるよ。';sendReadable(p,a.r.name+'：'+text+'（食料 '+s.stock.meals+' / 穀物 '+s.stock.grain+'）');
+ if(openForms.has(p.id))return;openForms.add(p.id);forms++;
+ const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button('閉じる');
+ f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
+ }catch{return false}}
+try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId===TYPE&&ev.damageSource?.damagingEntity?.typeId==='minecraft:player'){ev.cancel=true;if(ev.damageSource.cause==='entityAttack')villageTap(ev.damageSource.damagingEntity,ev.hurtEntity)}})}catch{}
+try{world.afterEvents.entityHitEntity.subscribe(ev=>villageTap(ev.damagingEntity,ev.hitEntity))}catch{}
+try{world.afterEvents.playerSwingStart.subscribe(ev=>{const p=ev.player,e=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;if(e?.typeId===TYPE)villageTap(p,e)})}catch{}
+try{world.afterEvents.entityDie.subscribe(ev=>{for(const a of actors.values()){const s=readActor(a.r.id);if(s?.phase==='alive'&&known(a,ev.deadEntity,s)&&save(actorKey(a.r.id),{...s,phase:'cooldown',due:Date.now()+60000})){a.entity=null;clearRoute(a);state(a,'dead')}}})}catch{}
+system.runInterval(()=>{try{loop()}catch(e){if(stockHealth!=='runtime_error'){stockState('runtime_error');console.warn('[lanternmap] village runtime fault '+String(e).slice(0,120))}}},4)
+export function villageStatus(){return {health:stockHealth,food:read(),forms,actors:[...actors.values()].map(a=>({id:a.r.id,record:readActor(a.r.id),health:a.health,mode:a.mode,loc:pos(a.entity)}))}}

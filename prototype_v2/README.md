@@ -31,3 +31,5 @@ Python 3.9+、Node.js 22+（BDS側のMicrosoft Script APIはmanifest参照）。
 build.py が原本ジェネレータからpackを組み立てる。dist/bds/ はビルド成果物。テスト専用コード・GameTest依存は本番packに入れない。BDSの実データ・IP・認証情報・APIキーはリポジトリに保存しない。
 
 [風穀の里（v0.51）](docs/GROUND_VILLAGE_V0510.md) / [巨大海獣の追跡（v0.50）](docs/ABYSS_TRACKING_V0500.md)
+
+[風穀の里の生活（v0.52）](docs/VILLAGE_LIFE_V0520.md) / [探索率の設計（未実装）](docs/EXPLORATION_TRACKING_DESIGN.md)
