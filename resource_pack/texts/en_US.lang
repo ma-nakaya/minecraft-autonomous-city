@@ -1,8 +1,0 @@
-## Autonomous City custom content names (en_US)
-tile.autocity:work_block.name=Work Block
-tile.autocity:ore_rock.name=Ore Outcrop
-item.autocity:work_pickaxe.name=Work Pickaxe
-item.autocity:work_hoe.name=Work Hoe
-item.autocity:work_material.name=Work Material Kit
-entity.autocity:resident.name=Resident
-item.spawn_egg.entity.autocity:resident.name=Resident

@@ -1,1 +1,0 @@
-{"animation_controllers":{"controller.animation.autocity.sleep":{"initial_state":"awake","states":{"awake":{"transitions":[{"sleeping":"query.property('autocity:lying')"}]},"sleeping":{"animations":["autocity_sleep"],"transitions":[{"awake":"!query.property('autocity:lying')"}]}}}},"format_version":"1.10.0"}

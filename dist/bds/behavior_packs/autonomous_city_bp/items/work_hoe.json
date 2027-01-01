@@ -1,1 +1,0 @@
-{"format_version":"1.21.0","minecraft:item":{"components":{"minecraft:display_name":{"value":"工作くわ"},"minecraft:durability":{"max_durability":250},"minecraft:hand_equipped":true,"minecraft:icon":"autocity_work_hoe","minecraft:max_stack_size":1},"description":{"identifier":"autocity:work_hoe","menu_category":{"category":"equipment"}}}}

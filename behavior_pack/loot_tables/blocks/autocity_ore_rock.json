@@ -1,1 +1,0 @@
-{"pools":[{"entries":[{"name":"minecraft:cobblestone","type":"item","weight":1}],"rolls":1},{"conditions":[{"chance":0.5,"condition":"random_chance"}],"entries":[{"name":"minecraft:coal","type":"item","weight":1}],"rolls":1},{"conditions":[{"chance":0.25,"condition":"random_chance"}],"entries":[{"name":"minecraft:raw_iron","type":"item","weight":1}],"rolls":1}]}

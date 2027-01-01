@@ -1,0 +1,51 @@
+# 開発・引き継ぎ（チャピ男 / Muse / Codex 共通）
+
+## 最初に
+1. master の先頭とBP/RP manifestを確認。現行は prototype_v2/ のみ。ルートにあった井戸水ゲームは旧作。
+2. Issue #21 と対象Issue本文を読む。実装中のPR、検証環境、未反映コミットを確認し、重複作業を避ける。未完了のIssueは閉じない。
+3. 対象の規則・ゲーム接続層・生成アセット・データ移行を調査し、変更を小さく分割。旧コミットや生成物を現行ソースの正本にしない。
+
+## ソースの地図
+| 領域 | 主な正本 |
+|---|---|
+| 起動、イベント購読、AI実行、保存/表示 | behavior_pack/scripts/main.js |
+| NPCの認知・行動・移動・会話 | engine.js, profiles.js, navigation.js, resident_space.js, brain_client.js, conversation_sessions.js |
+| AI判断サービス | tools/brain_service.py（別プロセス/loopback、外部AIに実行権限を持たせない） |
+| シナリオ・目的・手帳 | story_chapter.js, journey.js, system_menu.js, investigation.js, display_ja.js |
+| 契約、共闘、回復、交換 | summon_game.js, summon_ledger.js, summon_manifestation.js, whistle_rules.js, trial_rules.js, combat_targets.js |
+| 生態・巨大海獣・外縁 | ecology.js, east_wildlife.js, scenic.js, abyss.js, ocean_rules.js, outer_guard.js |
+| 施設・物理経済 | economy.js, economy_rules.js, development.js, merchant.js, facility_use.js |
+| 世界地形 | layout.js, 地域別の *_plan.js, tools/generate_*.py, MAP.md |
+| 絵、モデル、音声、レシピ、翻訳 | resource_pack/, tools/generate_*.py, tools/readable_ja.json |
+| テスト | tests/*.test.js, tests/*.test.cjs, Python tests, tests/bds_*_fixture.js は隔離BDSのみ |
+
+build.py が生成を再現する。カスタムID、pack UUID、永続キーの変更は移行が必要。別の場所にある保存データを推測しない。
+
+## 品質規律
+- AIは既存の事実・記憶から意図を決める。世界の位置、在庫、所有、証拠、行動結果はプログラムが確定。読み戻し前に成功通知を出さない。
+- 未読込・占有・破損・待機を区別する。一時IDに依存せず認証済みプレイヤーの安定識別で所有/記録を保存。重複実体を勝手に再生成しない。
+- マルチの独立/共有、同時・再試行/切断・再接続・再起動を試す。UIの表示とScript APIの成功は別。iOSの操作・見た目は実機検証する。
+- 領域拡張は生成済座標の保護、正確な旧ブロック・未読込・占有のチェック、チャンク境界、処理時間上限、保存された施工カーソル、読み戻しで完了。生成済地形を再生成しない。
+- Microsoft Learnの現行版公式APIを確認。BDS版と実験フラグは実際の環境を基準にする。
+
+## 検証手順
+    cd prototype_v2
+    python -m pip install -r requirements.txt
+    python build.py
+    npm test
+    python tests/assets_test.py
+    python tests/brain_service_test.py
+
+生成後に差分を確認し、変更ジェネレータ・生成済みファイル・テスト・ドキュメントを同一PRに含める。Python/Nodeテストは実BDS接続の代替ではない。
+
+隔離BDS：本番と別のディレクトリ、異なる未使用ポート、allow-list有効、別のテスト用Brain endpoint（外部課金の発生しない応答）。本番コピーはBDSを正規停止して取得。パックmanifestとworld選択JSONを同期。GameTest fixtureを隔離パックのコピーのmain.js末尾に追加し、GameTest moduleをテストmanifestだけ追加。fixtureのscripteventをサーバーコンソールから呼び、BDSログと実際の状態を比較。終了後テストpackを復元し、生成物にfixtureや追加moduleがないことをハッシュで確認する。
+
+## 既存ワールドのリリース
+新規空ワールドの setup_complete や setup は既存ワールドで絶対に実行しない。
+1. 直前版をバックアップ。プレイヤー一覧・戦闘の有無を確認し必要なら接続者に予告。BDSコンソールの stop による正規保存を確認。無関係なプロセスを操作しない。
+2. world directory、BP、RP、server.propertiesをコピーしハッシュ比較、Brain service互換性を維持。認証・API鍵やネットワーク設定を変更しない。
+3. 停止した旧ワールドのコピーで状態を記録。新版packを隔離に適用、world pack selectionのversion一致。既存設備、建物、進捗、経済、契約、時刻、植物、生態、試練を予定変更以外保持。施工対象ならコンソール用install/statusで事前確認→施工→完了読み戻し。
+4. 旧ワールド・旧packを残し、動作試験済みコピーのみ本番levelに選択。開始ログ、パックロード、既存API設定、エラーなし確認。失敗時は元のlevel/packへ復元・再起動。成功確定後のみ運用方針で許可された古い一時コピーを整理。
+5. Issueに実測結果、変更PR、リリース、iOS未確認を記録。検証済PRをmerge、不要ならclose。公開リポジトリに認証情報・個人IP・保存ワールド・本番ログの秘密を上げない。
+
+GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たしたもののみclose。三層世界の全体設計、地域データ・境界契約を共有し、施工は同一世界を段階拡張する。
