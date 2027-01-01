@@ -3,6 +3,7 @@
 import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
 import {openingPhase} from './opening.js';
 import {alchemyJournalText} from './alchemy_plan.js';
+import {tradeAtCounter} from './trade_venue.js';
 import {readSummonLedger} from './summon_ledger.js';
 import {readTreasureLedger,CHESTS} from './treasure.js';
 import {interiorDiscoveries} from './interior.js';
@@ -65,7 +66,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",shopBalance=()=>null,onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",shopBalance=()=>null,tradeAccess=tradeAtCounter,onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -85,66 +86,58 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const main=p=>({title:'旅の手帳',body:journey?journey(p).text:trialSummary?trialSummary(p):openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'灯のない地図 — 次の目的や近くの発見を確認できます。',rows:[
    ...(trialSummary&&!journey?[{...page('継ぎ手の試練','trial'),icon:'textures/items/journal_story'}]:[]),
    {...page(trialSummary&&!journey?'序章・物語の記録':'次にすること','story'),icon:'textures/items/journal_story'},
-   {...page('近くを探索','explore'),icon:'textures/items/journal_treasure'},
-   page('その他の機能','other'),
-   ...(guideStatus(p)?[page('案内・同行を管理','guide')]:[]),{label:'閉じる'}
+   {...page('探索の記録','explore'),icon:'textures/items/journal_treasure'},
+   page('世界・仲間・記録','other'),
+   ...(guideStatus(p)?[page('案内・同行の状況','guide')]:[]),{label:'閉じる'}
   ]});
  const pages={
    main,
    trial:p=>basic('継ぎ手の試練',trialSummary?.(p)??'準備中です。',[page('相棒を捕獲・召喚','summon'),page('戦闘と道具','combat')]),
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
-    R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region'),...(p.location?.y< -12?[R('近くの生物を観察','生物調査')]:[])
+    page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region')
    ]),
    shop:p=>basic('灯里の共同商店','所持金：'+(shopBalance(p)??'確認待ち')+' 灯貨\n西の畑そば（X=-11 Z=5）の食料箱をタップして売買。落ち枝4個を2灯貨、管殻片1個を3灯貨で売却。旅糧2灯貨、建材3灯貨。住民の生産在庫に限り販売します。',[]),
    field:p=>basic('素材とクラフト',fieldSummary(p)+'\n'+clockSummary(),[]),
   region:p=>basic('地域の探索',regionSummary(p),[]),
-   other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
+   other:()=>basic('世界・仲間・記録','ここは情報の参照用。行動は現場や道具から。',[
     {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
     {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
     {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
-    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('物語の全操作','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help')
+    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('序章の記録','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help')
    ]),
   music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
-  guide:p=>{const g=guideStatus(p);if(g?.expedition)return basic('冒険同行',g.returning?g.npc+' は出発地点へ帰還中です。':g.npc+' と '+g.place+'へ散策。'+(g.waiting?'\n待機中。近づいて再開しよう。':'\nあなたが先に歩きます。'),g.returning?[]:[
-   R('ここで待ってもらう','案内操作:'+g.id+':pause'),R('同行再開','案内操作:'+g.id+':resume'),R('解散して帰ってもらう','案内操作:'+g.id+':cancel')
-  ]);return basic('案内・同行',g?g.npc+' が '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
-   R('ここで待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
-  ]:[])},
-  story:p=>{const phase=openingPhase(world,p);if(journey){const g=journey(p);return basic('本編の目的',g.text,[...(g.command?[R('近くで実行：'+g.title,g.command)]:[]),...(g.id==='witness'||g.id==='yuno'?[page('住民の証言を聞く','witness')]:[]),...(g.id.startsWith('tutorial')?[page('戦闘と道具','combat')]:[]),...(g.id.startsWith('underground')?[R('倉庫の配管点検室への案内','施設:排水室')]:[]),page('素材・クラフト','field'),page('序章の発見と証言','story_all')])}return basic('物語・目標',journal(world,p),
-    phase==='label'?[R('目の前の荷札を調べる','物語:調べる')]:
-    phase==='witness'?[page('近くの住民に聞く','witness')]:
-    phase==='travel'?[R('周辺を調べる','物語:調べる'),page('住民の証言を聞く','witness')]:
-    phase==='report'?[R('帰還報告をする','物語:報告')]:
-    [R('開拓計画を確認','物語:計画'),page('物語の全操作','story_all')])},
-   story_all:p=>basic('物語の全操作',journal(world,p),[R('周辺を調べる','物語:調べる'),page('近くの住民の証言を聞く','witness'),R('帰還報告をする','物語:報告'),R('開拓計画を確認','物語:計画')]),
-  witness:()=>basic('住民の証言','起きている相手の近く（見える位置・5m以内）で選んでください。',Object.values(roles).map(v=>R(v+' の証言','物語:'+v))),
+  guide:p=>{const g=guideStatus(p);return basic('案内・同行の記録',g?g.npc+'：'+g.place+(g.waiting?'（待機中）':'（移動中）')+'\n待機・再開・解散は同行中の住民に直接話しかけて選べます。':'現在案内中の住民はいません。',[])},
+  story:p=>{const g=journey?.(p);return basic('本編の目的',g?.text??journal(world,p),[page('素材・クラフト','field'),page('序章の発見と証言','story_all')])},
+  story_all:p=>basic('序章の記録',journal(world,p),[]),
+  witness:p=>basic('住民の証言',journal(world,p)+'\n住民のそばで本人に直接話しかけよう。',[]),
   facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。':'')+civicWorkSummary()+'\n'+clockSummary(),[
-   R('倉庫の案内','施設:倉庫'),R('地下・配管点検室の案内','施設:排水室'),R('二階の書庫を調べる（代替操作）','施設:書庫'),R('地下の点検弁を調べる（代替操作）','施設:点検弁'),R('近くの装置を調べる','装置:調べる'),R('近くの装置を作動させる','装置:作動')
+   R('近くの装置を調べる','装置:調べる'),R('近くの装置を作動させる','装置:作動')
   ])},
-  treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body,[R('近くの宝箱を開く','箱:開く'),R('開封済みの箱で手掛かりを買う','箱:手掛かり'),R('探索手帳の詳細を表示','探索手帳')])},
+  treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body+'\n開封済みの現地の箱をしゃがんで調べると手掛かりを購入できます。',[R('探索手帳の詳細を表示','探索手帳')])},
   combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n護身杖：落ち枝から建材を作業台で作り、建材3個をL字に置いてクラフト。管殻虫・裂穹・燈尾虫の近くで杖を持って攻撃できます。',[
-   R('近くの敵対異形を攻撃（3m以内）','戦闘:攻撃'),R('召喚獣に護衛を指示','召喚獣:護衛'),R('召喚獣に追従を指示','召喚獣:追従')
+   
   ]),
   help:()=>basic('遊び方','旅の手帳を持って「メニュー」ボタンを押すとここを開けます。\n住民の近くでは、いつものチャットで自然に会話できます。会話ボタンから話題も選べます。\n物語を進め、街の設備や谷を探索し、召喚獣と冒険しましょう。',[]),
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
-   page('仲間の記録・選択','creatures'),page('捕獲・契約の方法','capture'),R('ミツの契約報酬を受け取る','召喚獣:報告'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従'),page('ほかのプレイヤーと交換','trade')
+   page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
+  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n空振りで召喚・帰還。仲間を選ぶと召喚する個体を変更できます。':'契約を確認できません。',[page('召喚する仲間を選ぶ','creatures'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
   capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
-   R('刻脚の契約報酬を受け取る','召喚獣:報告'),page('← 召喚獣','summon')
+   page('← 召喚獣','summon')
   ]),
-  creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと詳細と召喚操作を表示します。':'まだ仲間がいません。'):'記録を確認できません。',[
+  creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと個体の詳細が表示されます。':'まだ仲間がいません。'):'記録を確認できません。',[
    ...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':''),creature:c})):[]),page('← 召喚獣','summon')
   ])},
-  trade:p=>{const s=readSummonLedger(world,p);return basic('交換',s.ok?'両方の仲間を戻してから、近くのプレイヤーと交換します。60秒以内の承諾が必要です。':'記録を確認できません。',[
+  trade:p=>{const s=readSummonLedger(world,p);return basic('交換',s.ok?'共同商店の交換受付。双方を帰還させ、受付付近で相手を選びます。60秒以内の承諾が必要です。':'記録を確認できません。',[
    page('新しい交換を提案する','partners'),...(s.ok?s.offers.map(o=>({label:(o.direction==='received'?'受信：':'送信：')+label(o.give)+' ⇄ '+label(o.want),offer:o})):[]),page('← 召喚獣','summon')
   ])},
   partners:p=>basic('交換相手','見える位置にいる6m以内のプレイヤーを選んでください。',[
-   ...nearbyTradePartners(world,p).map(q=>({label:q.name,partner:{id:q.id,name:q.name}})),page('← 交換','trade')
+   ...nearbyTradePartners(world,p).filter(tradeAccess).map(q=>({label:q.name,partner:{id:q.id,name:q.name}})),page('← 交換','trade')
   ])
  };
  async function exchange(p,partner){
-  const target=()=>nearbyTradePartners(world,p).find(q=>q.id===partner.id&&q.name===partner.name);
+  const target=()=>tradeAccess(p)?nearbyTradePartners(world,p).find(q=>tradeAccess(q)&&q.id===partner.id&&q.name===partner.name):null;
   let q=target();if(!q){message(p,'交換相手が離れました。');return}
   const own=readSummonLedger(world,p),their=readSummonLedger(world,q);
   if(!own.ok||!their.ok){message(p,'交換記録を確認できません。');return}
@@ -159,34 +152,37 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    run(p,'召喚獣:交換 | '+partner.name+' | '+a.c.id+' | '+b.c.id)
   }
  }
- async function launch(p){
-  let name='main';
+ async function launch(p,entry='main'){
+  let name=entry;const context=entry==='trade'?'trade':entry==='summon_controls'?'whistle':'journal';
   for(let i=0;i<24;i++){
+   if(context==='trade'&&!tradeAccess(p)){message(p,'共同商店の交換受付に戻ってください。');return}
    const view=pages[name]?.(p);if(!view)return;
-   const selected=await pick(p,view.title,view.body,view.rows);if(!selected)return;
+   const rows=context==='journal'?view.rows:view.rows.map(r=>r.page==='main'?{label:'閉じる'}:context==='whistle'&&r.page==='summon'?{label:'← 相棒操作',page:'summon_controls'}:context==='trade'&&r.page==='summon'?{label:'閉じる'}:r);
+   const selected=await pick(p,view.title,view.body,rows);if(!selected)return;
+   if(context==='trade'&&!tradeAccess(p)){message(p,'共同商店の交換受付に戻ってください。');return}
    if(selected.page){name=selected.page;continue}
    if(selected.command){
     // Clearing/capture/report remain server-validated; no accidental treasure spend.
     if(selected.command==='箱:手掛かり'&&!await confirm(p,'手掛かりを購入','探索片を消費して手掛かりを購入しますか？'))return;
     run(p,selected.command);return
    }
-   if(selected.creature){const c=selected.creature;const r=await pick(p,'仲間の詳細',detail(c),[{label:'この仲間を召喚する',command:'召喚獣:召喚 '+c.id},{label:'← 仲間の一覧',page:'creatures'}]);if(!r)return;if(r.page){name=r.page;continue}if(r.command)run(p,r.command);return}
-   if(selected.partner){await exchange(p,selected.partner);return}
-   if(selected.offer){
+   if(selected.creature){const c=selected.creature;const r=await pick(p,'仲間の詳細',detail(c),[...(context==='whistle'?[{label:'この仲間を召喚する',command:'召喚獣:召喚 '+c.id}]:[]),{label:'← 仲間の一覧',page:'creatures'}]);if(!r)return;if(r.page){name=r.page;continue}if(r.command)run(p,r.command);return}
+   if(selected.partner&&context==='trade'){await exchange(p,selected.partner);return}
+   if(selected.offer&&context==='trade'){
     const o=selected.offer,received=o.direction==='received';
     const body=(received?'受け取る：'+detail(o.give)+'\n渡す：'+detail(o.want):'渡す：'+detail(o.give)+'\n受け取る：'+detail(o.want))+'\n残り '+Math.max(0,Math.ceil((o.expiresAt-Date.now())/1000))+'秒';
     const r=await pick(p,'交換提案',body,[...(received?[R('承諾する','召喚獣:承諾 '+o.id)]:[]),R('取り消す','召喚獣:取消 '+o.id),page('← 交換','trade')]);
     if(!r)return;if(r.page){name=r.page;continue}
-    if(r.command&&await confirm(p,'交換の確認',r.command.includes('承諾')?body+'\nこの交換を成立させますか？':'この提案を取り消しますか？'))run(p,r.command);
+    if(r.command&&await confirm(p,'交換の確認',r.command.includes('承諾')?body+'\nこの交換を成立させますか？':'この提案を取り消しますか？')&&tradeAccess(p))run(p,r.command);
     return
    }
    return
   }
  }
- function open(p){
-  if(!ready(p)||openForms.has(key(p)))return false;
+ function open(p,entry='main'){
+  if(!ready(p)||openForms.has(key(p))||!['main','summon_controls','trade'].includes(entry)||entry==='trade'&&!tradeAccess(p))return false;
   const k=key(p);openForms.add(k);
-  launch(p).catch(e=>{onError(e);message(p,'手帳を開けませんでした。ほかの画面を閉じて、もう一度使ってください。')}).finally(()=>openForms.delete(k));
+  launch(p,entry).catch(e=>{onError(e);message(p,'手帳を開けませんでした。ほかの画面を閉じて、もう一度使ってください。')}).finally(()=>openForms.delete(k));
   return true
  }
  return {open,ready};
@@ -196,7 +192,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
 export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",shopBalance=()=>null,log=()=>{}}){
  const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,journey,clockSummary,musicSummary,shopBalance,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
- function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
+ function request(p,entry='main'){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p,entry));return true}
  function give(p){
   if(!controller.ready(p))return;
   const k=key(p),now=system.currentTick,prev=grants.get(k);
@@ -219,5 +215,5 @@ export function installSystemMenu({world,system,ActionFormData,ItemStack,openFor
   for(const k of grants.keys())if(!keys.has(k))grants.delete(k);
   for(const k of requested.keys())if(!keys.has(k)||requested.get(k)<system.currentTick)requested.delete(k);
  },100);
- return {request};
+ return {request,requestSummon:p=>request(p,'summon_controls'),requestTrade:p=>request(p,'trade')};
 }

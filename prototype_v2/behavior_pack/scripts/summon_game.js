@@ -1,6 +1,7 @@
+import {tradeAtCounter} from './trade_venue.js';
 import {configureCombatTargets} from "./combat_targets.js";
 // Physical adapter: chat is a request, never a proof. All ownership/evidence are server-side.
-import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,getActiveSummon} from './summon_ledger.js';
+import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offerSummon,acceptSummonOffer,isSummonOfferSender,cancelSummonOffer,isCapturedWild,getActiveSummon} from './summon_ledger.js';
 import {manifestGeneration,matchesManifest,reserveManifest,whistleIntent} from './summon_manifestation.js';
 import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './ecology.js';
 import {trialTarget} from "./trial_rules.js";
@@ -111,6 +112,7 @@ export function summonNearbyHint(world,p){
  try{if(!validSummonPlayer(p))return null;
  const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return heldType(p)==='lanternmap:binding_whistle'?'芽蹄：笛を持って個体をタップ・捕獲':'芽蹄：結び笛が必要（建材2個）';
  if(e?.typeId==='lanternmap:veilback')return '霞背獣：調査と香灯で契約';
+ if(heldType(p)==='lanternmap:binding_whistle')return '結び笛：振る＝召喚/帰還｜しゃがんで使う＝相棒操作';
  if(Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;
  const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地：結び笛を持って個体をタップ";
  return null}catch{return null}
@@ -157,21 +159,24 @@ export function handleSummonChat(world,p,raw){
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
-   const target=world.getAllPlayers().find(q=>q.name===cmd.player&&validSummonPlayer(q)&&near(p,q,6));
+   if(!tradeAtCounter(p)){say(p,'西の共同商店へ行って契約交換を申し込もう。');return true}
+   const target=world.getAllPlayers().find(q=>q.name===cmd.player&&validSummonPlayer(q)&&tradeAtCounter(q)&&near(p,q,6));
    if(!target||target.id===p.id){say(p,'交換相手と同じ場所にいよう。');return true}
    if(entities(p.dimension).some(e=>[cmd.give,cmd.want].includes(bondTag(e)))){say(p,'交換する2体を召還してから提案してください。');return true}
    const r=offerSummon(world,p,target,cmd.give,cmd.want);if(!r.ok){tellFailure(p,r);return true}
    offerLinks.set(r.offer.id,{from:p,to:target,until:r.offer.expiresAt});
    say(p,'提案 '+r.offer.id+' を送った。60秒以内に相手が承諾すると交換される。');
-   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。旅の手帳 > 召喚獣 > 交換から承諾または取消できます。');
+   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。共同商店の食料箱をタップし、「召喚獣の契約交換」から承諾または取消できます。');
    return true;
   }
   if(cmd.kind==='承諾'){
+   if(!tradeAtCounter(p)){say(p,'共同商店の交換受付で承諾しよう。');return true}
    const offer=state.offers.find(v=>v.id===cmd.id);if(!offer){say(p,'期限切れか存在しない提案です。');return true;}
+   const sender=world.getAllPlayers().find(q=>isSummonOfferSender(world,p,q,cmd.id)&&tradeAtCounter(q)&&near(p,q,6));if(!sender){say(p,'交換相手も受付にいる必要がある。');return true}
    if(entities(p.dimension).some(e=>[offer.giveId,offer.wantId].includes(bondTag(e)))){say(p,'両方の召喚獣を召還してください。');return true}
    const r=acceptSummonOffer(world,p,cmd.id);if(!r.ok){tellFailure(p,r);return true}
    say(p,'交換成立！ '+detail(r.received)+' を受け取った。');
-   const link=offerLinks.get(cmd.id);if(link){say(link.from,'交換成立！ '+detail(r.given)+' を受け取った。');offerLinks.delete(cmd.id)}return true;
+   say(sender,'交換成立！ '+detail(r.given)+' を受け取った。');offerLinks.delete(cmd.id);return true;
   }
   if(cmd.kind==='取消'){const r=cancelSummonOffer(world,p,cmd.id);if(r.ok){say(p,'交換を取り消した。');offerLinks.delete(cmd.id)}else tellFailure(p,r);return true}
   return true;

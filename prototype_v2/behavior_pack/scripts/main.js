@@ -28,7 +28,7 @@ import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailabl
 import {DUTIES as MAINTENANCE_DUTIES} from "./civic_rules.js";
 import {CITY_DUTIES_MAP,availableDevelopment,performDevelopment,developmentStatus,carriedMaterial,developmentBoard,developmentCue,developmentTap,developmentSummary,developmentFacts} from "./development.js";
 import {ECONOMY_JOBS} from "./economy_rules.js";
-import {economySite,performEconomy,economyCargo,economySummary,shopBalance,economyFacts,economyStatus,economyBlock,economyTap,settleEconomyMeals,economyManaged} from "./economy.js";
+import {economySite,performEconomy,economyCargo,economySummary,shopBalance,economyFacts,economyStatus,economyBlock,economyTap,settleEconomyMeals,economyManaged,configureTradeEntrance} from "./economy.js";
 const DUTIES={...CITY_DUTIES_MAP,...ECONOMY_JOBS,...MAINTENANCE_DUTIES};
 import {relayBlock,relayCue,relayTap,relayStatus} from "./highland_relay.js";
 import {beginOceanInstall,oceanStatus,oceanBlock,oceanTap,oceanCue,oceanSummary,skyGatewayBlock,offerGroundGate} from './ocean.js';
@@ -740,6 +740,7 @@ const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,ci
  else if(treasureChatCommand(m))handleTreasureChat(world,p,m);
  else if(combatChatCommand(m)&&!trialCombatRequest(p))handleCombatChat(world,p,m)
 }});
+configureTradeEntrance(p=>menu.requestTrade(p));
 try{
  world.beforeEvents.chatSend.subscribe(ev=>{
   const p=ev.sender;if(!world.getDynamicProperty(INIT)||!p||!ev.message||ev.message.startsWith("/"))return;
@@ -774,7 +775,11 @@ system.runInterval(()=>{
 function onPlayerInput(player,entity,id,source="interact"){
  const key=playerKey(player),s=state(id);
  if(!s||!entity||openForms.has(key)||player.dimension.id!==entity.dimension.id||distance(player.location,entity.location)>chatRange||!canSee(dim(),entity.location,player.location))return;
- if(s.action?.kind==="guide"){if(s.action.expedition){notifyPlayer(player,id,s.action.recipient===key?"同行中です。旅の手帳で待機・解散できます。":"別の旅人と同行中です。");return}notifyPlayer(player,id,s.action.recipient===key?"案内中です。「案内を中止」で終了できます。":"今は別の旅人を案内しています。");return}
+ if(s.action?.kind==="guide"){
+  const g=guides.get(id);if(s.action.recipient!==key||g?.actorId!==player.id){notifyPlayer(player,id,"今は別の旅人と行動中です。");return}
+  openForms.add(key);const ops=["pause","resume","cancel"],form=new ActionFormData().title(PROFILE_BY_ID[id].name+" と同行").body("相手に直接指示を伝えます。"+(g.waitSince!==null?"\n現在は待機中。":""));for(const label of ["ここで待って","再開して","解散する","閉じる"])form.button(label);
+  form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
+ }
  if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
  const wasWorking=s.action?.kind==="work"&&s.action.phase==="acting",wasCommitted=!!(s.action?.phase==="acting"&&["work","inspect","restock","eat"].includes(s.action.kind))||!!(carriedMaterial(id)||economyCargo(id)),prior=sessions.get(id),req=pending.get(id);
  let menuLease=null;
@@ -785,7 +790,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  const letter=optionsFor(key,id,time()),choices=conversationChoices(PROFILE_BY_ID[id],{working:wasWorking,letterOptions:letter.options});
  choices.unshift({label:"行き先を選んで案内を頼む",kind:"guide"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
  if(!wasCommitted)choices.unshift({label:"近くを一緒に冒険に行こう",kind:"expedition"});
- if(id==="mitsu")choices.unshift({label:"召喚獣について",kind:"summon_help"});
+ if(id==="mitsu")choices.unshift({label:"契約報酬を受け取る",kind:"summon_report"},{label:"召喚獣について",kind:"summon_help"});
  let selected=false;
  async function choose(){
   const menu=new ActionFormData().title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
@@ -793,6 +798,7 @@ function onPlayerInput(player,entity,id,source="interact"){
   if(source==="tap")log("resident tap conversation form offered "+id);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
   const item=choices[res.selection];
+  if(item.kind==="summon_report"){system.run(()=>handleSummonChat(world,player,"召喚獣:報告"));return}
   if(item.kind==="summon_help"){system.run(()=>handleSummonChat(world,player,"召喚獣"));return}
   if(item.kind==="story"||item.kind==="story_report"){system.run(()=>handleStoryChat(world,player,item.kind==="story_report"?"物語:報告":"物語:"+PROFILE_BY_ID[id].name));return}
   if(item.kind==="letter"){
@@ -865,7 +871,7 @@ function directCombatItem(p,type,mode="toggle",target=null){
  try{
   if(!p?.isValid||!world.getDynamicProperty(INIT)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return false;
   const key=p.id+":"+type,now=system.currentTick;if((directItemAt.get(key)??0)>now)return false;directItemAt.set(key,now+12);
-  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle"){const wild=target??captureLookTarget(p);if(wild)directCaptureTarget(world,p,wild);else useSummonWhistle(world,p,mode)}else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
+  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle"){const wild=target??captureLookTarget(p);if(target||wild)directCaptureTarget(world,p,wild);else if(mode==="toggle"&&p.isSneaking){if(menu.requestSummon(p))log("whistle controls requested");}else useSummonWhistle(world,p,mode)}else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
  }catch{return false}
 }
 try{system.beforeEvents.startup.subscribe(ev=>{ev.itemComponentRegistry.registerCustomComponent(NS+"use_whistle",{onUse:e=>directCombatItem(e.source,NS+"binding_whistle")});ev.itemComponentRegistry.registerCustomComponent(NS+"use_staff",{onUse:e=>directCombatItem(e.source,NS+"guard_staff")})});log("direct combat items registered")}catch{log("direct combat items unavailable")}
