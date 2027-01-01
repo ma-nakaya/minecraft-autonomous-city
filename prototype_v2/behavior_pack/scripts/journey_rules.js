@@ -23,7 +23,10 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
    if(['new','archive'].includes(groundChapter.phase))return goal('earth_camp_trace','航路図に残された旧街道を調べる','北の森の西の街道へ。木々の向こうに煙と古い布屋根が見える。野営地の記録を調べよう。敵との戦闘は必須ではない。',236,-280);
    if(groundChapter.phase==='camp')return goal('earth_runa_witness','消えた旅人についてルナに聞く','南の風麦の休憩宿でルナに話しかけ、「古い書付を見せる」を選ぼう。昼は受付にいる。',278,-81);
    if(!groundChapter.reed)return goal('earth_reed_trace','旅人が向かったヨシの沼を探す','南東に広がるヨシの沼。水見小屋から旧い水路へ、取水と排水の仕掛けを調べる。',351,78);
-   return goal('earth_chapter2_complete','消えた名前の謎を追う','ルナが覚えていた旅人のこと、北方の航路図、古い水路の記録を得た。記録は手帳に残る。次の手掛かりを探しながら東の街道へ旅を続けよう。',null,null);
+   if(groundChapter.road===undefined||groundChapter.road==='none')return goal('earth_road_report','水路の記録を道の番人に見せる','ヨシの沼の東へ。赤土の街道の休憩所にいるルゥに話しかけよう。ルゥが近くにいるときは地図の机からも相談できる。',469,106);
+   if(groundChapter.road==='requested')return goal('earth_road_note','ルゥの書付を読む','ルゥが机に向かって記録を書き、本棚の上へ置く。書付ができたらタップしよう。',466,106);
+   if(!groundChapter.workshop)return goal('earth_road_workshop','巡り手の荷物を調べる','道守りの休憩所から少し西へ。古い荷物工房の二つの信号を合わせ、奥の荷物を確認しよう。',455,110);
+   return goal('earth_chapter2_complete','消えた名前の謎を追う','ルナが覚えていた旅人のこと、北方の航路図、古い水路の記録を得た。記録は手帳に残る。道守りの書付を読み、東の旧荷物工房の荷物を確認した。巡り手の計画を止めるため、さらに実物の証拠を探そう。',null,null);
   }
   return goal('earth_free','地上の地図を広げる','霞野の生物と素材を図鑑へ。隠れた場所や旧設備を探索しよう。次の地域への道は今後の開拓で増える。',null,null);
  }
@@ -51,5 +54,5 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
  if(!has(coast,'reef'))return goal('reef','潮渡りの標を見つける','浜から浅瀬と岩礁を渡り、風渡り台の標をタップ。',9,-81);
  return goal('descent','風渡り台から地上へ降りる','岩礁の風渡り台の青い標を再度タップし「地上へ降りる」を選ぶ。いよいよ地上の冒険へ。',9,-81);
 }
-const firstHints={label:'中央通りの南、荷運びの場所へ。白い荷札が目印。',witness:'荷札のことを、近くにいる住民に聞いてみよう。',underground_intake:'街の地下へ。青い水路の入口を探そう。',underground_outlet:'水路の流れをたどって奥へ。',underground_cabinet:'水路の奥に整備の記録がある。',tutorial_fight:'点検室の西側にいる小さな怪物を退治しよう。',tutorial_record:'点検室の奥の扉を調べよう。',east_tower:'谷の向こうに見える灯塔を目指そう。',yuno:'灯塔の近くでユノに話を聞こう。',report:'街に戻って、調査で分かったことを伝えよう。',shore:'街の北、海へ続く斜面を下ろう。',reef:'浅瀬の向こうに見える岩礁へ。',descent:'岩礁の標から地上へ降りよう。',earth_signal:'港の東、岩礁の灯りを探そう。',earth_road:'港から東へ、斜面を下ろう。',earth_supply:'道標から先の小屋を目指そう。霧に役立つ道具がある。',earth_gate:'小屋で学んだ道具を持って、東の信号塔へ。',earth_archive:'門の奥に残された記録を探そう。',earth_sluice:'東へ向かい、水を使う工房を探そう。',earth_north_archive:'北の森へ。湖のそばに古い測量所がある。',earth_camp_trace:'森の西の道で、煙の上がる布屋根を探そう。',earth_runa_witness:'風麦の里の宿でルナに書付を見せよう。',earth_reed_trace:'ヨシの沼の水見小屋から古い水路へ。'};
+const firstHints={label:'中央通りの南、荷運びの場所へ。白い荷札が目印。',witness:'荷札のことを、近くにいる住民に聞いてみよう。',underground_intake:'街の地下へ。青い水路の入口を探そう。',underground_outlet:'水路の流れをたどって奥へ。',underground_cabinet:'水路の奥に整備の記録がある。',tutorial_fight:'点検室の西側にいる小さな怪物を退治しよう。',tutorial_record:'点検室の奥の扉を調べよう。',east_tower:'谷の向こうに見える灯塔を目指そう。',yuno:'灯塔の近くでユノに話を聞こう。',report:'街に戻って、調査で分かったことを伝えよう。',shore:'街の北、海へ続く斜面を下ろう。',reef:'浅瀬の向こうに見える岩礁へ。',descent:'岩礁の標から地上へ降りよう。',earth_signal:'港の東、岩礁の灯りを探そう。',earth_road:'港から東へ、斜面を下ろう。',earth_supply:'道標から先の小屋を目指そう。霧に役立つ道具がある。',earth_gate:'小屋で学んだ道具を持って、東の信号塔へ。',earth_archive:'門の奥に残された記録を探そう。',earth_sluice:'東へ向かい、水を使う工房を探そう。',earth_north_archive:'北の森へ。湖のそばに古い測量所がある。',earth_camp_trace:'森の西の道で、煙の上がる布屋根を探そう。',earth_runa_witness:'風麦の里の宿でルナに書付を見せよう。',earth_reed_trace:'ヨシの沼の水見小屋から古い水路へ。',earth_road_report:'赤土の街道でルゥを探そう。',earth_road_note:'休憩所の本棚の上に書付が置かれる。',earth_road_workshop:'休憩所から西の古い荷物工房へ。'};
 export function goalText(g,stage=0){return PURPOSE+'\n\n【次の目的】'+g.title+'\n'+(stage===0?firstHints[g.id]??g.detail:g.detail)+(stage>=2&&g.target?'\n目印：X='+g.target.x+' Z='+g.target.z:'')}
