@@ -59,6 +59,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=he
 subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_sky_basin.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_basin_annex.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ground_springwood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_branch_staff.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_cart_wheel.py")],cwd=here,check=True)
