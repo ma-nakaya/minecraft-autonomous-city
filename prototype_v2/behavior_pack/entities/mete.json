@@ -1,0 +1,94 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:mete",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:bonded": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:alert": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:harvesting": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_ecology",
+          "mete"
+        ]
+      },
+      "minecraft:health": {
+        "value": 12,
+        "max": 12
+      },
+      "minecraft:collision_box": {
+        "width": 0.62,
+        "height": 0.85
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.17
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:persistent": {},
+      "minecraft:knockback_resistance": {
+        "value": 1
+      },
+      "minecraft:nameable": {
+        "always_show": false
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 0.8,
+            "use_item": false,
+            "swing": false,
+            "interact_text": "action.interact.lanternmap.bind_mete",
+            "on_interact": {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "test": "bool_property",
+                    "subject": "self",
+                    "domain": "lanternmap:bonded",
+                    "value": false
+                  }
+                ]
+              },
+              "event": "lanternmap:bind_mete",
+              "target": "self"
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:bind_mete": {}
+    }
+  }
+}

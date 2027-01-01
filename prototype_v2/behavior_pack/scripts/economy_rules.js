@@ -27,7 +27,7 @@ export function villageMealDue(s,id,tick){return !!s&&villageResident(id)&&s.ins
 const validPartsCarry=(x,z)=>x.partsCarry===undefined||z.id==='windgrain'&&integer(x.partsCarry,1)&&(!x.partsCarry||x.installed&&x.woodCarry===0&&x.carried===0&&x.parts<6&&!x.mealCarry?.toma);
 const validRepair=(x,z)=>(x.repairCarry===undefined&&x.repairDone===undefined)||z.id==='windgrain'&&x.installed&&integer(x.repairCarry??0,1)&&(x.repairDone===undefined||typeof x.repairDone==='boolean')&&(!x.repairCarry||!x.repairDone&&!x.woodCarry&&!x.carried&&!x.partsCarry&&!x.mealCarry?.toma);
 const token=x=>typeof x==="string"&&/^[a-zA-Z0-9_:-]{1,120}$/.test(x);
-const event=(e,z)=>e&&token(e.id)&&integer(e.tick)&&(["install","harvest","deliver","cook","collect","regrow","trade","woodPick","woodProcess"].includes(e.op)||z.id==="windgrain"&&['eat','partsDeliver','repairPick','repair'].includes(e.op)||z.id==="west"&&shopOp(e.op))&&(e.op==="install"||e.op==="regrow"?e.resident==="system":["collect","eat"].includes(e.op)?z.residents.includes(e.resident):(e.op==="trade"||shopOp(e.op))?e.resident==="player":["woodPick","woodProcess","partsDeliver","repairPick","repair"].includes(e.op)?e.resident===z.artisan:e.resident===(e.op==="cook"?(z.cookResident??z.worker):z.worker));
+const event=(e,z)=>e&&token(e.id)&&integer(e.tick)&&(["install","harvest","deliver","cook","collect","regrow","trade","woodPick","woodProcess"].includes(e.op)||z.id==="windgrain"&&['eat','partsDeliver','repairPick','repair','partnerHarvest'].includes(e.op)||z.id==="west"&&shopOp(e.op))&&(e.op==="install"||e.op==="regrow"?e.resident==="system":["collect","eat"].includes(e.op)?z.residents.includes(e.resident):(e.op==="trade"||shopOp(e.op))?e.resident==="player":["woodPick","woodProcess","partsDeliver","repairPick","repair"].includes(e.op)?e.resident===z.artisan:e.resident===(e.op==="cook"?(z.cookResident??z.worker):z.worker));
 export const fresh=()=>({v:1,seq:0,stock:{installed:false,crop:0,carried:0,grain:0,meals:0,wood:0,woodCarry:0,parts:0,due:0,served:{}},events:[],pending:null});
 export function validate(s,z){
  if(!s||s.v!==1||!integer(s.seq)||!val(s.stock)||!validLocalMeals(s.stock)||!validPartsCarry(s.stock,z)||!validRepair(s.stock,z)||!Array.isArray(s.events)||s.events.length!==Math.min(32,s.seq)||!s.events.every(e=>event(e,z))||new Set(s.events.map(e=>e.id)).size!==s.events.length)return false;
@@ -40,7 +40,7 @@ function nextStock(a,op,tick,resident,owner){
  const n={...a};
  if(op==="install"&&!a.installed){n.installed=true;n.crop=1;return n}
  if(!a.installed)return null;
- if(op==="harvest"&&a.crop===1&&a.carried===0&&a.woodCarry===0&&!a.partsCarry&&!a.repairCarry&&a.grain<=MAX_GRAIN-2&&a.meals<MAX_MEALS){n.crop=0;n.carried=2;n.due=tick+REGEN}
+ if((op==="harvest"||op==="partnerHarvest"&&resident==="toma")&&a.crop===1&&a.carried===0&&a.woodCarry===0&&!a.partsCarry&&!a.repairCarry&&a.grain<=MAX_GRAIN-2&&a.meals<MAX_MEALS){n.crop=0;n.carried=2;n.due=tick+REGEN}
  else if(op==="deliver"&&a.carried>0&&a.grain+a.carried<=MAX_GRAIN){n.grain+=a.carried;n.carried=0}
  else if(op==="cook"&&a.grain>0&&a.meals<=MAX_MEALS-2){n.grain--;n.meals+=2}
  else if(op==="collect"&&villageResident(resident)&&villageMealDue(a,resident,tick)&&!(resident==='toma'&&(a.woodCarry||a.carried||a.partsCarry||a.repairCarry))){n.meals--;n.mealCarry={...a.mealCarry,[resident]:true}}

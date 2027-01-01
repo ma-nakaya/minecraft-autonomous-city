@@ -2,7 +2,7 @@
 import {validNode,support} from './forage_rules.js';
 export const FORAGE_LEVEL=3,FORAGE_RANGE=16,FORAGE_COOLDOWN_MS=20000;
 export function canForage(c){return c?.species==='mete'&&Number.isSafeInteger(c.level)&&c.level>=FORAGE_LEVEL}
-export function abilityText(c){if(c?.species==='cinderling')return canGlow(c)?'固有能力：暗がりの灯（召喚の笛から指示、30秒暗視・空腹2・60秒待ち）':'次の能力：Lv3 暗がりの灯（暗い場所での探索支援）';return c?.species==='mete'?(canForage(c)?'固有能力：落ち枝さがし（結び笛で指示・実際に案内）':'次の能力：Lv3 落ち枝さがし（落ち枝の気配を探す）'):''}
+export function abilityText(c){if(c?.species==='cinderling')return canGlow(c)?'固有能力：暗がりの灯（召喚の笛から指示、30秒暗視・空腹2・60秒待ち）':'次の能力：Lv3 暗がりの灯（暗い場所での探索支援）';return c?.species==='mete'?(canForage(c)?'固有能力：落ち枝さがし・風麦の里の収穫手伝い（笛で指示）':'次の能力：Lv3 落ち枝さがし（落ち枝の気配を探す）'):''}
 export function locateReadyWood(nodes,origin,read,typeAt){let unknown=false;const ready=[];
  for(const n of nodes){if(n.item!=='lanternmap:material_wood')continue;const q={x:n.pos.x+.5,y:n.pos.y+.5,z:n.pos.z+.5},dx=q.x-origin.x,dz=q.z-origin.z,dist=Math.hypot(dx,dz);if(dist>FORAGE_RANGE||Math.abs(q.y-origin.y)>3)continue;
  let s,t,f;try{s=read(n.id);t=typeAt(n.pos);f=typeAt({...n.pos,y:n.pos.y-1})}catch{unknown=true;continue}
@@ -31,3 +31,11 @@ export function glowDecision({creature,blocked,existingEffect,cooldown,now,hunge
 }
 
 export function glowKey(name){if(typeof name!=='string'||!name.trim()||name.length>128||/[\u0000-\u001f\u007f|]/.test(name))return null;return GLOW_KEY+'.'+encodeURIComponent(name.normalize('NFC').toLowerCase())}
+
+export const HARVEST_PARTNER_MS=60000,HARVEST_PARTNER_COOLDOWN_MS=60000,HARVEST_PARTNER_MIN_HUNGER=6;
+export function harvestPartnerDecision({creature,hunger,busy,now,cooldown}){
+ if(creature?.species!=='mete'||!Number.isSafeInteger(creature.level)||creature.level<3)return 'locked';
+ if(busy)return 'busy';if(!Number.isSafeInteger(now)||now<0||cooldown!==undefined&&(!Number.isSafeInteger(cooldown)||cooldown<0))return 'unknown';
+ if(cooldown>now)return 'cooldown';if(!Number.isFinite(hunger)||hunger<HARVEST_PARTNER_MIN_HUNGER)return 'hungry';return 'ready';
+}
+export function harvestPartnerKey(name){if(typeof name!=='string'||!name.trim()||name.length>128)return null;return 'lanternmap:summon.harvest.v1.'+encodeURIComponent(name.normalize('NFC').toLowerCase())}

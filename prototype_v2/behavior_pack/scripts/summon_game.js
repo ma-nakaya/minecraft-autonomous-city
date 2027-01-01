@@ -4,7 +4,7 @@ import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
-import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase,canGlow,glowDecision,GLOW_DURATION,GLOW_COOLDOWN_MS,glowKey,GLOW_COST} from './summon_ability_rules.js';
+import {harvestPartnerDecision,harvestPartnerKey,HARVEST_PARTNER_MS,HARVEST_PARTNER_COOLDOWN_MS,HARVEST_PARTNER_MIN_HUNGER,canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase,canGlow,glowDecision,GLOW_DURATION,GLOW_COOLDOWN_MS,glowKey,GLOW_COST} from './summon_ability_rules.js';
 import {NODES,HIGHLAND_NODES} from './forage_rules.js';
 import {highlandReady} from './ecology.js';
 import {activeCompanion} from './trial_rules.js';
@@ -39,7 +39,7 @@ const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.sl
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const stairMotions=new Map();
-const playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
+const civicWork=new Map(),playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 const lastKey=p=>'lanternmap:summon.last.v1.'+encodeURIComponent(principal(p));
@@ -145,7 +145,7 @@ export function requestForageSense(world,p,now=Date.now()){
  const k='lanternmap:summon.forage.v1',old=p.getDynamicProperty(k);if(old!==undefined&&(!Number.isSafeInteger(old)||old<0)){say(p,'採食探索の記録を確認できません。');return 'unknown'}
  if(old>now){say(p,'落ち枝さがしはあと'+Math.ceil((old-now)/1000)+'秒で使えます。');return 'cooldown'}
  const active=activeCompanion(world,p,7,true);if(!active||!canForage(active.creature)){say(p,'Lv3以上のメテを近くに呼ぶと、落ち枝さがしを使えます。');return 'locked'}
- if(puzzleHolds.has(active.creature.id)){say(p,'相棒は仕掛けを押さえている。先に追従に戻そう。');return 'busy'}
+ if(puzzleHolds.has(active.creature.id)||civicWork.has(active.creature.id)){say(p,'相棒は仕掛けを押さえている。先に追従に戻そう。');return 'busy'}
  p.setDynamicProperty(k,now+FORAGE_COOLDOWN_MS);if(p.getDynamicProperty(k)!==now+FORAGE_COOLDOWN_MS)return 'unknown';
  const d=p.dimension,e=active.entity,read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);if(v===undefined)return null;try{return JSON.parse(v)}catch{return undefined}};
  const result=locateReadyWood([...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])],e.location,read,pos=>typeAt(d,pos));
@@ -203,7 +203,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -215,7 +215,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
+   if(state.active&&state.active!==c.id){recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
    let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);presentArrival(p,e);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
@@ -223,7 +223,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='護衛'||cmd.kind==='追従'){
    if(!state.active){say(p,'先に召喚してください。');return true}
-   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
+   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
@@ -269,7 +269,7 @@ export function portalCompanion(world,p,bond,target){
   if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
   const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
   if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||!matchesManifest(world,e,id)||entities(p.dimension).filter(q=>bondTag(q)===id&&matchesManifest(world,q,id)).length!==1)return false;
-  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);forageLeads.delete(id);
+  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);cancelCivic(id,manifestations.get(id)?.e,p,null);forageLeads.delete(id);
   return gap(e.location,target)<.75
  }catch{return false}
 }
@@ -296,13 +296,31 @@ export function companionOwnerFor(e){
  const id=bondTag(e),actual=id?manifestations.get(id):null;
  try{return actual&&confirmCombatCompanion({cid:id,e,owner:actual.p})&&actual.p.dimension.id===e.dimension.id?actual.p:null}catch{return null}
 }
+function harvestPose(e,value){try{if(e.getProperty('lanternmap:harvesting')!==value)e.setProperty('lanternmap:harvesting',value)}catch{}}
+function cancelCivic(id,e,p,text){const h=civicWork.get(id);if(!h)return;civicWork.delete(id);routes.delete(id);routeJobs.delete(id);if(e)harvestPose(e,false);if(text&&p)say(p,text)}
+export function cancelHarvestPartner(id){const m=manifestations.get(id);cancelCivic(id,m?.e,m?.p,null)}
+export function harvestPartnerRequest(world,p,target){
+ try{if(!validSummonPlayer(p)||!allowsSummon(selectedWhistle(p),'mete')||gap(p.location,target)>5||!companionClear(p.dimension,'mete',target))return {status:'invalid'};
+  const a=activeCompanion(world,p,8,true),key=harvestPartnerKey(p.name);if(!a||!key)return {status:'locked'};const c=a.creature,e=a.entity,now=Date.now(),old=world.getDynamicProperty(key),h=hungerSnapshot(p);
+  const status=harvestPartnerDecision({creature:c,hunger:h?.value,busy:puzzleHolds.has(c.id)||forageLeads.has(c.id)||civicWork.has(c.id)||combatTargets.has(c.id),now,cooldown:old});
+  if(status!=='ready')return {status};if(gap(e.location,target)>9)return {status:'invalid'};
+  const due=now+HARVEST_PARTNER_COOLDOWN_MS;world.setDynamicProperty(key,due);if(world.getDynamicProperty(key)!==due)return {status:'unknown'};
+  civicWork.set(c.id,{owner:p.id,entityId:e.id,target:{...target},until:now+HARVEST_PARTNER_MS,arrived:false});routes.delete(c.id);routeJobs.delete(c.id);return {status:'ready',id:c.id};
+ }catch{return {status:'unknown'}}
+}
+export function harvestPartnerState(world,p,id,target){try{const h=civicWork.get(id);if(!h||!validSummonPlayer(p)||h.owner!==p.id||h.until<=Date.now()||gap(p.location,target)>7||gap(h.target,target)>.1||(hungerSnapshot(p)?.value??0)<HARVEST_PARTNER_MIN_HUNGER)return 'cancel';const a=activeCompanion(world,p,10,false);if(!a||a.creature.id!==id||a.entity.id!==h.entityId||a.creature.species!=='mete'||a.creature.level<3||!companionClear(p.dimension,'mete',target))return 'cancel';return h.arrived&&gap(a.entity.location,target)<.55?'arrived':'walking'}catch{return 'cancel'}}
+function civicTick(world,d,e,p,c,now){const h=civicWork.get(c.id);if(!h)return false;const state=harvestPartnerState(world,p,c.id,h.target);if(state==='cancel'){cancelCivic(c.id,e,p,'メテは収穫の手伝いを中断した。');return false}
+ if(gap(e.location,h.target)<.45){h.arrived=true;stopMotion(e);faceToward(e,{x:303.5,y:-54,z:-38.5});harvestPose(e,true);return true}
+ h.arrived=false;harvestPose(e,false);routedMove(d,e,c,h.target,now,false,.35);return true
+}
+export function harvestPartnerStatus(){return [...civicWork].map(([id,h])=>({id,target:h.target,arrived:h.arrived,until:h.until}))}
 export function holdSummonOnPlate(world,p,target){
  if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
  try{const r=getActiveSummon(world,p);if(!r.ok||!r.creature)return false;const c=r.creature,d=p.dimension;
   if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:north_plate_off','lanternmap:north_plate_on'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
   const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;
   const path=planWalk(d,es[0].location,target,{maxNodes:180});if(gap(es[0].location,target)>.38&&!path?.length)return false;
-  forageLeads.delete(c.id);puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
+  cancelCivic(c.id,es[0],p,'収穫の手伝いを中断した。');forageLeads.delete(c.id);puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
  }catch{return false}
 }
 function cancelForage(id,p,text){if(!forageLeads.has(id))return;forageLeads.delete(id);routes.delete(id);routeJobs.delete(id);if(text)say(p,text)}
@@ -412,6 +430,7 @@ export function tickSummons(world,d,players,now=Date.now()){
  for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,h] of forageLeads)if(!active.has(id)||h.until+5000<now)forageLeads.delete(id);
+ for(const [id,h] of civicWork)if(!active.has(id)||h.until<=now){const m=manifestations.get(id);cancelCivic(id,m?.e,m?.p,null)}
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
@@ -436,6 +455,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     enemy=wild?.e;
    }
    if(enemy){
+    cancelCivic(id,e,p,'敵が近いので、収穫を中断した。');
     cancelForage(id,p,'敵が近いので、メテは案内を中断した。');
     const reach=trial&&enemy.id===trial.id?2.4:2.1;
     if(gap(e.location,enemy.location)<=reach&&canSee(d,e.location,enemy.location)){
@@ -445,6 +465,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     }
     routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1);continue
    }
+   if(civicTick(world,d,e,p,c,now))continue;
    if(forageTick(world,d,e,p,c,now))continue;
    follow(d,e,p,c,now)
   }catch{stopMotion(e);routes.delete(id);routeJobs.delete(id)}
