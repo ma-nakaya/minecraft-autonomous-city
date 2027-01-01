@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:mirror_minnow",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mirror_minnow"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.mirror_minnow"
+      },
+      "animations": {
+        "swim": "animation.lanternmap.mirror_minnow.swim"
+      },
+      "scripts": {
+        "animate": [
+          "swim"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.mirror_minnow"
+      ]
+    }
+  }
+}

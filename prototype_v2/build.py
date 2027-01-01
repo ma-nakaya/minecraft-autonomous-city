@@ -71,6 +71,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_cart_wheel.py")],cwd=her
 subprocess.run([sys.executable,str(here/"tools/generate_village_meals.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_orchard_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ridge_rush_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_mirror_lake_plan.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_mirror_lake_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)

@@ -1,0 +1,38 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.mirror_ray.swim": {
+      "loop": true,
+      "bones": {
+        "fin_l": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*220)*24"
+          ]
+        },
+        "fin_r": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin(query.anim_time*220)*24"
+          ]
+        },
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*140)*16",
+            0
+          ]
+        },
+        "tail_tip": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*140-45)*25",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

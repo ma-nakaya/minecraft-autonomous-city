@@ -267,6 +267,18 @@
     },
     "lanternmap_orchard_basket_full": {
       "textures": "textures/blocks/orchard_basket_full"
+    },
+    "lanternmap_lake_algae": {
+      "textures": "textures/blocks/lake_algae"
+    },
+    "lanternmap_lake_shell_ripe": {
+      "textures": "textures/blocks/lake_shell_ripe"
+    },
+    "lanternmap_lake_shell_bare": {
+      "textures": "textures/blocks/lake_shell_bare"
+    },
+    "lanternmap_lake_relic": {
+      "textures": "textures/blocks/lake_relic"
     }
   }
 }
