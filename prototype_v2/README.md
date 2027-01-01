@@ -57,3 +57,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [ヨシの沼の生態 v0.63](docs/REED_LIFE_V0630.md)
 
 [ヨシの沼：採取と再生 v0.64](docs/REED_HARVEST_V0640.md)
+
+[ヨシの沼：水路の時間制謎解き v0.65](docs/REED_CISTERN_V0650.md)

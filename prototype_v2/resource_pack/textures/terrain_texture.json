@@ -234,6 +234,12 @@
     },
     "lanternmap_camp_canvas": {
       "textures": "textures/blocks/camp_canvas"
+    },
+    "lanternmap_cistern_intake": {
+      "textures": "textures/blocks/cistern_intake"
+    },
+    "lanternmap_cistern_outlet": {
+      "textures": "textures/blocks/cistern_outlet"
     }
   }
 }
