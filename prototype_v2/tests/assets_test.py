@@ -249,6 +249,10 @@ def validate():
         assert set(anim[client["animations"]["flight"]]["bones"])<=bones
         assert {"left","right"}<=set(anim[client["animations"]["flight"]]["bones"])
         png(RP/("textures/entity/"+name+".png"),(64,64))
+    rock=read(BP/"blocks/claw_rock.json")["minecraft:block"]["components"]
+    assert rock["minecraft:geometry"] in geometry and "lanternmap:field_interact" in rock
+    png(RP/"textures/blocks/claw_rock.png",(16,16),True)
+    assert (RP/"textures/blocks/claw_rock.png").read_bytes()!=(RP/"textures/blocks/stone.png").read_bytes()
     pngs=list(RP.glob("textures/**/*.png"))
     # New game items expand the atlas. Validate referenced textures rather than
     # freezing the count from an old release.

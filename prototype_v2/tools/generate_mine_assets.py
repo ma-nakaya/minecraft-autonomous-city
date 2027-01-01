@@ -52,3 +52,14 @@ art.save(RP/'textures/entity'/(name+'.png'))
 v=json.loads((RP/'entity'/(wild+'.entity.json')).read_text(encoding='utf8'));d=v['minecraft:client_entity']['description'];d['identifier']=N+name;d['textures']['default']='textures/entity/'+name;emit(RP/'entity'/(name+'.entity.json'),v)
 for lang,lab in [('ja_JP','カゲヅメ'),('en_US','Kagezume')]:
  q=RP/'texts'/(lang+'.lang');label='entity.'+N+name+'.name';lines=[l for l in q.read_text(encoding='utf8').splitlines() if l.split('=',1)[0]!=label];q.write_text('\n'.join(lines+[label+'='+lab])+'\n',encoding='utf8')
+
+# Original cracked stone cube, visibly distinct from surrounding walls.
+a=Art(16,16);a.noise(0,0,16,16,(83,92,105),random.Random('claw_rock'),9)
+for x,y,u,v in [(1,0,5,5),(5,5,4,9),(4,9,9,12),(9,12,8,15),(5,5,10,4),(10,4,14,0),(9,12,15,10)]:
+ a.line(x,y,u,v,(31,38,50));a.line(x+1,y,u+1,v,(152,148,128))
+a.save(RP/'textures/blocks/claw_rock.png')
+f=BP/'blocks/stone.json';b=json.loads(f.read_text(encoding='utf8'));b['format_version']='1.21.90';b['minecraft:block']['description']['identifier']=N+'claw_rock';c=b['minecraft:block']['components'];c['minecraft:material_instances']['*']['texture']='lanternmap_claw_rock';c['minecraft:destructible_by_explosion']['explosion_resistance']=100;c['minecraft:loot']='loot_tables/blocks/field_empty.json';c[N+'field_interact']={};emit(BP/'blocks/claw_rock.json',b)
+f=RP/'textures/terrain_texture.json';t=json.loads(f.read_text(encoding='utf8'));t['texture_data']['lanternmap_claw_rock']={'textures':'textures/blocks/claw_rock'};emit(f,t)
+for language,label in [('ja_JP','ひびの入った岩'),('en_US','Cracked vein rock')]:
+ f=RP/'texts'/(language+'.lang');t=f.read_text(encoding='utf8');line='tile.lanternmap:claw_rock.name='+label
+ if line not in t.splitlines():f.write_text(t.rstrip()+'\n'+line+'\n',encoding='utf8')

@@ -8,7 +8,7 @@ export const SUMMON_CATALOG=Object.freeze({
  rekkyu:row('レッキュウ','boss','大型異形・防衛','rekkyu',.68,3,5,'天空の草地・高原','捕食・敵対','防衛・重量仕掛け',1,true,false,true),
  veilback:row('カスミ','craft','薄霞花の探索・重り','veilback',.36,2,2,'地上のかすみ野','草食・警戒','花の探索',0,false,true,false),
  cinderling:row('トウビムシ','defeat','設備探索・共闘','cinderling',.42,1,3,'地上のかすみ野','夜行・捕食','暗がりの灯',2,false,false,false),
- mine_claw:row('カゲヅメ','defeat','狭い坑道での共闘','bond_mine_claw',.48,1,3,'天空の北の坑道','暗がり・敵対','狭い通路での共闘',2,true,false,true)
+ mine_claw:row('カゲヅメ','defeat','狭い坑道での共闘','bond_mine_claw',.48,1,3,'天空の北の坑道','暗がり・敵対','狭い通路での共闘・岩くだき',2,true,false,true)
 });
 const rows=Object.entries(SUMMON_CATALOG),projection=k=>Object.freeze(Object.fromEntries(rows.map(([id,c])=>[id,c[k]])));
 export const SUMMON_ENTITY_TYPES=projection('manifest'),SUMMON_RADIUS=projection('radius'),SUMMON_HEADROOM=projection('headroom'),SUMMON_ATTACK=projection('attack');

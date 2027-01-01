@@ -81,3 +81,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [風麦の里の共同収穫 v0.107.0](docs/VILLAGE_PARTNER_V1070.md)：メテの実物作業と住民の食料経済。
 
 - [カゲヅメと召喚獣カタログ v0.108.0](docs/MINE_CONTRACT_V1080.md)
+
+- [カゲヅメの岩くだき v0.109.0](docs/CLAW_VEIN_V1090.md)
