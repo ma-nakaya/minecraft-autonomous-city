@@ -41,7 +41,7 @@ function fixture(){
 }
 function route(f,p){
  f.at(p,"label");assert.match(f.command(p,"物語:調べる"),/第2日/);
- f.talk(p,"nagi");assert.match(f.command(p,"物語:ナギ"),/祖母/);
+ f.talk(p,"nagi");assert.match(f.command(p,"物語:ナギ"),/父が突然いなくなった/);
  f.talk(p,"oru");assert.match(f.command(p,"物語:オル"),/橋の事故/);
  f.talk(p,"mitsu");assert.match(f.command(p,"物語:ミツ"),/補修材/);
  f.at(p,"ridge");assert.match(f.command(p,"物語:調べる"),/南の道/);

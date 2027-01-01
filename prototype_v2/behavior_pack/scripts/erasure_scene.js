@@ -1,3 +1,4 @@
+import {collectTrace} from './family_clue.js';
 import {world,system} from '@minecraft/server';
 import {ERASURE_SCENE_PLAN as P} from './erasure_scene_plan.js';
 import {exactSite} from './exact_site.js';
@@ -87,7 +88,7 @@ export function erasurePlaceProtected(q,d){return site.ready()&&over(d)&&q.x>=43
 export function erasureTap(p,b){
  if(!erasureBlock(b)||!visibleBlock(p,b.location,.35,4))return false;
  const s=read(),v=signal(p.dimension);if(!s||!v)return false;
- if(same(b,P.tag)){if(v.tag===F){if(record(p,'discovered'))sendReadable(p,'札の名前が消えている。何者かがここで装置を使った痕跡だ。')}else sendReadable(p,'この札には作業員の名前が書かれている。');return true}
+ if(same(b,P.tag)){if(v.tag===F){if(record(p,'discovered')){sendReadable(p,'札の名前が消えている。何者かがここで装置を使った痕跡だ。');collectTrace(p)}}else sendReadable(p,'この札には作業員の名前が書かれている。');return true}
  if(!['retreat','done','blocked'].includes(s.phase)||v.tag!==F&&s.phase!=='blocked'){sendReadable(p,'まだ装置を止める必要はない。');return true}
  if(v.mode==='on'){if(!setLever(p.dimension,false))return false;sendReadable(p,'電源を切った。灯が消えるか確認しよう。');return true}
  if(v.mode==='off'){if(v.tag===F&&record(p,'inspectedOff'))sendReadable(p,'装置は止まっている。消えた名前は戻っていない。');return true}

@@ -64,6 +64,9 @@
     },
     "lanternmap_traveler_map": {
       "textures": "textures/items/traveler_map"
+    },
+    "lanternmap_erased_trace": {
+      "textures": "textures/items/erased_trace"
     }
   }
 }

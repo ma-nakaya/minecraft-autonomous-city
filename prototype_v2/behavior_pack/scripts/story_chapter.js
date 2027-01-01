@@ -1,3 +1,4 @@
+import {familyFact} from './family_clue_rules.js';
 import {stationReport,stationReported} from './opening_station_rules.js';
 import {sendReadable} from './display_ja.js';
 // Authored story facts are revealed by physical evidence, never by an arbitrary chat completion.
@@ -29,7 +30,7 @@ export const PROJECT=Object.freeze({id:"towa_cargo_pad",title:"荷さばき台�
 const ROLES=Object.freeze({nagi:"ナギ",oru:"オル",mitsu:"ミツ",yuno:"ユノ"});
 const WEST=["nagi","oru","mitsu"],OBS=MARKERS.map(x=>x.id).concat("creature");
 const LINES=Object.freeze({
- nagi:"ナギ：谷の旧宿場から引っ越してきたの。祖母が突然いなくなったの。町の人は、そんな人はいなかったと言う。昨日は思い出せた顔も、今朝はぼんやりしているの。向こうに人がいるなら、消息を確かめてほしい。",
+ nagi:"ナギ：谷の旧宿場から引っ越してきたの。父が突然いなくなったの。町の人は、そんな人はいなかったと言う。昨日は思い出せた顔も、今朝はぼんやりしているの。向こうに人がいるなら、消息を確かめてほしい。",
  oru:"オル：橋の事故で仲間を失った。荷車を渡すにはまず安全を確かめないと。南の尾根を使った荷運びの記録があったはずだ。",
  mitsu:"ミツ：橋の補修材は工房にある。安全な道なら、荷台や道具を使う方法もあるよ。戻ったら、何を見たか聞かせて。",
  yuno:"ユノ：私たちはここで暮らしている。昔、旧道を広げたことで事故と争いが起きた。自分たちの暮らしを守るため、地図から外してもらったんだ。必要な荷物の行き来は続けたい。でも、地図だけでなく、人の記憶が薄れていくのは私たちが望んだことじゃない。",
@@ -262,7 +263,8 @@ export function storyFactsFor(world,e){
   if(!id)return [];
   const out=[];
   // Authored personal testimony, not a claim that another player observed or solved it.
-  if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、突然姿を消した父を探している。周囲の人から「そんな人はいなかった」と言われ、自分も父の顔を忘れ始めている。父の行方と異変の原因は未確認。祖母への手紙は別の出来事。'});
+  if(id==='nagi'&&familyFact(world))out.push(familyFact(world));
+   if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、突然姿を消した父を探している。周囲の人から「そんな人はいなかった」と言われ、自分も父の顔を忘れ始めている。父の行方と異変の原因は未確認。祖母への手紙は別の出来事。'});
   if(id==='nagi'&&stationReported(world))out.push({id:'story2-faded-tag',site:'arrival',text:'旅人が配達台の灯をつけ、かすれた荷札の裏に残ったナギの名前を報告した。ナギは父の印だと気づいたが、父の行方と犯人はまだ確認できていない。'});
   if(id==='yuno')out.push({id:'story2-yuno-memory',site:'oldSettlement',text:'ユノ本人は、旧道を地図から外したことと、今の不可解な記憶の消失は別の出来事だと考えている。記憶消失の原因・犯人は知らない。'});
   if(s.label&&s.knownLabel.includes(id))out.push({id:"story1-label",site:"dispatch",text:`旅人が第${s.label.day}日付の旧宿場の荷札を調べて話を聞いた。荷物が実際に配送されたとは確認していない。`});
