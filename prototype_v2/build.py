@@ -36,6 +36,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_shrine_seal.py")],cwd=he
 subprocess.run([sys.executable,str(here/"tools/generate_merchant_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_whistle_variants.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_tile.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ground_village.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
