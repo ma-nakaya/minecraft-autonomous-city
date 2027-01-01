@@ -11,3 +11,12 @@ test('cooldown, displaced blocks, unsupported or unloaded sites, invalid state a
 
 test('safe physical approach and fresh node guard',()=>{assert.equal(readyWood(node,()=>ready,type),true);assert.equal(readyWood(node,()=>({...ready,phase:'cooldown'}),type),false);assert.equal(readyWood(node,()=>ready,()=>null),false);const q=woodApproach(node,p,x=>x.y===node.pos.y&&x.x===node.pos.x+1.5);assert.equal(q.x,node.pos.x+1.5);assert.equal(woodApproach(node,p,()=>false),null)});
 test('lead waits for owner, never arrives remotely or with invalid node, then holds briefly',()=>{const base={valid:true,remaining:1000,ownerDistance:3,atTarget:false,ownerNear:false,shown:false};assert.equal(leadPhase(base),'walk');assert.equal(leadPhase({...base,ownerDistance:8}),'wait');assert.equal(leadPhase({...base,ownerDistance:15}),'cancel');assert.equal(leadPhase({...base,atTarget:true}),'wait');assert.equal(leadPhase({...base,atTarget:true,ownerNear:true}),'arrive');assert.equal(leadPhase({...base,atTarget:true,ownerNear:true,shown:true}),'hold');assert.equal(leadPhase({...base,valid:false}),'cancel');assert.equal(leadPhase({...base,remaining:0}),'cancel')});
+
+import {canGlow,glowDecision,GLOW_COOLDOWN_MS,GLOW_DURATION} from '../behavior_pack/scripts/summon_ability_rules.js';
+test('cinderling Lv3 glow is species-specific and cannot spend while busy, buffed, hungry, cooling or corrupt',()=>{
+ const v={creature:{species:'cinderling',level:3},blocked:false,existingEffect:false,cooldown:undefined,now:1000,hunger:4};
+ assert.equal(canGlow(v.creature),true);assert.equal(glowDecision(v),'ready');assert.equal(glowDecision({...v,creature:{species:'mete',level:20}}),'locked');assert.equal(glowDecision({...v,creature:{species:'cinderling',level:2}}),'locked');assert.equal(glowDecision({...v,blocked:true}),'busy');assert.equal(glowDecision({...v,existingEffect:true}),'effect');assert.equal(glowDecision({...v,cooldown:2000}),'cooldown');assert.equal(glowDecision({...v,cooldown:'corrupt'}),'unknown');assert.equal(glowDecision({...v,hunger:3}),'hungry');assert.equal(GLOW_DURATION,600);assert.equal(GLOW_COOLDOWN_MS,60000);assert.match(abilityText(v.creature),/30秒/);
+});
+
+import {glowKey} from '../behavior_pack/scripts/summon_ability_rules.js';
+test('glow cooldown is keyed by canonical authenticated name, not temporary entity ID',()=>{assert.equal(glowKey('Alice'),glowKey('ALICE'));assert.notEqual(glowKey('Alice'),glowKey('Bob'));assert.equal(glowKey('bad|name'),null);assert.equal(glowKey(''),null)});

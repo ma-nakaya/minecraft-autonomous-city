@@ -4,7 +4,7 @@ import {sendReadable,ReadableForm} from './display_ja.js';
 import {FOOD_GUIDE} from './hunger_rules.js';
 // v0.5.1: touch-friendly, per-player Adventure Journal. No gameplay state is changed
 // directly by menu selections: the existing validated handlers execute the request.
-import {abilityText,canForage} from './summon_ability_rules.js';
+import {abilityText,canForage,canGlow} from './summon_ability_rules.js';
 import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
 import {openingPhase} from './opening.js';
 import {alchemyJournalText} from './alchemy_plan.js';
@@ -129,7 +129,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
    page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
-  summon_controls:p=>{const s=readSummonLedger(world,p),profile=selectedWhistle(p);return basic((profile?.name??'笛')+'・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n'+(profile?.guide??'笛を手に持ってください。')+'\n振る＝召喚・帰還。帰還は無料。使う＝仲間の選択と指示。追加効果は60秒ごと。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('メテ：落ち枝さがし','召喚獣:採食探索')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
+  summon_controls:p=>{const s=readSummonLedger(world,p),profile=selectedWhistle(p);return basic((profile?.name??'笛')+'・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n'+(profile?.guide??'笛を手に持ってください。')+'\n振る＝召喚・帰還。帰還は無料。使う＝仲間の選択と指示。追加効果は60秒ごと。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('メテ：落ち枝さがし','召喚獣:採食探索')]:[]),...(s.ok&&canGlow(s.creatures.find(c=>c.id===s.active))?[R('トウビムシ：暗がりの灯','召喚獣:暗がりの灯')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
   capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\nレッキュウ：倒した証1つを集め、共同商店で契約すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\nトウビムシ：倒した証2つを集め、共同商店で契約すると仲間になります。',[
    page('← 召喚獣','summon')
   ]),
