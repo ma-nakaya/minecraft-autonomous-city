@@ -1,4 +1,6 @@
 import {sendReadable} from './display_ja.js';
+import {WRECK_PLAN,WRECK_KEY} from './wreck_plan.js';
+import {exactRecord} from './exact_site_rules.js';
 const CHESTS=[
  {id:"inn",x:-20,y:71,z:-18,hint:"西の宿の裏手、北風の通る路地。",key:"bronze"},
  {id:"forge",x:4,y:71,z:-14,hint:"工房の外壁沿い。道具を置く場所とは少し離れている。"},
@@ -7,14 +9,17 @@ const CHESTS=[
  {id:"east",x:67,y:71,z:-16,hint:"対岸の住居より北、建物の裏。"},
  {id:"depot",x:87,y:71,z:19,hint:"対岸の倉庫の外、南側の狭い隙間。",locked:"silver"},
  {id:"cargo",x:18,y:71,z:-17,hint:"古い貨物線の近く、線路と工房の間。"},
- {id:"east_workshop",x:455,y:-51,z:110,hint:"東の街道、古い荷物工房の倉。",requires:"lanternmap:east.workshop.gate.v1"}
+ {id:"east_workshop",x:455,y:-51,z:110,hint:"東の街道、古い荷物工房の倉。",requires:"lanternmap:east.workshop.gate.v1"},
+ {id:"wreck_cabin",x:WRECK_PLAN.cache[0],y:WRECK_PLAN.cache[1],z:WRECK_PLAN.cache[2],hint:"沈んだ荷船。折れた帆柱の裏、残った船室に箱がある。水の息の薬が役立つ。",site:WRECK_KEY,underwater:true,relic:"古い羅針盤"}
 ];
 export {CHESTS};
 export const TAG="lanternmap:treasure.v1";
+const WATER=new Set(["minecraft:water","minecraft:flowing_water"]);
 const AIR=new Set(["minecraft:air","minecraft:cave_air","minecraft:void_air"]);
 const FLOOR=new Set(["lanternmap:ground","lanternmap:stone","lanternmap:path","lanternmap:beam","lanternmap:metal","lanternmap:plaster","lanternmap:moss"]);
 const KEYS={bronze:"古銅の鍵",silver:"銀縁の鍵"};
 const RELICS=["風紋の石片","擦れた銘板","蒼い硝子片","真鍮の歯車","緋色の封蝋","星模様の陶片","遠い街の旅札"];
+function authoredReady(world,c){return (!c.requires||world.getDynamicProperty(c.requires)==="open")&&(!c.site||c.site===WRECK_KEY&&exactRecord(world.getDynamicProperty(c.site),WRECK_PLAN)?.phase==="complete")}
 function type(c){return c.locked?"lanternmap:locked_cache":"lanternmap:cache"}
 function block(d,p){try{return d.getBlock({x:p.x,y:p.y,z:p.z})}catch{return null}}
 function typeAt(d,p){return block(d,p)?.typeId}
@@ -27,12 +32,12 @@ function clearPlacement(d,c){
 export function installTreasureBoxes(world,dim){
  for(const c of CHESTS){
   const marker=TAG+".installed."+c.id;
-  if(c.requires&&world.getDynamicProperty(c.requires)!=="open")continue;
+  if(!authoredReady(world,c))continue;
   try{
    if(world.getDynamicProperty(marker)===true)continue;
    const b=block(dim,c);if(!b)continue;
    if(b.typeId===type(c)){world.setDynamicProperty(marker,true);continue}
-   if(c.requires)continue; // authored site caches are installed only by the exact-site migration
+   if(c.requires||c.site)continue; // authored site caches are installed only by the exact-site migration
    if(!clearPlacement(dim,c))continue;
    if(typeof dim.getEntities==="function"&&dim.getEntities({location:{x:c.x+.5,y:c.y+.5,z:c.z+.5},maxDistance:1.5}).length)continue;
    b.setType(type(c));
@@ -49,7 +54,7 @@ function requireState(raw,seed){
  const s=JSON.parse(raw);
  if(s.v!==1||typeof s.seed!=="string"||!s.opened||!s.keys||!Array.isArray(s.hints)||!Number.isSafeInteger(s.shards)||s.shards<0)throw Error("invalid treasure state");
  for(const k of Object.keys(KEYS))if(!Number.isSafeInteger(s.keys[k])||s.keys[k]<0||s.keys[k]>1)throw Error("invalid key state");
- for(const [id,r] of Object.entries(s.opened))if(!CHESTS.some(c=>c.id===id)||!RELICS.includes(r.relic)||!Number.isSafeInteger(r.shards)||r.shards<1||r.shards>3)throw Error("invalid claim state");
+ for(const [id,r] of Object.entries(s.opened)){const c=CHESTS.find(c=>c.id===id);if(!c||!r||!(c.relic?r.relic===c.relic:RELICS.includes(r.relic))||!Number.isSafeInteger(r.shards)||r.shards<1||r.shards>3)throw Error("invalid claim state");}
  return s;
 }
 // Online-mode BDS supplies an authenticated Gamertag. Entity IDs (including simulated
@@ -91,7 +96,7 @@ export function readTreasureLedger(world,player){
 export function claim(s,c){
  if(s.opened[c.id])return {ok:false,reason:"opened"};
  if(c.locked&&s.keys[c.locked]!==1)return {ok:false,reason:"locked"};
- const h=hash(s.seed+"|"+c.id),reward={relic:RELICS[h%RELICS.length],shards:1+((h>>>7)%3)};
+ const h=hash(s.seed+"|"+c.id),reward={relic:c.relic??RELICS[h%RELICS.length],shards:1+((h>>>7)%3)};
  if(c.locked)s.keys[c.locked]=0;
  if(c.key)s.keys[c.key]=1;
  s.opened[c.id]=reward;s.shards+=reward.shards;
@@ -116,7 +121,7 @@ export function interactTreasure(world,ev){
  if(!c||b.typeId!==type(c))return false;
  try{
   if(player.dimension.id!=="minecraft:overworld"&&player.dimension.id!=="overworld")return false;
-  if(c.requires&&world.getDynamicProperty(c.requires)!=="open")return false;
+  if(!authoredReady(world,c))return false;
   if(!near(player,c)||!canSeeChest(player,c)||world.getDynamicProperty(TAG+".installed."+c.id)!==true)return false;
   const l=loadLedger(world,player),s=l.state;
   const r=claim(s,c);
@@ -156,11 +161,13 @@ export function treasureChatCommand(message){
 }
 function chestDistance(player,c){const p=player.location;return Math.hypot(p.x-c.x-.5,p.y-c.y,p.z-c.z-.5)}
 function canSeeChest(player,c){
- const from={...player.location,y:player.location.y+1.45},to={x:c.x+.5,y:c.y+.55,z:c.z+.5};
+ const from=c.underwater?player.getHeadLocation():{...player.location,y:player.location.y+1.45};
+ if(c.underwater&&!WATER.has(typeAt(player.dimension,{x:Math.floor(from.x),y:Math.floor(from.y),z:Math.floor(from.z)})))return false;
+ const to={x:c.x+.5,y:c.y+.55,z:c.z+.5};
  const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z)*5));
  for(let i=1;i<n;i++){const t=i/n,q={x:Math.floor(from.x+(to.x-from.x)*t),y:Math.floor(from.y+(to.y-from.y)*t),z:Math.floor(from.z+(to.z-from.z)*t)};
   if(q.x===c.x&&q.y===c.y&&q.z===c.z)continue;
-  if(!AIR.has(typeAt(player.dimension,q)))return false;
+  const actual=typeAt(player.dimension,q);if(!AIR.has(actual)&&!(c.underwater&&WATER.has(actual)))return false;
  }
  return true;
 }
@@ -174,7 +181,7 @@ export function handleTreasureChat(world,player,message){
    sendReadable(player,"箱が見える3m以内で「箱：開く」。開封済み箱では「箱：手掛かり」で探索片を使えます。");return true;
   }
   if(!["overworld","minecraft:overworld"].includes(player.dimension.id)){sendReadable(player,"近くに隠し箱がありません。");return true}
-  const c=CHESTS.filter(c=>chestDistance(player,c)<=3&&world.getDynamicProperty(TAG+".installed."+c.id)===true&&typeAt(player.dimension,c)===type(c)&&canSeeChest(player,c)).sort((a,b)=>chestDistance(player,a)-chestDistance(player,b))[0];
+  const c=CHESTS.filter(c=>authoredReady(world,c)&&chestDistance(player,c)<=3&&world.getDynamicProperty(TAG+".installed."+c.id)===true&&typeAt(player.dimension,c)===type(c)&&canSeeChest(player,c)).sort((a,b)=>chestDistance(player,a)-chestDistance(player,b))[0];
   if(!c){sendReadable(player,"見える位置の箱から3m以内に近づいてください。");return true}
   if(cmd==="hint"){const s=readTreasureLedger(world,player);if(!s.opened[c.id]){sendReadable(player,"先に自分の箱を開けてください。");return true}}
   const b=block(player.dimension,c);if(b)interactTreasure(world,{player,block:b,sneaking:cmd==="hint",isFirstEvent:true});
