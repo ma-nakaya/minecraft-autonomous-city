@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {grantMenuItem,MENU_ITEM,MENU_GRANT,menuController,menuChatCommand,hasMenuSelected,installSystemMenu} from '../behavior_pack/scripts/system_menu.js';
-import {captureSummon,offerSummon} from '../behavior_pack/scripts/summon_ledger.js';
+import {captureSummon,offerSummon,setActiveSummon,recordSummonActivity} from '../behavior_pack/scripts/summon_ledger.js';
 function fixture(guideStatus=()=>null,tradeAccess=p=>p.atCounter!==false){
  const dp=new Map([['lanternmap:initialized_v2',true]]),pd=new Map(),inv=[];
  const world={getDynamicProperty:k=>dp.get(k),setDynamicProperty:(k,v)=>dp.set(k,v),getAllPlayers:()=>players};
@@ -130,3 +130,5 @@ test('trade partner leaving during confirmation prevents dispatch',async()=>{
  const f=fixture();captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:test-a',evidenceId:'ev:test-a'});captureSummon(f.world,f.q,{species:'mete',kind:'craft',wildId:'wild:test-b',evidenceId:'ev:test-b'});
  f.formSteps.push(0,0,0,0,form=>{f.q.atCounter=false;return {selection:0,canceled:false}});f.c.open(f.p,'trade');await finish(f);assert.equal(f.commands.length,0);assert.equal(f.seen.at(-1).t,'交換提案の確認');
 });
+
+test('forage ability is shown only for an actively summoned level 3 mete in whistle menu',async()=>{const f=fixture(),r=captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:forage',evidenceId:'ev:forage'});assert.ok(r.ok);assert.ok(setActiveSummon(f.world,f.p,r.creature.id).ok);f.c.open(f.p,'summon_controls');await finish(f);assert.ok(!f.seen.at(-1).rows.some(x=>x.includes('採食探索')));for(let i=0;i<3;i++)assert.ok(recordSummonActivity(f.world,f.p,{creatureId:r.creature.id,evidenceId:'xp:forage:'+i,kind:'battle'}).ok);f.formSteps.push(v=>({canceled:false,selection:v.rows.findIndex(x=>x.includes('採食探索'))}));f.c.open(f.p,'summon_controls');await finish(f);assert.deepEqual(f.commands,[['A','召喚獣:採食探索']]);});

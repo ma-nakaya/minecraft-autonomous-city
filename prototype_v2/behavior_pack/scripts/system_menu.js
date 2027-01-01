@@ -1,5 +1,6 @@
 // v0.5.1: touch-friendly, per-player Adventure Journal. No gameplay state is changed
 // directly by menu selections: the existing validated handlers execute the request.
+import {abilityText,canForage} from './summon_ability_rules.js';
 import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
 import {openingPhase} from './opening.js';
 import {alchemyJournalText} from './alchemy_plan.js';
@@ -18,7 +19,7 @@ const key=p=>'player:'+p.name;
 const near=(a,b,n)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=n;
 const roles={nagi:'ナギ',oru:'オル',mitsu:'ミツ',yuno:'ユノ'};
 const label=c=>c.name+' Lv'+c.level+' 〔'+c.id+'〕';
-const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'');
+const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'')+(abilityText(c)?'\n'+abilityText(c):'');
 const message=(p,m)=>{try{p.sendMessage(m)}catch{}};
 export const menuChatCommand=m=>typeof m==='string'&&['メニュー','手帳'].includes(m.trim());
 export function hasMenuSelected(p){try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId===MENU_ITEM}catch{return false}}
@@ -122,7 +123,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
    page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
-  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
+  summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('芽蹄：採食探索','召喚獣:採食探索')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
   capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
    page('← 召喚獣','summon')
   ]),

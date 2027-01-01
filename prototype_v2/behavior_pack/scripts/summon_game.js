@@ -1,3 +1,7 @@
+import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS} from './summon_ability_rules.js';
+import {NODES,HIGHLAND_NODES} from './forage_rules.js';
+import {highlandReady} from './ecology.js';
+import {activeCompanion} from './trial_rules.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {tradeAtCounter} from './trade_venue.js';
 import {configureCombatTargets} from "./combat_targets.js";
@@ -83,7 +87,7 @@ export function handleCombatChat(world,p,raw){
 }
 export function parseSummonChat(raw){
  if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;const t=(m[1]||'').trim();if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
- if(['捕獲','報告','戻す','護衛','追従','霞背獣'].includes(t))return {kind:t};
+ if(['捕獲','報告','戻す','護衛','追従','霞背獣','採食探索'].includes(t))return {kind:t};
  const x=t.match(/^(召喚|承諾|取消)\s+([st][1-9]\d*)$/);if(x)return {kind:x[1],id:x[2]};
  const fields=t.split('|').map(v=>v.trim());
  if(fields[0]==='交換'&&fields.length===4&&fields[1]&&/^s[1-9]\d*$/.test(fields[2])&&/^s[1-9]\d*$/.test(fields[3]))return {kind:'交換',player:fields[1],give:fields[2],want:fields[3]};
@@ -119,11 +123,26 @@ export function summonNearbyHint(world,p){
  return null}catch{return null}
 }
 
+export function requestForageSense(world,p,now=Date.now()){
+ try{if(!validSummonPlayer(p)||heldType(p)!=='lanternmap:binding_whistle'){say(p,'結び笛を手に持って指示してください。');return 'invalid'}
+ const active=activeCompanion(world,p,7,true);if(!active||!canForage(active.creature)){say(p,'Lv3以上の芽蹄を近くに召喚すると、採食探索を使えます。');return 'locked'}
+ const k='lanternmap:summon.forage.v1',old=p.getDynamicProperty(k);if(old!==undefined&&(!Number.isSafeInteger(old)||old<0)){say(p,'採食探索の記録を確認できません。');return 'unknown'}
+ if(old>now){say(p,'採食探索はあと'+Math.ceil((old-now)/1000)+'秒で使えます。');return 'cooldown'}
+ p.setDynamicProperty(k,now+FORAGE_COOLDOWN_MS);if(p.getDynamicProperty(k)!==now+FORAGE_COOLDOWN_MS)return 'unknown';
+ const d=p.dimension,e=active.entity,read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);if(v===undefined)return null;try{return JSON.parse(v)}catch{return undefined}};
+ const result=locateReadyWood([...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])],e.location,read,pos=>typeAt(d,pos));
+ if(result.status!=='found'){say(p,result.status==='unknown'?'芽蹄は周囲の気配を確かめられなかった。':'芽蹄は近くに採れる落ち枝の気配を感じなかった。');return result.status}
+ say(p,'芽蹄の採食探索：'+result.direction+'、約'+result.meters+'mに落ち枝の気配。');
+ try{e.setRotation({x:0,y:Math.atan2(-result.dx,result.dz)*180/Math.PI});p.spawnParticle('lanternmap:opening_glint',result.pos)}catch{}
+ return 'found';
+ }catch{return 'unknown'}
+}
 export function handleSummonChat(world,p,raw){
  const cmd=parseSummonChat(raw);if(!cmd)return false;if(!validSummonPlayer(p)){say(p,'冒険・サバイバルモードの地上世界で利用できます。');return true}
  try{
   const state=readSummonLedger(world,p);if(!state.ok){tellFailure(p,state);return true}
-  if(cmd.kind==='list'||cmd.kind==='invalid'){
+      if(cmd.kind==='採食探索'){requestForageSense(world,p);return true}
+if(cmd.kind==='list'||cmd.kind==='invalid'){
    say(p,'【召喚獣図鑑】'+(state.creatures.length?'':'まだ仲間がいない。トワの南の草地にいる芽蹄が最初の仲間。結び笛（建材2個を縦）を作ろう。'));
    for(const c of state.creatures.slice(0,30))say(p,detail(c)+(state.active===c.id?' [召喚中]':''));
    for(const o of state.offers)say(p,'交換 '+o.id+' '+o.direction+' '+detail(o.give)+' ⇄ '+detail(o.want));
