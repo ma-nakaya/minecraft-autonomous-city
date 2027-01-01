@@ -1,3 +1,4 @@
+import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
@@ -15,7 +16,7 @@ import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './
 import {trialTarget,readTrial,saveTrial,replaceTrialCompanion,trialPlayerArea,principal as trialPrincipal} from "./trial_rules.js";
 import {shrineCrossing} from "./shrine_plan.js";
 import {storyMissionEligible} from './story_chapter.js';
-import {typeAt,canSee,nextMotion,stopMotion,planWalk,planWalkSteps} from './navigation.js';
+import {typeAt,canSee,nextMotion,stopMotion,planWalk,planWalkSteps,faceToward} from './navigation.js';
 import {LAYOUT} from './layout.js';
 import {SURVEYS,SURVEY_TYPE} from './investigation.js';
 import {EAST_PLAN} from './east_plan.js';
@@ -34,6 +35,7 @@ const personId=p=>hash(principal(p),2166136261)+hash(principal(p),1234567);
 const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.slice(5)}catch{return null}};
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
+const stairMotions=new Map();
 const playerAttackAt=new Map(),puzzleHolds=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
@@ -52,6 +54,7 @@ export function companionClear(d,species,p){
  const r=width[species],h=height[species];if(!r||!h)return false;const seen=new Set(),y=Math.floor(p.y+.06);
  for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z}))&&!(k===0&&typeAt(d,{x,y:y+k,z})==='minecraft:redstone_wire'))return false}return true;
 }
+function companionStep(d,species,from,to){return companionClear(d,species,to)&&stairSweep(q=>typeAt(d,q),from,to,width[species],height[species],FLOOR,AIR)}
 function spawnPoint(p,species){
  const a=p.location,d=p.dimension;
  for(const [dx,dz] of [[2.5,0],[-2.5,0],[0,2.5],[0,-2.5],[3,3],[-3,-3],[3,-3],[-3,3]]){
@@ -171,7 +174,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -237,7 +240,7 @@ export function portalCompanion(world,p,bond,target){
   if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
   const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
   if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||!matchesManifest(world,e,id)||entities(p.dimension).filter(q=>bondTag(q)===id&&matchesManifest(world,q,id)).length!==1)return false;
-  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);
+  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);
   return gap(e.location,target)<.75
  }catch{return false}
 }
@@ -249,7 +252,7 @@ export function companionDeath(world,e){
  if(!actual||actual.entityId!==eid||!actual.ownerName||manifestGeneration(world,id)===undefined||manifestGeneration(world,id)!==actual.gen)return false;
  const owner={name:actual.ownerName};const r=getActiveSummon(world,owner);if(!r.ok||r.creature?.id!==id)return false;
  const death=recordSummonDeath(world,owner,id);if(!death.ok)return false;
- rememberSummon(world,owner,id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
+ rememberSummon(world,owner,id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);stairMotions.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
  say(p,r.creature.name+" は戦闘不能。30秒後に再召喚できる。結び笛で別の仲間を選べる。");return true
 }
 function confirmCombatCompanion(t){
@@ -282,8 +285,20 @@ function holdTick(d,e,p,c,now){
  if(!h.path.length){puzzleHolds.delete(c.id);return false}
  if(!nextMotion(e,d,h.path[0]).ok){puzzleHolds.delete(c.id);stopMotion(e)}return true
 }
+// Finish a verified one-block transition before replanning from a mixed-height
+// footprint or airborne position. The real block sweep is re-read each tick.
+function stairMotion(d,e,c){
+ const id=c.id,m=stairMotions.get(id);if(!m)return false;
+ const a=e.location,q=m.to,from=m.from,dist=Math.hypot(q.x-a.x,q.z-a.z),lo=Math.min(from.y,q.y),hi=Math.max(from.y,q.y);
+ if(dist<.13&&Math.abs(a.y-q.y)<.12&&companionClear(d,c.species,a)){stairMotions.delete(id);stopMotion(e);return true}
+ if(Date.now()>m.until||a.y<lo-.25||a.y>hi+1.45||a.x<Math.min(from.x,q.x)-.25||a.x>Math.max(from.x,q.x)+.25||a.z<Math.min(from.z,q.z)-.25||a.z>Math.max(from.z,q.z)+.25||!companionStep(d,c.species,from,q)){stairMotions.delete(id);stopMotion(e);routes.delete(id);routeJobs.delete(id);return true}
+ try{const v=e.getVelocity(),speed=dist>.06?Math.min(.14,Math.max(.035,dist*.2)):0;
+  const jump=q.y>from.y&&a.y<=from.y+.1&&v.y<.04;
+  e.applyImpulse({x:dist>.06?(q.x-a.x)/dist*speed-v.x:-v.x,y:jump?Math.max(0,.53-v.y):0,z:dist>.06?(q.z-a.z)/dist*speed-v.z:-v.z});faceToward(e,q);return true
+ }catch{stairMotions.delete(id);return false}
+}
 function routedMove(d,e,c,target,now,talk=false,reach=2.6){
- const id=c.id,at=e.location;let route=routes.get(id);
+ const id=c.id,at=e.location;if(stairMotion(d,e,c))return;let route=routes.get(id);
  const direct=Math.hypot(target.x-at.x,target.z-at.z);
  if((!route||route.until<now||!route.path.length)&&!routeJobs.has(id)&&direct>.3&&Math.abs(target.y-at.y)<.3){
   const n=Math.min(1,direct),q={x:at.x+(target.x-at.x)/direct*n,y:at.y,z:at.z+(target.z-at.z)/direct*n};
@@ -293,25 +308,26 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6){
  if(!route||route.talk!==talk||gap(route.goal,target)>2||route.until<now){
   let job=routeJobs.get(id);
   if(!job||job.talk!==talk||gap(job.goal,target)>1.5||gap(job.from,at)>.65){
-   const from={...at};job={from,goal:{...target},talk,gen:planWalkSteps(d,from,target,{talk,talkReach:reach,maxNodes:180,nodesPerSlice:12,allow:q=>companionClear(d,c.species,q)})};routeJobs.set(id,job)
+   const from={...at};job={from,goal:{...target},talk,gen:planWalkSteps(d,from,target,{talk,talkReach:reach,maxNodes:180,nodesPerSlice:12,allow:q=>companionClear(d,c.species,q),allowStep:(a,b)=>companionStep(d,c.species,a,b)})};routeJobs.set(id,job)
   }
   if(routeBudget<=0){stopMotion(e);return}
   routeBudget--;const r=job.gen.next();if(!r.done){stopMotion(e);return}
   routeJobs.delete(id);if(!r.value?.length){stopMotion(e);routes.set(id,{goal:{...target},talk,path:[],until:now+1000});return}
   route={goal:{...target},talk,path:r.value,until:now+4000};routes.set(id,route)
  }
- while(route.path.length&&gap(at,route.path[0])<.32)route.path.shift();
+ while(route.path.length&&gap(at,route.path[0])<((!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
  if(!route.path.length){routes.delete(id);stopMotion(e);return}
  const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
+ if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500});stairMotion(d,e,c);return}
  const step={x:at.x+(q.x-at.x)/n*Math.min(.5,n),y:at.y,z:at.z+(q.z-at.z)/n*Math.min(.5,n)};
- if(!companionClear(d,c.species,step)||!nextMotion(e,d,q).ok){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
+ if(!(companionClear(d,c.species,step)||companionStep(d,c.species,at,q))||!nextMotion(e,d,q).ok){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
 }
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
   // The wide shrine partition is a real wall. Cross its central doorway before
   // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
   const crossing=shrineCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false);return}
-  if(dist<2.5||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
  routedMove(d,e,c,b,now,true)
 }
 const explorationCues=new Map();
@@ -352,7 +368,7 @@ export function tickSummons(world,d,players,now=Date.now()){
  }
  hostiles=[];if(active.size){try{const eco=readEcology(world,now);hostiles=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&eco.slots[v.slot.id]?.state==='alive'&&eco.slots[v.slot.id]?.gen===v.gen&&isCapturedWild(world,v.wildId)===false)}catch{};hostiles.push(...eastHostiles(d))}
  for(const id of followOnly)if(!active.has(id))followOnly.delete(id);for(const id of guards)if(!active.has(id))guards.delete(id);
- for(const m of [routes,routeJobs,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
+ for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
@@ -365,6 +381,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
   try{
    if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
    const dist=gap(e.location,p.location);if(dist>28){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+   if(stairMotion(d,e,c))continue;
    if(holdTick(d,e,p,c,now))continue;
    const trial=trialTarget(world,d,p,c);
    let wild=null,enemy=null,remembered=null;
