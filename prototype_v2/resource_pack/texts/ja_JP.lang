@@ -164,5 +164,7 @@ entity.lanternmap:ridge_keeper.name=路番ルゥ
 action.interact.lanternmap.ridge_keeper=話す
 entity.lanternmap:mine_claw.name=カゲヅメ
 entity.lanternmap:glow_crawler.name=ホタルモグリ
+entity.lanternmap:spring_dart.name=イズミヒレ
+entity.lanternmap:moss_hare.name=コモリウサ
 item.lanternmap:branch_staff.name=小枝の杖
 tile.lanternmap:cart_wheel.name=荷車の車輪

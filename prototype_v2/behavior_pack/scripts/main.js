@@ -4,6 +4,7 @@ import {groundChapterSummary} from './ground_chapter.js';
 import {isStaff} from './staff_rules.js';
 import {summonPresentationStatus} from './summon_presentation.js';
 import {ridgeKeeperInstall,ridgeKeeperStatus,ridgeKeeperTap,ridgeKeeperBlock,ridgeKeeperNote,ridgeKeeperProtected,ridgeKeeperPlaceProtected} from './ridge_keeper.js';
+import {springLifeStatus,springLifeSummary} from './spring_life.js';
 import {eastwayLifeInstall,eastwayLifeStatus,eastwayLifeSummary,eastwayLifePlaceProtected,eastwayLifeProtected} from './eastway_life.js';
 import {inquiryInstall,inquiryStatus,inquiryBlock,inquiryTap,inquiryOption,inquiryTalk,inquirySummary,inquiryCue} from './family_inquiry.js';
 import {workshopInstall,workshopStatus,workshopBlock,workshopLeverBlock,workshopTap,workshopProtected,workshopPlaceProtected,workshopCue} from './east_workshop.js';
@@ -318,6 +319,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'ridge_keeper_status'&&isServerEvent(ev))system.run(()=>log('ridge keeper status '+JSON.stringify(ridgeKeeperStatus())));
  if(ev.id===NS+'eastway_life_install'&&isServerEvent(ev))system.run(()=>log('eastway life install '+eastwayLifeInstall()));
  if(ev.id===NS+'eastway_life_status'&&isServerEvent(ev))system.run(()=>log('eastway life status '+JSON.stringify(eastwayLifeStatus())));
+ if(ev.id===NS+'spring_life_status'&&isServerEvent(ev))system.run(()=>log('spring life status '+JSON.stringify(springLifeStatus())));
  if(ev.id===NS+'family_inquiry_install'&&isServerEvent(ev))system.run(()=>log('family inquiry install '+inquiryInstall()));
  if(ev.id===NS+'family_inquiry_status'&&isServerEvent(ev))system.run(()=>log('family inquiry status '+JSON.stringify(inquiryStatus())));
  if(ev.id===NS+'east_workshop_install'&&isServerEvent(ev))system.run(()=>log('east workshop install '+workshopInstall()));
@@ -850,7 +852,7 @@ function acceptPlayerSpeech(player,id,msg){
 // One concise initial orientation per join; no reward or progression mutation.
 try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
 const travelerMap=installTravelerMap({openForms,blocked:introActive});
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+springLifeSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==='導入を見る'){replayIntro(p);return}

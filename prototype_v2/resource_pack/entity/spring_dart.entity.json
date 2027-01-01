@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:spring_dart",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/spring_dart"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.spring_dart"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.spring_dart.walk",
+        "idle": "animation.lanternmap.spring_dart.idle"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.spring_dart"
+      ]
+    }
+  }
+}

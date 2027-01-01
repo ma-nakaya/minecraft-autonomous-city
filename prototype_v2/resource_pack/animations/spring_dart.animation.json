@@ -1,0 +1,57 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.spring_dart.idle": {
+      "loop": true,
+      "bones": {
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*720)*38",
+            0
+          ]
+        },
+        "left_fin": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*330)*20"
+          ]
+        },
+        "right_fin": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin(query.anim_time*330)*20"
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.spring_dart.walk": {
+      "loop": true,
+      "bones": {
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*720)*38",
+            0
+          ]
+        },
+        "left_fin": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*330)*20"
+          ]
+        },
+        "right_fin": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin(query.anim_time*330)*20"
+          ]
+        }
+      }
+    }
+  }
+}

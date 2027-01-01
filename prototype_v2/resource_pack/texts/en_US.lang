@@ -164,5 +164,7 @@ entity.lanternmap:ridge_keeper.name=Ruu, road keeper
 action.interact.lanternmap.ridge_keeper=Talk
 entity.lanternmap:mine_claw.name=Shade claw
 entity.lanternmap:glow_crawler.name=Glow burrower
+entity.lanternmap:spring_dart.name=Spring dart
+entity.lanternmap:moss_hare.name=Woodland moss hare
 item.lanternmap:branch_staff.name=Branch staff
 tile.lanternmap:cart_wheel.name=Cart wheel
