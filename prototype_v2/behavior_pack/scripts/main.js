@@ -1,3 +1,4 @@
+import {SpeechBubbles} from './speech_bubbles.js';
 import {installMinimap,minimapEnabled,setMinimapEnabled,dropMinimapOwnership,minimapStatus} from './minimap_runtime.js';
 import {configureTitleObserver} from './display_ja.js';
 import {clawVeinInstall,clawVeinStatus,clawVeinBlock,clawVeinRock,clawVeinSample,clawVeinCue,clawVeinProtected,clawVeinVisible,clawVeinClosed,clawVeinStrike} from './claw_vein.js';
@@ -158,13 +159,13 @@ function recoverResidentSpace(e,s,actors){
 function observed(entity,actors,range=48){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=range)}
 let seq=0,brainBackoff=0,lastBrainError=0,initInProgress=false,brainReason="";
 const focus=new Map(),playerThrottle=new Map(),nextThought=new Map();
-const chatRange=6,focusTicks=20*30,sessions=new ConversationSessions();
+const chatRange=6,focusTicks=20*30,sessions=new ConversationSessions(),speechBubbles=new SpeechBubbles();
 const isSpeech=a=>a&&["reply","approach_talk","offer_letter"].includes(a.kind);
 const sleeping=s=>["sleeping","sleeping_pending","waking_pending"].includes(s?.action?.phase);
 const dangerAt=p=>outerDangerAt(p)||predatorDangerAt(p);
 const RESUPPLY_SITES={nagi:"westOrchard",mitsu:"workshopYard",oru:"dispatchYard",yuno:"eastWarehouseGate"};
 function clearLease(session,reason){
- if(!session)return;
+ if(!session)return;speechBubbles.clearSession(session);
  for(const id of [session.a,session.b]){
   if(!PROFILE_BY_ID[id])continue;const s=state(id);if(!s)continue;
   const other=partnerOf(session,id),req=pending.get(id);
@@ -239,6 +240,8 @@ function residentId(e){try{return e.getTags().find(t=>t.startsWith(TAG))?.slice(
 function loadedResidents(){return dim().getEntities({type:RESIDENT})}
 function actorMap(){const map=new Map();for(const e of loadedResidents()){const id=residentId(e);if(id&&PROFILE_BY_ID[id]){if(map.has(id)){quarantined.add(id);log("duplicate resident "+id+"; stopped");map.delete(id)}else if(!quarantined.has(id))map.set(id,e)}}
  for(const p of world.getAllPlayers()){if(p.dimension.id==="minecraft:overworld"||p.dimension.id==="overworld")map.set(playerKey(p),p)}return map}
+function residentMemoryStatus(){try{const out={};for(const id of Object.keys(PROFILE_BY_ID).sort()){const raw=world.getDynamicProperty(NS+'brain.'+id);if(typeof raw!=='string')return {valid:false};let a=2166136261,b=0x9e3779b9;for(let i=0;i<raw.length;i++){const x=raw.charCodeAt(i);a=Math.imul(a^x,16777619);b=Math.imul(b^x,2246822519)}out[id]={length:raw.length,digest:(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')}}return {valid:true,records:out}}catch{return {valid:false}}}
+system.run(()=>log('resident memory boot '+JSON.stringify(residentMemoryStatus())));
 function store(s){if(quarantined.has(s.id))return false;try{
  const raw=JSON.stringify(s);if(raw.length>27000)throw Error("resident state too large");world.setDynamicProperty(NS+"sim_clock",time());world.setDynamicProperty(NS+"brain."+s.id,raw);if(world.getDynamicProperty(NS+"brain."+s.id)!==raw)throw Error("resident write not confirmed");
  lastResidentSave.set(s.id,{revision:s.revision,at:system.currentTick});return true;
@@ -248,8 +251,9 @@ function state(id){if(quarantined.has(id))return null;if(states.has(id))return s
  catch(e){quarantined.add(id);log(id+" state unavailable: "+e);return null}}
 function property(e,key,value){try{e.setProperty(key,value);return true}catch(e){log("property write failed "+key+": "+e);return false}}
 function propertyMatches(e,key,value){try{return e.getProperty(key)===value}catch{return false}}
-function say(e,line,target){if(target&&target.typeId==="minecraft:player"){sendReadable(target,e.nameTag+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
- for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)sendReadable(p,e.nameTag+"： "+line)}}
+const residentName=e=>PROFILE_BY_ID[residentId(e)]?.name??e.nameTag;
+function say(e,line,target){if(target&&target.typeId==="minecraft:player"){sendReadable(target,residentName(e)+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
+ for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)sendReadable(p,residentName(e)+"： "+line)}}
 function civicSite(id,site,tick,{available=true}={}){
  const job=DUTIES[site];if(!job||job.resident!==id&&job.alternate!==id)return null;
  if(job.development)return availableDevelopment(id,site,{available});
@@ -355,6 +359,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"tutorial_install"&&isServerEvent(ev))system.run(()=>log("tutorial install "+beginTutorialInstall()));
  if(ev.id===NS+"trial_combat_status"&&isServerEvent(ev))system.run(()=>log("trial combat status "+JSON.stringify(trialCombatMetrics())));
  if(ev.id===NS+"scenic_status"&&isServerEvent(ev))system.run(()=>log("scenic status "+JSON.stringify(scenicStatus())));
+ if(ev.id===NS+"resident_memory_status"&&isServerEvent(ev))system.run(()=>log("resident memory status "+JSON.stringify(residentMemoryStatus())));
+ if(ev.id===NS+"speech_bubble_status"&&isServerEvent(ev))system.run(()=>log("speech bubble status "+JSON.stringify(speechBubbles.status())));
  if(ev.id===NS+"minimap_status"&&isServerEvent(ev))system.run(()=>log("minimap status "+JSON.stringify(minimapStatus())));
  if(ev.id===NS+"battle_display_status"&&isServerEvent(ev))system.run(()=>log("battle display status "+JSON.stringify(battleDisplayStatus())));
  if(ev.id===NS+"tutorial_status"&&isServerEvent(ev))system.run(()=>log("tutorial status "+JSON.stringify(tutorialStatus())));
@@ -582,7 +588,7 @@ function deliver(e,s,target,actors){
  }
  // Record pre-send stage; a restart at this stage must stop rather than replay uncertain delivery.
  faceToward(e,target.location);setPhase(s,"acting",time());if(!store(s))return;
- try{
+ let publicSpeech=null,duplicateSpeech=false;try{
   if(a.kind==="offer_letter"){
    const result=applyLetter({operation:"offer",player:a.target,npc:s.id,revision:optionsFor(a.target,s.id,time()).revision},time());
    if(!result.ok){fail(s,e,result.error);return}
@@ -591,9 +597,11 @@ function deliver(e,s,target,actors){
   else {const other=state(a.target);if(!other)throw Error("相手の状態が未確認");
    const seen=receiveMessage(other,{id:a.id,from:s.id,fromName:PROFILE_BY_ID[s.id].name,text:a.text},time());
    if(seen&&!store(other))throw Error("相手の記憶の保存に失敗");
-   markDue(a.target);say(e,a.text,null)
+   if(seen){markDue(a.target);publicSpeech={text:a.text,event:a.id,listenerId:a.target}}else duplicateSpeech=true
   }
-  if(finishConversation(s,a.target,time(),true)){sessions.noteSpeech(s.id,a.target,system.currentTick);trips.delete(s.id);store(s);due.set(s.id,system.currentTick+80)}
+  if(finishConversation(s,a.target,time(),true)){if(!store(s))return;if(!duplicateSpeech)sessions.noteSpeech(s.id,a.target,system.currentTick);trips.delete(s.id);due.set(s.id,system.currentTick+80);
+   if(publicSpeech){say(e,publicSpeech.text,null);const observed=[...actors.values()].some(p=>p.typeId==='minecraft:player'&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12&&canSee(dim(),p.location,e.location));speechBubbles.show({id:s.id,listenerId:publicSpeech.listenerId,e,target,base:PROFILE_BY_ID[s.id].name,text:publicSpeech.text,event:publicSpeech.event,session,tick:system.currentTick,committed:true,publicSpeech:true,observed})}
+  }
  }catch(err){fail(s,e,"会話の配達が確認できなかった: "+err)}
 }
 function guideByPlayer(key){for(const [id,g] of guides)if(g.who===key)return {id,g};return null}
@@ -858,8 +866,8 @@ function acceptPlayerSpeech(player,id,msg){
  if(!receiveMessage(s,{id:SESSION+"-msg-"+(++seq),from:key,fromName:player.name,text:clean(msg,240)},time())||!store(s))return;
  // A direct player request supersedes an uncommitted autonomous plan; a pending player reply remains targeted.
  if(pending.has(id)&&!pending.get(id).replyToId)pending.delete(id);
- markDue(id);sendReadable(player,"§7あなた → "+e.nameTag+"： "+clean(msg,240)+"§r");
- try{if(!hasBattleDisplay(player))readableActionBar(player,e.nameTag+" が考えています…")}catch{}
+ markDue(id);sendReadable(player, "§7あなた → "+residentName(e)+"： "+clean(msg,240)+"§r");
+ try{if(!hasBattleDisplay(player))readableActionBar(player,residentName(e)+" が考えています…")}catch{}
  const active=sessions.get(id),req=pending.get(id);
  if(!active||!active.human||partnerOf(active,id)===key||(!req?.replyToId&&s.action?.kind!=="reply")){
   const session=beginLease(id,key,{replace:true});
@@ -1088,7 +1096,7 @@ system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=w
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{tickDrainInstall(world,dim());tickInteriorInstall(world,dim());tickHomeInterior(world,dim());tickWarehouseGate(world,dim())}catch{if(system.currentTick%200===0)log("interior tick unavailable")}},20);
 system.runInterval(()=>timed("main4",()=>{
  if(!world.getDynamicProperty(INIT))return;
- const actors=timed("actors4",actorMap);timed("summonMotion",()=>tickSummonMotion(world,dim()));timed("predatorMotion",()=>tickEcologyMotion(dim()));timed("neutralCreature",()=>tickCreatures(dim(),world.getAllPlayers(),system.currentTick));try{tickOuter(world,dim(),system.currentTick,m=>log("outer: "+m))}catch(err){if(system.currentTick%200===0)log("outer creature: "+err)}
+ const actors=timed("actors4",actorMap);speechBubbles.reconcile(actors,PROFILE_BY_ID,sessions,system.currentTick);timed("summonMotion",()=>tickSummonMotion(world,dim()));timed("predatorMotion",()=>tickEcologyMotion(dim()));timed("neutralCreature",()=>tickCreatures(dim(),world.getAllPlayers(),system.currentTick));try{tickOuter(world,dim(),system.currentTick,m=>log("outer: "+m))}catch(err){if(system.currentTick%200===0)log("outer creature: "+err)}
  for(const [id,g] of guides){
   if(actors.has(id)){g.missingSince=null;continue}
   g.missingSince??=system.currentTick;
