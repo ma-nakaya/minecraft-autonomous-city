@@ -1,0 +1,44 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:spring_keeper",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/spring_keeper"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.spring_keeper"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.spring_keeper.walk",
+        "idle": "animation.lanternmap.spring_keeper.idle",
+        "work": "animation.lanternmap.spring_keeper.work",
+        "talk": "animation.lanternmap.spring_keeper.talk",
+        "rest": "animation.lanternmap.spring_keeper.rest"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "work": "query.property('lanternmap:working')"
+          },
+          {
+            "talk": "query.property('lanternmap:talking')"
+          },
+          {
+            "rest": "query.property('lanternmap:resting')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.spring_keeper"
+      ]
+    }
+  }
+}

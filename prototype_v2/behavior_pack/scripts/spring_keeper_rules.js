@@ -1,0 +1,8 @@
+// Shared physical notice is distinct from each traveler's chapter receipt.
+export const NOTICE_KEY='lanternmap:spring.keeper.notice.v1',WORK_KEY='lanternmap:spring.keeper.work.v1';
+export const SPRING_KEEPER={home:[609,-57,70],desk:[612,-57,72],rest:[607,-57,73],lookout:[614,-57,70],support:[613,-57,72],note:[613,-56,72]};
+export function noticeRead(raw){if(raw===undefined)return null;try{const s=JSON.parse(raw);return s?.v===1&&Number.isSafeInteger(s.gen)&&s.gen>0&&['pending','placing','complete'].includes(s.phase)?s:undefined}catch{return undefined}}
+export function noticeNext(s,gen,op,physical){if(!Number.isSafeInteger(gen)||gen<1)return null;if(op==='request'&&s===null&&physical==='minecraft:air')return {v:1,gen,phase:'pending'};if(!s)return null;if(op==='recover'&&s.gen!==gen&&s.phase!=='complete'&&physical==='minecraft:air')return {v:1,gen,phase:'pending'};if(s.gen!==gen)return null;if(op==='place'&&s.phase==='pending'&&physical==='minecraft:air')return {...s,phase:'placing'};if(op==='confirm'&&s.phase==='placing'&&physical==='lanternmap:survey_tag')return {...s,phase:'complete'};return null}
+export function workRead(raw){if(raw===undefined)return {v:1,inspected:null,seq:0};try{const s=JSON.parse(raw);return s?.v===1&&[null,'initial','moved','flowing'].includes(s.inspected)&&Number.isSafeInteger(s.seq)&&s.seq>=0?s:null}catch{return null}}
+export function workNext(s,physical){return s&&['initial','moved','flowing'].includes(physical)&&physical!==s.inspected?{...s,inspected:physical,seq:s.seq+1}:null}
+export function keeperTask(night,notice,tick){return notice&&notice.phase!=='complete'?'notice':night?'rest':tick%600<340?'lookout':'desk'}

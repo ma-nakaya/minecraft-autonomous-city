@@ -71,3 +71,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [メテの落ち枝案内 v0.84](docs/METE_FORAGE_LEAD_V0840.md)
 
 [東の街道のイワセトカゲと岩陰 v0.85](docs/EASTWAY_RIDGE_LIFE_V0850.md)
+
+- [泉の森の水番イオ・渡り商会 v0.104.0](docs/SPRING_KEEPER_V1040.md)：実際の生活動作・書付と章進行。
