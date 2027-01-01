@@ -1,0 +1,2493 @@
+{
+  "protocol": {
+    "tick": "interval wall ms, Date.now",
+    "isolated": true,
+    "players": "simulated two, no external AI",
+    "scenes": {
+      "idle": 15,
+      "town": 20,
+      "village": 20
+    }
+  },
+  "baseline": {
+    "idle": {
+      "players": 0,
+      "tickGap": {
+        "n": 307,
+        "total": 15304,
+        "max": 67,
+        "over100": 0
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 307,
+          "total": 1,
+          "max": 1
+        },
+        "ocean:1": {
+          "n": 307,
+          "total": 1,
+          "max": 1
+        },
+        "east:1": {
+          "n": 307,
+          "total": 2,
+          "max": 1
+        },
+        "sluice:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "merchant:1": {
+          "n": 154,
+          "total": 10,
+          "max": 1
+        },
+        "tutorial:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "abyss:1": {
+          "n": 154,
+          "total": 6,
+          "max": 1
+        },
+        "region:1": {
+          "n": 307,
+          "total": 2,
+          "max": 1
+        },
+        "main:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "exact_site:1": {
+          "n": 847,
+          "total": 1,
+          "max": 1
+        },
+        "ridge_keeper:2": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "rare_encounter:2": {
+          "n": 77,
+          "total": 2,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "erasure_scene:1": {
+          "n": 77,
+          "total": 5,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 77,
+          "total": 3,
+          "max": 1
+        },
+        "mine_wildlife:2": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:2": {
+          "n": 77,
+          "total": 4,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "village_residents:1": {
+          "n": 77,
+          "total": 4,
+          "max": 1
+        },
+        "inn_workshop:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 77,
+          "total": 7,
+          "max": 2
+        },
+        "tutorial:3": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 77,
+          "total": 0,
+          "max": 0
+        },
+        "machinery:1": {
+          "n": 77,
+          "total": 11,
+          "max": 7
+        },
+        "outer_guard:1": {
+          "n": 77,
+          "total": 6,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 77,
+          "total": 5,
+          "max": 1
+        },
+        "main:8": {
+          "n": 77,
+          "total": 190,
+          "max": 11
+        },
+        "ocean:2": {
+          "n": 61,
+          "total": 6,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "intro:1": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:2": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "gameplay:1": {
+          "n": 61,
+          "total": 2,
+          "max": 1
+        },
+        "facility_use:1": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:2": {
+          "n": 38,
+          "total": 4,
+          "max": 1
+        },
+        "east_workshop:1": {
+          "n": 38,
+          "total": 1,
+          "max": 1
+        },
+        "sluice:2": {
+          "n": 30,
+          "total": 0,
+          "max": 0
+        },
+        "battle_display:1": {
+          "n": 30,
+          "total": 1,
+          "max": 1
+        },
+        "basin_annex:1": {
+          "n": 30,
+          "total": 0,
+          "max": 0
+        },
+        "trial:3": {
+          "n": 30,
+          "total": 4,
+          "max": 1
+        },
+        "region:2": {
+          "n": 30,
+          "total": 2,
+          "max": 1
+        },
+        "main:9": {
+          "n": 30,
+          "total": 16,
+          "max": 2
+        },
+        "ridge_keeper:1": {
+          "n": 15,
+          "total": 2,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "rare_encounter:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:1": {
+          "n": 15,
+          "total": 7,
+          "max": 1
+        },
+        "mine_wildlife:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "northwood_archive:3": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "tutorial:2": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "music:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "trial:1": {
+          "n": 5,
+          "total": 0,
+          "max": 0
+        },
+        "dayclock:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "main:6": {
+          "n": 15,
+          "total": 20,
+          "max": 4
+        },
+        "main:7": {
+          "n": 15,
+          "total": 4,
+          "max": 1
+        },
+        "east:2": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "exploration:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_plants:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "traveler_map:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "main:3": {
+          "n": 7,
+          "total": 3,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "economy:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "development:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "highland_relay:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "system_menu:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "main:4": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 3,
+          "total": 1,
+          "max": 1
+        },
+        "main:10": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "traveler_map:2": {
+          "n": 1,
+          "total": 0,
+          "max": 0
+        },
+        "resident_tap:1": {
+          "n": 1,
+          "total": 0,
+          "max": 0
+        }
+      }
+    },
+    "town": {
+      "players": 2,
+      "tickGap": {
+        "n": 408,
+        "total": 20396,
+        "max": 76,
+        "over100": 0
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "ocean:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "east:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:1": {
+          "n": 408,
+          "total": 2,
+          "max": 1
+        },
+        "merchant:1": {
+          "n": 204,
+          "total": 24,
+          "max": 1
+        },
+        "tutorial:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "abyss:1": {
+          "n": 204,
+          "total": 25,
+          "max": 1
+        },
+        "region:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "main:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "exact_site:1": {
+          "n": 1122,
+          "total": 1,
+          "max": 1
+        },
+        "ridge_keeper:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "rare_encounter:2": {
+          "n": 102,
+          "total": 8,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 102,
+          "total": 1,
+          "max": 1
+        },
+        "erasure_scene:1": {
+          "n": 102,
+          "total": 14,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 102,
+          "total": 23,
+          "max": 1
+        },
+        "mine_wildlife:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:2": {
+          "n": 102,
+          "total": 23,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 102,
+          "total": 1,
+          "max": 1
+        },
+        "village_residents:1": {
+          "n": 102,
+          "total": 12,
+          "max": 1
+        },
+        "inn_workshop:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 102,
+          "total": 626,
+          "max": 17
+        },
+        "tutorial:3": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 102,
+          "total": 2,
+          "max": 1
+        },
+        "machinery:1": {
+          "n": 102,
+          "total": 23,
+          "max": 7
+        },
+        "outer_guard:1": {
+          "n": 102,
+          "total": 28,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 102,
+          "total": 7,
+          "max": 1
+        },
+        "main:8": {
+          "n": 102,
+          "total": 548,
+          "max": 12
+        },
+        "ocean:2": {
+          "n": 81,
+          "total": 30,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 81,
+          "total": 11,
+          "max": 1
+        },
+        "intro:1": {
+          "n": 81,
+          "total": 203,
+          "max": 14
+        },
+        "northwood_life:2": {
+          "n": 81,
+          "total": 1,
+          "max": 1
+        },
+        "gameplay:1": {
+          "n": 81,
+          "total": 96,
+          "max": 2
+        },
+        "facility_use:1": {
+          "n": 81,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:2": {
+          "n": 51,
+          "total": 12,
+          "max": 1
+        },
+        "east_workshop:1": {
+          "n": 51,
+          "total": 2,
+          "max": 1
+        },
+        "sluice:2": {
+          "n": 40,
+          "total": 10,
+          "max": 1
+        },
+        "battle_display:1": {
+          "n": 40,
+          "total": 6,
+          "max": 1
+        },
+        "basin_annex:1": {
+          "n": 40,
+          "total": 6,
+          "max": 1
+        },
+        "trial:3": {
+          "n": 40,
+          "total": 12,
+          "max": 1
+        },
+        "region:2": {
+          "n": 40,
+          "total": 3,
+          "max": 1
+        },
+        "main:9": {
+          "n": 40,
+          "total": 117,
+          "max": 12
+        },
+        "ridge_keeper:1": {
+          "n": 20,
+          "total": 2,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 20,
+          "total": 6,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "rare_encounter:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "northwood_life:1": {
+          "n": 20,
+          "total": 15,
+          "max": 1
+        },
+        "mine_wildlife:1": {
+          "n": 20,
+          "total": 5,
+          "max": 1
+        },
+        "northwood_archive:3": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "economy:1": {
+          "n": 4,
+          "total": 8,
+          "max": 3
+        },
+        "tutorial:2": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "east_wildlife:1": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "music:1": {
+          "n": 20,
+          "total": 8,
+          "max": 1
+        },
+        "development:1": {
+          "n": 4,
+          "total": 2,
+          "max": 1
+        },
+        "highland_relay:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "dayclock:1": {
+          "n": 20,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 4,
+          "total": 4,
+          "max": 1
+        },
+        "system_menu:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:4": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "main:6": {
+          "n": 20,
+          "total": 379,
+          "max": 37
+        },
+        "main:7": {
+          "n": 20,
+          "total": 9,
+          "max": 1
+        },
+        "main:10": {
+          "n": 4,
+          "total": 3,
+          "max": 1
+        },
+        "east:2": {
+          "n": 10,
+          "total": 3,
+          "max": 1
+        },
+        "exploration:1": {
+          "n": 10,
+          "total": 3,
+          "max": 1
+        },
+        "northwood_plants:1": {
+          "n": 10,
+          "total": 1,
+          "max": 1
+        },
+        "traveler_map:1": {
+          "n": 10,
+          "total": 6,
+          "max": 1
+        },
+        "main:3": {
+          "n": 10,
+          "total": 18,
+          "max": 4
+        },
+        "trial:1": {
+          "n": 6,
+          "total": 2,
+          "max": 1
+        },
+        "traveler_map:2": {
+          "n": 2,
+          "total": 1,
+          "max": 1
+        },
+        "resident_tap:1": {
+          "n": 2,
+          "total": 0,
+          "max": 0
+        }
+      }
+    },
+    "village": {
+      "players": 2,
+      "tickGap": {
+        "n": 408,
+        "total": 20400,
+        "max": 92,
+        "over100": 0
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 408,
+          "total": 3,
+          "max": 1
+        },
+        "ocean:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "east:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "sluice:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "ground_tile:1": {
+          "n": 408,
+          "total": 1,
+          "max": 1
+        },
+        "tutorial:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "region:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "main:1": {
+          "n": 408,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:2": {
+          "n": 51,
+          "total": 33,
+          "max": 3
+        },
+        "exact_site:1": {
+          "n": 1122,
+          "total": 2,
+          "max": 1
+        },
+        "ridge_keeper:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "east_workshop:1": {
+          "n": 51,
+          "total": 3,
+          "max": 1
+        },
+        "rare_encounter:2": {
+          "n": 102,
+          "total": 4,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "erasure_scene:1": {
+          "n": 102,
+          "total": 10,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 102,
+          "total": 26,
+          "max": 1
+        },
+        "mine_wildlife:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:2": {
+          "n": 102,
+          "total": 26,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "merchant:1": {
+          "n": 204,
+          "total": 15,
+          "max": 1
+        },
+        "village_residents:1": {
+          "n": 102,
+          "total": 113,
+          "max": 6
+        },
+        "inn_workshop:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 102,
+          "total": 19,
+          "max": 1
+        },
+        "tutorial:3": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 102,
+          "total": 4,
+          "max": 1
+        },
+        "machinery:1": {
+          "n": 102,
+          "total": 29,
+          "max": 8
+        },
+        "outer_guard:1": {
+          "n": 102,
+          "total": 29,
+          "max": 1
+        },
+        "abyss:1": {
+          "n": 204,
+          "total": 20,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 102,
+          "total": 5,
+          "max": 1
+        },
+        "main:8": {
+          "n": 102,
+          "total": 317,
+          "max": 13
+        },
+        "ocean:2": {
+          "n": 82,
+          "total": 30,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 82,
+          "total": 13,
+          "max": 1
+        },
+        "intro:1": {
+          "n": 82,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:2": {
+          "n": 82,
+          "total": 1,
+          "max": 1
+        },
+        "gameplay:1": {
+          "n": 82,
+          "total": 30,
+          "max": 1
+        },
+        "facility_use:1": {
+          "n": 82,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:2": {
+          "n": 41,
+          "total": 9,
+          "max": 1
+        },
+        "battle_display:1": {
+          "n": 41,
+          "total": 9,
+          "max": 1
+        },
+        "basin_annex:1": {
+          "n": 41,
+          "total": 0,
+          "max": 0
+        },
+        "trial:3": {
+          "n": 41,
+          "total": 9,
+          "max": 1
+        },
+        "region:2": {
+          "n": 41,
+          "total": 5,
+          "max": 1
+        },
+        "main:9": {
+          "n": 41,
+          "total": 36,
+          "max": 4
+        },
+        "east:2": {
+          "n": 10,
+          "total": 3,
+          "max": 1
+        },
+        "ridge_keeper:1": {
+          "n": 20,
+          "total": 5,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "rare_encounter:1": {
+          "n": 20,
+          "total": 2,
+          "max": 1
+        },
+        "exploration:1": {
+          "n": 10,
+          "total": 9,
+          "max": 2
+        },
+        "northwood_life:1": {
+          "n": 20,
+          "total": 39,
+          "max": 4
+        },
+        "mine_wildlife:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "northwood_archive:3": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "northwood_plants:1": {
+          "n": 10,
+          "total": 2,
+          "max": 1
+        },
+        "tutorial:2": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "east_wildlife:1": {
+          "n": 20,
+          "total": 2,
+          "max": 1
+        },
+        "music:1": {
+          "n": 20,
+          "total": 16,
+          "max": 2
+        },
+        "dayclock:1": {
+          "n": 20,
+          "total": 1,
+          "max": 1
+        },
+        "traveler_map:1": {
+          "n": 10,
+          "total": 3,
+          "max": 1
+        },
+        "main:3": {
+          "n": 10,
+          "total": 60,
+          "max": 10
+        },
+        "main:6": {
+          "n": 20,
+          "total": 108,
+          "max": 15
+        },
+        "main:7": {
+          "n": 20,
+          "total": 6,
+          "max": 1
+        },
+        "trial:1": {
+          "n": 7,
+          "total": 1,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "economy:1": {
+          "n": 4,
+          "total": 2,
+          "max": 1
+        },
+        "development:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "highland_relay:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "main:2": {
+          "n": 1,
+          "total": 0,
+          "max": 0
+        },
+        "traveler_map:2": {
+          "n": 2,
+          "total": 1,
+          "max": 1
+        },
+        "system_menu:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:4": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "resident_tap:1": {
+          "n": 2,
+          "total": 0,
+          "max": 0
+        },
+        "main:10": {
+          "n": 4,
+          "total": 4,
+          "max": 1
+        }
+      }
+    }
+  },
+  "candidate": {
+    "idle": {
+      "players": 0,
+      "tickGap": {
+        "n": 307,
+        "total": 15291,
+        "max": 67,
+        "over100": 0
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 307,
+          "total": 2,
+          "max": 1
+        },
+        "ocean:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "east:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:1": {
+          "n": 307,
+          "total": 1,
+          "max": 1
+        },
+        "tutorial:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "region:1": {
+          "n": 307,
+          "total": 0,
+          "max": 0
+        },
+        "main:1": {
+          "n": 307,
+          "total": 1,
+          "max": 1
+        },
+        "merchant:1": {
+          "n": 153,
+          "total": 4,
+          "max": 1
+        },
+        "abyss:1": {
+          "n": 153,
+          "total": 7,
+          "max": 1
+        },
+        "exact_site:1": {
+          "n": 836,
+          "total": 0,
+          "max": 0
+        },
+        "ridge_keeper:2": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 76,
+          "total": 1,
+          "max": 1
+        },
+        "rare_encounter:2": {
+          "n": 76,
+          "total": 5,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "erasure_scene:1": {
+          "n": 76,
+          "total": 6,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "mine_wildlife:2": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 76,
+          "total": 1,
+          "max": 1
+        },
+        "northwood_archive:2": {
+          "n": 76,
+          "total": 1,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "village_residents:1": {
+          "n": 76,
+          "total": 1,
+          "max": 1
+        },
+        "inn_workshop:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 76,
+          "total": 6,
+          "max": 1
+        },
+        "tutorial:3": {
+          "n": 76,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 76,
+          "total": 1,
+          "max": 1
+        },
+        "machinery:1": {
+          "n": 76,
+          "total": 5,
+          "max": 1
+        },
+        "outer_guard:1": {
+          "n": 76,
+          "total": 2,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 76,
+          "total": 2,
+          "max": 1
+        },
+        "main:8": {
+          "n": 76,
+          "total": 105,
+          "max": 6
+        },
+        "ocean:2": {
+          "n": 61,
+          "total": 2,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 61,
+          "total": 2,
+          "max": 1
+        },
+        "intro:1": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:2": {
+          "n": 61,
+          "total": 1,
+          "max": 1
+        },
+        "gameplay:1": {
+          "n": 61,
+          "total": 2,
+          "max": 1
+        },
+        "facility_use:1": {
+          "n": 61,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:2": {
+          "n": 38,
+          "total": 2,
+          "max": 1
+        },
+        "east_workshop:1": {
+          "n": 38,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:2": {
+          "n": 30,
+          "total": 1,
+          "max": 1
+        },
+        "battle_display:1": {
+          "n": 30,
+          "total": 0,
+          "max": 0
+        },
+        "basin_annex:1": {
+          "n": 30,
+          "total": 1,
+          "max": 1
+        },
+        "trial:3": {
+          "n": 30,
+          "total": 1,
+          "max": 1
+        },
+        "region:2": {
+          "n": 30,
+          "total": 0,
+          "max": 0
+        },
+        "main:9": {
+          "n": 30,
+          "total": 16,
+          "max": 1
+        },
+        "ridge_keeper:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 15,
+          "total": 1,
+          "max": 1
+        },
+        "rare_encounter:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:1": {
+          "n": 15,
+          "total": 6,
+          "max": 1
+        },
+        "mine_wildlife:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:3": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "tutorial:2": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "music:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "trial:1": {
+          "n": 5,
+          "total": 0,
+          "max": 0
+        },
+        "dayclock:1": {
+          "n": 15,
+          "total": 0,
+          "max": 0
+        },
+        "main:6": {
+          "n": 15,
+          "total": 15,
+          "max": 2
+        },
+        "main:7": {
+          "n": 15,
+          "total": 2,
+          "max": 1
+        },
+        "east:2": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "exploration:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_plants:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "traveler_map:1": {
+          "n": 7,
+          "total": 0,
+          "max": 0
+        },
+        "main:3": {
+          "n": 7,
+          "total": 1,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "economy:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "development:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "highland_relay:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "system_menu:1": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "main:4": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "main:10": {
+          "n": 3,
+          "total": 0,
+          "max": 0
+        },
+        "traveler_map:2": {
+          "n": 1,
+          "total": 0,
+          "max": 0
+        },
+        "resident_tap:1": {
+          "n": 1,
+          "total": 0,
+          "max": 0
+        }
+      },
+      "scene": {
+        "time": 7545,
+        "players": 0,
+        "cap": 4,
+        "stats": {
+          "spawn": 0,
+          "fade": 0,
+          "blocked": 0,
+          "errors": 0,
+          "conflicts": 0,
+          "probeRequests": 70,
+          "probeReads": 70
+        },
+        "entities": []
+      }
+    },
+    "town": {
+      "players": 2,
+      "tickGap": {
+        "n": 407,
+        "total": 20377,
+        "max": 171,
+        "over100": 1
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 407,
+          "total": 1,
+          "max": 1
+        },
+        "ocean:1": {
+          "n": 407,
+          "total": 1,
+          "max": 1
+        },
+        "east:1": {
+          "n": 407,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:1": {
+          "n": 407,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:1": {
+          "n": 407,
+          "total": 0,
+          "max": 0
+        },
+        "tutorial:1": {
+          "n": 407,
+          "total": 0,
+          "max": 0
+        },
+        "region:1": {
+          "n": 407,
+          "total": 0,
+          "max": 0
+        },
+        "main:1": {
+          "n": 407,
+          "total": 1,
+          "max": 1
+        },
+        "merchant:1": {
+          "n": 203,
+          "total": 21,
+          "max": 1
+        },
+        "abyss:1": {
+          "n": 203,
+          "total": 21,
+          "max": 1
+        },
+        "exact_site:1": {
+          "n": 1111,
+          "total": 1,
+          "max": 1
+        },
+        "ridge_keeper:2": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "rare_encounter:2": {
+          "n": 101,
+          "total": 4,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "erasure_scene:1": {
+          "n": 101,
+          "total": 10,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 101,
+          "total": 16,
+          "max": 1
+        },
+        "mine_wildlife:2": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:2": {
+          "n": 101,
+          "total": 20,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "village_residents:1": {
+          "n": 101,
+          "total": 2,
+          "max": 1
+        },
+        "inn_workshop:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 101,
+          "total": 235,
+          "max": 6
+        },
+        "tutorial:3": {
+          "n": 101,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 101,
+          "total": 5,
+          "max": 1
+        },
+        "machinery:1": {
+          "n": 101,
+          "total": 14,
+          "max": 5
+        },
+        "outer_guard:1": {
+          "n": 101,
+          "total": 16,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 101,
+          "total": 3,
+          "max": 1
+        },
+        "main:8": {
+          "n": 101,
+          "total": 413,
+          "max": 13
+        },
+        "ocean:2": {
+          "n": 81,
+          "total": 33,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 81,
+          "total": 12,
+          "max": 1
+        },
+        "intro:1": {
+          "n": 81,
+          "total": 92,
+          "max": 7
+        },
+        "northwood_life:2": {
+          "n": 81,
+          "total": 1,
+          "max": 1
+        },
+        "gameplay:1": {
+          "n": 81,
+          "total": 85,
+          "max": 3
+        },
+        "facility_use:1": {
+          "n": 81,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:2": {
+          "n": 50,
+          "total": 8,
+          "max": 1
+        },
+        "east_workshop:1": {
+          "n": 50,
+          "total": 7,
+          "max": 1
+        },
+        "sluice:2": {
+          "n": 40,
+          "total": 5,
+          "max": 1
+        },
+        "battle_display:1": {
+          "n": 40,
+          "total": 1,
+          "max": 1
+        },
+        "basin_annex:1": {
+          "n": 40,
+          "total": 4,
+          "max": 1
+        },
+        "trial:3": {
+          "n": 40,
+          "total": 9,
+          "max": 1
+        },
+        "region:2": {
+          "n": 40,
+          "total": 0,
+          "max": 0
+        },
+        "main:9": {
+          "n": 40,
+          "total": 88,
+          "max": 8
+        },
+        "ridge_keeper:1": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 20,
+          "total": 2,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "rare_encounter:1": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "northwood_life:1": {
+          "n": 20,
+          "total": 12,
+          "max": 1
+        },
+        "mine_wildlife:1": {
+          "n": 20,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:3": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "economy:1": {
+          "n": 4,
+          "total": 4,
+          "max": 2
+        },
+        "tutorial:2": {
+          "n": 20,
+          "total": 5,
+          "max": 1
+        },
+        "east_wildlife:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "music:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "development:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "highland_relay:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "dayclock:1": {
+          "n": 20,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "system_menu:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:4": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:6": {
+          "n": 20,
+          "total": 308,
+          "max": 30
+        },
+        "main:7": {
+          "n": 20,
+          "total": 7,
+          "max": 1
+        },
+        "main:10": {
+          "n": 4,
+          "total": 2,
+          "max": 1
+        },
+        "east:2": {
+          "n": 10,
+          "total": 4,
+          "max": 1
+        },
+        "exploration:1": {
+          "n": 10,
+          "total": 4,
+          "max": 1
+        },
+        "northwood_plants:1": {
+          "n": 10,
+          "total": 3,
+          "max": 1
+        },
+        "traveler_map:1": {
+          "n": 10,
+          "total": 7,
+          "max": 1
+        },
+        "main:3": {
+          "n": 10,
+          "total": 23,
+          "max": 5
+        },
+        "trial:1": {
+          "n": 6,
+          "total": 3,
+          "max": 1
+        },
+        "traveler_map:2": {
+          "n": 2,
+          "total": 0,
+          "max": 0
+        },
+        "resident_tap:1": {
+          "n": 2,
+          "total": 0,
+          "max": 0
+        }
+      },
+      "scene": {
+        "time": 1182,
+        "players": 2,
+        "cap": 4,
+        "stats": {
+          "spawn": 3,
+          "fade": 0,
+          "blocked": 0,
+          "errors": 0,
+          "conflicts": 0,
+          "probeRequests": 29908,
+          "probeReads": 6809
+        },
+        "entities": [
+          {
+            "slot": "sky:west:0",
+            "type": "lanternmap:cloud_swift",
+            "pos": {
+              "x": 12.932157516479492,
+              "y": 87.61618041992188,
+              "z": 9.07223129272461
+            },
+            "hp": 8,
+            "velocity": {
+              "x": -0.008724212646484375,
+              "y": -0.01515960693359375,
+              "z": 0.08312034606933594
+            }
+          },
+          {
+            "slot": "sky:west:1",
+            "type": "lanternmap:cloud_swift",
+            "pos": {
+              "x": 12.236473083496094,
+              "y": 88.6026840209961,
+              "z": 6.635049819946289
+            },
+            "hp": 8,
+            "velocity": {
+              "x": 0.013204574584960938,
+              "y": -0.01866912841796875,
+              "z": 0.07773256301879883
+            }
+          },
+          {
+            "slot": "sky:west:2",
+            "type": "lanternmap:cloud_swift",
+            "pos": {
+              "x": 10.935408592224121,
+              "y": 89.66879272460938,
+              "z": 4.5634050369262695
+            },
+            "hp": 8,
+            "velocity": {
+              "x": 0.03221321105957031,
+              "y": -0.02054595947265625,
+              "z": 0.06856822967529297
+            }
+          }
+        ]
+      }
+    },
+    "village": {
+      "players": 2,
+      "tickGap": {
+        "n": 409,
+        "total": 20422,
+        "max": 69,
+        "over100": 0
+      },
+      "callbacks": {
+        "coast:1": {
+          "n": 409,
+          "total": 0,
+          "max": 0
+        },
+        "ocean:1": {
+          "n": 409,
+          "total": 1,
+          "max": 1
+        },
+        "east:1": {
+          "n": 409,
+          "total": 1,
+          "max": 1
+        },
+        "sluice:1": {
+          "n": 409,
+          "total": 0,
+          "max": 0
+        },
+        "ground_tile:1": {
+          "n": 409,
+          "total": 0,
+          "max": 0
+        },
+        "tutorial:1": {
+          "n": 409,
+          "total": 3,
+          "max": 1
+        },
+        "region:1": {
+          "n": 409,
+          "total": 2,
+          "max": 1
+        },
+        "main:1": {
+          "n": 409,
+          "total": 0,
+          "max": 0
+        },
+        "merchant:1": {
+          "n": 204,
+          "total": 33,
+          "max": 1
+        },
+        "abyss:1": {
+          "n": 204,
+          "total": 36,
+          "max": 1
+        },
+        "ground_tile:2": {
+          "n": 51,
+          "total": 41,
+          "max": 2
+        },
+        "exact_site:1": {
+          "n": 1122,
+          "total": 3,
+          "max": 1
+        },
+        "ridge_keeper:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "eastway_life:2": {
+          "n": 102,
+          "total": 1,
+          "max": 1
+        },
+        "east_workshop:1": {
+          "n": 51,
+          "total": 5,
+          "max": 1
+        },
+        "rare_encounter:2": {
+          "n": 102,
+          "total": 5,
+          "max": 1
+        },
+        "sky_basin:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "erasure_scene:1": {
+          "n": 102,
+          "total": 17,
+          "max": 1
+        },
+        "cistern_site:1": {
+          "n": 102,
+          "total": 24,
+          "max": 1
+        },
+        "mine_wildlife:2": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_archive:2": {
+          "n": 102,
+          "total": 20,
+          "max": 1
+        },
+        "merchant_build:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "village_residents:1": {
+          "n": 102,
+          "total": 132,
+          "max": 3
+        },
+        "inn_workshop:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "market_facility:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "trial_shrine:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "town_routes:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "alchemy_install:1": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "scenic:1": {
+          "n": 102,
+          "total": 23,
+          "max": 1
+        },
+        "tutorial:3": {
+          "n": 102,
+          "total": 0,
+          "max": 0
+        },
+        "east_wildlife:2": {
+          "n": 102,
+          "total": 4,
+          "max": 1
+        },
+        "machinery:1": {
+          "n": 102,
+          "total": 25,
+          "max": 8
+        },
+        "outer_guard:1": {
+          "n": 102,
+          "total": 38,
+          "max": 1
+        },
+        "trial:2": {
+          "n": 102,
+          "total": 6,
+          "max": 1
+        },
+        "main:8": {
+          "n": 102,
+          "total": 336,
+          "max": 9
+        },
+        "ocean:2": {
+          "n": 81,
+          "total": 40,
+          "max": 1
+        },
+        "west_cart:1": {
+          "n": 81,
+          "total": 17,
+          "max": 1
+        },
+        "intro:1": {
+          "n": 81,
+          "total": 0,
+          "max": 0
+        },
+        "northwood_life:2": {
+          "n": 81,
+          "total": 0,
+          "max": 0
+        },
+        "gameplay:1": {
+          "n": 81,
+          "total": 43,
+          "max": 1
+        },
+        "facility_use:1": {
+          "n": 81,
+          "total": 0,
+          "max": 0
+        },
+        "sluice:2": {
+          "n": 40,
+          "total": 15,
+          "max": 1
+        },
+        "battle_display:1": {
+          "n": 40,
+          "total": 8,
+          "max": 1
+        },
+        "basin_annex:1": {
+          "n": 40,
+          "total": 5,
+          "max": 1
+        },
+        "trial:3": {
+          "n": 40,
+          "total": 9,
+          "max": 1
+        },
+        "region:2": {
+          "n": 40,
+          "total": 0,
+          "max": 0
+        },
+        "main:9": {
+          "n": 40,
+          "total": 52,
+          "max": 4
+        },
+        "east:2": {
+          "n": 10,
+          "total": 4,
+          "max": 1
+        },
+        "ridge_keeper:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "eastway_life:1": {
+          "n": 20,
+          "total": 8,
+          "max": 1
+        },
+        "rare_encounter:1": {
+          "n": 20,
+          "total": 5,
+          "max": 1
+        },
+        "exploration:1": {
+          "n": 10,
+          "total": 10,
+          "max": 2
+        },
+        "northwood_life:1": {
+          "n": 20,
+          "total": 70,
+          "max": 5
+        },
+        "mine_wildlife:1": {
+          "n": 20,
+          "total": 3,
+          "max": 1
+        },
+        "northwood_archive:3": {
+          "n": 20,
+          "total": 10,
+          "max": 1
+        },
+        "northwood_plants:1": {
+          "n": 10,
+          "total": 2,
+          "max": 1
+        },
+        "tutorial:2": {
+          "n": 20,
+          "total": 4,
+          "max": 1
+        },
+        "east_wildlife:1": {
+          "n": 20,
+          "total": 2,
+          "max": 1
+        },
+        "music:1": {
+          "n": 20,
+          "total": 27,
+          "max": 2
+        },
+        "dayclock:1": {
+          "n": 20,
+          "total": 1,
+          "max": 1
+        },
+        "traveler_map:1": {
+          "n": 10,
+          "total": 2,
+          "max": 1
+        },
+        "main:3": {
+          "n": 10,
+          "total": 89,
+          "max": 22
+        },
+        "main:6": {
+          "n": 20,
+          "total": 137,
+          "max": 13
+        },
+        "main:7": {
+          "n": 20,
+          "total": 10,
+          "max": 1
+        },
+        "trial:1": {
+          "n": 7,
+          "total": 2,
+          "max": 1
+        },
+        "family_clue:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "economy:1": {
+          "n": 4,
+          "total": 3,
+          "max": 1
+        },
+        "development:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "highland_relay:1": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "forage:1": {
+          "n": 4,
+          "total": 3,
+          "max": 1
+        },
+        "main:2": {
+          "n": 1,
+          "total": 1,
+          "max": 1
+        },
+        "traveler_map:2": {
+          "n": 2,
+          "total": 1,
+          "max": 1
+        },
+        "system_menu:1": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "main:4": {
+          "n": 4,
+          "total": 0,
+          "max": 0
+        },
+        "main:5": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        },
+        "resident_tap:1": {
+          "n": 2,
+          "total": 1,
+          "max": 1
+        },
+        "main:10": {
+          "n": 4,
+          "total": 1,
+          "max": 1
+        }
+      },
+      "scene": {
+        "time": 1399,
+        "players": 2,
+        "cap": 4,
+        "stats": {
+          "spawn": 3,
+          "fade": 3,
+          "blocked": 0,
+          "errors": 0,
+          "conflicts": 0,
+          "probeRequests": 35950,
+          "probeReads": 8355
+        },
+        "entities": []
+      }
+    }
+  }
+}
