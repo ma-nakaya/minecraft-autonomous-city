@@ -1,0 +1,8 @@
+import {principal} from './exploration_rules.js';
+import {LAYERS,mapCell} from './traveler_map_rules.js';
+export const PIN_KINDS=['explore','danger','return'],PIN_LIMIT=12;
+export const pinKey=(name,layer)=>principal(name)&&LAYERS.includes(layer)?'lanternmap:map.pin.v1.'+layer+'.'+encodeURIComponent(principal(name)):null;
+const val=(p,layer)=>p&&typeof p.cell==='string'&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&Number.isInteger(p.z)&&[p.x,p.z].every(x=>Math.abs(x)<=32768)&&p.y>=-64&&p.y<=160&&mapCell(p,layer)===p.cell&&PIN_KINDS.includes(p.kind);
+export function readPins(raw,name,layer){const who=principal(name);if(!who||!LAYERS.includes(layer))return null;if(raw===undefined)return {v:1,who,layer,pins:[]};try{const s=JSON.parse(raw);return s?.v===1&&s.who===who&&s.layer===layer&&Array.isArray(s.pins)&&s.pins.length<=PIN_LIMIT&&s.pins.every(p=>val(p,layer))&&new Set(s.pins.map(p=>p.cell)).size===s.pins.length?s:null}catch{return null}}
+export function addPin(raw,name,layer,p,cells,kind){const s=readPins(raw,name,layer);if(!s||!p||![p.x,p.y,p.z].every(Number.isFinite)||!PIN_KINDS.includes(kind)||!Array.isArray(cells))return null;const q={cell:mapCell(p,layer),x:Math.floor(p.x),y:Math.floor(p.y),z:Math.floor(p.z),kind};if(!val(q,layer)||!cells.includes(q.cell))return null;const old=s.pins.find(x=>x.cell===q.cell);if(!old&&s.pins.length>=PIN_LIMIT)return null;return {...s,pins:[...s.pins.filter(x=>x.cell!==q.cell),q]}}
+export function removePin(raw,name,layer,pin){const s=readPins(raw,name,layer);if(!s||!val(pin,layer)||!s.pins.some(p=>p.cell===pin.cell&&p.x===pin.x&&p.y===pin.y&&p.z===pin.z&&p.kind===pin.kind))return null;return {...s,pins:s.pins.filter(p=>p.cell!==pin.cell)}}

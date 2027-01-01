@@ -25,9 +25,9 @@ export function addMap(raw,name,layer,cell){
 export function groundCells(name,ready,read){
  const all=new Set();for(const r of REGIONS){if(!ready(r.id))continue;const key=visitKey(name,r.id);if(!key)return null;const s=visitRecord(read(key),name,r.id);if(!s)return null;for(const c of s.cells)all.add(c)}return [...all];
 }
-export function mapGrid({cells,current,center,marks=[]}){
- if(!Array.isArray(cells)||!validCell(center))return null;const [x,z]=center.split(',').map(Number),seen=new Set(cells),m=new Set(marks.map(a=>a.cell)),rows=[];
- for(let dz=-4;dz<=4;dz++){let row='';for(let dx=-4;dx<=4;dx++){const k=(x+dx)+','+(z+dz);row+=k===current?'§e●':seen.has(k)?m.has(k)?'§b◆':'§a■':'§8□'}rows.push(row+'§r')}
+export function mapGrid({cells,current,center,marks=[],pins=[]}){
+ if(!Array.isArray(cells)||!validCell(center))return null;const [x,z]=center.split(',').map(Number),seen=new Set(cells),m=new Set(marks.map(a=>a.cell)),pin=new Set(pins.map(a=>a.cell)),rows=[];
+ for(let dz=-4;dz<=4;dz++){let row='';for(let dx=-4;dx<=4;dx++){const k=(x+dx)+','+(z+dz);row+=k===current?'§e●':seen.has(k)?pin.has(k)?'§d★':m.has(k)?'§b◆':'§a■':'§8□'}rows.push(row+'§r')}
  return rows.join('\n');
 }
 export function mapMove(center,dx,dz){if(!validCell(center)||!Number.isInteger(dx)||!Number.isInteger(dz))return null;let [x,z]=center.split(',').map(Number);const k=(x+dx)+','+(z+dz);return validCell(k)?k:null}

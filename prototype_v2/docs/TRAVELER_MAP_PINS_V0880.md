@@ -1,0 +1,6 @@
+# v0.88.0 — Personal pins on the traveler map
+Refs #97 #41 #47 #20 #21.
+
+From the existing protected native traveler-map item, stand on an actually visited cell and add a personal pin: 気になる場所, 危険, or また行く. One pin per cell; up to 12 in each of the three layers. The pin stores the actual integer coordinates, owner and layer, with readback; it never marks an unseen cell as explored. A purple star marks visited pinned cells (current-position icon remains higher priority). The list opens the chosen map center or allows explicit removal of the exact stored pin. Unknown records are not shown as zero; corrupt or full records are not overwritten. Other players cannot write/delete these records. Existing visited cells and inventory-locked map remain unchanged. iOS native form selection/display requires actual device confirmation.
+
+Isolated BDS: actual map item use requested form, two distinct players, actual visited sky/under/ground, personal pins, foreign/incorrect-layer refusal, independent removal of under pin, retained sky/ground pins and protected map across death, reconnect, and full BDS restart; second player's pins remained empty. Node 430 tests, including record validation, limit, fog and owner-only reset planning (no live reset executed).
