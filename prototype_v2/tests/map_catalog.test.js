@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {MAP_CATALOG} from '../tools/map_catalog.mjs';
+import {LAYOUT} from '../behavior_pack/scripts/layout.js';import {SHRINE_ROOM} from '../behavior_pack/scripts/shrine_plan.js';
+test('catalog references existing regional plans, without flattening levels or changing anchors',()=>{assert.equal(MAP_CATALOG.sky.arrival,LAYOUT.arrival);assert.equal(MAP_CATALOG.underground.shrine.bounds,SHRINE_ROOM);assert.equal(Object.keys(MAP_CATALOG).length,8);assert.equal(MAP_CATALOG.sky.roads.revision.length,4);assert.ok(MAP_CATALOG.east.bounds[4]<0);assert.ok(MAP_CATALOG.sluice.bounds[0]>MAP_CATALOG.east.bounds[3]);assert.ok(MAP_CATALOG.underground.drain.bounds.max.x<MAP_CATALOG.underground.shrine.bounds.x0)});

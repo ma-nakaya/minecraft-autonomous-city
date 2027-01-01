@@ -1,6 +1,7 @@
 // First steps are a personal presentation layer over actual story evidence.
 // No teleport, AI call, global quest reset or fabricated discovery.
 import {LAYOUT} from './layout.js';
+import {OPENING_SHORT_POINTS,townRoutesReady} from './town_route_plan.js';
 import {MARKERS,STORY_KEY,readStory,inspectStoryMarker} from './story_chapter.js';
 import {typeAt,clearAt,clearLine,canSee,horizontal} from './navigation.js';
 const INIT='lanternmap:initialized_v2';
@@ -40,15 +41,17 @@ export function installOpeningTag(world,dim,players){
  }catch{return 'uncertain'}
 }
 const routes=['arrival','west_cross','mitsu_street','oru_gate','oru_hall','oru_work'].map(k=>LAYOUT.waypoints[k]).concat({x:16.5,y:71,z:12.5}); // verified interaction position before the platform, not inside furniture
-export const OPENING_ROUTE=Object.freeze(routes.flatMap((a,i)=>{
- if(i===routes.length-1)return [a];const b=routes[i+1],n=Math.max(1,Math.ceil(horizontal(a,b)/4));
+const subdivide=points=>Object.freeze(points.flatMap((a,i)=>{
+ if(i===points.length-1)return [a];const b=points[i+1],n=Math.max(1,Math.ceil(horizontal(a,b)/4));
  return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,y:a.y,z:a.z+(b.z-a.z)*j/n}));
 }));
-function nextVisible(p){
+export const OPENING_ROUTE=subdivide(routes);
+export const OPENING_SHORT_ROUTE=subdivide(OPENING_SHORT_POINTS);
+function nextVisible(p,w){
  const d=p.dimension,from=p.location;
  if(Math.abs(from.y-71)>0.3)return null;
  // At most two candidate line checks, and only a short segment, no A* per player.
- const possible=OPENING_ROUTE.map((q,i)=>({q,i,d:horizontal(from,q)})).filter(x=>x.d>1.4&&x.d<=5.7).sort((a,b)=>b.i-a.i).slice(0,2);
+ const possible=(townRoutesReady(w)?OPENING_SHORT_ROUTE:OPENING_ROUTE).map((q,i)=>({q,i,d:horizontal(from,q)})).filter(x=>x.d>1.4&&x.d<=5.7).sort((a,b)=>b.i-a.i).slice(0,2);
  return possible.find(({q})=>clearAt(d,q)&&canSee(d,from,q)&&clearLine(d,from,q))?.q??null;
 }
 function direction(p,to){
@@ -68,7 +71,7 @@ export function openingCue(world,p){
     glint(p,{x:installed?17.5:16.5,y:73.05,z:16.5});
     return installed?'古い荷札を発見！ 荷台の白い荷札をタップ':'荷台の灯をタップして調べよう';
    }
-   const q=nextVisible(p);if(q){glint(p,{...q,y:q.y+0.8});return '気になる光：荷運び拠点へ（'+direction(p,q)+'）'}
+   const q=nextVisible(p,world);if(q){glint(p,{...q,y:q.y+0.8});return '気になる光：荷運び拠点へ（'+direction(p,q)+'）'}
    return '荷運び拠点：中央通りの南側、オルの建物 | 手帳で目標を見る';
   }
   if(phase==='witness'&&near(loc,marker.anchor,25))return '荷札の謎：近くの住民に「手がかり」と話しかけよう';
