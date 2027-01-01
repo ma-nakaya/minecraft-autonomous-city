@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:cistern_outlet"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.cistern_outlet",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_cistern_outlet",
+          "render_method": "opaque",
+          "face_dimming": false
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": {
+        "origin": [
+          -7,
+          0,
+          -7
+        ],
+        "size": [
+          14,
+          14,
+          14
+        ]
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:survey_inspect": {},
+      "minecraft:light_emission": 0
+    }
+  }
+}

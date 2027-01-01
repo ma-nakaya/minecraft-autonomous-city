@@ -47,6 +47,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_camp_assets.py")],cwd=he
 subprocess.run([sys.executable,str(here/"tools/generate_northwood_life_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/plan_northwood_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_camp.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_cistern_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_cistern.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_reed_life_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/plan_reed_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=here,check=True)
