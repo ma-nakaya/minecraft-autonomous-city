@@ -3,3 +3,8 @@ export function powerRead(lever,wire,lamp){if(typeof lever!=='boolean'||!Number.
 export function reserveLight(s,gen,desired){return s&&!s.pending&&typeof desired==='boolean'&&Number.isSafeInteger(gen)&&gen>0?{...s,pending:{gen,desired}}:null}
 export function confirmLight(s,gen,signal){return s?.pending?.gen===gen&&signal?.ready&&signal.lever===s.pending.desired?{...s,seq:s.seq+1,light:signal.lever,pending:null}:null}
 export function keeperTask(s,night,signal,tick){if(!s||!signal)return 'wait';if(s.pending||!signal.ready||signal.lever!==night)return 'lamp';if(s.seen&&s.note!=='complete')return 'note';if(night)return 'rest';return tick%360<200?'lookout':'desk'}
+
+// Story notice is a separate shared work receipt; personal progress lives in chapter record.
+export const ROAD_NOTICE_KEY='lanternmap:ridge.keeper.road_notice.v1',ROAD_NOTICE=[466,-53,106],ROAD_SUPPORT=[466,-54,106];
+export function roadNoticeRead(raw){if(raw===undefined)return null;try{const s=JSON.parse(raw);return s?.v===1&&['pending','placing','complete'].includes(s.phase)&&Number.isSafeInteger(s.gen)&&s.gen>0?s:undefined}catch{return undefined}}
+export function roadNoticeNext(s,gen,op,physical){if(!Number.isSafeInteger(gen)||gen<=0)return null;if(op==='request'&&s===null&&physical==='minecraft:air')return {v:1,gen,phase:'pending'};if(!s)return null;if(op==='recover'&&s.gen!==gen&&s.phase!=='complete'&&physical==='minecraft:air')return {v:1,gen,phase:'pending'};if(s.gen!==gen)return null;if(op==='place'&&s.phase==='pending'&&physical==='minecraft:air')return {...s,phase:'placing'};if(op==='confirm'&&s.phase==='placing'&&physical==='lanternmap:survey_tag')return {...s,phase:'complete'};return null}
