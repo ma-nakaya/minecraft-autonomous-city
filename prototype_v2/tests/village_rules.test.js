@@ -37,3 +37,18 @@ test('village exchanges finite wood, real separate pick, process and deliver, ne
  s=advance(s,'partsDeliver','toma',4);assert.equal(s.stock.partsCarry,0);assert.equal(s.stock.parts,1);assert.equal(s.stock.wood+s.stock.parts,2);
  assert.equal(villageState(JSON.stringify(s)).stock.parts,1);assert.equal(villageState(JSON.stringify({...s,stock:{...s.stock,partsCarry:1,woodCarry:1}})),null)
 });
+
+test('one finite part builds only the surveyed shelf, with an independent carried state and exact physical readback',()=>{
+ let s=advance(villageState(undefined),'install','system',1);s.stock={...s.stock,parts:1};
+ assert.equal(villageTask('toma',s,2,false),'repairPick');assert.equal(op.allowed(s,'repairPick','runa',2),false);
+ s=advance(s,'repairPick','toma',2);assert.equal(s.stock.parts,0);assert.equal(s.stock.repairCarry,1);assert.equal(villageTask('toma',s,3,true),'repair');
+ assert.equal(op.allowed(s,'harvest','toma',3),false);assert.equal(op.allowed(s,'repair','runa',3),false);
+ const q=op.reserve(s,'repair','toma','shelf',3),before=op.physical(s.stock),after=op.physical(q.pending.next);
+ assert.equal(op.compare(q,p=>before.find(v=>v.pos===p).type),'reserved');
+ assert.equal(op.compare(q,p=>p===Z.repairSite?'minecraft:stone':before.find(v=>v.pos===p).type),'changed');
+ assert.equal(op.compare(q,p=>after.find(v=>v.pos===p).type),'committable');
+ s=op.commit(q);assert.equal(s.stock.repairDone,true);assert.equal(s.stock.repairCarry,0);
+ assert.equal(op.physical(s.stock).find(v=>v.pos===Z.repairSite).type,'lanternmap:home_cargo_shelf');
+ assert.equal(op.allowed({...s,stock:{...s.stock,parts:1}},'repairPick','toma',4),false);
+ assert.equal(villageState(JSON.stringify({...s,stock:{...s.stock,repairCarry:1}})),null);
+});
