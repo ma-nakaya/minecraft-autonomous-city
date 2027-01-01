@@ -1,0 +1,90 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.mine_claw.walk": {
+      "loop": true,
+      "bones": {
+        "legl0": {
+          "rotation": [
+            "math.sin(query.anim_time*480+720)*25",
+            0,
+            0
+          ]
+        },
+        "legl1": {
+          "rotation": [
+            "math.sin(query.anim_time*480+900)*25",
+            0,
+            0
+          ]
+        },
+        "legl2": {
+          "rotation": [
+            "math.sin(query.anim_time*480+1080)*25",
+            0,
+            0
+          ]
+        },
+        "legr0": {
+          "rotation": [
+            "math.sin(query.anim_time*480+1440)*25",
+            0,
+            0
+          ]
+        },
+        "legr1": {
+          "rotation": [
+            "math.sin(query.anim_time*480+1620)*25",
+            0,
+            0
+          ]
+        },
+        "legr2": {
+          "rotation": [
+            "math.sin(query.anim_time*480+1800)*25",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.mine_claw.idle": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            "math.sin(query.anim_time*80)*4",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.mine_claw.warning": {
+      "loop": true,
+      "bones": {
+        "clawl": {
+          "rotation": [
+            -22,
+            20,
+            -12
+          ]
+        },
+        "clawr": {
+          "rotation": [
+            -22,
+            -20,
+            12
+          ]
+        },
+        "head": {
+          "rotation": [
+            -12,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

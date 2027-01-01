@@ -141,3 +141,5 @@ tile.lanternmap:north_plate_on.name=測量所の重さ板・作動中
 tile.lanternmap:north_lens_dark.name=測量所のレンズ
 tile.lanternmap:north_lens_lit.name=灯のレンズ
 item.lanternmap:northwood_chart.name=北方の航路図
+entity.lanternmap:mine_claw.name=カゲヅメ
+entity.lanternmap:glow_crawler.name=ホタルモグリ

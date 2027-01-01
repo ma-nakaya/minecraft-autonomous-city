@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:glow_crawler",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/glow_crawler"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.glow_crawler"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.glow_crawler.walk",
+        "idle": "animation.lanternmap.glow_crawler.idle",
+        "warning": "animation.lanternmap.glow_crawler.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.glow_crawler"
+      ]
+    }
+  }
+}
