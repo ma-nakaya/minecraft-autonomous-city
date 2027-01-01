@@ -105,8 +105,10 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('物語の全操作','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help')
    ]),
   music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
-  guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
-   R('少し待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
+  guide:p=>{const g=guideStatus(p);if(g?.expedition)return basic('冒険同行',g.returning?g.npc+' は出発地点へ帰還中です。':g.npc+' と '+g.place+'へ散策。'+(g.waiting?'\n待機中。近づいて再開しよう。':'\nあなたが先に歩きます。'),g.returning?[]:[
+   R('ここで待ってもらう','案内操作:'+g.id+':pause'),R('同行再開','案内操作:'+g.id+':resume'),R('解散して帰ってもらう','案内操作:'+g.id+':cancel')
+  ]);return basic('案内・同行',g?g.npc+' が '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
+   R('ここで待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
   ]:[])},
   story:p=>{const phase=openingPhase(world,p);if(journey){const g=journey(p);return basic('本編の目的',g.text,[...(g.command?[R('近くで実行：'+g.title,g.command)]:[]),...(g.id==='witness'||g.id==='yuno'?[page('住民の証言を聞く','witness')]:[]),...(g.id.startsWith('tutorial')?[page('戦闘と道具','combat')]:[]),...(g.id.startsWith('underground')?[R('倉庫の配管点検室への案内','施設:排水室')]:[]),page('素材・クラフト','field'),page('序章の発見と証言','story_all')])}return basic('物語・目標',journal(world,p),
     phase==='label'?[R('目の前の荷札を調べる','物語:調べる')]:
