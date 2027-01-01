@@ -83,3 +83,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [カゲヅメと召喚獣カタログ v0.108.0](docs/MINE_CONTRACT_V1080.md)
 
 - [カゲヅメの岩くだき v0.109.0](docs/CLAW_VEIN_V1090.md)
+
+- [ミニマップの試験機能 v0.110.0](docs/MINIMAP_V1100.md)
