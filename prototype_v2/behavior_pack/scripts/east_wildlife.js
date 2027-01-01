@@ -1,3 +1,4 @@
+import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system} from '@minecraft/server';
 import {EAST_PLAN as P} from './east_plan.js';
@@ -35,14 +36,14 @@ function capture(p,s,r,kind){
 export function eastCaptureVeilback(p,target=null){
  if(!playable(p))return false;
  const d=p.dimension,near=[...animals.entries()].filter(([id,e])=>{try{return (!target||e.id===target.id)&&slots.get(id).species==='veilback'&&distance(p.location,e.location)<=3.5&&canSee(d,p.location,e.location)}catch{return false}}).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
- if(!near.length){p.sendMessage('霞野で霞背獣の3.5m以内に近づこう。');return true}
+ if(!near.length){sendReadable(p,'霞野で霞背獣の3.5m以内に近づこう。');return true}
  const [id,e]=near[0],s=slots.get(id),r=read(s);
- if(!r||r.phase!=='alive'||!matching(e,s,r)||d.getEntities({type:SPECIES[s.species].type,location:s,maxDistance:22}).filter(x=>matching(x,s,r)).length!==1||isCapturedWild(world,slotTag(id,r))!==false){p.sendMessage('この個体の状態は確認できません。');return true}
- if(!has(p,'scent_lantern')||!eastHasObservation(p,'veilback')){p.sendMessage('霞背獣を調査し、香灯をクラフトしてから契約しよう。');return true}
- if([...animals.entries()].some(([k,x])=>slots.get(k).species==='cinderling'&&point(x)&&distance(x.location,e.location)<4.5)){p.sendMessage('捕食者が近い。安全になるまで待とう。');return true}
+ if(!r||r.phase!=='alive'||!matching(e,s,r)||d.getEntities({type:SPECIES[s.species].type,location:s,maxDistance:22}).filter(x=>matching(x,s,r)).length!==1||isCapturedWild(world,slotTag(id,r))!==false){sendReadable(p,'この個体の状態は確認できません。');return true}
+ if(!has(p,'scent_lantern')||!eastHasObservation(p,'veilback')){sendReadable(p,'霞背獣を調査し、香灯をクラフトしてから契約しよう。');return true}
+ if([...animals.entries()].some(([k,x])=>slots.get(k).species==='cinderling'&&point(x)&&distance(x.location,e.location)<4.5)){sendReadable(p,'捕食者が近い。安全になるまで待とう。');return true}
  const result=capture(p,s,r,'craft');
  if(isCapturedWild(world,slotTag(id,r))===true)retireCapturedEast(d,s,r,e,Date.now());
- if(result.ok){stats.captures++;p.sendMessage('霞背獣 '+result.creature.id+' が仲間になった！')}else p.sendMessage('契約できませんでした。手帳の記録を確認してください。');
+ if(result.ok){stats.captures++;sendReadable(p,'霞背獣 '+result.creature.id+' が仲間になった！')}else sendReadable(p,'契約できませんでした。手帳の記録を確認してください。');
  return true
 }
 export function eastHostiles(d){return [...animals.entries()].flatMap(([id,e])=>{try{const s=slots.get(id),r=read(s);return s.species==='cinderling'&&r?.phase==='alive'&&matching(e,s,r)&&isCapturedWild(world,slotTag(id,r))===false?[{e,wildId:slotTag(id,r),slot:s}]:[]}catch{return []}})}
@@ -104,7 +105,7 @@ function act(d,s,e,ps,now){
    stop(e);return
   }
   if(pick.target&&distance(a,pick.target.pos)<=1.9&&canSee(d,a,pick.target.pos)){
-   stop(e);if(now>=m.hitAt){m.wind={id:pick.target.id,until:now+750};combatTell('cinderling');try{pick.target.owner.onScreenDisplay.setActionBar(pick.target.kind==='summon'?"燈尾虫が相棒を狙う！":"燈尾虫が身構えた！");d.spawnParticle(NS+'opening_glint',{x:a.x,y:a.y+.5,z:a.z})}catch{}}
+   stop(e);if(now>=m.hitAt){m.wind={id:pick.target.id,until:now+750};combatTell('cinderling');try{readableActionBar(pick.target.owner,pick.target.kind==='summon'?"燈尾虫が相棒を狙う！":"燈尾虫が身構えた！");d.spawnParticle(NS+'opening_glint',{x:a.x,y:a.y+.5,z:a.z})}catch{}}
    return
   }
   if(pick.goal){if(chooseWalk(d,s,e,pick.goal,night?.25:.21))return;stop(e);return}
@@ -133,13 +134,13 @@ system.runInterval(()=>{if(!eastReady())return;const ps=world.getAllPlayers().fi
 system.runInterval(()=>{if(!eastReady()||!animals.size)return;const ps=world.getAllPlayers().filter(playable),d=dim(),now=Date.now();if(!ps.some(nearRegion)){animals.clear();motions.clear();return}for(const [id,e] of animals)try{act(d,slots.get(id),e,ps,now)}catch{warn(id)}},4);
 export function eastObserve(p,e){if(!playable(p)||distance(p.location,e.location)>4.5||!canSee(p.dimension,p.location,e.location))return false;
  for(const [id,x] of animals){if(x.id!==e.id)continue;const s=slots.get(id),r=read(s);if(!r||r.phase!=='alive'||!matching(e,s,r))return false;
-  if(isCapturedWild(world,slotTag(id,r))!==false||!eastAnimalDiscovery(p,s.species))return false;stats.observations++;p.sendMessage('【生物図鑑：'+SPECIES[s.species].label+'】'+SPECIES[s.species].description);return true
+  if(isCapturedWild(world,slotTag(id,r))!==false||!eastAnimalDiscovery(p,s.species))return false;stats.observations++;sendReadable(p,'【生物図鑑：'+SPECIES[s.species].label+'】'+SPECIES[s.species].description);return true
  }return false
 }
 export function eastObserveNearest(p){
  if(!playable(p))return false;
  const e=[...animals.values()].filter(x=>{try{return distance(p.location,x.location)<=4.5&&canSee(p.dimension,p.location,x.location)}catch{return false}}).sort((a,b)=>distance(p.location,a.location)-distance(p.location,b.location))[0];
- if(!e){p.sendMessage('見える位置の生物に近づいて調べよう。');return true}
+ if(!e){sendReadable(p,'見える位置の生物に近づいて調べよう。');return true}
  return eastObserve(p,e)
 }
 const observationTool=p=>{try{return [NS+'scent_lantern',NS+'adventure_journal'].includes(p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId)}catch{return false}};
@@ -150,8 +151,8 @@ try{world.afterEvents.entityDie.subscribe(ev=>{if(!eastReady())return;const e=ev
   const owner=killer.typeId==='minecraft:player'?killer:companionOwner(killer);
   if(owner&&playable(owner)&&distance(owner.location,s)<36&&has(owner,'binding_whistle')&&(killer.typeId==='minecraft:player'||(()=>{const a=getActiveSummon(world,owner);return a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)})())){
    const wid=slotTag(s.id,r),result=recordDefeatProof(world,owner,{species:'cinderling',wildId:wid,evidenceId:'eastbind:'+wid});
-     if(result.ok)owner.sendMessage('トウビムシを倒した証 '+result.count+'/'+result.required+'。そろったら街の共同商店で仲間にできます。')
-   if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,owner);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)){const xp=recordSummonActivity(world,owner,{creatureId:a.creature.id,kind:'battle',evidenceId:'eastbattle:'+slotTag(s.id,r)});if(xp.ok)owner.sendMessage(a.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}}
+     if(result.ok)sendReadable(owner,'トウビムシを倒した証 '+result.count+'/'+result.required+'。そろったら街の共同商店で仲間にできます。')
+   if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,owner);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id)){const xp=recordSummonActivity(world,owner,{creatureId:a.creature.id,kind:'battle',evidenceId:'eastbattle:'+slotTag(s.id,r)});if(xp.ok)sendReadable(owner,a.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}}
   }
  }
  if(s.species==='veilback'&&killer)for(const k of P.slots.filter(x=>x.species==='cinderling')){const kr=read(k);if(kr?.phase==='alive'&&matching(killer,k,kr)){if(!save(k,{...kr,meals:kr.meals+1,lastMeal:Date.now()}))warn(k.id);break}}animals.delete(s.id);motions.delete(s.id);return}})}catch{warn('death_event')}

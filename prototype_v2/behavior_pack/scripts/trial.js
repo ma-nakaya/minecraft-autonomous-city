@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {shrineCenter,shrineFront,shrineReentry,REENTRY_PADS,activeShrineFight,reconcileSeal,SEAL_TYPE,SEAL_CELLS} from "./shrine_battle_gate.js";
 import {SHRINE_SPAWN,SHRINE_FLOOR,SHRINE_EXIT,SHRINE_ALTAR,ENTRY_PADS,RETURN_PADS,shrineInside,shrineArena,shrineMarker} from "./shrine_plan.js";
@@ -12,7 +13,7 @@ import {recordSummonActivity,readSummonLedger} from "./summon_ledger.js";
 import {typeAt,canSee,bodyClear,planWalkSteps,nextMotion,stopMotion,horizontal} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
 const N="lanternmap:",INIT=N+"initialized_v2",FIX=N+"trial.fixtures.v1",ready=()=>world.getDynamicProperty(INIT)===true,d=()=>world.getDimension("overworld"),air=t=>["minecraft:air","minecraft:cave_air"].includes(t);
-const say=(p,s)=>{try{p.sendMessage("【地図継ぎ】"+s)}catch{}};
+const say=(p,s)=>{try{sendReadable(p,"【地図継ぎ】"+s)}catch{}};
 const center=m=>({x:m.x+.5,y:m.y+.5,z:m.z+.5});
 const near=(p,m,range=4)=>distance(p.location,center(m))<=range&&visibleBlock(p,m,.35,range);
 const marker=b=>shrineMarker(b)??trailMarker(b);

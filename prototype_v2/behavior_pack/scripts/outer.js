@@ -1,3 +1,4 @@
+import {readableActionBar} from './display_ja.js';
 import {typeAt,canSee} from "./navigation.js";
 const id="lanternmap:hazamori", key=id+".placed";
 export const home={x:-30.5,y:62,z:.5};
@@ -33,7 +34,7 @@ export function makeOuterTick(){
   const target=ps.find(p=>p.id===focus)??ps.sort((p,q)=>gap(a,p.location)-gap(a,q.location)||p.id.localeCompare(q.id))[0];
   if((target?.id??null)!==focus){
    focus=target?.id??null;warn=t+24;
-   target?.onScreenDisplay.setActionBar("狭守が警戒している。斜面の外へ退こう。");
+   if(target)readableActionBar(target,"狭守が警戒している。斜面の外へ退こう。");
   }
   e.setProperty('lanternmap:warning',!!target);
   if(target&&t<warn)return;

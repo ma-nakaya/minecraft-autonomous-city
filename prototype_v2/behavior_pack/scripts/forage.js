@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system,ItemStack} from "@minecraft/server";
 import {NODES,BENCH,RELIC,HIGHLAND_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,harvestAmount,materialCapacity} from "./forage_rules.js";
 import {highlandReady} from "./ecology.js";
@@ -43,21 +44,21 @@ export function fieldTap(player,b){
  const d=player.dimension,inv=player.getComponent("minecraft:inventory")?.container;if(!inv||!visibleBlock(player,b.location,.35,4))return false;
  if(b.typeId===RELIC.block){
   if(world.getDynamicProperty(KEY+RELIC.id)!=="installed"||!validFloor(d,RELIC))return false;
-  if(player.getDynamicProperty(FOUND)===true){player.sendMessage("夜光碑：旅人のための旧い道標。記録は手帳に残っています。");return true}
-  if(inv.getItem(player.selectedSlotIndex)?.typeId!==LAMP){player.sendMessage("文字が暗くて読めない。旅人の作業台で調査灯を作り、手に持ってここを調べよう。");return true}
+  if(player.getDynamicProperty(FOUND)===true){sendReadable(player,"夜光碑：旅人のための旧い道標。記録は手帳に残っています。");return true}
+  if(inv.getItem(player.selectedSlotIndex)?.typeId!==LAMP){sendReadable(player,"文字が暗くて読めない。旅人の作業台で調査灯を作り、手に持ってここを調べよう。");return true}
   player.setDynamicProperty(FOUND,true);if(player.getDynamicProperty(FOUND)!==true)return false;
-  player.sendMessage("【夜光碑の発見】灯晶で照らすと古い刻印が浮かんだ。『荷を運ぶ者は灯塔を目印に、道が閉じれば南の尾根へ。』この記録を手帳に残した。");try{player.spawnParticle(NS+"opening_glint",center(RELIC.pos))}catch{};logField("relic discovered");return true
+  sendReadable(player,"【夜光碑の発見】灯晶で照らすと古い刻印が浮かんだ。『荷を運ぶ者は灯塔を目印に、道が閉じれば南の尾根へ。』この記録を手帳に残した。");try{player.spawnParticle(NS+"opening_glint",center(RELIC.pos))}catch{};logField("relic discovered");return true
  }
- const x=identify(b),s=x&&read(x.id),t=now();if(!x||!s||s.phase!=="ready"||!Number.isSafeInteger(t)||!validFloor(d,x)||typeAt(d,x.pos)!==x.block){player.sendMessage("まだ採取できない状態です。");return true}
- const qty=harvestAmount(x.item);if(materialCapacity(inv,x.item)<qty){player.sendMessage("持ち物に空きを作ってから採取しよう。");return true}
+ const x=identify(b),s=x&&read(x.id),t=now();if(!x||!s||s.phase!=="ready"||!Number.isSafeInteger(t)||!validFloor(d,x)||typeAt(d,x.pos)!==x.block){sendReadable(player,"まだ採取できない状態です。");return true}
+ const qty=harvestAmount(x.item);if(materialCapacity(inv,x.item)<qty){sendReadable(player,"持ち物に空きを作ってから採取しよう。");return true}
  const next=reserveHarvest(s,t);if(!next)return false;
  try{
   // Reservation before depleting the node and granting inventory. An interrupted award is never replayed.
   save(x.id,next);const live=d.getBlock(x.pos);if(!live||live.typeId!==x.block)return false;live.setType("minecraft:air");if(!air(typeAt(d,x.pos)))return false;
   const left=inv.addItem(new ItemStack(x.item,qty));save(x.id,cooldown(next));
-  if(left){player.sendMessage("素材は採取したが、持ち物に入らなかった。");return true}
-  player.sendMessage("採取：" + x.label +" ×"+qty+(x.item===NS+"material_wood"?"（落ち枝4個を作業台で建材1個に加工）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
- }catch{player.sendMessage("採取の結果を確認できないため、再付与せず待機します。");return true}
+  if(left){sendReadable(player,"素材は採取したが、持ち物に入らなかった。");return true}
+  sendReadable(player,"採取：" + x.label +" ×"+qty+(x.item===NS+"material_wood"?"（落ち枝4個を作業台で建材1個に加工）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
+ }catch{sendReadable(player,"採取の結果を確認できないため、再付与せず待機します。");return true}
 }
 function logField(s){console.log("[lanternmap] field "+s)}
 export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC,...(highlandReady(world)?HIGHLAND_NODES:[])]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}

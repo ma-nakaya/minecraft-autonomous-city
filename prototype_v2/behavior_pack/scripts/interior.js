@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {INTERIOR_PLAN as plan} from "./interior_plan.js";
 import {visibleBlock} from "./investigation.js";
 
@@ -175,11 +176,11 @@ function examine(player,kind){
  const evidence=valve?{x:-10,y:66,z:13}:{x:-12,y:74,z:7};
  const target=valve?"lanternmap:utility_valve":"lanternmap:beam";
  if(Math.hypot(p.x-site.x,p.y-site.y,p.z-site.z)>3||Math.abs(p.y-site.y)>1.2||typeAt(d,evidence)!==target){
-  player.sendMessage(valve?"地下の配管点検室の奥にある弁のそばで調べてください。":"二階の書庫の棚のそばで調べてください。");return true
+  sendReadable(player,valve?"地下の配管点検室の奥にある弁のそばで調べてください。":"二階の書庫の棚のそばで調べてください。");return true
  }
- const found=interiorDiscoveries(player);if(!found){player.sendMessage("発見記録を確認できません。");return true}
+ const found=interiorDiscoveries(player);if(!found){sendReadable(player,"発見記録を確認できません。");return true}
  if(!found[kind]){found[kind]=true;player.setDynamicProperty(DISCOVERY_KEY,JSON.stringify({v:1,...found}));}
- player.sendMessage(valve?"点検記録：生活用水の貯水槽と下流への排水弁。配管点検室を発見した。":"発見記録：倉庫の上階は荷物や配送台帳を保管する書庫だった。");
+ sendReadable(player,valve?"点検記録：生活用水の貯水槽と下流への排水弁。配管点検室を発見した。":"発見記録：倉庫の上階は荷物や配送台帳を保管する書庫だった。");
  return true
 }
 const INTERIOR_TARGETS=[{p:{x:-10,y:66,z:13},type:'lanternmap:utility_valve',cmd:'施設:点検弁'},{p:{x:-12,y:74,z:7},type:'lanternmap:beam',cmd:'施設:書庫'}];
@@ -201,14 +202,14 @@ export function inspectInteriorTarget(world,player,b){try{const x=interiorInspec
 export function handleInteriorChat(world,player,message){
  const cmd=interiorChatCommand(message);if(!cmd)return false;
  try{
-  if(read(world)?.status!=="complete"){player.sendMessage("倉庫の改装はまだ完了していません。");return true}
-  if(!player.dimension||!String(player.dimension.id).endsWith("overworld")){player.sendMessage("この生活設備は街の倉庫にあります。");return true}
+  if(read(world)?.status!=="complete"){sendReadable(player,"倉庫の改装はまだ完了していません。");return true}
+  if(!player.dimension||!String(player.dimension.id).endsWith("overworld")){sendReadable(player,"この生活設備は街の倉庫にあります。");return true}
   const p=player.location;
-  if(!p||Math.hypot(p.x+13,p.z-13)>18){player.sendMessage("街の南西の倉庫（市場の北西）を訪れてください。");return true}
+  if(!p||Math.hypot(p.x+13,p.z-13)>18){sendReadable(player,"街の南西の倉庫（市場の北西）を訪れてください。");return true}
   if(cmd==="点検弁"||cmd==="書庫")return examine(player,cmd==="点検弁"?"valve":"archive");
-  if(cmd==="倉庫")player.sendMessage("倉庫：南の自動扉から入れます。右奥の階段は書庫、中央奥の下り階段は配管点検室です。");
-  else player.sendMessage("配管点検室：貯水設備と排水管の点検場所です。奥の点検弁を直接タップして調べる。来た階段で戻れます。");
+  if(cmd==="倉庫")sendReadable(player,"倉庫：南の自動扉から入れます。右奥の階段は書庫、中央奥の下り階段は配管点検室です。");
+  else sendReadable(player,"配管点検室：貯水設備と排水管の点検場所です。奥の点検弁を直接タップして調べる。来た階段で戻れます。");
   return true;
- }catch{try{player.sendMessage("設備の確認に失敗しました。")}catch{}return true}
+ }catch{try{sendReadable(player,"設備の確認に失敗しました。")}catch{}return true}
 }
 

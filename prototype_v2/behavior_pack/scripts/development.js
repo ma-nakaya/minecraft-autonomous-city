@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system} from "@minecraft/server";
 import {bodyClear,typeAt} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
@@ -70,7 +71,7 @@ export function developmentBoard(b){return b?.typeId===BOARD.type&&coord(b.locat
 export function developmentCue(p){try{if(!over(p.dimension)||!developmentBoard(p.dimension.getBlock(BOARD))||!visibleBlock(p,BOARD,.35,4))return null;return "街道の休憩所：青い掲示札をタップ"}catch{return null}}
 export function developmentTap(p,b){if(!developmentBoard(b)||!over(p.dimension)||!visibleBlock(p,BOARD,.35))return false;
  const s=developmentStatus(p.dimension);
- p.sendMessage("【街道の休憩所】"+(s.status==="complete"?"完成。谷へ出る前に身支度を整えよう。旧荷車路の青い調査札にも記録がある。":s.status==="building"?"施工中。部材を一つずつ組み上げている。":s.status==="ready"?s.label+"。住民たちが材料を運び、工房と資材置き場を経由して建設する。":"資材・現場の確認待ち。既存の建物や持ち物には手を加えません。"));return true}
+ sendReadable(p,"【街道の休憩所】"+(s.status==="complete"?"完成。谷へ出る前に身支度を整えよう。旧荷車路の青い調査札にも記録がある。":s.status==="building"?"施工中。部材を一つずつ組み上げている。":s.status==="ready"?s.label+"。住民たちが材料を運び、工房と資材置き場を経由して建設する。":"資材・現場の確認待ち。既存の建物や持ち物には手を加えません。"));return true}
 export function developmentSummary(){try{const s=readCity();if(!s||s.stage<0)return "";const status=developmentStatus();return "\n街道の休憩所："+(status.status==="complete"?"実際に完成":status.status==="building"?"施工中 "+(status.pending?.progress??0)+"部位完了":status.status==="ready"?status.label:"現場確認待ち")}catch{return ""}}
 export function developmentFacts(e){try{const s=readCity(),d=e.dimension;if(!s||s.stage<0||!over(d)||dist(e.location,{x:4.5,y:71,z:16.5})>26)return [];const result=developmentStatus(d);if(!["ready","building","complete"].includes(result.status))return [];return [{id:"development-"+s.stage,site:"streetShelter",text:"街道の休憩所："+result.label}]}catch{return []}}
 let lastInstall="";

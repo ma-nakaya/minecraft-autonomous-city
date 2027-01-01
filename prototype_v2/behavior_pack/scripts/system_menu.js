@@ -1,3 +1,4 @@
+import {sendReadable,ReadableForm} from './display_ja.js';
 import {FOOD_GUIDE} from './hunger_rules.js';
 // v0.5.1: touch-friendly, per-player Adventure Journal. No gameplay state is changed
 // directly by menu selections: the existing validated handlers execute the request.
@@ -21,7 +22,7 @@ const near=(a,b,n)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=n;
 const roles={nagi:'ナギ',oru:'オル',mitsu:'ミツ',yuno:'ユノ'};
 const label=c=>c.name+' Lv'+c.level+' 〔'+c.id+'〕';
 const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'')+(abilityText(c)?'\n'+abilityText(c):'');
-const message=(p,m)=>{try{p.sendMessage(m)}catch{}};
+const message=(p,m)=>{try{sendReadable(p,m)}catch{}};
 export const menuChatCommand=m=>typeof m==='string'&&['メニュー','手帳'].includes(m.trim());
 export function hasMenuSelected(p){try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId===MENU_ITEM}catch{return false}}
 // Empty slots only. Never replace a stack, never drop overflow, never retry an ambiguous write.
@@ -73,7 +74,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
   if(!ready(p))return null;
-  const form=new ActionFormData().title(title).body(body);
+  const form=new ReadableForm(ActionFormData).title(title).body(body);
   for(const r of rows)r.icon?form.button(r.label,r.icon):form.button(r.label);
   const res=await form.show(p);
   if(!ready(p)||res.canceled||!Number.isInteger(res.selection)||!rows[res.selection])return null;

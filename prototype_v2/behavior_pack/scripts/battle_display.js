@@ -1,3 +1,4 @@
+import {readableActionBar,readableTitle} from './display_ja.js';
 import {world,system} from "@minecraft/server";
 import {advanceDisplay,validFrame} from "./battle_display_rules.js";
 const frames=new Map(),sessions=new Map();
@@ -20,10 +21,10 @@ function tick(){
   const previous=sessions.get(p.id),now=system.currentTick,available=playable(p)?[...frames.values()].filter(x=>now-x.at<=12).map(x=>x.rows.get(p.id)).filter(Boolean):[];
   const decision=advanceDisplay(previous,available);
   try{
-   if(decision.clear){try{p.onScreenDisplay.clearTitle()}catch{}p.onScreenDisplay.setActionBar("");stats.clears++;sessions.delete(p.id);continue}
+   if(decision.clear){try{p.onScreenDisplay.clearTitle()}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
    if(!decision.state)continue;
-   if(decision.start){p.onScreenDisplay.setTitle(decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
-   p.onScreenDisplay.setActionBar(decision.line);stats.bars++;
+   if(decision.start){readableTitle(p,decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
+   readableActionBar(p,decision.line);stats.bars++;
    sessions.set(p.id,{...decision.state,line:decision.line,starts:(previous?.starts??0)+(decision.start?1:0)});
   }catch{stats.errors++;sessions.delete(p.id)}
  }

@@ -1,3 +1,4 @@
+import {sendReadable,ReadableForm} from './display_ja.js';
 import {SHOP_OPS,shopOp,shopNext,balance,planShop,shopPhase} from "./shop_rules.js";
 import {ActionFormData} from "@minecraft/server-ui";
 import {WOOD,RATION,planTrade,inventoryPhase,exchangeWrites} from "./market_rules.js";
@@ -85,10 +86,10 @@ export function economyTap(p,b){
  const entry=venueEntry(b),z=entry?ZONES.find(z=>z.id===entry.zone):ZONES.find(z=>atBlock(b,z.meal));
  if(z){
   // A new counter represents the same live stock, not an extra shop or inventory.
-  if(entry&&!writable(p,z)){p.sendMessage(z.id==="west"?"【共同商店】受付の前へ。食料箱の見える位置から売買・契約交換ができます。":"【共同炊事場】食料箱の前で物資の交換ができます。");return true}
+  if(entry&&!writable(p,z)){sendReadable(p,z.id==="west"?"【共同商店】受付の前へ。食料箱の見える位置から売買・契約交換ができます。":"【共同炊事場】食料箱の前で物資の交換ができます。");return true}
   if(z.id==="west")openShop(p,z);else openTrade(p,z);return true
  }
- p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true
+ sendReadable(p,"【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true
 }
 
 // Settle the cumulative receipt and personal inventory in the same resident-state write.
@@ -121,7 +122,7 @@ function finishTradeInventory(z,s,p,d,{newTrade=false}={}){
  let phase=inventoryPhase(exchange,i=>sig(inv,i));
  if(phase==="before"&&!newTrade){
   // Nothing was removed. Cancel the stranded reservation, not the player's inventory.
-  if(save(z,{...s,pending:null})){report(z,"ready");p.sendMessage("前回の交換は未実行のため取消しました。");return {status:"cancelled"}}
+  if(save(z,{...s,pending:null})){report(z,"ready");sendReadable(p,"前回の交換は未実行のため取消しました。");return {status:"cancelled"}}
   return {status:"pending"}
  }
  if(phase==="ambiguous"){report(z,"trade_uncertain");return {status:"uncertain"}}
@@ -131,7 +132,7 @@ function finishTradeInventory(z,s,p,d,{newTrade=false}={}){
   const next={...s,pending:{...s.pending,exchange:{...exchange,stage:"inventory_done"}}};
   if(!save(z,next))throw Error("trade inventory receipt unconfirmed");
   const after=finish(z,next,d);
-  p.sendMessage(after?"交換：落ち枝1個を納め、携帯食1個を受け取りました。":"持ち物は反映済み。街の在庫記録を確認しています。");
+  sendReadable(p,after?"交換：落ち枝1個を納め、携帯食1個を受け取りました。":"持ち物は反映済み。街の在庫記録を確認しています。");
   return {status:after?"complete":"pending"}
  }catch{report(z,"trade_uncertain");return {status:"pending"}}
 }
@@ -162,11 +163,11 @@ function openTrade(p,z){
   try{
    const s=read(z);if(!s)return;
    const body=summary(z.id,s)+"\n\n落ち枝1個を町の薪材に納めると、携帯食1個と交換できます。住民が受け取った薪材を工房で加工します。";
-   const result=await new ActionFormData().title("共同炊事場・物々交換").body(body).button("落ち枝1 → 携帯食1").button("閉じる").show(p);
+   const result=await new ReadableForm(ActionFormData).title("共同炊事場・物々交換").body(body).button("落ち枝1 → 携帯食1").button("閉じる").show(p);
    if(result.canceled||result.selection!==0)return;
    await new Promise(resolve=>system.run(resolve));
    const r=performTrade(p,z.id),labels={sold_out:"携帯食が品切れ、または薪材置き場が満杯です。",inventory:"落ち枝がないか、持ち物に空きがありません。",busy:"別の交換・作業を確認しています。",occupied:"箱の上やそばから少し離れてください。",uncertain:"前回の交換結果を照合できません。再付与せず保留しています。",unavailable:"交換場所または在庫が確認できません。"};
-   if(labels[r.status])p.sendMessage(labels[r.status])
+   if(labels[r.status])sendReadable(p,labels[r.status])
   }catch{}finally{forms.delete(playerId)}
  };system.run(()=>run());return true
 }
@@ -179,7 +180,7 @@ function finishShopInventory(z,s,p,d,{newTrade=false}={}){
  const phase=shopPhase(x,op,i=>sig(inv,i));
  if(phase==="ambiguous"){report(z,"trade_uncertain");return {status:"uncertain"}}
  if(phase==="before"&&!newTrade){
-  if(save(z,{...s,pending:null})){report(z,"ready");p.sendMessage("前回の売買は未実行のため取り消しました。");return {status:"cancelled"}}
+  if(save(z,{...s,pending:null})){report(z,"ready");sendReadable(p,"前回の売買は未実行のため取り消しました。");return {status:"cancelled"}}
   return {status:"pending"};
  }
  try{
@@ -188,8 +189,8 @@ function finishShopInventory(z,s,p,d,{newTrade=false}={}){
   const next={...s,pending:{...s.pending,exchange:{...x,stage:"inventory_done"}}};
   if(!save(z,next))throw Error("shop receipt unconfirmed");
   const done=finish(z,next,d),spec=SHOP_OPS[op];
-  if(done)p.sendMessage(spec.label+"：取引成立（灯貨 "+(spec.coins>0?"+":"")+spec.coins+"） 残高 "+balance(done.stock,x.owner));
-  else p.sendMessage("品物の増減は確認済み。店の記録を照合しています。");
+  if(done)sendReadable(p,spec.label+"：取引成立（灯貨 "+(spec.coins>0?"+":"")+spec.coins+"） 残高 "+balance(done.stock,x.owner));
+  else sendReadable(p,"品物の増減は確認済み。店の記録を照合しています。");
   return {status:done?"complete":"pending"};
  }catch{report(z,"trade_uncertain");return {status:"pending"}}
 }
@@ -217,9 +218,9 @@ export function performShop(p,op){
 function openShop(p,z){
  if(!writable(p,z)||forms.has(p.id))return false;const playerId=p.id;forms.add(playerId);
  const run=async()=>{try{
-  const s=read(z);if(!s){p.sendMessage("店の記録を確認できません。");return}
+  const s=read(z);if(!s){sendReadable(p,"店の記録を確認できません。");return}
   const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
-  const form=new ActionFormData().title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
+  const form=new ReadableForm(ActionFormData).title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
   for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
   if(tradeEntrance)form.button("召喚獣の契約交換");
   const answer=await form.button("閉じる").show(p);
@@ -228,7 +229,7 @@ function openShop(p,z){
   if(!ops[answer.selection])return;
   await new Promise(resolve=>system.run(resolve));
   const r=performShop(p,ops[answer.selection]),labels={money:"灯貨が不足しています。",stock:"品切れ、買い取り上限、または残高上限です。",inventory:"素材を同じ枠にまとめるか、持ち物に空きを作ってください。",busy:"他の取引を確認中です。",occupied:"箱のそばを空けてください。",uncertain:"前の取引結果を照合できないため保留中です。",unavailable:"店の近くで在庫を確認してから取引してください。"};
-  if(labels[r.status])p.sendMessage(labels[r.status]);
+  if(labels[r.status])sendReadable(p,labels[r.status]);
  }catch{}finally{forms.delete(playerId)}};
  system.run(()=>run());return true
 }

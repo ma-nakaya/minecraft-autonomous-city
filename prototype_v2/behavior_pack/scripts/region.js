@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 // Server-initiated, air-only continental generation. No automatic live terraforming.
 import {world,system,BlockVolume} from "@minecraft/server";
 import {REGION_PLAN,REGION_PLAN_SHA} from "./region_plan.js";
@@ -57,10 +58,10 @@ function found(p){const raw=p.getDynamicProperty(FOUND);if(raw===undefined)retur
 export function regionBlock(b){return !!marker(b)}
 export function regionTap(p,b){
  const m=marker(b);if(!m||!regionReady()||!over(p.dimension)||!visibleBlock(p,b.location,.35,4))return false;
- const seen=found(p);if(!seen){p.sendMessage("旅の記録を確認できません。");return true}
- if(m.id==="ruin"&&!seen.includes(m.id)&&p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==NS+"field_lantern"){p.sendMessage("石板の文字が薄い。調査灯を手に持って調べよう。");return true}
+ const seen=found(p);if(!seen){sendReadable(p,"旅の記録を確認できません。");return true}
+ if(m.id==="ruin"&&!seen.includes(m.id)&&p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==NS+"field_lantern"){sendReadable(p,"石板の文字が薄い。調査灯を手に持って調べよう。");return true}
  if(!seen.includes(m.id)){const next=JSON.stringify([...seen,m.id]);p.setDynamicProperty(FOUND,next);if(p.getDynamicProperty(FOUND)!==next)return false;try{p.spawnParticle(NS+"opening_glint",{x:m.x+.5,y:m.y+.7,z:m.z+.5})}catch{};console.log("[lanternmap] region discovered "+m.id)}
- p.sendMessage("【"+names[m.id]+"】"+texts[m.id]);return true
+ sendReadable(p,"【"+names[m.id]+"】"+texts[m.id]);return true
 }
 export function regionCue(p){if(!regionReady()||!over(p.dimension))return null;for(const m of REGION_PLAN.markers){if(Math.hypot(p.location.x-m.x-.5,p.location.y-m.y,p.location.z-m.z-.5)>4)continue;if(visibleBlock(p,m,.35,4))return names[m.id]+"：タップで調べる"}if(p.location.x>=94&&p.location.x<=121&&Math.abs(p.location.z)<=4&&p.getDynamicProperty(NS+"region_entered")!==true)return "東の斜面の先に新しい街道が続いている";return null}
 export function regionSummary(p){if(!regionReady())return "東の高原への道は未整備です。";const a=found(p);if(!a)return "探索記録を確認できません。";return "旧宿場の東の斜面から風鳴り高原へ。地形に沿って道をたどり、遠くの観測塔や森を探そう。\n発見 "+a.length+"/"+REGION_PLAN.markers.length+"\n"+(a.map(id=>names[id]).join("・")||"未発見")+"\n観測塔の古い石板には調査灯を使えます。"}
@@ -69,6 +70,6 @@ system.runInterval(()=>{if(!regionReady())return;for(const p of world.getAllPlay
  if(!over(p.dimension)||!["survival","adventure"].includes(String(p.getGameMode()).toLowerCase()))continue;
  const q=p.location;if(q.x>=121&&q.x<=224&&Math.abs(q.z)<=44&&q.y>=49&&q.y<=100&&p.getDynamicProperty(NS+"region_entered")!==true)p.setDynamicProperty(NS+"region_entered",true);
  if(p.getDynamicProperty(NS+"region_entered")===true&&q.x>=115&&q.x<=230&&Math.abs(q.z)<=50&&q.y<45&&(rescueAt.get(p.id)??0)<system.currentTick){
-  const target={x:121.5,y:49,z:.5};if(bodyClear(dim(),target)){p.teleport(target,{keepVelocity:false});rescueAt.set(p.id,system.currentTick+100);p.sendMessage("崖から落ちたため、高原の入口へ戻りました。")}
+  const target={x:121.5,y:49,z:.5};if(bodyClear(dim(),target)){p.teleport(target,{keepVelocity:false});rescueAt.set(p.id,system.currentTick+100);sendReadable(p,"崖から落ちたため、高原の入口へ戻りました。")}
  }
  }},10);

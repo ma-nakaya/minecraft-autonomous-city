@@ -158,7 +158,7 @@ test("creature discovery requires a currently visible actual entity, outside war
  assert.match(f.command(p,"物語:調べる"),/近くに確かめられる/);
  const creature={id:"wild-1",typeId:"lanternmap:kokuashi",location:{x:18.5,y:71,z:-25.5},dimension:f.dim};
  f.entities.push(creature);
- assert.match(f.command(p,"物語:調べる"),/刻脚を離れた場所から観察/);
+ assert.match(f.command(p,"物語:調べる"),/コクアシを離れた場所から観察/);
  assert.ok(f.state().players[0].observed.includes("creature"));
  const q=f.addPlayer("B",{x:17.5,y:71,z:-25.5});
  assert.match(f.command(q,"物語:調べる"),/近くに確かめられる/);

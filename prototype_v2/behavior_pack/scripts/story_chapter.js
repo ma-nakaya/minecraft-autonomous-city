@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 // Authored story facts are revealed by physical evidence, never by an arbitrary chat completion.
 // Every change is additive, in one independent world dynamic property. This file never places,
 // destroys, gives or consumes blocks/items, teleports entities or changes existing save state.
@@ -81,7 +82,7 @@ function save(world,s){
 }
 const active=world=>world.getDynamicProperty(INIT)===true;
 const overworld=d=>["overworld","minecraft:overworld"].includes(d?.id);
-function send(p,text){try{p.sendMessage("[灯のない地図] "+text)}catch{}}
+function send(p,text){try{sendReadable(p,"[灯のない地図] "+text)}catch{}}
 function absolute(world){const t=world.getAbsoluteTime();if(!integer(t))throw Error("world time unavailable");return t}
 export function checkedMarker(dim,m){
  return clearAt(dim,m.anchor)&&m.proof.every(([p,type])=>typeAt(dim,p)===type);

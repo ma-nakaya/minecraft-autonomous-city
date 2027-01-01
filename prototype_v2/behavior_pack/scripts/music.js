@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {sluiceReady} from './sluice.js';
 import {eastReady} from './east.js';
 import {world,system} from '@minecraft/server';
@@ -16,10 +17,10 @@ export function musicSummary(p){return 'BGM: '+Math.round(musicVolume(p)*100)+'%
 export function musicCommand(p,m){
  const match=/^音楽:(0|30|60|100)$/.exec(m);if(!match)return false;
  const rows=chooseVolume(read(),principal(p),Number(match[1])/100);
- if(!rows){p.sendMessage('音楽設定を確認できません。');fail('preferences_unavailable');return true}
+ if(!rows){sendReadable(p,'音楽設定を確認できません。');fail('preferences_unavailable');return true}
  try{const raw=JSON.stringify({v:1,rows});world.setDynamicProperty(KEY,raw);
  if(world.getDynamicProperty(KEY)!==raw)throw Error('readback');
- p.sendMessage(musicSummary(p));return true}catch{fail('preferences_save');p.sendMessage('音楽設定を保存できません。');return true}
+ sendReadable(p,musicSummary(p));return true}catch{fail('preferences_save');sendReadable(p,'音楽設定を保存できません。');return true}
 }
 export function musicStatus(){return {...director.status(),preferences:read()===null?'corrupt':'ready'}}
 const nearHostile=p=>HOSTILE.some(type=>(type!=='lanternmap:abyss_glider'||seaArea(p.location))&&p.dimension.getEntities({type,location:p.location,maxDistance:type==='lanternmap:abyss_glider'?29:15}).length>0);

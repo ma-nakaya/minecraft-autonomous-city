@@ -1,3 +1,4 @@
+import {sendReadable,ReadableForm} from './display_ja.js';
 import {world,system,BlockVolume} from '@minecraft/server';
 import {OCEAN_PLAN as P,OCEAN_SHA as SHA} from './ocean_plan.js';
 import {journal,WATER,AIR} from './coast_rules.js';
@@ -65,10 +66,10 @@ export function oceanCurrentTick(){
  for(const p of world.getAllPlayers())try{
   live.add(p.id);if(!over(p.dimension)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())||!oceanWaterSafe(p)){currentWarn.delete(p.id);continue}
   const z=currentZone(p.location);if(!z){currentWarn.delete(p.id);continue}
-  if(!currentWarn.has(p.id)){currentWarn.set(p.id,now);p.sendMessage('潮の流れが強い。沖へ進むと流される。');playCue(p,'current',.45)}
+  if(!currentWarn.has(p.id)){currentWarn.set(p.id,now);sendReadable(p,'潮の流れが強い。沖へ進むと流される。');playCue(p,'current',.45)}
   if(z.kind!=='loop'||now-currentWarn.get(p.id)<20||(currentCool.get(p.id)??0)>now)continue;
   const to=currentDestination(d,z.target)||currentDestination(d,z.fallback);if(!to)continue;
-  if(p.tryTeleport(to,{keepVelocity:false,checkForBlocks:true})){currentCool.set(p.id,now+100);currentWarn.delete(p.id);p.sendMessage('海流に運ばれ、別の浅い海域へ戻ってきた。');playCue(p,'current',.6);console.log('[lanternmap] ocean current '+z.side)}
+  if(p.tryTeleport(to,{keepVelocity:false,checkForBlocks:true})){currentCool.set(p.id,now+100);currentWarn.delete(p.id);sendReadable(p,'海流に運ばれ、別の浅い海域へ戻ってきた。');playCue(p,'current',.6);console.log('[lanternmap] ocean current '+z.side)}
  }catch{}
  for(const k of currentWarn.keys())if(!live.has(k))currentWarn.delete(k);
  for(const k of currentCool.keys())if(!live.has(k)||currentCool.get(k)<=now)currentCool.delete(k)
@@ -85,7 +86,7 @@ function visible(p,m){
  for(let i=1;i<Math.ceil(n*4)-1;i++){const t=i/Math.ceil(n*4),type=typeAt(p.dimension,{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});if(type!==AIR&&!WATER.has(type)&&type!=='lanternmap:survey_tag')return false}
  return true
 }
-export function oceanTap(p,b){const m=marker(b);if(!m||!oceanReady()||!over(p.dimension)||!visible(p,m))return false;if(m.id==='gateway'){offerGroundGate(p,'up');return true}const r=record(p);if(!r){p.sendMessage('航路記録を確認できない。');return true}if(!r.s.found.includes(m.id)){const raw=JSON.stringify({...r.s,found:[...r.s.found,m.id]});world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw)return false;console.log('[lanternmap] ocean discovered '+m.id)}p.sendMessage('【'+names[m.id]+'】'+text[m.id]);return true}
+export function oceanTap(p,b){const m=marker(b);if(!m||!oceanReady()||!over(p.dimension)||!visible(p,m))return false;if(m.id==='gateway'){offerGroundGate(p,'up');return true}const r=record(p);if(!r){sendReadable(p,'航路記録を確認できない。');return true}if(!r.s.found.includes(m.id)){const raw=JSON.stringify({...r.s,found:[...r.s.found,m.id]});world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw)return false;console.log('[lanternmap] ocean discovered '+m.id)}sendReadable(p,'【'+names[m.id]+'】'+text[m.id]);return true}
 export function oceanCue(p){if(!oceanReady()||!over(p.dimension))return null;for(const m of P.markers){if(Math.hypot(p.location.x-m.x-.5,p.location.y-m.y,p.location.z-m.z-.5)<4.5&&visible(p,m))return names[m.id]+'：タップで調べる'}return null}
 export function oceanSummary(p){if(!oceanReady())return '';const r=record(p);return '\n地上の遠潮海：天空の岩礁の風渡り台から地上の港へ。岩礁の見張り台と沈んだ荷船の痕跡。発見 '+(r?r.s.found.length+'/2':'確認不能')}
 
@@ -109,14 +110,14 @@ export function groundTravel(p,dir){
  try{
   if(dir==='down'){world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw)return false;}
   if(!p.tryTeleport(to,{keepVelocity:false,checkForBlocks:true})){if(dir==='down'){world.setDynamicProperty(r.key,prior);if(world.getDynamicProperty(r.key)!==prior)console.warn('[lanternmap] ground descent rollback readback failed')}return false}
-  if(dir==='up'){world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw){console.warn('[lanternmap] ground return flag readback failed');p.sendMessage('天空への帰還は完了。帰還記録を再確認してね。')}}
+  if(dir==='up'){world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw){console.warn('[lanternmap] ground return flag readback failed');sendReadable(p,'天空への帰還は完了。帰還記録を再確認してね。')}}
  }catch{if(dir==='down'&&p.location.y>0)try{world.setDynamicProperty(r.key,prior)}catch{}return false}
- gateCool.set(p.id,system.currentTick+60);p.sendMessage(dir==='down'?'風渡り台から雲の下へ。地上の港に到着した。':'天空の風渡り台へ帰った。');console.log('[lanternmap] ground travel '+dir);return true
+ gateCool.set(p.id,system.currentTick+60);sendReadable(p,dir==='down'?'風渡り台から雲の下へ。地上の港に到着した。':'天空の風渡り台へ帰った。');console.log('[lanternmap] ground travel '+dir);return true
 }
 export function offerGroundGate(p,dir){
  if(!oceanReady())return false;
- if(!gateAllowed(p,dir)){p.sendMessage(dir==='down'?'潮砂浜と岩礁の標を調べ、古い航路を見つけよう。':'風渡り駅を利用するには地上到達記録が必要。');return false}
+ if(!gateAllowed(p,dir)){sendReadable(p,dir==='down'?'潮砂浜と岩礁の標を調べ、古い航路を見つけよう。':'風渡り駅を利用するには地上到達記録が必要。');return false}
  if(gateOpen.has(p.id))return false;gateOpen.add(p.id);
- const down=dir==='down';new ActionFormData().title(down?'天空の風渡り台':'地上の風渡り駅').body(down?'見渡す限りの雲の下に地上の港がある。風渡りの装置で降りる？':'天空の島へ戻る？').button(down?'地上へ降りる':'天空へ戻る').button('やめる').show(p).then(r=>{if(!r.canceled&&r.selection===0&&!groundTravel(p,dir))p.sendMessage('風渡り先を確認できない。少し待ってから再試行しよう。')}).catch(()=>{}).finally(()=>gateOpen.delete(p.id));
+ const down=dir==='down';new ReadableForm(ActionFormData).title(down?'天空の風渡り台':'地上の風渡り駅').body(down?'見渡す限りの雲の下に地上の港がある。風渡りの装置で降りる？':'天空の島へ戻る？').button(down?'地上へ降りる':'天空へ戻る').button('やめる').show(p).then(r=>{if(!r.canceled&&r.selection===0&&!groundTravel(p,dir))sendReadable(p,'風渡り先を確認できない。少し待ってから再試行しよう。')}).catch(()=>{}).finally(()=>gateOpen.delete(p.id));
  return true
 }

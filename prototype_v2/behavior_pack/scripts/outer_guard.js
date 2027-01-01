@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {publishBattle} from "./battle_display.js";
 import {SLUICE_PLAN} from './sluice_plan.js';
 import {sluiceReady} from './sluice.js';
@@ -36,7 +37,7 @@ function scan(d,ps,now){
  for(const p of ps){
   if(count>=OUTER_CAP)break;const near=[...tracked.values()].filter(v=>distance(v.e.location,p.location)<22).length,budget=spawnBudget(count,near);
   if(!budget)continue;
-  if(!warn.has(p.id)){warn.set(p.id,now);p.sendMessage('未踏の大地。白い影が集まってくる。開拓済みの道から離れすぎないように。');playCue(p,'abyss_windup',.35);continue}
+  if(!warn.has(p.id)){warn.set(p.id,now);sendReadable(p,'未踏の大地。白い影が集まってくる。開拓済みの道から離れすぎないように。');playCue(p,'abyss_windup',.35);continue}
   if(now-warn.get(p.id)<25)continue;
   let created=0;
   for(let i=0;i<12&&created<budget;i++){const a=(i*30+now%120)*Math.PI/180,r=8+(i%2)*3,q={x:Math.floor(p.location.x+r*Math.cos(a))+.5,y:-60,z:Math.floor(p.location.z+r*Math.sin(a))+.5};
@@ -59,7 +60,7 @@ function tick(){
   const group=groups.get(target.id)??{player:target,key:"chase",entities:[],warning:""};group.entities.push(e);if(s.wind?.id===target.id)group.warning="攻撃予告！退避！";groups.set(target.id,group);
   s.last=now;flags(e,!!s.wind,false);const q=target.location,visible=canSee(d,a,q),near=distance(a,q)<=OUTER_RISK.reach&&visible;
   if(s.wind){if(!near||s.wind.id!==target.id){s.wind=null;flags(e,false,false)}else if(now<s.wind.due){brake(e);face(e,a,q);continue}else{s.wind=null;s.cool=now+OUTER_RISK.cool;flags(e,false,false);if((hits.get(target.id)??0)<=now&&outside(d,target.location)&&canSee(d,a,target.location)){hits.set(target.id,now+30);const bite=damageForDifficulty(world.getDifficulty());if(bite>0&&target.applyDamage(bite,{cause:'entityAttack',damagingEntity:e}))console.log('[lanternmap] outer hit raw '+bite)}continue}}
-  if(near&&now>=s.cool&&(hits.get(target.id)??0)<=now){brake(e);face(e,a,q);s.wind={id:target.id,due:now+OUTER_RISK.wind};flags(e,true,false);if(now-(s.lastWarn??-100)>100){s.lastWarn=now;target.sendMessage('白殻の追手が腕を振り上げた！');}continue}
+  if(near&&now>=s.cool&&(hits.get(target.id)??0)<=now){brake(e);face(e,a,q);s.wind={id:target.id,due:now+OUTER_RISK.wind};flags(e,true,false);if(now-(s.lastWarn??-100)>100){s.lastWarn=now;sendReadable(target,'白殻の追手が腕を振り上げた！');}continue}
   if(near){brake(e);face(e,a,q);continue}move(d,e,q)
  }catch{tracked.delete(id)}
  publishBattle('outer',[...groups.values()]);

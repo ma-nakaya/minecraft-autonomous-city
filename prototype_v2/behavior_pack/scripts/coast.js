@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system,BlockVolume} from '@minecraft/server';
 import {COAST_PLAN as P,COAST_SHA as SHA} from './coast_plan.js';
 import {journal,insideWater,expectedTypes,WATER,AIR,coastDiscoveries,saveCoastDiscovery} from './coast_rules.js';
@@ -50,10 +51,10 @@ function marker(b){return b?.typeId==='lanternmap:survey_tag'&&P.markers.find(m=
 function found(p){return coastDiscoveries(world,p)}
 export const coastBlock=b=>!!marker(b);
 export function coastTap(p,b){const m=marker(b);if(!m||!coastReady()||!over(p.dimension)||!visibleBlock(p,b.location,.35,4))return false;
- const f=found(p);if(!f){p.sendMessage('海岸の記録を確認できません');return true}
+ const f=found(p);if(!f){sendReadable(p,'海岸の記録を確認できません');return true}
  if(!f.includes(m.id)){if(!saveCoastDiscovery(world,p,m.id))return false;console.log('[lanternmap] coast discovered '+m.id)}
  const sea=world.getDynamicProperty('lanternmap:region.ground_sea.v1');let extra='';try{if(JSON.parse(sea)?.phase==='complete')extra=m.id==='shore'?' 岩礁の風渡り台は雲の下の地上の港へつながる。':' 風渡り台を起動し、雲の下の地上へ降りられる。'}catch{}
- p.sendMessage('【'+names[m.id]+'】'+texts[m.id]+extra);return true
+ sendReadable(p,'【'+names[m.id]+'】'+texts[m.id]+extra);return true
 }
 export function coastCue(p){if(!coastReady()||!over(p.dimension))return null;for(const m of P.markers){if(Math.hypot(p.location.x-m.x-.5,p.location.y-m.y,p.location.z-m.z-.5)<4&&visibleBlock(p,m,.35,4))return names[m.id]+'：タップで調べる'}return null}
 export function coastSummary(p){if(!coastReady())return '';const f=found(p);return '\n北の潮砂浜：北の斜面を下りると海岸、浅瀬、沖の岩礁。浜と岩礁の標を探そう。発見 '+(f?f.length+'/'+P.markers.length:'確認不能')}
