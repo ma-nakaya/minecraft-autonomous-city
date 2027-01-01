@@ -1,3 +1,4 @@
+import {publishBattle} from "./battle_display.js";
 import {world,system} from "@minecraft/server";
 import {MARKS,SPAWN,TRIAL_KEY,GUARDIAN,PERSONAL,personal,freshPersonal,savePersonal,puzzle,readTrial,saveTrial,register,strike,victory,principal,inside,playable,activeCompanion,loadedGuardian,guardianTag,isTrialGuardian,trialSource,distance,safeTrialGround} from "./trial_rules.js";
 import {recordSummonActivity,readSummonLedger} from "./summon_ledger.js";
@@ -115,7 +116,7 @@ function brake(e){try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:0,z:-v.z}
 function face(e,p){const a=e.location;e.setRotation({x:0,y:Math.atan2(a.x-p.x,p.z-a.z)*180/Math.PI})}
 let absentAt=0;
 function combat(){
- const l=readTrial(world),enc=l?.encounter;if(!enc){absentAt=0;return}
+ const l=readTrial(world),enc=l?.encounter;publishBattle("trial",[]);if(!enc){absentAt=0;return}
  const here=world.getAllPlayers().some(q=>playable(q)&&inside(q.location)&&enc.members.some(m=>m.who===principal(q)));
  if(enc.phase==="retiring"){
   if(!arenaLoaded()||here)return;
@@ -126,13 +127,14 @@ function combat(){
  if(!here){if(!absentAt)absentAt=Date.now();if(Date.now()-absentAt>=120000&&arenaLoaded()){const all=d().getEntities({type:GUARDIAN});if(all.length===0||all.length===1&&loadedGuardian(d(),l))saveTrial(world,{...l,encounter:{...enc,phase:"retiring"}})}}else absentAt=0;
  const g=loadedGuardian(d(),l);if(!g)return;
  if(enc.phase==="pending"){saveTrial(world,{...l,encounter:{...enc,phase:"active"}});return}
- const p=world.getAllPlayers().filter(q=>playable(q)&&inside(q.location)&&enc.members.some(m=>m.who===principal(q))).sort((a,b)=>distance(a.location,g.location)-distance(b.location,g.location))[0];
+ const participants=world.getAllPlayers().filter(q=>playable(q)&&inside(q.location)&&enc.members.some(m=>m.who===principal(q)));
+ const p=participants.sort((a,b)=>distance(a.location,g.location)-distance(b.location,g.location))[0];
  if(!p){brake(g);combatState=null;return}
  const now=system.currentTick,a=g.location,b=p.location,dist=distance(a,b);
  if(!combatState||combatState.gen!==l.gen)combatState={gen:l.gen,wind:null,cool:now+15};
- const s=combatState;face(g,b);
+ const s=combatState;publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:s.wind?.id===player.id?"後ろへ退避！":""})));face(g,b);
  if(s.wind){if(now<s.wind.due){brake(g);return}const target=world.getAllPlayers().find(q=>q.id===s.wind.id&&playable(q)&&inside(q.location));if(target&&distance(a,target.location)<2.5&&canSee(d(),a,target.location))target.applyDamage(3,{cause:"entityAttack",damagingEntity:g});s.wind=null;s.cool=now+60;return}
- if(dist<=2.2&&canSee(d(),a,b)){brake(g);if(now>=s.cool){s.wind={id:p.id,due:now+20};try{g.setProperty(N+"alert",true);p.onScreenDisplay.setActionBar("守り手が身構えた！北側へ回避！");d().spawnParticle(N+"opening_glint",{x:a.x,y:a.y+1.5,z:a.z})}catch{} }return}
+ if(dist<=2.2&&canSee(d(),a,b)){brake(g);if(now>=s.cool){s.wind={id:p.id,due:now+20};try{g.setProperty(N+"alert",true);d().spawnParticle(N+"opening_glint",{x:a.x,y:a.y+1.5,z:a.z})}catch{} }return}
  try{g.setProperty(N+"alert",false)}catch{}
  const dx=b.x-a.x,dz=b.z-a.z,h=Math.hypot(dx,dz);if(h<.1)return;
  const candidate={x:a.x+dx/h*.75,y:a.y,z:a.z+dz/h*.75};
