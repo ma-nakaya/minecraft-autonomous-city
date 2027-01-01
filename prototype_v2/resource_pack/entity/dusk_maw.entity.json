@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:dusk_maw",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/dusk_maw"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.dusk_maw"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.dusk_maw.walk",
+        "idle": "animation.lanternmap.dusk_maw.idle",
+        "warning": "animation.lanternmap.dusk_maw.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.dusk_maw"
+      ]
+    }
+  }
+}
