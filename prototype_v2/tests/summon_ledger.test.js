@@ -253,3 +253,15 @@ test("East species share existing ownership ledger, generation evidence, experie
  assert.ok(isCapturedWild(w,"east:g1:1"));
  assert.equal(isCapturedWild(w,"east:g1:2"),false);
 });
+import {recordSummonDeath,RECOVERY_MS} from "../behavior_pack/scripts/summon_ledger.js";
+test("death clears active atomically, recovery follows creature through trade and reopen",()=>{
+ let w=new World(),x=add(w,A,"mete","death-a"),y=add(w,B,"kokuashi","death-b"),z=add(w,A,"mete","death-z");
+ assert(setActiveSummon(w,A,x,now).ok);
+ const d=recordSummonDeath(w,A,x,now+1);assert(d.ok);assert.equal(view(w,A,now+1).active,null);
+ assert.equal(d.recoverUntil,now+1+RECOVERY_MS);assert.equal(recordSummonDeath(w,A,x,now+2).reason,"not_active");
+ assert.equal(setActiveSummon(w,A,x,now+2).reason,"recovering");
+ assert(setActiveSummon(w,A,z,now+2).ok);assert(setActiveSummon(w,A,null,now+3).ok);
+ const offer=offerSummon(w,A,B,x,y,now+4);assert(offer.ok);assert(acceptSummonOffer(w,B,offer.offer.id,now+5).ok);
+ w=w.reopen();assert.equal(view(w,B,now+6).creatures.find(c=>c.id===x).recoverUntil,d.recoverUntil);
+ assert.equal(setActiveSummon(w,B,x,d.recoverUntil-1).reason,"recovering");assert(setActiveSummon(w,B,x,d.recoverUntil).ok);
+});

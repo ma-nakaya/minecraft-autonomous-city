@@ -882,7 +882,7 @@ function directCombatItem(p,type,mode="toggle",target=null){
  try{
   if(!p?.isValid||!world.getDynamicProperty(INIT)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return false;
   const key=p.id+":"+type,now=system.currentTick;if((directItemAt.get(key)??0)>now)return false;directItemAt.set(key,now+12);
-  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle"){const wild=target??captureLookTarget(p);if(target||wild)directCaptureTarget(world,p,wild);else if(mode==="toggle"&&p.isSneaking){if(menu.requestSummon(p))log("whistle controls requested");}else useSummonWhistle(world,p,mode)}else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
+  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle"){const wild=target??captureLookTarget(p);if(target||wild)directCaptureTarget(world,p,wild);else if(mode==="toggle"){if(menu.requestSummon(p))log("whistle controls requested");}else useSummonWhistle(world,p,mode)}else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
  }catch{return false}
 }
 try{system.beforeEvents.startup.subscribe(ev=>{ev.itemComponentRegistry.registerCustomComponent(NS+"use_whistle",{onUse:e=>directCombatItem(e.source,NS+"binding_whistle")});ev.itemComponentRegistry.registerCustomComponent(NS+"use_staff",{onUse:e=>directCombatItem(e.source,NS+"guard_staff")})});log("direct combat items registered")}catch{log("direct combat items unavailable")}

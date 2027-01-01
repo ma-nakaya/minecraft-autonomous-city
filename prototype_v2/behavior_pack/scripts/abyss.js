@@ -1,3 +1,4 @@
+import {updateHealthTag} from "./entity_health_tag.js";
 import {publishBattle} from "./battle_display.js";
 import {world,system} from '@minecraft/server';
 import {oceanReady,oceanWaterSafe,waterClear,playCue} from './ocean.js';
@@ -46,6 +47,7 @@ function tick(){
  let t=chooseTarget({x:a.x,y:a.y+1.45,z:a.z},choices,target);
  if(!t){if(target)report('return');target=null;wind=null;flags(e,false,false);const angle=now/300,patrol={x:HOME.x+Math.sin(angle)*7,y:HOME.y+Math.sin(angle*.7),z:HOME.z+Math.cos(angle)*7};if(!move(d,e,patrol,RISK.cruise))move(d,e,HOME,RISK.cruise);return}
  if(target!==t.id){target=t.id;wind=null;report('pursuit');try{t.p.sendMessage('遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
+ updateHealthTag(e,"遠潮の巨影");
  publishBattle("abyss",[{player:t.p,key:e.id,entities:[e],warning:wind?.id===t.id?"海面・浅瀬へ！":""}]);
  flags(e,true,!!wind);
  const los=visible(d,a,t.pos),canHit=attackAllowed(t.pos,a,los,t.eligible);

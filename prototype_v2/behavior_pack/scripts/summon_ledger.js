@@ -4,6 +4,7 @@
 export const SUMMON_KEY="lanternmap:summon.v1.ledger";
 export const MAX_LEVEL=20;
 export const TRADE_TTL_MS=60_000;
+export const RECOVERY_MS=30_000;
 // Minecraft dynamic-property strings are bounded; fail closed before the write.
 // This deliberately leaves headroom for UTF-8 characters and engine limits.
 export const MAX_LEDGER_BYTES=30_000;
@@ -55,7 +56,7 @@ function validate(s){
  assert(s&&typeof s==="object"&&s.v===1&&isSafeInt(s.revision)&&isSafeInt(s.nextCreature,1)&&isSafeInt(s.nextOffer,1));
  for(const k of ["creatures","active","offers","activities"])assert(Array.isArray(s[k]));
  for(const c of s.creatures){
-  assert(c&&goodCreatureId(c.id)&&Number(c.id.slice(1))<s.nextCreature&&validSpecies(c.species)&&canonical(c.owner)&&token(c.wildId)&&token(c.captureEvidenceId)&&c.captureKind===SPECIES[c.species].capture&&isSafeInt(c.xp)&&c.xp<=MAX_XP&&c.level===levelFor(c.xp));
+  assert(c&&goodCreatureId(c.id)&&Number(c.id.slice(1))<s.nextCreature&&validSpecies(c.species)&&canonical(c.owner)&&token(c.wildId)&&token(c.captureEvidenceId)&&c.captureKind===SPECIES[c.species].capture&&isSafeInt(c.xp)&&c.xp<=MAX_XP&&c.level===levelFor(c.xp)&&(c.recoverUntil===undefined||isSafeInt(c.recoverUntil)));
  }
  assert(unique(s.creatures.map(c=>c.id))&&unique(s.creatures.map(c=>c.wildId))&&unique(s.creatures.map(c=>c.captureEvidenceId)));
  const byId=new Map(s.creatures.map(c=>[c.id,c]));
@@ -89,7 +90,7 @@ function activeOf(s,owner){return s.active.find(a=>a.owner===owner)?.creatureId?
 function locked(s,id){return s.offers.some(o=>o.giveId===id||o.wantId===id)}
 function used(s,id){return s.creatures.some(c=>c.captureEvidenceId===id)||s.activities.some(a=>a.evidenceId===id)}
 function publicCreature(c){
- return {id:c.id,species:c.species,name:SPECIES[c.species].name,role:SPECIES[c.species].role,captureKind:c.captureKind,level:c.level,xp:c.xp,xpToNext:c.level===MAX_LEVEL?0:xpThreshold(c.level+1)-c.xp};
+ return {id:c.id,species:c.species,name:SPECIES[c.species].name,role:SPECIES[c.species].role,captureKind:c.captureKind,level:c.level,xp:c.xp,xpToNext:c.level===MAX_LEVEL?0:xpThreshold(c.level+1)-c.xp,...(c.recoverUntil===undefined?{}:{recoverUntil:c.recoverUntil})};
 }
 function publicOffer(s,o,who){
  return {id:o.id,direction:o.from===who?"sent":"received",giveId:o.giveId,wantId:o.wantId,give:publicCreature(lookup(s,o.giveId)),want:publicCreature(lookup(s,o.wantId)),expiresAt:o.expiresAt};
@@ -158,9 +159,22 @@ export function setActiveSummon(world,player,creatureId,now=Date.now()){
   return transaction(world,now,s=>{
    if(creatureId!==null&&!owned(s,creatureId,owner))return fail("not_owned");
    if(creatureId!==null&&locked(s,creatureId))return fail("trade_locked");
+   const c=creatureId===null?null:owned(s,creatureId,owner);if(c?.recoverUntil>now)return {ok:false,reason:"recovering",remainingMs:c.recoverUntil-now};
    s.active=s.active.filter(a=>a.owner!==owner);
    if(creatureId!==null)s.active.push({owner,creatureId});
    return {ok:true,active:creatureId};
+  });
+ });
+}
+// A verified manifestation death and clearing its active slot are one checked
+// ledger transaction. Recovery follows creature identity through trades.
+export function recordSummonDeath(world,player,creatureId,now=Date.now()){
+ return withPlayer(player,owner=>{
+  if(!goodCreatureId(creatureId))return fail("invalid_creature");
+  return transaction(world,now,s=>{
+   const c=owned(s,creatureId,owner);if(!c||activeOf(s,owner)!==creatureId)return fail("not_active");
+   c.recoverUntil=Math.max(c.recoverUntil??0,now+RECOVERY_MS);s.active=s.active.filter(a=>a.owner!==owner);
+   return {ok:true,creature:publicCreature(c),recoverUntil:c.recoverUntil};
   });
  });
 }
