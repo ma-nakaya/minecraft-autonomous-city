@@ -6,6 +6,7 @@ import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,reserveTrade,reserveSh
 import {typeAt,bodyClear} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
 const NS="lanternmap:",INIT=NS+"initialized_v2",KEY=NS+"economy.v1.",over=d=>["minecraft:overworld","overworld"].includes(d?.id),dim=()=>world.getDimension("overworld"),now=()=>world.getDynamicProperty(NS+"sim_clock");
+let tradeEntrance=null;export function configureTradeEntrance(fn){tradeEntrance=typeof fn==="function"?fn:null}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),health=new Map();
 const read=z=>{try{const raw=world.getDynamicProperty(KEY+z.id);if(raw===undefined)return fresh();const s=migrateMarket(JSON.parse(raw));return validate(s,z)?s:null}catch{return null}};
 function save(z,s){if(!validate(s,z))return false;const v=JSON.stringify(s);world.setDynamicProperty(KEY+z.id,v);return world.getDynamicProperty(KEY+z.id)===v}
@@ -207,8 +208,11 @@ function openShop(p,z){
   const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
   const form=new ActionFormData().title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n旅糧 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
   for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
+  if(tradeEntrance)form.button("召喚獣の契約交換");
   const answer=await form.button("閉じる").show(p);
-  if(answer.canceled||!ops[answer.selection])return;
+  if(answer.canceled)return;
+  if(tradeEntrance&&answer.selection===ops.length){if(writable(p,z))system.run(()=>tradeEntrance(p));return}
+  if(!ops[answer.selection])return;
   await new Promise(resolve=>system.run(resolve));
   const r=performShop(p,ops[answer.selection]),labels={money:"灯貨が不足しています。",stock:"品切れ、買い取り上限、または残高上限です。",inventory:"素材を同じ枠にまとめるか、持ち物に空きを作ってください。",busy:"他の取引を確認中です。",occupied:"箱のそばを空けてください。",uncertain:"前の取引結果を照合できないため保留中です。",unavailable:"店の近くで在庫を確認してから取引してください。"};
   if(labels[r.status])p.sendMessage(labels[r.status]);

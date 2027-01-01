@@ -202,6 +202,10 @@ export function offerSummon(world,fromPlayer,toPlayer,giveId,wantId,now=Date.now
   });
  }));
 }
+// Server-only match: do not expose canonical ownership identities through public records.
+export function isSummonOfferSender(world,recipient,sender,offerId,now=Date.now()){
+ try{if(!validNow(now)||!goodOfferId(offerId))return false;const to=principal(recipient),from=principal(sender);return load(world).offers.some(o=>o.id===offerId&&o.to===to&&o.from===from&&alive(o,now))}catch{return false}
+}
 export function acceptSummonOffer(world,recipient,offerId,now=Date.now()){
  return withPlayer(recipient,to=>{
   if(!goodOfferId(offerId))return fail("invalid_offer");
