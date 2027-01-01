@@ -6,3 +6,5 @@
 
 - Economy regression QA47 c: 14 existing paths clear. Current East stock zero after real player trade; isolated fixture uses actual cook transaction from the existing grain before reproducing Yuno clipped meal crate position, then real collect exactly one receipt and walk home, eat 1→0 with clear body.
 - Guide/expedition regression QA47 d: real two-player invitation acceptance/refusal (AI response double in isolated environment), walking, separation/wait, rejoin, destination, return, and saved active excursion interrupted/returned after restart all passed. Node333, Python12, build. iOS model rendering remains separate.
+
+- Existing active vertical-waypoint movement remains handled by the navigation step corridor rather than the flat fixture recovery gate; unknown stationary overlaps remain fail-closed.

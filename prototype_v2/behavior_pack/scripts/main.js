@@ -91,6 +91,9 @@ function residentMotion(e,d,wp,actors,id){
 function recoverResidentSpace(e,s,actors){
  const id=s.id,d=dim(),a=e.location,peers=residentPeers(id,actors),blocked=!bodyClear(d,a),crowded=!crowdFree(a,peers);
  let fix=residentRecoveries.get(id);
+ const wp=trips.get(id)?.route?.[0]??guides.get(id)?.route?.[0];
+ // A loaded vertical route is handled by navigation's verified step corridor, not a flat fixture escape.
+ if(!fix&&blocked&&!crowded&&wp&&Math.abs(wp.y-a.y)>.12){residentRecoveryRetry.delete(id);return false}
  if(!fix&&!blocked&&!crowded){residentRecoveryRetry.delete(id);return false}
  if(fix&&horizontal(a,fix.goal)<.16&&Math.abs(a.y-fix.goal.y)<.25&&bodyClear(d,a)&&crowdFree(a,peers)){
   stopMotion(e);residentRecoveries.delete(id);residentRecoveryRetry.delete(id);log('resident space recovered '+id+' '+JSON.stringify(a));return true
