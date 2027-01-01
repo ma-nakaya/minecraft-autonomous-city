@@ -1,3 +1,4 @@
+import {BASIC_RECIPE_GUIDE,MATERIAL_GUIDE} from './recipe_reference.js';
 import {sendReadable} from './display_ja.js';
 import {hungerSnapshot,emergencyHunger,writeHunger} from './hunger_rules.js';
 import {visibleBlock} from './investigation.js';
@@ -9,7 +10,7 @@ const same=(a,b)=>a?.x===b.x&&a?.y===b.y&&a?.z===b.z;
 export const artisanBench=b=>b?.typeId===NS+'home_artisan_bench';
 export const restSeat=b=>b?.typeId===NS+'home_stool'&&same(b.location,restPos);
 export const facilitySign=b=>signs.find(s=>b?.typeId===s.type&&same(b.location,s))??null;
-export function facilitySignTap(p,b){const s=facilitySign(b);if(!s||!visibleBlock(p,s,.55,4))return false;sendReadable(p,s.text);return true}
+export function facilitySignTap(p,b){const s=facilitySign(b);if(!s||!visibleBlock(p,s,.55,4))return false;sendReadable(p,s.text+(s.type===NS+'workshop_sign'?"\n"+BASIC_RECIPE_GUIDE+"\n"+MATERIAL_GUIDE:""));return true}
 // Authenticated player.name is stable across reconnect, unlike runtime actor IDs.
 function restPrincipal(p){const n=p?.name;if(typeof n!=='string'||!n.trim()||n.length>128||/[\u0000-\u001f\u007f|]/.test(n))throw Error('invalid rest principal');return 'p:'+n.normalize('NFC').toLowerCase()}
 function restLedger(w){const raw=w.getDynamicProperty(REST_KEY);if(raw===undefined)return {};const v=JSON.parse(raw);if(!v||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).length>512||Object.entries(v).some(([k,t])=>!k.startsWith('p:')||!Number.isSafeInteger(t)||t<0))throw Error('invalid rest ledger');return v}

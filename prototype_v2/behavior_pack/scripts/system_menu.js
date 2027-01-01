@@ -1,3 +1,4 @@
+import {BASIC_RECIPE_GUIDE,MATERIAL_GUIDE} from './recipe_reference.js';
 import {sendReadable,ReadableForm} from './display_ja.js';
 import {FOOD_GUIDE} from './hunger_rules.js';
 // v0.5.1: touch-friendly, per-player Adventure Journal. No gameplay state is changed
@@ -100,7 +101,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region')
    ]),
    shop:p=>basic('灯里の共同商店','所持金：'+(shopBalance(p)??'確認待ち')+' 灯貨\n西の畑そばの青緑の庇と看板が目印。共同商店（X=-11 Z=5）の受付台か食料箱をタップして売買。落ち枝4個を2灯貨、管殻片1個を3灯貨で売却。旅糧2灯貨、建材3灯貨。住民の生産在庫に限り販売します。',[]),
-   field:p=>basic('素材とクラフト',fieldSummary(p)+"\n"+FOOD_GUIDE+'\n'+clockSummary(),[]),
+   field:p=>basic('素材とクラフト',BASIC_RECIPE_GUIDE+'\n\n'+MATERIAL_GUIDE+'\n\n'+fieldSummary(p)+"\n"+FOOD_GUIDE+'\n'+clockSummary(),[]),
   region:p=>basic('地域の探索',regionSummary(p),[]),
    other:()=>basic('世界・仲間・記録','ここは情報の参照用。行動は現場や道具から。',[
     {...page('召喚獣','summon'),icon:'textures/items/journal_summon'},
@@ -126,7 +127,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    page('仲間の記録','creatures'),page('捕獲・契約の方法','capture')
   ])},
   summon_controls:p=>{const s=readSummonLedger(world,p);return basic('結び笛・相棒操作',s.ok?'仲間 '+s.creatures.length+'体\n振る＝召喚・帰還（呼ぶ時に空腹2消費、帰還は無料）。使う＝仲間の選択と指示。回復中の個体は時間が経つと再召喚できます。':'契約を確認できません。',[...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':'')+(c.recoverUntil>Date.now()?' [回復 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':''),creature:c})):[]),...(s.ok&&!s.creatures.length?[page('捕獲・契約の方法','capture')]:[]),...(s.ok&&canForage(s.creatures.find(c=>c.id===s.active))?[R('メテ：落ち枝さがし','召喚獣:採食探索')]:[]),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従')])},
-  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
+  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\nレッキュウ：倒した証1つを集め、共同商店で契約すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\nトウビムシ：倒した証2つを集め、共同商店で契約すると仲間になります。',[
    page('← 召喚獣','summon')
   ]),
   creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと個体の詳細が表示されます。':'まだ仲間がいません。'):'記録を確認できません。',[
