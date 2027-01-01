@@ -1,3 +1,4 @@
+import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
 import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS} from './summon_ability_rules.js';
 import {NODES,HIGHLAND_NODES} from './forage_rules.js';
 import {highlandReady} from './ecology.js';
@@ -168,12 +169,13 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    const c=state.creatures.find(v=>v.id===cmd.id);if(!c){say(p,'自分の図鑑の個体IDを指定してね。');return true}
    if(c.recoverUntil>Date.now()){tellFailure(p,{reason:'recovering',remainingMs:c.recoverUntil-Date.now()});return true}
    if(state.active===c.id&&entities(p.dimension).some(e=>bondTag(e)===c.id&&e.typeId===types[c.species]&&matchesManifest(world,e,c.id)&&alive(e))){say(p,c.name+' はすでに召喚中。');return true}
+    const charge=true,h=hungerSnapshot(p),cost=summonCost(h);if(cost===null){say(p,'おなかがすいていて仲間を呼べません。'+FOOD_GUIDE);return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
    if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！')}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！'+(charge?'（空腹 -2）':''))}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }

@@ -131,7 +131,7 @@ function finishTradeInventory(z,s,p,d,{newTrade=false}={}){
   const next={...s,pending:{...s.pending,exchange:{...exchange,stage:"inventory_done"}}};
   if(!save(z,next))throw Error("trade inventory receipt unconfirmed");
   const after=finish(z,next,d);
-  p.sendMessage(after?"交換：落ち枝1個を納め、旅糧1個を受け取りました。":"持ち物は反映済み。街の在庫記録を確認しています。");
+  p.sendMessage(after?"交換：落ち枝1個を納め、携帯食1個を受け取りました。":"持ち物は反映済み。街の在庫記録を確認しています。");
   return {status:after?"complete":"pending"}
  }catch{report(z,"trade_uncertain");return {status:"pending"}}
 }
@@ -161,11 +161,11 @@ function openTrade(p,z){
  const run=async()=>{
   try{
    const s=read(z);if(!s)return;
-   const body=summary(z.id,s)+"\n\n落ち枝1個を町の薪材に納めると、旅糧1個と交換できます。住民が受け取った薪材を工房で加工します。";
-   const result=await new ActionFormData().title("共同炊事場・物々交換").body(body).button("落ち枝1 → 旅糧1").button("閉じる").show(p);
+   const body=summary(z.id,s)+"\n\n落ち枝1個を町の薪材に納めると、携帯食1個と交換できます。住民が受け取った薪材を工房で加工します。";
+   const result=await new ActionFormData().title("共同炊事場・物々交換").body(body).button("落ち枝1 → 携帯食1").button("閉じる").show(p);
    if(result.canceled||result.selection!==0)return;
    await new Promise(resolve=>system.run(resolve));
-   const r=performTrade(p,z.id),labels={sold_out:"旅糧が品切れ、または薪材置き場が満杯です。",inventory:"落ち枝がないか、持ち物に空きがありません。",busy:"別の交換・作業を確認しています。",occupied:"箱の上やそばから少し離れてください。",uncertain:"前回の交換結果を照合できません。再付与せず保留しています。",unavailable:"交換場所または在庫が確認できません。"};
+   const r=performTrade(p,z.id),labels={sold_out:"携帯食が品切れ、または薪材置き場が満杯です。",inventory:"落ち枝がないか、持ち物に空きがありません。",busy:"別の交換・作業を確認しています。",occupied:"箱の上やそばから少し離れてください。",uncertain:"前回の交換結果を照合できません。再付与せず保留しています。",unavailable:"交換場所または在庫が確認できません。"};
    if(labels[r.status])p.sendMessage(labels[r.status])
   }catch{}finally{forms.delete(playerId)}
  };system.run(()=>run());return true
@@ -219,7 +219,7 @@ function openShop(p,z){
  const run=async()=>{try{
   const s=read(z);if(!s){p.sendMessage("店の記録を確認できません。");return}
   const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
-  const form=new ActionFormData().title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n旅糧 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
+  const form=new ActionFormData().title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
   for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
   if(tradeEntrance)form.button("召喚獣の契約交換");
   const answer=await form.button("閉じる").show(p);
