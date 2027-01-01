@@ -6,7 +6,8 @@ const CHESTS=[
  {id:"ridge",x:42,y:71,z:25,hint:"南の迂回路の岩陰。橋を渡らなくても届く。",key:"silver"},
  {id:"east",x:67,y:71,z:-16,hint:"対岸の住居より北、建物の裏。"},
  {id:"depot",x:87,y:71,z:19,hint:"対岸の倉庫の外、南側の狭い隙間。",locked:"silver"},
- {id:"cargo",x:18,y:71,z:-17,hint:"古い貨物線の近く、線路と工房の間。"}
+ {id:"cargo",x:18,y:71,z:-17,hint:"古い貨物線の近く、線路と工房の間。"},
+ {id:"east_workshop",x:455,y:-51,z:110,hint:"東の街道、古い荷物工房の倉。",requires:"lanternmap:east.workshop.gate.v1"}
 ];
 export {CHESTS};
 export const TAG="lanternmap:treasure.v1";
@@ -26,10 +27,12 @@ function clearPlacement(d,c){
 export function installTreasureBoxes(world,dim){
  for(const c of CHESTS){
   const marker=TAG+".installed."+c.id;
+  if(c.requires&&world.getDynamicProperty(c.requires)!=="open")continue;
   try{
    if(world.getDynamicProperty(marker)===true)continue;
    const b=block(dim,c);if(!b)continue;
    if(b.typeId===type(c)){world.setDynamicProperty(marker,true);continue}
+   if(c.requires)continue; // authored site caches are installed only by the exact-site migration
    if(!clearPlacement(dim,c))continue;
    if(typeof dim.getEntities==="function"&&dim.getEntities({location:{x:c.x+.5,y:c.y+.5,z:c.z+.5},maxDistance:1.5}).length)continue;
    b.setType(type(c));
@@ -113,6 +116,7 @@ export function interactTreasure(world,ev){
  if(!c||b.typeId!==type(c))return false;
  try{
   if(player.dimension.id!=="minecraft:overworld"&&player.dimension.id!=="overworld")return false;
+  if(c.requires&&world.getDynamicProperty(c.requires)!=="open")return false;
   if(!near(player,c)||!canSeeChest(player,c)||world.getDynamicProperty(TAG+".installed."+c.id)!==true)return false;
   const l=loadLedger(world,player),s=l.state;
   const r=claim(s,c);

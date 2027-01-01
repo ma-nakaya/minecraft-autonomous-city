@@ -4,11 +4,7 @@
     "name": "Lantern Map - Prototype BP",
     "description": "灯のない地図 独立試作 (新規検証ワールド専用)",
     "uuid": "25166095-8dbd-49be-844b-6f4f73aa2ca2",
-    "version": [
-      0,
-      80,
-      0
-    ],
+    "version": [0, 81, 0],
     "min_engine_version": [
       1,
       21,
@@ -19,32 +15,20 @@
     {
       "type": "data",
       "uuid": "51e6a39c-b5cf-4730-ac1f-976f9fb063aa",
-      "version": [
-        0,
-        80,
-        0
-      ]
+      "version": [0, 81, 0]
     },
     {
       "type": "script",
       "language": "javascript",
       "entry": "scripts/main.js",
       "uuid": "bb8eb97d-b939-438e-89a8-3913de626ccc",
-      "version": [
-        0,
-        80,
-        0
-      ]
+      "version": [0, 81, 0]
     }
   ],
   "dependencies": [
     {
       "uuid": "7257849c-171c-49da-8d1a-8f40508c1cee",
-      "version": [
-        0,
-        80,
-        0
-      ]
+      "version": [0, 81, 0]
     },
     {
       "module_name": "@minecraft/server",

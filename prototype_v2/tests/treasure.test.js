@@ -35,7 +35,7 @@ test("all 7 caches install once on original empty supported map without altering
  const {world,dim,changes,prop}=mockWorld();
  installTreasureBoxes(world,dim);
  assert.equal(changes.size,7,CHESTS.filter(c=>!changes.has(key(c))).map(c=>c.id+':'+dim.getBlock(c)?.typeId).join(','));
- for(const c of CHESTS){
+ for(const c of CHESTS.filter(c=>!c.requires)){
   for(const [x,z] of [[-17,24],[-12,24],[16,-19],[6,-19],[0,23],[20,-18],[14,5],[26,0],[32,27],[52,27],[88,24],[94,24],[68,5],[89,6],[95,-7],[3,-22],[89,-18]])assert.ok(Math.hypot(c.x-x,c.z-z)>1.5,c.id+" crosses protected destination "+x+","+z);
   assert.ok(!(c.x>=5&&c.x<=20&&Math.abs(c.z+21)<=1),c.id+" crosses cargo platform");
   assert.equal(prop.get(TAG+".installed."+c.id),true,c.id);
@@ -126,3 +126,5 @@ test('silent treasure write and mismatched readback cannot commit or announce re
  world.setDynamicProperty=write;click(world,dim,p,c);const saved=raw(p);assert.ok(data(p).opened[c.id]);click(world,dim,p,c);assert.equal(raw(p),saved);
  const bad=JSON.parse(saved);bad.state.seed='Different|id';write(treasureLedgerKey(p),JSON.stringify(bad));assert.throws(()=>readTreasureLedger(world,p));
 });
+
+test("authored workshop cache is adopted only after physical gate completion, never recreated",()=>{const {world,dim,changes,prop}=mockWorld(),c=CHESTS.find(c=>c.id==="east_workshop"),p=player("A",dim);changes.set(key(c),"lanternmap:cache");changes.set(key({...c,y:c.y+1}),"minecraft:air");installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+".installed."+c.id),undefined);assert.equal(click(world,dim,p,c),false);prop.set(c.requires,"open");installTreasureBoxes(world,dim);assert.equal(prop.get(TAG+".installed."+c.id),true);click(world,dim,p,c);assert.ok(data(p).opened[c.id]);changes.set(key(c),"minecraft:air");installTreasureBoxes(world,dim);assert.equal(changes.get(key(c)),"minecraft:air")});
