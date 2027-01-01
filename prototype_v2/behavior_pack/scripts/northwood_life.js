@@ -1,3 +1,4 @@
+import {REED_LIFE_PLAN as R} from './reed_life_plan.js';
 import {CAMP_PLAN as C} from './camp_plan.js';
 import {campReady} from './camp_site.js';
 import {publishBattle} from './battle_display.js';
@@ -7,17 +8,17 @@ import {groundTileReady} from './ground_tile.js';
 import {groundMode} from './ocean.js';
 import {slotRecord,prepareSpawn,spawnDecision,retired} from './east_rules.js';
 import {lifeTag,distance,coord,allowed,center,escapeGoal,hungry,initialStrike,strike} from './northwood_life_rules.js';
-import {bodyClear,canSee,nextMotion,stopMotion,planWalkSteps} from './navigation.js';
+import {bodyClear,canSee,nextMotion,stopMotion,planWalkSteps,typeAt} from './navigation.js';
 import {combatants,selectCombatant,hitCombatant,combatTell,living} from './combat_targets.js';
 import {companionOwnerFor} from './summon_game.js';
 import {getActiveSummon,recordSummonActivity} from './summon_ledger.js';
 import {readableActionBar,sendReadable} from './display_ja.js';
 const N='lanternmap:',K=N+'northlife.slot.v1.',dim=()=>world.getDimension('overworld');
-const type=s=>s.kind==='scenic_water_edge'?'reed_wader':s.kind==='forest_herd'?'moss_hart':s.kind==='camp_guard'?'camp_watcher':'briar_wolf';
-const hostile=s=>['briar_wolf','camp_watcher'].includes(type(s));
-const ALL=[...P.slots,...C.slots];const slots=new Map(ALL.map(s=>[s.id,s])),areas=new Map(Object.entries({...P.areas,camp_0:C.area}).map(([id,a])=>[id,new Map(a.cells.map(([x,y,z])=>[x+','+z,y]))]));
+const type=s=>s.kind==='scenic_water_edge'?'reed_wader':s.kind==='forest_herd'?'moss_hart':s.kind==='camp_guard'?'camp_watcher':s.kind==='shore_frog'?'marsh_frog':s.kind==='shallow_fish'?'reed_fish':s.kind==='territorial'?'reed_stalker':'briar_wolf';
+const hostile=s=>['briar_wolf','camp_watcher','reed_stalker'].includes(type(s));
+const REED=new Set(R.slots.map(s=>s.id));const ALL=[...P.slots,...C.slots,...R.slots];const slots=new Map(ALL.map(s=>[s.id,s])),areas=new Map(Object.entries({...P.areas,camp_0:C.area,...R.areas}).map(([id,a])=>[id,new Map(a.cells.map(([x,y,z])=>[x+','+z,y]))]));
 const animals=new Map(),motions=new Map(),health=new Map(),stats={spawns:0,patrols:0,flees:0,herdFollows:0,preyTells:0,preyHits:0,meals:0,combatHits:0,companionHits:0,defeats:0,peakActive:0,maxMs:0,scanMaxMs:0,motionOver40:0,scanOver40:0};let cursor=0;
-const ready=()=>groundTileReady('northwood_03');
+const ready=()=>groundTileReady('northwood_03');const reedReady=()=>groundTileReady('reed_basin_04');
 const read=s=>slotRecord(world.getDynamicProperty(K+s.id));
 const save=(s,r)=>{const raw=JSON.stringify(r);world.setDynamicProperty(K+s.id,raw);return world.getDynamicProperty(K+s.id)===raw};
 const warn=(s,t)=>{if(health.get(s.id)!==t){health.set(s.id,t);if(!['ready','inactive'].includes(t))console.warn('[lanternmap] northwood life '+s.id+' '+t)}};
@@ -26,11 +27,28 @@ const validPlayer=p=>{try{return ready()&&groundMode(p)&&p.dimension.id===dim().
 const nearSlot=(p,s)=>distance(p.location,center(s.spawn))<=28;
 const matching=(e,s,r)=>{try{return e.typeId===N+type(s)&&e.hasTag(lifeTag(s,r))}catch{return false}};
 const setWarn=(e,v)=>{try{if(e.getProperty(N+'warning')!==v)e.setProperty(N+'warning',v)}catch{}};
-const actualClear=(d,s,q)=>allowed(ar(s),q,.3)&&bodyClear(d,q,type(s)==='reed_wader'?.22:type(s)==='moss_hart'?.39:.44);
+const water=t=>['minecraft:water','minecraft:flowing_water'].includes(t);
+const actualClear=(d,s,q)=>allowed(ar(s),q,.3)&&(type(s)==='reed_fish'?water(typeAt(d,q))&&typeAt(d,{...q,y:q.y+1})==='minecraft:air':bodyClear(d,q,type(s)==='reed_wader'||type(s)==='marsh_frog'?.22:type(s)==='moss_hart'?.39:.44));
 function loaded(d,s,cached=null){return (cached??d.getEntities({type:N+type(s),location:center(s.spawn),maxDistance:30})).filter(e=>{try{
  const tags=e.getTags().filter(t=>t.startsWith('northlife:'));return tags.some(t=>t.startsWith('northlife:'+s.id+':'))||inside(s,e.location)&&(!tags.length||!tags.some(t=>[...slots.keys()].some(id=>t.startsWith('northlife:'+id+':'))))
  }catch{return false}})}
 export function northwoodHostiles(d){return [...animals.entries()].flatMap(([id,e])=>{const s=slots.get(id);if(!hostile(s))return [];const r=read(s);return r?.phase==='alive'&&matching(e,s,r)&&living(e)&&inside(s,e.location)&&e.dimension.id===d.id?[{e,wildId:lifeTag(s,r),slot:{species:type(s)}}]:[]})}
+// Fish occupy the actual shallow water cell, without scripted teleports.
+function swim(d,s,e,m,ps,now){
+ const a=e.location,area=ar(s),rows=[...area].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y:y+.12,z:z+.5}}).filter(q=>actualClear(d,s,q));
+ const here=rows.find(q=>coord(q)===coord(a));
+ const threat=ps.filter(p=>distance(a,p.location)<3.5).sort((x,y)=>distance(a,x.location)-distance(a,y.location))[0];
+ if(!m.swim||distance(a,m.swim)<.23||now>m.swimAt||threat){
+  const candidates=rows.filter(q=>distance(q,a)>.25&&distance(q,a)<=1.7&&(!threat||distance(q,threat.location)>distance(a,threat.location)+.1));
+  m.swim=candidates.length?candidates[(m.patrol++)%candidates.length]:here??rows.sort((x,y)=>distance(x,a)-distance(y,a))[0];m.swimAt=now+60;
+  if(threat&&candidates.length)stats.flees++;else if(candidates.length)stats.patrols++;
+ }
+ const brake=()=>{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:-v.y,z:-v.z})};
+ const q=m.swim;if(!q||distance(q,a)>2){brake();warn(s,'outside habitat');return}
+ const dx=q.x-a.x,dz=q.z-a.z,n=Math.hypot(dx,dz),speed=Math.min(.065,n/7),v=e.getVelocity(),vx=n>.01?dx/n*speed:0,vz=n>.01?dz/n*speed:0;
+ const next={x:a.x+vx*8,y:q.y,z:a.z+vz*8};if(!allowed(area,next,.3)||!water(typeAt(d,next))){brake();m.swim=null;return}
+ e.applyImpulse({x:vx-v.x,y:Math.max(-.07,Math.min(.07,(q.y-a.y)*.12))-v.y,z:vz-v.z});if(n>.04)e.setRotation({x:0,y:Math.atan2(-dx,dz)*180/Math.PI});warn(s,'ready')
+}
 function move(d,s,e,goal,m,now,routeAllowed=true){if(!goal||!inside(s,goal))return false;const from=e.location,dx=goal.x-from.x,dz=goal.z-from.z,n=Math.hypot(dx,dz);
  if(n<.3&&Math.abs(goal.y-from.y)<.6){stopMotion(e);return true}
  if(n<.35&&from.y-goal.y>.6){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>Math.abs(q.y-goal.y)<.1&&Math.hypot(q.x-from.x,q.z-from.z)>.5&&Math.hypot(q.x-goal.x,q.z-goal.z)<=1.2&&actualClear(d,s,q)).sort((p,q)=>distance(p,from)-distance(q,from))[0];if(q&&nextMotion(e,d,q).ok)return true}
@@ -53,10 +71,10 @@ function patrolGoal(s,m,now,e){if(type(s)==='briar_wolf'){
 }
 system.runInterval(()=>{
  if(!ready())return;const start=Date.now(),d=dim(),ps=world.getAllPlayers().filter(validPlayer),now=Date.now(),groupCache=new Map();
- for(const kind of ['reed_wader','moss_hart','briar_wolf',...(campReady()?['camp_watcher']:[])]){const es=new Map();for(const p of ps)for(const e of d.getEntities({type:N+kind,location:p.location,maxDistance:55}))es.set(e.id,e);groupCache.set(kind,[...es.values()])}
+ for(const kind of ['reed_wader','moss_hart','briar_wolf',...(campReady()?['camp_watcher']:[]),...(reedReady()?['marsh_frog','reed_fish','reed_stalker']:[])]){const es=new Map();for(const p of ps)for(const e of d.getEntities({type:N+kind,location:p.location,maxDistance:55}))es.set(e.id,e);groupCache.set(kind,[...es.values()])}
  // Explicitly disallow broad permanent spawning; persistent records are only re-observed near a player.
  for(const s of ALL)try{
-  if(s.kind==='camp_guard'&&!campReady())continue;
+  if(s.kind==='camp_guard'&&!campReady()||REED.has(s.id)&&!reedReady())continue;
   if(!ps.some(p=>nearSlot(p,s))){const e=animals.get(s.id);if(e&&living(e)){stopMotion(e);setWarn(e,false)}animals.delete(s.id);motions.delete(s.id);warn(s,'inactive');continue}
   const r=read(s);if(!r){warn(s,'corrupt');animals.delete(s.id);continue}
   const es=loaded(d,s,groupCache.get(type(s))),matches=es.filter(e=>matching(e,s,r));
@@ -69,7 +87,7 @@ system.runInterval(()=>{
   if(op==='unobserved'){warn(s,'unresolved');continue}
   const q=center(s.spawn);if(op!=='spawn'||animals.size>=16||!actualClear(d,s,q)||ps.some(p=>distance(p.location,q)<2)||d.getEntities({location:q,maxDistance:1}).length)continue;
   const pending=prepareSpawn(r);if(!save(s,pending)){warn(s,'pending save');continue}
-  const e=d.spawnEntity(N+type(s),q);e.addTag(lifeTag(s,pending));if(!matching(e,s,pending)||!save(s,{...pending,phase:'alive'})){warn(s,'spawn uncertain');continue}animals.set(s.id,e);stats.spawns++;warn(s,'ready');
+  const e=d.spawnEntity(N+type(s),type(s)==='reed_fish'?{...q,y:q.y+.12}:q);e.addTag(lifeTag(s,pending));if(!matching(e,s,pending)||!save(s,{...pending,phase:'alive'})){warn(s,'spawn uncertain');continue}animals.set(s.id,e);stats.spawns++;warn(s,'ready');
  }catch{warn(s,'unavailable')}
  stats.peakActive=Math.max(stats.peakActive,animals.size);const ms=Date.now()-start;stats.scanMaxMs=Math.max(stats.scanMaxMs,ms);if(ms>40)stats.scanOver40++
 },20);
@@ -80,7 +98,7 @@ system.runInterval(()=>{
  for(let i=0;i<Math.min(5,others.length);i++)work.push(others[(cursor+i)%others.length]);if(others.length)cursor=(cursor+5)%others.length;
  for(const [id,e] of work){if(Date.now()-start>7)break;const s=slots.get(id);try{
   const r=read(s);if(!r||r.phase!=='alive'||!matching(e,s,r)||!living(e)){animals.delete(id);continue}
-  const a=e.location;if(!allowed(ar(s),a,1.3)){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>distance(a,q)<1.6&&actualClear(d,s,q)).sort((p,q)=>distance(a,p)-distance(a,q))[0];if(q&&nextMotion(e,d,q).ok){warn(s,'returning');continue}stopMotion(e);warn(s,'outside habitat');continue}
+  const a=e.location;if(type(s)==='reed_fish'){const m=motions.get(id)??{patrol:0,swim:null,swimAt:0};motions.set(id,m);swim(d,s,e,m,ps,now);continue}if(!allowed(ar(s),a,1.3)){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>distance(a,q)<1.6&&actualClear(d,s,q)).sort((p,q)=>distance(a,p)-distance(a,q))[0];if(q&&nextMotion(e,d,q).ok){warn(s,'returning');continue}stopMotion(e);warn(s,'outside habitat');continue}
   const initial=!motions.has(id)&&type(s)==='briar_wolf'?P.predator_to_herd.reduce((best,q,i)=>distance(center(q),a)<distance(center(P.predator_to_herd[best]),a)?i:best,0):0;const m=motions.get(id)??{strike:initialStrike(),lock:null,routeUntil:0,patrolAt:0,patrol:initial};motions.set(id,m);
   if(hostile(s)){
    const ts=targets.filter(t=>inside(s,t.pos)),pick=selectCombatant(ts,a,m.lock,now,{acquire:10,retain:16,hear:3,memory:70,sight:t=>canSee(d,a,t.pos)});m.lock=pick.lock;
@@ -111,7 +129,7 @@ system.runInterval(()=>{
  const rows=ps.flatMap(p=>{const involved=guards.some(([id])=>{const m=motions.get(id),t=targets.find(t=>t.id===m?.lock?.id);return t?.owner.id===p.id&&inside(slots.get(id),p.location)});return involved?[{player:p,key:'northwood_camp_01',entities:guards.map(v=>v[1])}]:[]});publishBattle('camp',rows);
  const elapsed=Date.now()-start;stats.maxMs=Math.max(stats.maxMs,elapsed);if(elapsed>40)stats.motionOver40++
 },5);
-try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(![N+'moss_hart',N+'briar_wolf',N+'camp_watcher'].includes(e.typeId))return;
+try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(![N+'moss_hart',N+'briar_wolf',N+'camp_watcher',N+'reed_stalker'].includes(e.typeId))return;
  for(const s of ALL)try{const r=read(s);if(r?.phase!=='alive'||!matching(e,s,r))continue;
   if(loaded(dim(),s).some(v=>v.id!==e.id&&matching(v,s,r))){warn(s,'death conflict');return}
   const next=retired(r,Date.now());if(!next||!save(s,next)){warn(s,'death uncertain');return}animals.delete(s.id);motions.delete(s.id);
@@ -121,8 +139,10 @@ try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(![N+'mos
    return
   }
   stats.defeats++;const p=killer?.typeId==='minecraft:player'?killer:killer?companionOwnerFor(killer):null;
-  if(hostile(s)&&p&&validPlayer(p)){sendReadable(p,type(s)==='briar_wolf'?'イバラガミをしりぞけた。森の奥へ進める。':'ヨルガラをしりぞけた。');if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,p);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id))recordSummonActivity(world,p,{kind:'battle',creatureId:a.creature.id,evidenceId:'battle:'+lifeTag(s,r)})}}
+  if(hostile(s)&&p&&validPlayer(p)){sendReadable(p,type(s)==='reed_stalker'?'アシカミを倒した。':type(s)==='briar_wolf'?'イバラガミをしりぞけた。森の奥へ進める。':'ヨルガラをしりぞけた。');if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,p);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id))recordSummonActivity(world,p,{kind:'battle',creatureId:a.creature.id,evidenceId:'battle:'+lifeTag(s,r)})}}
   return
  }catch{warn(s,'death unavailable')}
 })}catch{}
-export function northwoodLifeStatus(){return {stats:{...stats},slots:ALL.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:animals.get(s.id)?.location??null,motion:type(s)==='briar_wolf'&&motions.has(s.id)?{patrol:motions.get(s.id).patrol,goal:motions.get(s.id).goal??null,route:motions.get(s.id).route?.slice(0,3)??[],planning:!!motions.get(s.id).job}:null})),active:animals.size}}
+function regionalStatus(reed){const chosen=ALL.filter(s=>REED.has(s.id)===reed);return {stats:{...stats},slots:chosen.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:animals.get(s.id)?.location??null,motion:type(s)==='briar_wolf'&&motions.has(s.id)?{patrol:motions.get(s.id).patrol,goal:motions.get(s.id).goal??null,route:motions.get(s.id).route?.slice(0,3)??[],planning:!!motions.get(s.id).job}:null})),active:chosen.filter(s=>animals.has(s.id)).length}}
+export const northwoodLifeStatus=()=>regionalStatus(false);
+export const reedLifeStatus=()=>regionalStatus(true);
