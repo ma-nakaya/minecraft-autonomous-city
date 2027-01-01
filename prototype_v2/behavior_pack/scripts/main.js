@@ -1,3 +1,4 @@
+import {combatMetrics} from "./combat_targets.js";
 import {expeditionIntent,expeditionSite,expeditionWilling,validExpedition,expeditionStep} from "./expedition_rules.js";
 import {scenicStatus,scenicSummary} from "./scenic.js";
 import {hasBattleDisplay,battleDisplayStatus} from "./battle_display.js";
@@ -902,3 +903,5 @@ system.runInterval(()=>{
  const saved=lastResidentSave.get(id);if(saved&&saved.revision===s.revision&&system.currentTick-saved.at<100||timed("residentCheckpoint",()=>store(s)))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
 },10);
 
+
+system.afterEvents.scriptEventReceive.subscribe(ev=>{if(isServerEvent(ev)&&ev.id===NS+"common_combat_status")log("common combat status "+JSON.stringify(combatMetrics()))});

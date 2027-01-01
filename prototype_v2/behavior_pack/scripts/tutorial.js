@@ -1,3 +1,4 @@
+import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system,ItemStack} from '@minecraft/server';
 import {TUTORIAL_PLAN as P,TUTORIAL_SHA as SHA} from './tutorial_plan.js';
 import {typeAt,bodyClear,canSee,nextMotion,stopMotion} from './navigation.js';
@@ -43,8 +44,8 @@ const door=()=>doorRecord(world.getDynamicProperty(D)),life=()=>lifeRecord(world
 const eligible=p=>{try{return tutorialReady()&&over(p)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}};
 const arena=p=>inArena(p,P.arena);
 const loaded=()=>dim().getEntities({type:TYPE,location:P.spawn,maxDistance:18});
-let animal=null,motion={target:null,windupUntil:0,cooldownUntil:0},lastWarn='',ownerFor=()=>null;
-const metrics={spawns:0,tells:0,hits:0,misses:0,defeats:0,rewards:0};
+let lock=null,animal=null,motion={target:null,windupUntil:0,cooldownUntil:0},lastWarn='',ownerFor=()=>null;
+const metrics={spawns:0,tells:0,hits:0,hitsSummon:0,misses:0,defeats:0,rewards:0};
 export function configureTutorialOwner(fn){ownerFor=fn}
 function tagMatch(e,r){try{return e.typeId===TYPE&&e.hasTag(lifeTag(r))}catch{return false}}
 function setWarn(e,value){try{e.setProperty(N+'warning',value)}catch{}}
@@ -53,7 +54,7 @@ export function tutorialHostiles(d){try{if(!animal||!tutorialReady())return [];c
 system.runInterval(()=>{
  if(!tutorialReady())return;
  const ps=world.getAllPlayers().filter(eligible),nearby=ps.some(p=>near(p.location,P.spawn)<20&&Math.abs(p.location.y-66)<4);
- if(!nearby){if(animal)try{stopMotion(animal);setWarn(animal,false)}catch{}animal=null;motion={target:null,windupUntil:0,cooldownUntil:0};return}
+ if(!nearby){if(animal)try{stopMotion(animal);setWarn(animal,false)}catch{}animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};return}
  try{const r=life();if(!r){warn('life corrupt');return}const es=loaded().filter(e=>tagMatch(e,r)),op=spawnOp(r,es.length,Date.now(),ps.some(p=>arena(p.location)));
   if(op==='conflict'){animal=null;warn('life conflict');return}
   if(op==='confirm'&&!save(L,{...r,phase:'alive'}))return;
@@ -65,23 +66,34 @@ system.runInterval(()=>{
 },20);
 system.runInterval(()=>{
  if(!animal)return;try{
-  const e=animal,r=life(),a=e.location,d=dim();if(!liveTarget(e,r)){stopMotion(e);return}
-  const targets=world.getAllPlayers().filter(p=>eligible(p)&&arena(p.location)&&near(p.location,a)<=8);
-  const p=(motion.target?targets.find(q=>q.id===motion.target):null)??targets.sort((x,y)=>near(x.location,a)-near(y.location,a))[0],n=p?near(p.location,a):Infinity;
-  const step=attackStep(motion,system.currentTick,p?.id??null,n,!!p&&canSee(d,a,p.location),!!p&&arena(p.location));motion=step.m;
-  if(step.kind==='tell'){metrics.tells++;setWarn(e,true);stopMotion(e);try{p.onScreenDisplay.setActionBar('管殻虫が膨らんだ！ 一歩下がってかわそう');p.spawnParticle(N+'opening_glint',{x:a.x,y:a.y+1,z:a.z})}catch{};return}
+  const e=animal,r=life(),a=e.location,d=dim();if(!liveTarget(e,r)){
+   // A real displaced shell is not a missing/dead slot. Verify the floor and walk
+   // back to the authored arena, never mint another or attack beyond the boundary.
+   if(r?.phase==='alive'&&tagMatch(e,r)&&e.getComponent('minecraft:health').currentValue>0&&Math.abs(a.y-66)<.65&&near(a,P.spawn)<8){
+    const q={x:Math.max(P.arena[0]+.6,Math.min(P.arena[1]+.4,a.x)),y:66,z:Math.max(P.arena[2]+.6,Math.min(P.arena[3]+.4,a.z))};
+    if(arena(q)&&bodyClear(d,q,.4)&&nextMotion(e,d,q).ok){health='returning';return}
+   }
+   stopMotion(e);warn('shell outside arena');return
+  }
+  if(health==='returning'||health==='shell outside arena')health='ready';
+  const targets=combatants(d,world.getAllPlayers().filter(eligible)).filter(t=>arena(t.pos));
+  const now=system.currentTick,pick=selectCombatant(targets,a,lock,now,{acquire:8,retain:12,hear:1.8,memory:60,sight:t=>canSee(d,a,t.pos)});lock=pick.lock;
+  // The warning remains fixed to the actual originally targeted entity.
+  const t=motion.windupUntil>0?targets.find(q=>q.id===motion.target):pick.target,p=t?.e,n=p?near(p.location,a):Infinity;
+  const step=attackStep(motion,now,p?.id??null,n,!!p&&canSee(d,a,p.location),!!p&&arena(p.location));motion=step.m;
+  if(step.kind==='tell'){metrics.tells++;combatTell('pipe_shell');setWarn(e,true);stopMotion(e);try{t.owner.onScreenDisplay.setActionBar(t.kind==='summon'?"管殻虫が相棒を狙っている！":"管殻虫が殻を振り上げた！");t.owner.spawnParticle(N+'opening_glint',{x:a.x,y:a.y+1,z:a.z})}catch{};return}
   if(step.kind==='warn'){setWarn(e,true);stopMotion(e);return}
   setWarn(e,false);
-  if(step.kind==='hit'){try{if(p.applyDamage(1,{cause:'entityAttack',damagingEntity:e}))metrics.hits++}catch{};stopMotion(e);return}
+  if(step.kind==='hit'){if(hitCombatant('pipe_shell',d,e,t,1,{reach:1.7,inside:arena,sight:(x,y)=>canSee(d,x,y)})){metrics.hits++;if(t.kind==='summon')metrics.hitsSummon++}stopMotion(e);return}
   if(step.kind==='miss'){metrics.misses++;stopMotion(e);return}
-  if(step.kind==='pursue'&&p){const q=p.location,dx=q.x-a.x,dz=q.z-a.z,h=Math.hypot(dx,dz);if(h>.1){const next={x:a.x+dx/h*.3,y:a.y,z:a.z+dz/h*.3};if(arena(next)&&bodyClear(d,next,.4)&&canSee(d,a,next)){nextMotion(e,d,q);return}}}
+  if(step.kind==='pursue'||step.kind==='idle'&&pick.goal){const q=pick.goal??p?.location;if(q){const dx=q.x-a.x,dz=q.z-a.z,h=Math.hypot(dx,dz);if(h>.1){const next={x:a.x+dx/h*.3,y:a.y,z:a.z+dz/h*.3};if(arena(next)&&bodyClear(d,next,.4)&&canSee(d,a,next)){nextMotion(e,d,q);return}}}}
   stopMotion(e)
  }catch{warn('motion unavailable')}
 },4);
 try{world.afterEvents.entityDie.subscribe(ev=>{
  const e=ev.deadEntity;try{const r=life();if(r?.phase!=='alive'||!tagMatch(e,r))return;
   if(loaded().some(x=>x.id!==e.id&&tagMatch(x,r))){warn('death identity conflict');return}
-  const now=Date.now(),next=retireLife(r,now);if(!next||!save(L,next)){warn('death unconfirmed');return}animal=null;motion={target:null,windupUntil:0,cooldownUntil:0};
+  const now=Date.now(),next=retireLife(r,now);if(!next||!save(L,next)){warn('death unconfirmed');return}animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};
   const killer=ev.damageSource?.damagingEntity;if(!killer)return;
   const p=killer.typeId==='minecraft:player'?killer:ownerFor(killer);
   if(!p||!eligible(p)||near(p.location,P.spawn)>12)return;

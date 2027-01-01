@@ -1,3 +1,4 @@
+import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 // Bounded wildlife population. Persistent slots represent individuals, never chunk-loading absence.
 // This module does not place blocks or use an AI API.
 import {typeAt,canSee} from './navigation.js';
@@ -216,7 +217,7 @@ function movePredator(d,entry,now){
  try{pos=e.location;if(!ecologyClear(d,slot,pos,cache)){stop(e);return}}catch{clearPredator(id);return}
  if(player){
   let targetPos,valid=false,risk=RISK_PROFILES.safe;
-  try{targetPos=player.location;risk=predatorRisk(slot,targetPos);valid=player.dimension.id===d.id&&survival(player)&&risk.level>0&&dist(targetPos,pos)<=risk.retain}catch{}
+  try{targetPos=player.location;risk=predatorRisk(slot,targetPos);valid=currentCombatant(decision.target,d)&&risk.level>0&&dist(targetPos,pos)<=risk.retain}catch{}
   if(!valid){windups.delete(id);moveWild(d,e,slot,{kind:'return',goal:homePoint(slot)},cache);return}
   // Revalidate current position and perception each motion tick. No damage through
   // walls, no attack outside territory; stale target positions never trigger hits.
@@ -232,7 +233,7 @@ function movePredator(d,entry,now){
     if(w&&w.target!==player.id){windups.delete(id);w=null}
     if(!w&&(attackAt.get(id)||0)<=now){
      windups.set(id,{target:player.id,ready:now+risk.windup});
-     notify(player,'裂穹が身構えた！ 距離を取ろう。');
+     combatTell('rekkyu');notify(decision.target.owner,'裂穹が身構えた！ 距離を取ろう。');
      return;
     }
     if(w&&now>=w.ready){
@@ -240,7 +241,7 @@ function movePredator(d,entry,now){
      // Two creatures can pursue together, but never pile instant hits on one player.
      if((playerHitAt.get(player.id)||0)>now){attackAt.set(id,now+500);return}
      attackAt.set(id,now+risk.cooldown);playerHitAt.set(player.id,now+950);
-     try{player.applyDamage(risk.damage,{cause:'entityAttack',damagingEntity:e})}catch{}
+     hitCombatant('rekkyu',d,e,decision.target,risk.damage,{reach:2.2,inside:q=>predatorTerritory(q,slot),sight:(a,b)=>canSee(d,a,b)})
     }
     return;
    }
@@ -304,15 +305,15 @@ export function tickEcology(world,d,players,now=Date.now()){
   if(slot.species==='rekkyu'){
 
    const pos=e.location,prior=predatorTracks.get(e.id),ps=[];
-   for(const p of makeSeen(d,players,pos)){const q=p.location,risk=predatorRisk(slot,q),distance=dist(pos,q);
-    if(risk.level>0)ps.push({id:p.id,pos:q,e:p,visible:distance<=risk.retain&&canSee(d,pos,q),heard:distance<=risk.hear});
+   for(const p of combatants(d,makeSeen(d,players,pos))){const q=p.pos,risk=predatorRisk(slot,q),distance=dist(pos,q);
+    if(risk.level>0)ps.push({...p,visible:distance<=risk.retain&&canSee(d,pos,q),heard:distance<=risk.hear});
    }
    const decision=chooseWildIntent(slot,pos,others,s.hunger,now,ps,prior,life);
    if(evolveLife(life,slot.species,now,{kind:decision.kind,threat:decision.kind==="defend"}))dirty=true;
    if(decision.track)predatorTracks.set(e.id,decision.track);else predatorTracks.delete(e.id);
    if(decision.kind==='defend'&&targetId(decision.target)!==prior?.id){
     attackAt.set(e.id,now+(decision.risk?.grace??1000));windups.delete(e.id);
-    notify(decision.target?.e,decision.risk?.level===3?'外周の裂穹が襲ってくる！ 街側へ戻ろう。':'裂穹がこちらに気づいた！ 街側へ戻ろう。');
+    notify(decision.target?.owner,decision.risk?.level===3?'外周の裂穹が襲ってくる！ 街側へ戻ろう。':'裂穹がこちらに気づいた！ 街側へ戻ろう。');
    }
    try{if(e.getProperty('lanternmap:alert')!==decision.alert)e.setProperty('lanternmap:alert',decision.alert)}catch{}
    const lastMotion=predatorMotions.get(e.id)?.lastMotion;
