@@ -73,7 +73,10 @@ export function reserveInstall(s,tick){return validateCity(s)&&s.stage===-1&&!s.
 export function commitCity(s){if(!validateCity(s)||!s.pending)return null;const {progress,...event}=s.pending;return {...s,stage:event.stage,events:[...s.events,event],pending:null}}
 export function expectedBuild(s){if(!validateCity(s)||s.pending?.stage!==DONE)return null;const done=new Map(changes(s.stage,DONE).slice(0,s.pending.progress??0).map(c=>[key(c),c.type]));return cellsFor(s.stage).map(c=>done.has(key(c))?{...c,type:done.get(key(c))}:c)}
 export function cargoKind(s,resident){if(!validateCity(s)||s.events.at(-1)?.resident!==resident)return 0;return s.stage===1?1:[4,6].includes(s.stage)?2:0}
-export function matches(cells,get){return cells.every(c=>get(c)===c.type)}
+// v0.34 paved these two surveyed west-market stock supports. A path is
+// the same proven solid floor for this completed development; other cells
+// and types remain exact. Never repair or overwrite an unexpected block.
+export function matches(cells,get){return cells.every(c=>{const actual=get(c);return actual===c.type||c.type===N+"ground"&&c.y===70&&c.z===4&&(c.x===-10||c.x===-9)&&actual===N+"path"})}
 export function cityStatus(s,get){
  if(!validateCity(s))return "invalid";
  if(s.pending){if(matches(cellsFor(s.pending.stage),get)&&matches(ALL_SUPPORT,get))return "recoverable";const expected=expectedBuild(s);return expected&&matches(expected,get)&&matches(ALL_SUPPORT,get)?"building":"pending"}
