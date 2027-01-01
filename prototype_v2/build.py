@@ -28,6 +28,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_sluice_assets.py")],cwd=
 subprocess.run([sys.executable,str(here/"tools/generate_sluice.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_tutorial_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_tutorial.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_scenic_assets.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"
