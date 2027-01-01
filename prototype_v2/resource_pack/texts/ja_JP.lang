@@ -121,3 +121,7 @@ tile.lanternmap:market_awning.name=市場の庇
 tile.lanternmap:market_sign.name=共同商店の看板
 tile.lanternmap:market_display.name=商店の商品棚
 tile.lanternmap:market_counter.name=共同商店の受付台
+tile.lanternmap:inn_sign.name=旅人宿の看板
+tile.lanternmap:workshop_sign.name=工房の看板
+tile.lanternmap:inn_planter.name=旅人宿の花鉢
+tile.lanternmap:workshop_supply.name=工房の資材棚

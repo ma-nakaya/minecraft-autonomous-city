@@ -172,6 +172,8 @@ model('herbal_bench','beam',table(10)+[cube([-5,10,-4],[6,2,6],'stone'),cube([-2
 herbal_json=BP/'blocks/home_herbal_bench.json'
 herbal=json.loads(herbal_json.read_text(encoding='utf8'));hc=herbal['minecraft:block']['components'];hc.pop('lanternmap:home_inspect',None);hc['minecraft:crafting_table']={'crafting_tags':['lanternmap_alchemy'],'table_name':'tile.lanternmap:home_herbal_bench.name'};hc['minecraft:destructible_by_mining']=False;emit(herbal_json,herbal)
 
+artisan_json=BP/'blocks/home_artisan_bench.json'
+artisan=json.loads(artisan_json.read_text(encoding='utf8'));ac=artisan['minecraft:block']['components'];ac.pop('lanternmap:home_inspect',None);ac['minecraft:crafting_table']={'crafting_tags':['lanternmap_field','crafting_table'],'table_name':'tile.lanternmap:home_artisan_bench.name'};ac['minecraft:destructible_by_mining']=False;emit(artisan_json,artisan)
 model('herb_rack','foliage',bookcase()+[cube([-5,9,-5],[4,4,3],'herb'),cube([1,9,-5],[4,4,3],'herb')],box(14,16,10))
 names={
 "cupboard":"収納棚","bookshelf":"書棚","dining_table":"食卓","stool":"腰掛け","map_desk":"地図机",

@@ -213,6 +213,12 @@
     },
     "lanternmap_market_furniture": {
       "textures": "textures/blocks/market_furniture"
+    },
+    "lanternmap_inn_sign": {
+      "textures": "textures/blocks/inn_sign"
+    },
+    "lanternmap_workshop_sign": {
+      "textures": "textures/blocks/workshop_sign"
     }
   }
 }

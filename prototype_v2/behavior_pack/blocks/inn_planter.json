@@ -1,0 +1,47 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:inn_planter"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.home_herb_planter",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_home_furniture",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1000
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -7.0,
+          0,
+          -7.0
+        ],
+        "size": [
+          14,
+          15,
+          14
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -7.0,
+          0,
+          -7.0
+        ],
+        "size": [
+          14,
+          15,
+          14
+        ]
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json"
+    }
+  }
+}
