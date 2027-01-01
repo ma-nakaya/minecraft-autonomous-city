@@ -67,3 +67,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [試練の個別証拠・復旧 v0.82](docs/TRIAL_RECOVERY_V0820.md)
 
 [札を追う旅・工房の修繕台帳 v0.83](docs/FAMILY_INQUIRY_V0830.md)
+
+[メテの落ち枝案内 v0.84](docs/METE_FORAGE_LEAD_V0840.md)
