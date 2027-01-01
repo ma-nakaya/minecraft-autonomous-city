@@ -259,6 +259,9 @@ export function storyFactsFor(world,e){
   const s=readStory(world.getDynamicProperty(STORY_KEY));const id=Object.keys(ROLES).find(k=>e.getTags().includes("lanternmap:npc."+k));
   if(!id)return [];
   const out=[];
+  // Authored personal testimony, not a claim that another player observed or solved it.
+  if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、祖母を探している。周囲の人から「そんな人はいなかった」と言われ、自分も祖母の顔を忘れ始めている。祖母の行方と異変の原因は未確認。旅人が助けたという記録はまだない。'});
+  if(id==='yuno')out.push({id:'story2-yuno-memory',site:'oldSettlement',text:'ユノ本人は、旧道を地図から外したことと、今の不可解な記憶の消失は別の出来事だと考えている。記憶消失の原因・犯人は知らない。'});
   if(s.label&&s.knownLabel.includes(id))out.push({id:"story1-label",site:"dispatch",text:`旅人が第${s.label.day}日付の旧宿場の荷札を調べて話を聞いた。荷物が実際に配送されたとは確認していない。`});
   if(s.knownReport.includes(id))out.push({id:"story1-report",site:"oldSettlement",text:"旅人が旧宿場の灯塔とユノの証言を確かめ、旧宿場には住民が暮らすこと、道の拡張と事故を経て地図から外したことを報告した。"});
   if(id==="mitsu"&&s.project){out.push({id:"story1-proposal",site:"workshopYard",text:"ミツは少量輸送のための荷さばき台を提案した。街道の全面公開はまだ行わない。"});

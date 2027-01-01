@@ -105,6 +105,12 @@ function intro(p){
 function reward(p,r){const a=readSummonLedger(world,p);if(!a.ok||!a.creatures.some(c=>c.id===r.cid))return;const x=recordSummonActivity(world,p,{creatureId:r.cid,evidenceId:"trial:crossroads:"+r.cid,kind:"battle"});if(x.ok)say(p,"相棒が勇気を示した。"+x.awarded+" XP"+(x.levelUp?"、レベルアップ！":"。"))}
 function available(p){const s=readTrial(world);return s?.cleared.find(r=>r.who===principal(p))}
 function arenaLoaded(arena=undefined){if(arena==="shrine")return shrinePhysicalReady(d());return [{x:7,y:70,z:19},{x:22,y:70,z:19},{x:7,y:70,z:23},{x:22,y:70,z:23}].every(c=>typeAt(d(),c)===N+"ground")}
+// Appearance belongs only to a verified newly spawned guardian, never a loaded or recovered one.
+const APPEAR_TICKS=54;let appearance=null;
+function appearanceActive(g,l,now=system.currentTick){return !!appearance&&appearance.id===g.id&&appearance.gen===l?.gen&&now<appearance.until}
+function beginAppearance(g,gen){try{g.setProperty(N+"emerging",true);appearance={id:g.id,gen,until:system.currentTick+APPEAR_TICKS};guardianMetrics.appearances++;for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]])d().spawnParticle(N+"opening_glint",{x:g.location.x+x,y:g.location.y+.5,z:g.location.z+z});return true}catch(e){console.warn("[lanternmap] guardian entrance unavailable "+String(e).slice(0,80));return false}}
+function finishAppearance(g,l){try{if(appearanceActive(g,l))return false;const stale=g.getProperty(N+"emerging")===true;if(stale)g.setProperty(N+"emerging",false);if(appearance?.id===g.id){appearance=null;guardianMetrics.appearanceEnds++}return true}catch{return true}}
+export function trialAppearanceStatus(){return appearance?{gen:appearance.gen,remaining:Math.max(0,appearance.until-system.currentTick)}:null}
 function manifest(e){
  if(e.encounter?.phase!=="pending"||!arenaLoaded(e.encounter.arena))return false;
  const arena=e.encounter.arena,spawn=arena==="shrine"?SHRINE_SPAWN:SPAWN;
@@ -114,7 +120,7 @@ function manifest(e){
  const g=d().spawnEntity(GUARDIAN,spawn);g.addTag(guardianTag(e.gen));updateHealthTag(g,"古門の守り手");
  if(!g.getTags().includes(guardianTag(e.gen)))return false;
  if(!saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}}))return false;
- console.log("[lanternmap] trial guardian manifest "+e.gen);return true;
+ beginAppearance(g,e.gen);console.log("[lanternmap] trial guardian manifest "+e.gen);return true;
 }
 // The gate is an actual portal into an enclosed, verified shrine. Only existing
 // nearby owned companions are transported; no entity is duplicated or invented.
@@ -214,6 +220,7 @@ export function trialCue(p){
 }
 export function trialAttack(p,e){
  try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!g||g.id!==e.id||distance(p.location,g.location)>TRIAL_PLAYER_REACH||!canSee(d(),p.location,g.location)||!trialSource(world,d(),l,p))return false;
+ if(appearanceActive(g,l)){say(p,"守り手が目覚めている。少し待とう。");return true}
  const id=p.id,now=system.currentTick;if((tapAt.get(id)??0)>now)return true;tapAt.set(id,now+24);
  return g.applyDamage(2,{cause:"entityAttack",damagingEntity:p});
  }catch{return false}
@@ -223,7 +230,7 @@ export function trialCombatRequest(p){try{const l=readTrial(world),g=loadedGuard
 const tapAt=new Map();
 function beforeHurt(ev){
  if(ev.hurtEntity?.typeId!==GUARDIAN)return;
- const l=readTrial(world),g=ev.hurtEntity,a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(!isTrialGuardian(g,l)||d().getEntities({type:GUARDIAN}).length>1||!a||distance(ev.damageSource.damagingEntity.location,g.location)>(a.kind==="player"?TRIAL_PLAYER_REACH+.3:TRIAL_SUMMON_REACH+.25)||!canSee(d(),ev.damageSource.damagingEntity.location,g.location)){ev.cancel=true;guardianMetrics.rejectedHits++;return}
+ const l=readTrial(world),g=ev.hurtEntity,a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(appearanceActive(g,l)||!isTrialGuardian(g,l)||d().getEntities({type:GUARDIAN}).length>1||!a||distance(ev.damageSource.damagingEntity.location,g.location)>(a.kind==="player"?TRIAL_PLAYER_REACH+.3:TRIAL_SUMMON_REACH+.25)||!canSee(d(),ev.damageSource.damagingEntity.location,g.location)){ev.cancel=true;guardianMetrics.rejectedHits++;return}
 }
 function afterHurt(ev){
  if(ev.hurtEntity?.typeId!==GUARDIAN||!(ev.damage>0))return;
@@ -241,7 +248,7 @@ function death(ev){
 function brake(e){try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}
 function face(e,p){const a=e.location;e.setRotation({x:0,y:Math.atan2(a.x-p.x,p.z-a.z)*180/Math.PI})}
 let absentAt=0;
-const guardianMetrics={hitsPlayer:0,hitsSummon:0,tells:0,routes:0,blocked:0,misses:0,rejectedHits:0};
+const guardianMetrics={hitsPlayer:0,hitsSummon:0,tells:0,routes:0,blocked:0,misses:0,rejectedHits:0,appearances:0,appearanceEnds:0};
 export function trialCombatMetrics(){return {...guardianMetrics}}
 let trialCompanionsAt=-100,trialCompanionsGen=-1,trialCompanions=[];
 function guardianWalk(g,target,s,now,arena){
@@ -267,7 +274,7 @@ function guardianWalk(g,target,s,now,arena){
 }
 let retiringReported=null;
 function combat(){
- const l=readTrial(world),enc=l?.encounter;publishBattle("trial",[]);if(!enc){absentAt=0;return}
+ const l=readTrial(world),enc=l?.encounter;publishBattle("trial",[]);if(!enc){absentAt=0;appearance=null;return}
  const arena=enc.arena,participants=world.getAllPlayers().filter(q=>playable(q)&&trialPlayerArea(q.location,arena)&&enc.members.some(m=>m.who===principal(q)));
  const here=participants.length>0;
  if(enc.phase==="retiring"){
@@ -285,6 +292,8 @@ function combat(){
  if(!here){if(!absentAt)absentAt=Date.now();if(Date.now()-absentAt>=(arena==="shrine"?20000:120000)&&arenaLoaded(arena)){const all=d().getEntities({type:GUARDIAN});if(all.length===0||all.length===1&&loadedGuardian(d(),l))saveTrial(world,{...l,encounter:{...enc,phase:"retiring"}})}}else absentAt=0;
  const g=loadedGuardian(d(),l);if(!g)return;updateHealthTag(g,"古門の守り手");
  if(enc.phase==="pending"){saveTrial(world,{...l,encounter:{...enc,phase:"active"}});return}
+ if(appearanceActive(g,l)){brake(g);publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:"守り手が目覚めている…"})));return}
+ finishAppearance(g,l);
  if(!here){brake(g);combatState=null;return}
  const now=system.currentTick,a=g.location;if(arena==="shrine"&&!trialPlayerArea(a,arena)){brake(g);return}
  if(!combatState||combatState.gen!==l.gen)combatState={gen:l.gen,wind:null,cool:now+15,target:null,route:null,job:null,retry:0};

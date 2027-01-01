@@ -48,7 +48,7 @@ for name,(col,ja,en,lines) in defs.items():
  emit(BP/"blocks"/(name+".json"),{"format_version":format_version,"minecraft:block":{"description":{"identifier":N+name},"components":c}})
 emit(tt_path,tt)
 name="trial_guardian"
-bp=json.loads((BP/"entities/rekkyu.json").read_text(encoding="utf8"));e=bp["minecraft:entity"];e["description"]["identifier"]=N+name;e["components"]["minecraft:type_family"]={"family":["lanternmap_trial",name]};e["components"]["minecraft:health"]={"value":32,"max":32};emit(BP/"entities"/(name+".json"),bp)
+bp=json.loads((BP/"entities/rekkyu.json").read_text(encoding="utf8"));e=bp["minecraft:entity"];e["description"]["identifier"]=N+name;e["components"]["minecraft:type_family"]={"family":["lanternmap_trial",name]};e["components"]["minecraft:health"]={"value":32,"max":32};e["description"]["properties"][N+"emerging"]={"type":"bool","default":False,"client_sync":True};emit(BP/"entities"/(name+".json"),bp)
 g=json.loads((RP/"models/entity/rekkyu.geo.json").read_text(encoding="utf8"));g["minecraft:geometry"][0]["description"]["identifier"]="geometry.lanternmap."+name
 g["minecraft:geometry"][0]["bones"].append({"name":"stone_ring","pivot":[0,20,0],"parent":"thorax","cubes":[{"origin":[-11,15,-8],"size":[3,8,16],"uv":[0,96]},{"origin":[8,15,-8],"size":[3,8,16],"uv":[40,96]}]})
 emit(RP/"models/entity"/(name+".geo.json"),g)
@@ -58,7 +58,15 @@ for y in range(128):
   col=(168,136,67) if (x//6+y//7)%6==0 or 48<=y<61 else (69,91,105)
   v=rng.randint(-9,9);pix[x,y]=tuple(max(0,min(255,c+v)) for c in col)+(255,)
 im.save(RP/"textures/entity"/(name+".png"))
-client=json.loads((RP/"entity/rekkyu.entity.json").read_text(encoding="utf8")); desc=client["minecraft:client_entity"]["description"];desc["identifier"]=N+name;desc["textures"]={"default":"textures/entity/"+name};desc["geometry"]={"default":"geometry.lanternmap."+name};emit(RP/"entity"/(name+".entity.json"),client)
+client=json.loads((RP/"entity/rekkyu.entity.json").read_text(encoding="utf8")); desc=client["minecraft:client_entity"]["description"];desc["identifier"]=N+name;desc["textures"]={"default":"textures/entity/"+name};desc["geometry"]={"default":"geometry.lanternmap."+name};desc["animations"]["emerge"]="animation.lanternmap.trial_guardian.emerge";p="query.property('lanternmap:emerging')";desc["scripts"]["animate"]=[{"idle":"!"+p},{"move":"!"+p+" && query.modified_move_speed > 0.02"},{"alert":"!"+p+" && query.property('lanternmap:alert')"},{"emerge":p}];emit(RP/"entity"/(name+".entity.json"),client)
+# Original stone guardian awakens, ring opens and the jaw snaps before combat starts.
+anims={"format_version":"1.8.0","animations":{"animation.lanternmap.trial_guardian.emerge":{"loop":"hold_on_last_frame","animation_length":2.6,"bones":{
+ "root":{"position":{"0.0":[0,-9,0],"0.55":[0,-9,0],"1.3":[0,-4,0],"1.9":[0,0,0],"2.6":[0,0,0]}},
+ "thorax":{"rotation":{"0.0":[18,0,0],"0.6":[18,0,0],"1.5":[-9,0,0],"2.0":[-3,0,0],"2.6":[0,0,0]}},
+ "jaw":{"rotation":{"0.0":[0,0,0],"1.1":[8,0,0],"1.55":[35,0,0],"1.9":[20,0,0],"2.6":[0,0,0]}},
+ "crest":{"rotation":{"0.0":[25,0,0],"1.5":[-15,0,0],"2.6":[0,0,0]}},
+ "stone_ring":{"rotation":{"0.0":[0,0,0],"0.65":[0,50,0],"1.1":[0,140,0],"1.9":[0,300,0],"2.6":[0,360,0]}},
+ **{f"leg{i}":{"rotation":{"0.0":[18 if i%2==0 else -18,0,0],"0.7":[18 if i%2==0 else -18,0,0],"1.6":[-8 if i%2==0 else 8,0,0],"2.6":[0,0,0]}} for i in range(4)}}}}};emit(RP/"animations/trial_guardian.animation.json",anims)
 for i,lang in enumerate(("ja_JP","en_US")):
  p=RP/"texts"/(lang+".lang");lines=p.read_text(encoding="utf8").splitlines();pairs={"tile."+N+k+".name":v[i+1] for k,v in defs.items()};pairs["entity."+N+name+".name"]=("古門の守り手","Ancient gate guardian")[i]
  lines=[l for l in lines if l.split("=",1)[0] not in pairs];lines.extend(k+"="+v for k,v in pairs.items());p.write_text("\n".join(lines)+"\n",encoding="utf8")

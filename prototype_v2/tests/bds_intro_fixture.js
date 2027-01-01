@@ -7,7 +7,8 @@ function points69(){const d=dim();return shots69.map(v=>({at:v.at,loc:v.location
 system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa69')return;system.run(()=>{try{const op=ev.message;
  if(op==='players'){a69=spawn69('QA69A',.5);b69=spawn69('QA69B',2.5)}
  if(op==='state')log('QA69_STATE '+JSON.stringify({a:info69(a69),b:info69(b69),c:info69(c69),points:points69()}));
- if(op==='moveB'){b69.teleport({x:2.5,y:71,z:16.5});b69.clearVelocity()}
+ if(op==='moveB'){b69.moveRelative(0,1,.7)}
+ if(op==='skipB')log('QA69_MANUAL_SKIP_B '+skipIntro(b69))
  if(op==='c'){c69=spawn69('QA69C',-1.5)}
  if(op==='disconnectC'){c69.disconnect();c69=null}
  if(op==='rejoinC'){c69=spawn69('QA69C',-1.5)}

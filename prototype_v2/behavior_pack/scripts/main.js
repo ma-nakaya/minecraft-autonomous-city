@@ -1,3 +1,4 @@
+import {preparePersonalReset,personalResetStatus,applyPersonalReset} from './personal_reset.js';
 import {beginIntro,recoverIntro,introStatus,introActive,skipIntro,replayIntro} from './intro.js';
 import {annexInstall,annexStatus,annexBlock,annexLeverBlock,annexProtected,annexPlaceProtected,annexTap,annexCue,annexSummary} from './basin_annex.js';
 import {cisternInstall,cisternStatus,cisternBlock,cisternProtected,cisternPlaceProtected,cisternTap,cisternCue,cisternSummary} from './cistern_site.js';
@@ -79,7 +80,7 @@ import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt,wildlifeFa
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
-import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent} from "./gameplay.js";
+import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent,giveStarterToPlayer} from "./gameplay.js";
 const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"initialized_v2";
 const TAG=NS+"npc.",DIM="overworld",SESSION=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
 const anchors=Object.fromEntries(LAYOUT.residents.map(v=>[v.id,v]));
@@ -332,6 +333,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"north_mine_install"&&isServerEvent(ev))system.run(()=>log("north mine install "+JSON.stringify(mineInstall())));
   if(ev.id===NS+"north_mine_status"&&isServerEvent(ev))system.run(()=>log("north mine status "+JSON.stringify(mineStatus())));
   if(ev.id===NS+"north_mine_wild_status"&&isServerEvent(ev))system.run(()=>log("north mine wild status "+JSON.stringify(mineWildStatus())));
+  if(ev.id===NS+"personal_reset_prepare"&&isServerEvent(ev))system.run(()=>log("personal reset prepare "+JSON.stringify(preparePersonalReset(ev.message))));
+  if(ev.id===NS+"personal_reset_status"&&isServerEvent(ev))system.run(()=>log("personal reset status "+JSON.stringify(personalResetStatus(ev.message))));
   if(ev.id===NS+"basin_annex_install"&&isServerEvent(ev))system.run(()=>log("basin annex install "+JSON.stringify(annexInstall())));
   if(ev.id===NS+"basin_annex_status"&&isServerEvent(ev))system.run(()=>log("basin annex status "+JSON.stringify(annexStatus())));
   if(ev.id===NS+"sky_basin_install"&&isServerEvent(ev))system.run(()=>log("sky basin install "+JSON.stringify(basinInstall())));
@@ -811,7 +814,7 @@ function acceptPlayerSpeech(player,id,msg){
  queueDecision(id,e,s,actors)
 }
 // One concise initial orientation per join; no reward or progression mutation.
-try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
+try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
 const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
