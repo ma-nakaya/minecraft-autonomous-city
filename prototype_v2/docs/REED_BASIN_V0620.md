@@ -1,0 +1,14 @@
+# v0.62 Southern reed basin (Yoshi no numa)
+
+The new region is the fourth authored land tile, extending south of Windgrain using the measured three-wide road seam at x299..301,z23,y-60. It is not a second forest or a staircase of mountains: an irregular low floodplain, winding internal water channel, reed banks, asymmetric trees and flowers, two independent crossing routes and a covered waterwatch shelter along an optional side path distinguish it from the northern woodland and meadow.
+
+- Survey: 128 x 128 = 16,384 columns x240..367,z24..151; exact grass at y=-61 and 72 clear chunk volumes at y=-60..-10, zero unloaded/conflicting cells or entities. No prior terrain is rewritten.
+- Deterministic generator: 3,348 disjoint chunk-bounded volumes; digest cccc7226ddf19dc703e57df5e82fc9be0972d76dfcd00c61f426afcec2b768b1. 816 water columns, 78 wooden deck columns at native physical crossings z78 and z113, 50 trees, 87 reed cells, flowers and low rock clusters. Stable rim, local floor grade <=1, independent paths and future south/east links. Survey marker in shelter; personalized visit and record; no instant travel.
+- Shared guarded terrain installer: refuses any conflict without writes, saves cursor before/after bounded operations, resumes after interruption, verifies every volume, prohibits construction while players are present. Previous tile plans/digests unchanged. Exploration includes the new tile only when complete. Authored surface becomes 80,782 columns (2.63% of 3,072,000 planned), 388 observed-cell slots; individual history unchanged.
+- QA a: obstruction detected before writes; interruption at cursor130, persisted cursor479, resumed to full 3348; exact native water816/816 and zero leak, decks78/78; A walked from the old village to the new path, HP20. B's long-distance native path request did not move; rerun using actual simulated movement and jump controls rather than teleporting across bridges. Not yet production.
+- Node 372 / assets and build / Python 12 passed. Real iOS visual QA remains outstanding.
+- Next: water and reed-specific wildlife, gatherable materials and a physical puzzle tied to old waterworks, then further expansion. No copied third-party map asset or layout.
+
+- QA b: two real crossings passed with movement/jump, B reached x328.58 across bridge1; A reached x331.69 across bridge2, B reached x356.72 inside shelter, both HP20. Marker tap did not persist because approach line intersected nearby lamp. Moved the lamp away from the aisle and rerun on a clean copy (digest updated).
+
+- QA c final fresh copy: conflict refused at zero writes; interrupted cursor390, restart persisted cursor750; resumed and verified 3348, max9ms, water816, leak0, deck78. Actual seam walking A, bridge1 B x328.76, bridge2 A x331.69, shelter B x358.45, both HP20, actual marker tap saved only B record, 388-cell coverage, restart retained B mark and A visits, no duplicate installation. All checks passed. iOS visual remains open.
