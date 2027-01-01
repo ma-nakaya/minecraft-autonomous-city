@@ -1,3 +1,4 @@
+import {inquiryInstall,inquiryStatus,inquiryBlock,inquiryTap,inquiryOption,inquiryTalk,inquirySummary,inquiryCue} from './family_inquiry.js';
 import {workshopInstall,workshopStatus,workshopBlock,workshopLeverBlock,workshopTap,workshopProtected,workshopPlaceProtected,workshopCue} from './east_workshop.js';
 import {rareHostiles,rareStatus,rareSummary} from './rare_encounter.js';
 import {hasTrace,reportTrace,familySummary,familyCue} from './family_clue.js';
@@ -301,6 +302,8 @@ function initialize(){
  }catch(err){initInProgress=false;log("initialization incomplete: "+err)}
 }
 system.afterEvents.scriptEventReceive.subscribe(ev=>{
+ if(ev.id===NS+'family_inquiry_install'&&isServerEvent(ev))system.run(()=>log('family inquiry install '+inquiryInstall()));
+ if(ev.id===NS+'family_inquiry_status'&&isServerEvent(ev))system.run(()=>log('family inquiry status '+JSON.stringify(inquiryStatus())));
  if(ev.id===NS+'east_workshop_install'&&isServerEvent(ev))system.run(()=>log('east workshop install '+workshopInstall()));
  if(ev.id===NS+'east_workshop_status'&&isServerEvent(ev))system.run(()=>log('east workshop status '+JSON.stringify(workshopStatus())));
  if(ev.id===NS+'erasure_install'&&isServerEvent(ev))system.run(()=>log('erasure install '+erasureInstall()));
@@ -830,7 +833,7 @@ function acceptPlayerSpeech(player,id,msg){
 // One concise initial orientation per join; no reward or progression mutation.
 try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
 const travelerMap=installTravelerMap({openForms,blocked:introActive});
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==='導入を見る'){replayIntro(p);return}
@@ -875,7 +878,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(introActive(p)||hasBattleDisplay(p))continue;observeNoviceCompanion(world,p);const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=(openingPhase(world,p)==='label'?stationCue(p):null)||noviceGuideCue(world,p)||openingCue(world,p)||tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||workshopCue(p)||erasureCue(p)||familyCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
+  const storyHint=(openingPhase(world,p)==='label'?stationCue(p):null)||noviceGuideCue(world,p)||openingCue(world,p)||tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||workshopCue(p)||erasureCue(p)||inquiryCue(p)||familyCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{readableActionBar(p,next)}catch{};continue}
   if(nearby.length){try{readableActionBar(p,"近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
@@ -890,6 +893,7 @@ function onPlayerInput(player,entity,id,source="interact"){
   form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
  }
  if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
+ if(inquiryOption(player,id)&&player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex)?.typeId===NS+"erased_trace"&&inquiryTalk(player,entity,id))return;
  if(id==="nagi"&&hasTrace(player,true)&&reportTrace(player,entity))return;
  const wasWorking=s.action?.kind==="work"&&s.action.phase==="acting",wasCommitted=!!(s.action?.phase==="acting"&&["work","inspect","restock","eat"].includes(s.action.kind))||!!(carriedMaterial(id)||economyCargo(id)),prior=sessions.get(id),req=pending.get(id);
  let menuLease=null;
@@ -901,6 +905,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  const novice=noviceGuideGoal(world,player);
  choices.unshift({label:"行き先を選んで案内を頼む",kind:"guide"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
  if(!wasCommitted)choices.unshift({label:"近くを一緒に冒険に行こう",kind:"expedition"});
+ const inquiry=inquiryOption(player,id);if(inquiry)choices.unshift({label:inquiry,kind:'family_inquiry'});
  if(id==="nagi"&&hasTrace(player))choices.unshift({label:"名前の消えた札の写しを見せる",kind:"family_trace"});
  if(id==="mitsu")choices.unshift({label:"契約報酬を受け取る",kind:"summon_report"},{label:"召喚獣について",kind:"summon_help"});
  const opening=openingPhase(world,player);if(opening==='witness'||id==='nagi'&&opening==='label'){const i=choices.findIndex(c=>c.kind==='story');if(i>=0){const item=choices.splice(i,1)[0];choices.unshift({...item,label:'困っていることを聞く（手がかり）'})}}
@@ -912,6 +917,7 @@ function onPlayerInput(player,entity,id,source="interact"){
   if(source==="tap")log("resident tap conversation form offered "+id);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
   const item=choices[res.selection];
+  if(item.kind==="family_inquiry"){system.run(()=>{if(!inquiryTalk(player,actorMap().get(id),id))sendReadable(player,"本人と札の写し、調べた記録を確認しよう。")});return}
   if(item.kind==="family_trace"){system.run(()=>{if(!reportTrace(player,actorMap().get(id)))sendReadable(player,"写しと、近くにいるナギを確認しよう。")});return}
   if(item.kind==="summon_report"){system.run(()=>handleSummonChat(world,player,"召喚獣:報告"));return}
   if(item.kind==="summon_help"){system.run(()=>handleSummonChat(world,player,"召喚獣"));return}
@@ -941,11 +947,12 @@ try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registe
 configureGroundFacilities(groundVillageFacility);
 const innRest=createInnRest({world,system,ready:()=>world.getDynamicProperty(INIT)===true&&homeInteriorStatus(world).status==="complete"});
 const lastOpeningTap=new Map();
- function investigationBlock(b){return workshopBlock(b)||erasureBlock(b)||stationBlock(b)||cisternBlock(b)||campBlock(b)||mineBlock(b)||annexBlock(b)||basinBlock(b)||archiveBlock(b)||groundTileBlock(b)||restSeat(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||northwoodPlantBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||villageCounter(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return inquiryBlock(b)||workshopBlock(b)||erasureBlock(b)||stationBlock(b)||cisternBlock(b)||campBlock(b)||mineBlock(b)||annexBlock(b)||basinBlock(b)||archiveBlock(b)||groundTileBlock(b)||restSeat(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||northwoodPlantBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||villageCounter(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(workshopBlock(live)){kind="east-workshop";ok=workshopTap(p,live)}
+  if(inquiryBlock(live)){kind="family-inquiry";ok=inquiryTap(p,live)}
+  else if(workshopBlock(live)){kind="east-workshop";ok=workshopTap(p,live)}
   else if(erasureBlock(live)){kind="erasure-scene";ok=erasureTap(p,live)}
    else if(stationBlock(live)){kind="opening-station";ok=stationTap(p,live)}
   else if(cisternBlock(live)){kind="reed-cistern";ok=cisternTap(p,live)}
@@ -984,7 +991,7 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&(basinBlock(event.block)||restSeat(event.block)||interiorInspectTarget(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&(drainTarget(event.block)||tutorialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(mineBlock(event.block)||tutorialBlock(event.block)||sluiceBlock(event.block)||eastBlock(event.block)||northwoodPlantBlock(event.block)||forageBlock(event.block)||villageCounter(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(workshopBlock(event.block)||erasureBlock(event.block)||cisternBlock(event.block)||campBlock(event.block)||mineBlock(event.block)||annexBlock(event.block)||basinBlock(event.block)||archiveBlock(event.block)||groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(inquiryBlock(event.block)||workshopBlock(event.block)||erasureBlock(event.block)||cisternBlock(event.block)||campBlock(event.block)||mineBlock(event.block)||annexBlock(event.block)||basinBlock(event.block)||archiveBlock(event.block)||groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(alchemyBench(ev.block)||artisanBench(ev.block))return; // actual native recipe UI, not a simulated menu.
   if(ev.itemStack&&!workshopBlock(ev.block)&&!erasureBlock(ev.block)&&!stationBlock(ev.block)&&!cisternBlock(ev.block)&&!annexBlock(ev.block)&&!annexLeverBlock(ev.block)){const v={up:[0,1,0],down:[0,-1,0],north:[0,0,-1],south:[0,0,1],east:[1,0,0],west:[-1,0,0]}[String(ev.blockFace).toLowerCase()];if(v){const q=ev.block.location,t={x:q.x+v[0],y:q.y+v[1],z:q.z+v[2]};if(workshopPlaceProtected(t,ev.block.dimension)||erasurePlaceProtected(t,ev.block.dimension)||stationPlaceProtected(t,ev.block.dimension)||cisternPlaceProtected(t)||annexPlaceProtected(t)){ev.cancel=true;return}}}
 

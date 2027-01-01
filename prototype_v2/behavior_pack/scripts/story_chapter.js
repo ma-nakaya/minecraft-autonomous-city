@@ -1,3 +1,4 @@
+import {inquiryFacts} from './family_inquiry_rules.js';
 import {familyFact} from './family_clue_rules.js';
 import {stationReport,stationReported} from './opening_station_rules.js';
 import {sendReadable} from './display_ja.js';
@@ -261,7 +262,7 @@ export function storyFactsFor(world,e){
  try{
   const s=readStory(world.getDynamicProperty(STORY_KEY));const id=Object.keys(ROLES).find(k=>e.getTags().includes("lanternmap:npc."+k));
   if(!id)return [];
-  const out=[];
+  const out=[...inquiryFacts(world,id)];
   // Authored personal testimony, not a claim that another player observed or solved it.
   if(id==='nagi'&&familyFact(world))out.push(familyFact(world));
    if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、突然姿を消した父を探している。周囲の人から「そんな人はいなかった」と言われ、自分も父の顔を忘れ始めている。父の行方と異変の原因は未確認。祖母への手紙は別の出来事。'});
