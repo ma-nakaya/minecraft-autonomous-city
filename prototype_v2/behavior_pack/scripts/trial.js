@@ -1,3 +1,4 @@
+import {shrineCenter,shrineFront,shrineReentry,REENTRY_PADS,activeShrineFight,reconcileSeal,SEAL_TYPE,SEAL_CELLS} from "./shrine_battle_gate.js";
 import {SHRINE_SPAWN,SHRINE_FLOOR,SHRINE_EXIT,SHRINE_ALTAR,ENTRY_PADS,RETURN_PADS,shrineInside,shrineArena,shrineMarker} from "./shrine_plan.js";
 import {shrinePhysicalReady,shrineStatus,shrineInstallKick} from "./trial_shrine.js";
 import {getActiveSummon} from "./summon_ledger.js";
@@ -14,9 +15,10 @@ const say=(p,s)=>{try{p.sendMessage("【地図継ぎ】"+s)}catch{}};
 const center=m=>({x:m.x+.5,y:m.y+.5,z:m.z+.5});
 const near=(p,m,range=4)=>distance(p.location,center(m))<=range&&visibleBlock(p,m,.35,range);
 const marker=b=>shrineMarker(b)??trailMarker(b);
-export const trialBlock=b=>!!marker(b);
+export const trialBlock=b=>!!marker(b)||!!(b?.typeId===SEAL_TYPE&&SEAL_CELLS.some(c=>sameCell(c,b.location)));
 const names={board:"継ぎ手の石碑",root:"根の碑",light:"光の碑",wind:"風の碑",gate:"試練の門"};
-let health="idle",combatState=null;
+let health="idle",combatState=null,sealHealth="unknown";
+const engaged=new Map(),entryAttempts=new Map(),finishedHere=new Set(),replayArmed=new Set();
 function fixtureState(){
  const v=world.getDynamicProperty(FIX);if(v===undefined)return {v:1,cursor:0,pending:false};
  try{const s=JSON.parse(v);return s.v===1&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=LEGACY_MARKS.length&&typeof s.pending==="boolean"&&!(s.cursor===LEGACY_MARKS.length&&s.pending)?s:null}catch{return null}
@@ -63,7 +65,7 @@ export function trialInstallStep(){
  if(typeAt(d(),o.m)!==o.after||!saveTrail({v:2,cursor:s.cursor+1,pending:false}))return "trail_uncertain";
  return "trail_progress"
 }
-export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),shrine:shrineStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
+export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,seal:sealHealth,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),shrine:shrineStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
 function stepHint(s){return s.steps.length===3?"古門へ戻ろう。":HINTS[["root","light","wind"][s.steps.length]]}
 const selected=p=>p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId;
 const freshProof=(m,p)=>{const t=m.get(principal(p));return Number.isFinite(t)&&t>=system.currentTick};
@@ -114,20 +116,20 @@ function manifest(e){
 }
 // The gate is an actual portal into an enclosed, verified shrine. Only existing
 // nearby owned companions are transported; no entity is duplicated or invented.
-function transfer(p,pads,entering){
+function transfer(p,pads,entering,allowSolo=false){
  const dim=d(),bond=activeCompanion(world,p,entering?12:28,false),ledger=getActiveSummon(world,p);
- if(entering&&(!ledger.ok||ledger.creature&&!bond)){say(p,"相棒は近くにいない。一度帰還させ、再召喚するか単身で入り召喚しよう。");return false}
+ if(entering&&!allowSolo&&(!ledger.ok||ledger.creature&&!bond)){say(p,"相棒は近くにいない。一度帰還させ、再召喚するか単身で入り召喚しよう。");return false}
  const old={...p.location},oldBond=bond?{...bond.entity.location}:null;
  let person=null,mate=null;
  for(const q of pads){
   if(!bodyClear(dim,q,.42)||dim.getEntities({location:q,maxDistance:1.35}).some(e=>e.id!==p.id&&e.id!==bond?.entity.id))continue;
-  if(bond){mate=[{x:q.x+2,y:q.y,z:q.z},{x:q.x-2,y:q.y,z:q.z},{x:q.x,y:q.y,z:q.z+1.5},{x:q.x,y:q.y,z:q.z-1.5}].find(r=>(entering?shrineInside(r):r.y===71)&&companionClear(dim,bond.creature.species,r)&&dim.getEntities({location:r,maxDistance:1.25}).every(e=>e.id===p.id||e.id===bond.entity.id));if(!mate&&entering)continue}
+  if(bond){mate=[{x:q.x+2,y:q.y,z:q.z},{x:q.x-2,y:q.y,z:q.z},{x:q.x,y:q.y,z:q.z+1.5},{x:q.x,y:q.y,z:q.z-1.5}].find(r=>(entering?shrineInside(r):r.y===71)&&companionClear(dim,bond.creature.species,r)&&dim.getEntities({location:r,maxDistance:1.25}).every(e=>e.id===p.id||e.id===bond.entity.id));if(!mate&&entering&&!allowSolo)continue}
   person=q;break
  }
  if(!person){say(p,"安全な入退場地点が空いていない。少し待ってください。");return false}
  let moved=false;
  try{
-  if(bond&&mate){moved=portalCompanion(world,p,bond,mate);if(!moved&&entering)return false}
+  if(bond&&mate){moved=portalCompanion(world,p,bond,mate);if(!moved&&entering&&!allowSolo)return false}
   p.teleport(person,{keepVelocity:false,checkForBlocks:true});p.clearVelocity?.();
   if(distance(p.location,person)>.8)throw Error("portal readback");
  }catch{if(moved&&oldBond)portalCompanion(world,p,bond,oldBond);if(distance(p.location,old)>.8&&bodyClear(dim,old,.42))try{p.teleport(old,{keepVelocity:false,checkForBlocks:true})}catch{};return false}
@@ -138,11 +140,14 @@ function transfer(p,pads,entering){
 function enterShrine(p,s){
  if(s.steps.length!==3&&!available(p)){say(p,stepHint(s));return true}
  if(!shrinePhysicalReady()){shrineInstallKick();say(p,"祠の門の安全を確認中。少し待ってください。");return true}
- if(transfer(p,ENTRY_PADS,true)){say(p,"古門の祠へ導かれた。奥の扉を通り祭壇を調べよう。手前の帰還碑から戻れる。");return true}return true
+ if(transfer(p,ENTRY_PADS,true)){replayArmed.add(principal(p));finishedHere.delete(principal(p));say(p,"古門の祠へ導かれた。相棒と奥の中央まで歩くと守り手が現れる。戦闘中は退路が封じられる。開始前は手前の帰還碑から戻れる。");return true}return true
 }
 function exitShrine(p){
  if(!shrineInside(p.location))return false;
+ const record=readTrial(world),who=principal(p),g=loadedGuardian(d(),record);
+ if(activeShrineFight(record?.encounter,g)&&record.encounter.members.some(m=>m.who===who)&&engaged.get(who)===record.gen){say(p,"戦闘中は帰還できない。守り手を倒すか、戦闘が終了するまで待とう。");return true}
  if(!transfer(p,RETURN_PADS,false))return true;
+ engaged.delete(who);entryAttempts.delete(who);finishedHere.delete(who);replayArmed.delete(who);
  const l=readTrial(world);if(l?.encounter?.arena==="shrine"&&!world.getAllPlayers().some(q=>playable(q)&&shrineInside(q.location)&&l.encounter.members.some(m=>m.who===principal(q))))saveTrial(world,{...l,encounter:{...l.encounter,phase:"retiring"}});
  say(p,"街に戻った。門から再挑戦できる。");return true
 }
@@ -157,8 +162,8 @@ function start(p,s,arena=undefined){
  const spawn=arena==="shrine"?SHRINE_SPAWN:SPAWN;
  if(!w.encounter&&(!arenaLoaded(arena)||!safeTrialGround(d(),spawn,arena)||d().getEntities({location:spawn,maxDistance:1.3}).length||d().getEntities({type:GUARDIAN}).length)){say(p,"出現地点の安全を確認できない。");return true}
  const next=register(w,principal(p),a.creature.id,Date.now(),arena);if(!next||!saveTrial(world,next)){say(p,"試練は準備中か定員に達している。");return true}
- if(!w.encounter){try{if(!manifest(next))throw Error("manifest pending")}catch{say(p,"守り手の出現を確認中。祭壇をもう一度調べよう。");return true}}
- say(p,"試練開始！ 自分と相棒の両方の攻撃を当て、守り手の予告から退避しよう。");return true
+ if(!w.encounter){try{if(!manifest(next))throw Error("manifest pending")}catch{say(p,"守り手の出現を確認中。中央で少し待とう。");return true}}
+ if(arena==="shrine"){engaged.set(principal(p),next.gen);replayArmed.delete(principal(p));say(p,"試練開始！ 退路が封じられる。自分と相棒の両方で攻撃し、守り手の予告から退避しよう。")}else say(p,"試練開始！ 自分と相棒の両方の攻撃を当て、守り手の予告から退避しよう。");return true
 }
 export function trialTap(p,b){
  const m=marker(b);if(!m||!playable(p)||!near(p,m))return false;
@@ -166,7 +171,7 @@ export function trialTap(p,b){
   if(m.id==="shrineExit")return exitShrine(p);
   const s=intro(p);if(!s){say(p,"記録を確認できない。");return true}
   const win=available(p);
-  if(m.id==="shrineAltar"){if(!shrinePhysicalReady()||!shrineInside(p.location))return false;if(s.steps.length!==3&&!win){say(p,stepHint(s));return true}return start(p,s,"shrine")}
+  if(m.id==="shrineAltar"){if(!shrinePhysicalReady()||!shrineInside(p.location))return false;if(s.steps.length!==3&&!win){say(p,stepHint(s));return true}if(!shrineArena(p.location)){say(p,"相棒と中央へ進むと戦闘が始まる。");return true}return start(p,s,"shrine")}
   if(m.id==="gate"&&trailReady()&&(!readTrial(world)?.encounter||readTrial(world).encounter.arena==="shrine"))return enterShrine(p,s);
   if(win){reward(p,win);say(p,"試練の証：獲得済み。");return true}
   const active=readTrial(world)?.encounter;
@@ -200,7 +205,8 @@ export function trialSummary(p){
 }
 export function trialCue(p){
  if(!playable(p))return null;const s=personal(p,world);if(!s)return null;
- const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location,l.encounter.arena))return "試練 "+member.player+" / "+member.summon;
+ const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location,l.encounter.arena))return "試練 "+member.player+" / "+member.summon+"｜戦闘中は帰還不可";
+ if(shrineInside(p.location)&&!l?.encounter&&distance(p.location,center(SHRINE_EXIT))>=3)return "相棒と闘技場の中央へ進むと戦闘開始";
  for(const m of [SHRINE_EXIT,SHRINE_ALTAR,...MARKS,ROOT_PAD,LENS,VANE]){if(distance(p.location,center(m))<4&&near(p,m)&&(localTrail(d().getBlock(m),m)||shrineMarker(d().getBlock(m))?.id===m.id))return (names[m.id]??{shrineExit:"帰還碑",shrineAltar:"古門の祭壇",rootPad:"重し台",lens:"灯火台",vane:"風見"}[m.id])+": タップ"}
  return null
 }
@@ -222,8 +228,10 @@ function afterHurt(ev){
  try{const l=readTrial(world),g=ev.hurtEntity;if(!isTrialGuardian(g,l))return;const a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(a){const next=strike(l,a.m.who,a.m.cid,a.kind,Date.now());if(next&&saveTrial(world,next)&&a.kind==="player"&&a.m.player===0)say(a.p,"鎧が緩んだ！ 相棒が攻撃に加わる。")}}catch{}
 }
 function death(ev){
+ if(ev.deadEntity?.typeId==="minecraft:player"){try{engaged.delete(principal(ev.deadEntity));entryAttempts.delete(principal(ev.deadEntity));finishedHere.delete(principal(ev.deadEntity));replayArmed.delete(principal(ev.deadEntity))}catch{}return}
  if(ev.deadEntity?.typeId!==GUARDIAN)return;
  try{const l=readTrial(world),tags=ev.deadEntity.getTags();if(!l?.encounter||!tags.includes(guardianTag(l.gen)))return;const next=victory(l,l.gen);if(!next||!saveTrial(world,next))return;combatState=null;
+ if(l.encounter.arena==="shrine"){for(const m of l.encounter.members){finishedHere.add(m.who);engaged.delete(m.who);replayArmed.delete(m.who)}for(const p of world.getAllPlayers().filter(q=>playable(q)&&shrineInside(q.location))){finishedHere.add(principal(p));replayArmed.delete(principal(p))}updateSeal(false,[])}
  for(const p of world.getAllPlayers().filter(playable)){const r=next.cleared.find(x=>x.who===principal(p)&&x.gen===l.gen);if(r){say(p,"試練を克服！ 地図継ぎの証を手帳に記録した。自分の地図を作る旅が始まる。");reward(p,r)}else if(l.encounter.members.some(x=>x.who===principal(p)&&x.replay))say(p,"再挑戦クリア！ 以前の証と報酬はそのまま。");else if(l.encounter.members.some(x=>x.who===principal(p)))say(p,"守り手は倒れた。次は自分と相棒の両方で攻撃を当てよう。門から再挑戦できる。")}
  console.log("[lanternmap] trial defeated "+l.gen+" proofs "+next.cleared.filter(x=>x.gen===l.gen).length);
  }catch{console.warn("[lanternmap] trial death proof unconfirmed")}
@@ -298,6 +306,54 @@ function combat(){
  if(now<s.retry){brake(g);return}
  guardianWalk(g,t.e,s,now,arena)
 }
+
+// Reconcile a real gate only with authorized live members inside. A foreign
+// block, occupied opening, or unloaded chunk is never overwritten.
+function updateSeal(close,actors){
+ const result=reconcileSeal(d(),close,actors);if(sealHealth!==result){sealHealth=result;console.log("[lanternmap] shrine seal "+result)}
+}
+function shrineEntryTick(){
+ const players=world.getAllPlayers().filter(playable),online=new Set(players.map(principal));
+ for(const key of engaged.keys())if(!online.has(key))engaged.delete(key);
+ for(const set of [finishedHere,replayArmed])for(const key of set)if(!players.some(p=>principal(p)===key&&shrineInside(p.location)))set.delete(key);
+ for(const key of entryAttempts.keys())if(!players.some(p=>principal(p)===key&&shrineCenter(p.location)))entryAttempts.delete(key);
+ const inShrine=players.filter(p=>shrineInside(p.location));
+ let l=readTrial(world),g=loadedGuardian(d(),l);
+ // A pending spawn may be retried only from its existing registered member.
+ if(inShrine.length&&shrinePhysicalReady()){
+  for(const p of inShrine){
+   if(!shrineCenter(p.location))continue;
+   const who=principal(p),member=l?.encounter?.members.find(m=>m.who===who);
+   if(!l||finishedHere.has(who)||member&&l.encounter.phase==="active"||!l.encounter&&available(p)&&!replayArmed.has(who))continue;
+   if((entryAttempts.get(who)??0)>system.currentTick)continue;
+   entryAttempts.set(who,system.currentTick+40);
+   const s=personal(p,world);if(!s||s.steps.length!==3&&!available(p)){say(p,"三つの碑を調べてから闘技場へ進もう。");continue}
+   start(p,s,"shrine");l=readTrial(world);
+  }
+  g=loadedGuardian(d(),l);
+ }
+ const enc=l?.encounter,active=activeShrineFight(enc,g);
+ if(active){
+  const here=inShrine.filter(p=>shrineArena(p.location)&&enc.members.some(m=>m.who===principal(p)));
+  for(const p of here)engaged.set(principal(p),l.gen);
+  // Prevent retreat even during a temporarily occupied (not yet solid) gate.
+  // A dead/disconnected player is not forced in; a returning member can
+  // approach the opening and voluntarily re-enter with the existing summon.
+  for(const p of inShrine){
+   const who=principal(p);if(!shrineFront(p.location)||!enc.members.some(m=>m.who===who))continue;
+   if(engaged.get(who)===l.gen){if(transfer(p,REENTRY_PADS,true,true))say(p,"戦闘中のため闘技場へ戻された。");continue}
+   if(here.length&&shrineReentry(p.location)){if(transfer(p,REENTRY_PADS,true))say(p,"登録済みの戦闘に戻った。")}
+  }
+  const participants=players.filter(p=>shrineArena(p.location)&&enc.members.some(m=>m.who===principal(p)));
+  const outsider=players.some(p=>shrineArena(p.location)&&!enc.members.some(m=>m.who===principal(p)));
+  const actors=[...players,...d().getEntities({location:{x:15.5,y:59,z:18.5},maxDistance:7})];
+  updateSeal(participants.length>0&&!outsider,actors);
+ }else if(inShrine.length||sealHealth==="sealed"||sealHealth==="occupied"||sealHealth==="conflict"||sealHealth==="uncertain"){
+  updateSeal(false,[]);
+  if(!enc||enc.phase==="retiring")engaged.clear();
+ }
+}
 system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);for(const map of [lightOwners,windOwners])for(const [key,at] of map)if(at<system.currentTick)map.delete(key);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=trialInstallStep();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}if(trailReady()&&!readTrial(world)?.encounter&&!shrinePhysicalReady())shrineInstallKick()}}catch{}},60);
 system.runInterval(()=>{if(ready())try{combat()}catch{}},4);
+system.runInterval(()=>{if(ready())try{shrineEntryTick()}catch(e){console.warn("[lanternmap] shrine entry check "+String(e).slice(0,80))}},10);
 for(const [event,handler] of [[world.beforeEvents.entityHurt,beforeHurt],[world.afterEvents.entityHurt,afterHurt],[world.afterEvents.entityDie,death]]){try{event.subscribe(handler);console.log("[lanternmap] trial registered "+handler.name)}catch{console.warn("[lanternmap] trial unavailable "+handler.name)}}
