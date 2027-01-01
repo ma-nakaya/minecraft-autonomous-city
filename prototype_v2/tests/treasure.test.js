@@ -119,3 +119,10 @@ test("direct treasure tap cannot grant a hidden box through a wall",()=>{
  p.location={x:c.x+.5,y:c.y,z:c.z+2.5};changes.set(key({x:c.x,y:72,z:c.z+1}),"lanternmap:stone");changes.set(key({x:c.x,y:71,z:c.z+1}),"lanternmap:stone");
  assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c),isFirstEvent:true}),false);assert.equal(Boolean(raw(p)),false);
 });
+
+test('silent treasure write and mismatched readback cannot commit or announce reward',()=>{
+ const {world,dim}=mockWorld();installTreasureBoxes(world,dim);const p=player('Silent',dim),c=CHESTS[0],write=world.setDynamicProperty;
+ world.setDynamicProperty=()=>{};click(world,dim,p,c);assert.equal(raw(p),undefined);assert.ok(!p.messages.some(s=>s.includes('\u8a18\u9332\u3057\u307e\u3057\u305f')));
+ world.setDynamicProperty=write;click(world,dim,p,c);const saved=raw(p);assert.ok(data(p).opened[c.id]);click(world,dim,p,c);assert.equal(raw(p),saved);
+ const bad=JSON.parse(saved);bad.state.seed='Different|id';write(treasureLedgerKey(p),JSON.stringify(bad));assert.throws(()=>readTreasureLedger(world,p));
+});

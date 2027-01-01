@@ -61,6 +61,7 @@ export function treasureLedgerKey(player){
  const principal=normalizedPrincipal(player);
  return TAG+".account."+hash("a:"+principal).toString(16).padStart(8,"0")+hash(principal+":b").toString(16).padStart(8,"0");
 }
+function seedMatches(seed,principal){if(seed===principal)return true;const i=seed.lastIndexOf('|');return i>0&&i<seed.length-1&&seed.slice(0,i).normalize('NFC').toLowerCase()===principal}
 function loadLedger(world,player){
  const principal=normalizedPrincipal(player),key=treasureLedgerKey(player),raw=world.getDynamicProperty(key);
  if(raw!==undefined){
@@ -68,7 +69,7 @@ function loadLedger(world,player){
   const record=JSON.parse(raw);
   if(record?.principal!==principal)throw Error("world ledger principal mismatch");
   if(!record.state||typeof record.state!=="object")throw Error("invalid world ledger state");
-  return {key,principal,state:requireState(JSON.stringify(record.state),principal),migrate:false};
+  const state=requireState(JSON.stringify(record.state),principal);if(!seedMatches(state.seed,principal))throw Error('world ledger seed mismatch');return {key,principal,state,migrate:false};
  }
  // Explicit one-way migration from the legacy entity property only when no world record.
  const legacy=player.getDynamicProperty(TAG);
@@ -79,7 +80,8 @@ function loadLedger(world,player){
  }
  return {key,principal,state:fresh(principal),migrate:false};
 }
-function saveLedger(world,l){world.setDynamicProperty(l.key,JSON.stringify({principal:l.principal,state:l.state}))}
+// A claim is committed only after the exact persisted state is read back.
+export function saveLedger(world,l){const raw=JSON.stringify({principal:l.principal,state:l.state});world.setDynamicProperty(l.key,raw);if(world.getDynamicProperty(l.key)!==raw)throw Error('treasure ledger write unverified');return true}
 export function readTreasureLedger(world,player){
  const l=loadLedger(world,player);if(l.migrate)saveLedger(world,l);return l.state;
 }
