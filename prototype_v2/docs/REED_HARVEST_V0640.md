@@ -1,0 +1,9 @@
+# v0.64 Sustainable wetland gathering
+
+Existing flowers and reeds in the reed basin now behave like the same plants in Northwood, not unrelated duplicate ingredients. 82 flowers and 87 reed nodes, all 169 exact BDS block/floor checks passed. Tap the actual plant to gather one north_petals or north_fiber, then see it disappear and grow back after 180 seconds when free. Ingredients continue to be usable in the native scent lantern recipe. Old Northwood 110 nodes remain unchanged; wetland has separate stable record keys, region readiness and status; shared spatial chunk index visits only nearby loaded nodes. Inventory write-before/after recovery and world reservation are reused.
+
+- QA a native two-player taps: same node cannot be gathered twice, B independently gathered another flower, A got reed fibers, actual pending before/after recovery once, actual regrowth after test-only deadline change, second harvest incremented sequence; native workbench interaction true and restart sequences preserved.
+- QA b full inventory refused without destroying plant. Cleared simulated inventory, B harvested; A pending reserve/physical removal then disconnected, saved pending state survived restart, A received exactly one on return and node became cooldown seq1. Bedrock simulated player B inventory resets on fixture restart; B's node remained cooldown and air. The initial assertion that simulated B inventory survives was incorrect, so rerun checks B does not receive a second item from the depleted node instead.
+- Node374/build/assets passed. iOS tap appearance and live long duration remain unverified.
+
+- QA c fresh passed full inventory no loss, pending owner offline across actual restart, recovered exactly one to A, both depleted reeds remained air and seq1, neither A nor B could gather again. Existing 110 nodes counted unchanged. PASS.

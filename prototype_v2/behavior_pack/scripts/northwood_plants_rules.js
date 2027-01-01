@@ -1,7 +1,10 @@
+import {GROUND_REED_BASIN as R} from './ground_reed_basin_plan.js';
 import {GROUND_NORTHWOOD as P} from './ground_northwood_plan.js';
 const N='lanternmap:',h=new Map(P.height.map(([x,z,y])=>[x+','+z,y]));
 export const REGEN=180000;
 export const NODES=Object.freeze([['f',P.flowers,N+'north_bellflower',N+'north_petals','スズ草の花'],['r',P.reeds,N+'north_reed',N+'north_fiber','ミズカゲ草の繊維']].flatMap(([prefix,rows,block,item,label])=>rows.map(([x,z])=>Object.freeze({id:prefix+'_'+x+'_'+z,x,y:h.get(x+','+z)+1,z,block,item,label}))));
+const rh=new Map(R.height.map(([x,z,y])=>[x+','+z,y]));
+export const REED_NODES=Object.freeze([['f',R.flowers,N+'north_bellflower',N+'north_petals','モリスズの花'],['r',R.reeds,N+'north_reed',N+'north_fiber','ミズカゲシの繊維']].flatMap(([prefix,rows,block,item,label])=>rows.map(([x,z])=>Object.freeze({id:prefix+'_'+x+'_'+z,x,y:rh.get(x+','+z)+1,z,block,item,label,region:R.id}))));
 const own=s=>typeof s==='string'&&s.length>0&&s.length<=80&&s===s.normalize('NFC').toLowerCase();
 const sig=(v,item)=>v===null||v&&v.type===item&&Number.isSafeInteger(v.amount)&&v.amount>=1&&v.amount<=64;
 const equal=(a,b)=>a===null?b===null:!!b&&a.type===b.type&&a.amount===b.amount;

@@ -10,7 +10,7 @@ import {crowdFree,movingClear,residentRecoveryPoint,residentAhead,RESIDENT_GAP} 
 import {merchantStatus,merchantTap} from './merchant.js';
 import {villageStatus,villageTap,villageCounter,villageCounterTap,performVillageTrade} from './village_residents.js';
 import {explorationCoverage,explorationSummary} from './exploration.js';
-import {northwoodPlantBlock,northwoodPlantTap,northwoodPlantCue,northwoodPlantStatus} from './northwood_plants.js';
+import {northwoodPlantBlock,northwoodPlantTap,northwoodPlantCue,northwoodPlantStatus,reedPlantStatus} from './northwood_plants.js';
 import {merchantBuildInstall,merchantBuildStatus} from './merchant_build.js';
 import {sendReadable,readableActionBar,ReadableForm} from './display_ja.js';
 import {hungerSnapshot,FOOD_GUIDE} from './hunger_rules.js';
@@ -338,6 +338,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
   if(ev.id===NS+"northwood_life_status"&&isServerEvent(ev))system.run(()=>log("northwood life status "+JSON.stringify(northwoodLifeStatus())));
   if(ev.id===NS+"reed_life_status"&&isServerEvent(ev))system.run(()=>log("reed life status "+JSON.stringify(reedLifeStatus())));
   if(ev.id===NS+"northwood_plant_status"&&isServerEvent(ev))system.run(()=>log("northwood plant status "+JSON.stringify(northwoodPlantStatus())));
+  if(ev.id===NS+"reed_plant_status"&&isServerEvent(ev))system.run(()=>log("reed plant status "+JSON.stringify(reedPlantStatus())));
  if(ev.id===NS+"village_status"&&isServerEvent(ev))system.run(()=>log("village status "+JSON.stringify(villageStatus())));
  if(ev.id===NS+"merchant_status"&&isServerEvent(ev))system.run(()=>log("merchant status "+JSON.stringify(merchantStatus())));
  if(ev.id===NS+"merchant_build_install"&&isServerEvent(ev))system.run(()=>log("merchant build install "+merchantBuildInstall()));
