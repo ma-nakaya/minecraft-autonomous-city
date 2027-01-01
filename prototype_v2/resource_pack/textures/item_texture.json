@@ -61,6 +61,9 @@
     },
     "lanternmap_northwood_chart": {
       "textures": "textures/items/northwood_chart"
+    },
+    "lanternmap_traveler_map": {
+      "textures": "textures/items/traveler_map"
     }
   }
 }
