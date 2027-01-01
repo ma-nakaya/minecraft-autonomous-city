@@ -250,6 +250,9 @@
     "lanternmap_cistern_outlet": {
       "textures": "textures/blocks/cistern_outlet"
     },
+    "lanternmap_claw_rock": {
+      "textures": "textures/blocks/claw_rock"
+    },
     "lanternmap_cart_wheel": {
       "textures": "textures/blocks/cart_wheel"
     }

@@ -1,3 +1,7 @@
+import {CLAW_VEIN as clawPlan} from './claw_vein_plan.js';
+const clawVeinStance=clawPlan.stance,clawVeinFace=clawPlan.face;
+let clawApi=null;export function configureClawVein(api){clawApi=api}
+import {canClaw,clawWorkDecision,CLAW_WORK_MS} from './claw_vein_rules.js';
 import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as height,SUMMON_ATTACK,DEFEAT_CONTRACTS} from './summon_catalog.js';
 import {isStaff} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
@@ -38,6 +42,7 @@ const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.sl
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const stairMotions=new Map();
+let clawJob=null,clawLast="idle";export function clawAbilityDiagnostic(){return clawLast}
 const civicWork=new Map(),playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,(SUMMON_ATTACK[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
@@ -202,7 +207,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);cancelClaw(state.active,manifestations.get(state.active)?.e,p,null);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -222,7 +227,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='護衛'||cmd.kind==='追従'){
    if(!state.active){say(p,'先に召喚してください。');return true}
-   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
+   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);cancelClaw(state.active,manifestations.get(state.active)?.e,p,null);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
@@ -308,6 +313,31 @@ export function harvestPartnerRequest(world,p,target){
  }catch{return {status:'unknown'}}
 }
 export function harvestPartnerState(world,p,id,target){try{const h=civicWork.get(id);if(!h||!validSummonPlayer(p)||h.owner!==p.id||h.until<=Date.now()||gap(p.location,target)>7||gap(h.target,target)>.1||(hungerSnapshot(p)?.value??0)<HARVEST_PARTNER_MIN_HUNGER)return 'cancel';const a=activeCompanion(world,p,10,false);if(!a||a.creature.id!==id||a.entity.id!==h.entityId||a.creature.species!=='mete'||a.creature.level<3||!companionClear(p.dimension,'mete',target))return 'cancel';return h.arrived&&gap(a.entity.location,target)<.55?'arrived':'walking'}catch{return 'cancel'}}
+function clawPose(e,v){try{if(e?.getProperty('lanternmap:warning')!==v)e?.setProperty('lanternmap:warning',v)}catch{}}
+function cancelClaw(id,e,p,note){if(clawJob?.id!==id)return;clawJob=null;routes.delete(id);routeJobs.delete(id);clawPose(e,false);if(note&&p)say(p,note)}
+export function requestClawVein(world,p,b){
+ if(!clawApi?.rock(b)||!clawApi?.visible(p,b)){clawLast='not visible';return false}
+ try{
+ const a=activeCompanion(world,p,8,true);
+ if(!validSummonPlayer(p)||!allowsSummon(selectedWhistle(p),'mine_claw')||!canClaw(a?.creature)){clawLast=!a?'no matching visible companion':!canClaw(a.creature)?'level locked':'whistle or mode';say(p,'Lv3以上のカゲヅメを呼び、笛を手に持って岩をタップしよう。');return true}
+ const c=a.creature,e=a.entity;
+ if(clawJob||!clawApi?.closed(p.dimension)||puzzleHolds.has(c.id)||combatTargets.has(c.id)||civicWork.has(c.id)||forageLeads.has(c.id)){clawLast=clawJob?'busy job':!clawApi?.closed(p.dimension)?'rock not closed':'combat or other work';say(p,'今は岩を調べられません。戦闘を終えるか、笛の指示で追従に戻そう。');return true}
+ if((hungerSnapshot(p)?.value??0)<4||gap(e.location,clawVeinStance)>8||!companionClear(p.dimension,c.species,clawVeinStance)){clawLast='hunger distance or stance';say(p,'相棒を近くに呼び、空腹や足場を確認しよう。');return true}
+ clawLast='requested';clawJob={id:c.id,owner:p.id,entityId:e.id,until:Date.now()+CLAW_WORK_MS,at:null};routes.delete(c.id);routeJobs.delete(c.id);say(p,'カゲヅメがひびの入った岩を調べに向かった。');return true
+ }catch(e){clawLast='request unavailable '+String(e).slice(0,80);return true}
+}
+export function clawAbilityStatus(){return clawJob?{id:clawJob.id,at:clawJob.at,until:clawJob.until}:null}
+function clawTick(world,d,e,p,c,now){
+ const h=clawJob;if(h?.id!==c.id)return false;
+ const valid=h.entityId===e.id&&h.owner===p.id&&canClaw(c)&&matchesManifest(world,e,c.id)&&gap(p.location,clawVeinStance)<7&&(hungerSnapshot(p)?.value??0)>=4&&clawApi?.closed(d)&&companionClear(d,c.species,clawVeinStance);
+ const at=gap(e.location,clawVeinStance)<.42,tick=clawApi?.tick();if(!at||!Number.isSafeInteger(tick))h.at=null;else if(h.at===null||h.lastTick===undefined||tick-h.lastTick>8)h.at=tick;h.lastTick=tick;
+ const step=clawWorkDecision({valid,at,until:h.until,now,continuous:h.at===null?0:tick-h.at});
+ clawLast=step;if(step==='cancel'){cancelClaw(c.id,e,p,'カゲヅメは調査を中断した。');return false}
+ if(step==='walk'){clawPose(e,false);routedMove(d,e,c,clawVeinStance,now,false,.35);return true}
+ stopMotion(e);faceToward(e,{x:clawVeinFace.x+.5,y:clawVeinFace.y,z:clawVeinFace.z+.5});clawPose(e,true);
+ if(step==='strike'){if(clawApi?.strike(d)){try{d.spawnParticle('minecraft:basic_smoke_particle',{x:clawVeinFace.x+.5,y:clawVeinFace.y+.7,z:clawVeinFace.z+.5});p.playSound('dig.stone')}catch{};say(p,'岩にひびが広がった。崩れるまで待とう。')}cancelClaw(c.id,e,p,null)}
+ return true
+}
 function civicTick(world,d,e,p,c,now){const h=civicWork.get(c.id);if(!h)return false;const state=harvestPartnerState(world,p,c.id,h.target);if(state==='cancel'){cancelCivic(c.id,e,p,'メテは収穫の手伝いを中断した。');return false}
  if(gap(e.location,h.target)<.45){h.arrived=true;stopMotion(e);faceToward(e,{x:303.5,y:-54,z:-38.5});harvestPose(e,true);return true}
  h.arrived=false;harvestPose(e,false);routedMove(d,e,c,h.target,now,false,.35);return true
@@ -429,6 +459,7 @@ export function tickSummons(world,d,players,now=Date.now()){
  for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,h] of forageLeads)if(!active.has(id)||h.until+5000<now)forageLeads.delete(id);
+ if(clawJob&&(!active.has(clawJob.id)||clawJob.until<=now)){const m=manifestations.get(clawJob.id);cancelClaw(clawJob.id,m?.e,m?.p,null)}
  for(const [id,h] of civicWork)if(!active.has(id)||h.until<=now){const m=manifestations.get(id);cancelCivic(id,m?.e,m?.p,null)}
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
@@ -442,7 +473,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
    if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
    const dist=gap(e.location,p.location);if(dist>28){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
    if(stairMotion(d,e,c))continue;
-   if(holdTick(d,e,p,c,now))continue;
+   if(holdTick(d,e,p,c,now)){cancelClaw(id,e,p,null);continue}
    const trial=trialTarget(world,d,p,c);
    let wild=null,enemy=null,remembered=null;
    if(alive(trial)&&gap(trial.location,p.location)<=OWNER_LEASH&&gap(trial.location,e.location)<=16)enemy=trial;
@@ -457,6 +488,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     cancelCivic(id,e,p,'敵が近いので、収穫を中断した。');
     cancelForage(id,p,'敵が近いので、メテは案内を中断した。');
     const reach=trial&&enemy.id===trial.id?2.4:2.1;
+    cancelClaw(id,e,p,'戦闘のため岩の調査を中断した。');
     if(gap(e.location,enemy.location)<=reach&&canSee(d,e.location,enemy.location)){
      stopMotion(e);routes.delete(id);routeJobs.delete(id);
      if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId+"|"+p.id,{owner:p.id,id:c.id,at:now})}catch{}}
@@ -464,6 +496,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
     }
     routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1);continue
    }
+   if(clawTick(world,d,e,p,c,now))continue;
    if(civicTick(world,d,e,p,c,now))continue;
    if(forageTick(world,d,e,p,c,now))continue;
    follow(d,e,p,c,now)

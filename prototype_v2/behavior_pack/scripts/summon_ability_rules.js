@@ -2,7 +2,7 @@
 import {validNode,support} from './forage_rules.js';
 export const FORAGE_LEVEL=3,FORAGE_RANGE=16,FORAGE_COOLDOWN_MS=20000;
 export function canForage(c){return c?.species==='mete'&&Number.isSafeInteger(c.level)&&c.level>=FORAGE_LEVEL}
-export function abilityText(c){if(c?.species==='cinderling')return canGlow(c)?'固有能力：暗がりの灯（召喚の笛から指示、30秒暗視・空腹2・60秒待ち）':'次の能力：Lv3 暗がりの灯（暗い場所での探索支援）';return c?.species==='mete'?(canForage(c)?'固有能力：落ち枝さがし・風麦の里の収穫手伝い（笛で指示）':'次の能力：Lv3 落ち枝さがし（落ち枝の気配を探す）'):''}
+export function abilityText(c){if(c?.species==='mine_claw')return c.level>=3?'固有能力：ひびの入った岩を砕く（笛で岩をタップ）':'次の能力：Lv3 岩くだき';if(c?.species==='cinderling')return canGlow(c)?'固有能力：暗がりの灯（召喚の笛から指示、30秒暗視・空腹2・60秒待ち）':'次の能力：Lv3 暗がりの灯（暗い場所での探索支援）';return c?.species==='mete'?(canForage(c)?'固有能力：落ち枝さがし・風麦の里の収穫手伝い（笛で指示）':'次の能力：Lv3 落ち枝さがし（落ち枝の気配を探す）'):''}
 export function locateReadyWood(nodes,origin,read,typeAt){let unknown=false;const ready=[];
  for(const n of nodes){if(n.item!=='lanternmap:material_wood')continue;const q={x:n.pos.x+.5,y:n.pos.y+.5,z:n.pos.z+.5},dx=q.x-origin.x,dz=q.z-origin.z,dist=Math.hypot(dx,dz);if(dist>FORAGE_RANGE||Math.abs(q.y-origin.y)>3)continue;
  let s,t,f;try{s=read(n.id);t=typeAt(n.pos);f=typeAt({...n.pos,y:n.pos.y-1})}catch{unknown=true;continue}
