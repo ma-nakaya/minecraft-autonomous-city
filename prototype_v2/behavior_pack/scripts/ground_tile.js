@@ -1,3 +1,4 @@
+import {GROUND_SPRINGWOOD as SPRINGWOOD,GROUND_SPRINGWOOD_SHA as SPRINGWOOD_SHA} from './ground_springwood_plan.js';
 import {GROUND_EASTWAY as EASTWAY,GROUND_EASTWAY_SHA as EASTWAY_SHA} from './ground_eastway_plan.js';
 import {GROUND_REED_BASIN as REED,GROUND_REED_BASIN_SHA as REED_SHA} from './ground_reed_basin_plan.js';
 import {world,system,BlockVolume} from '@minecraft/server';
@@ -8,7 +9,7 @@ import {journal,WATER,AIR} from './coast_rules.js';
 import {typeAt,canSee} from './navigation.js';
 import {sendReadable} from './display_ja.js';
 import {sluiceReady} from './sluice.js';
-function makeTile(P,SHA,markerKey,firstText,laterText){
+function makeTile(P,SHA,markerKey,firstText,laterText,side=null){
 const KEY='lanternmap:ground_tile.'+P.id+'.v1',dim=()=>world.getDimension('overworld'),n=P.volumes.length;
 const read=()=>journal(world.getDynamicProperty(KEY),SHA,n);
 const save=s=>{const raw=JSON.stringify(s);world.setDynamicProperty(KEY,raw);return world.getDynamicProperty(KEY)===raw};
@@ -61,11 +62,13 @@ function tick(){if(!task)return;const d=dim(),start=Date.now();let loops=0;
   }
  }catch(e){task=null;report('blocked',String(e).slice(0,120))}finally{maxMs=Math.max(maxMs,Date.now()-start)}
 }
-function groundTileBlock(b){try{const [x,y,z]=P.marker;return groundTileReady()&&b?.typeId==='lanternmap:survey_tag'&&b.location.x===x&&b.location.y===y&&b.location.z===z}catch{return false}}
+function matchesMarker(b,v){return !!v&&b?.typeId==='lanternmap:survey_tag'&&b.location.x===v[0]&&b.location.y===v[1]&&b.location.z===v[2]}
+function groundTileBlock(b){try{return groundTileReady()&&(matchesMarker(b,P.marker)||!!side&&matchesMarker(b,P.sideMarker))}catch{return false}}
 function groundTileTap(p,b){try{if(!groundTileBlock(b)||!['overworld','minecraft:overworld'].includes(p.dimension.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return false;const q=b.location;if(Math.hypot(p.location.x-q.x-.5,p.location.y-q.y,p.location.z-q.z-.5)>4.2||!canSee(p.dimension,p.location,{x:q.x+.5,y:q.y+.45,z:q.z+.5}))return false;
- const who=p.name.normalize('NFC').toLowerCase(),key=markerKey+encodeURIComponent(who),prior=world.getDynamicProperty(key);if(prior!==undefined&&prior!==who)return false;
+ const info=side&&matchesMarker(b,P.sideMarker)?side:{key:markerKey,first:firstText,later:laterText};
+ const who=p.name.normalize('NFC').toLowerCase(),key=info.key+encodeURIComponent(who),prior=world.getDynamicProperty(key);if(prior!==undefined&&prior!==who)return false;
  if(prior!==who){world.setDynamicProperty(key,who);if(world.getDynamicProperty(key)!==who)return false}
- sendReadable(p,prior===who?laterText:firstText);return true
+ sendReadable(p,prior===who?info.later:info.first);return true
  }catch{return false}}
 
 
@@ -76,11 +79,12 @@ const village=makeTile(VILLAGE,VILLAGE_SHA,'lanternmap:ground_tile.windgrain_rec
 const northwood=makeTile(NORTHWOOD,NORTHWOOD_SHA,'lanternmap:ground_tile.northwood_record.v1.','【発見】北の森の古い測量所。森の水鏡と街道を見渡すための場所だったようだ。ここから北へ道が続く。','北の森の測量所：水鏡と街道の記録。');
 const reed=makeTile(REED,REED_SHA,'lanternmap:ground_tile.reed_basin_record.v1.','【地上】ヨシの沼。水見小屋に古い水路の記録が残る。ここから南東へ道が続く。','ヨシの沼：水見小屋の記録。');
 const eastway=makeTile(EASTWAY,EASTWAY_SHA,'lanternmap:ground_tile.eastway_record.v1.','【地上】赤土の古街道。風門の先に古い旅の記録が残る。北と南に道が枝分かれする。','赤土の古街道：古い休憩所の記録。');
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway]]);
+const spring=makeTile(SPRINGWOOD,SPRINGWOOD_SHA,'lanternmap:ground_tile.springwood_record.v1.','【発見】泉の森の古い水くみ小屋。湖の水を街道の宿へ運んでいたらしい。東の林に、昔の見張り場が残っている。','泉の森：古い水くみ小屋。',{key:'lanternmap:ground_tile.spring_overlook_record.v1.',first:'【発見】森の岩屋。ここから湖と橋を見張っていたのか。記録には「水を使う者は森を守れ」とある。',later:'泉の森：岩屋の記録。'});
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
