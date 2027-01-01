@@ -1,0 +1,57 @@
+{
+  "resource_pack_name": "lanternmap",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "lanternmap_binding_whistle": {
+      "textures": "textures/items/binding_whistle"
+    },
+    "lanternmap_guard_staff": {
+      "textures": "textures/items/guard_staff"
+    },
+    "lanternmap_adventure_journal": {
+      "textures": "textures/items/adventure_journal"
+    },
+    "lanternmap_material_wood": {
+      "textures": "textures/items/material_wood"
+    },
+    "lanternmap_material_resin": {
+      "textures": "textures/items/material_resin"
+    },
+    "lanternmap_material_crystal": {
+      "textures": "textures/items/material_crystal"
+    },
+    "lanternmap_field_lantern": {
+      "textures": "textures/items/field_lantern"
+    },
+    "lanternmap_trail_ration": {
+      "textures": "textures/items/trail_ration"
+    },
+    "lanternmap_wind_lens": {
+      "textures": "textures/items/wind_lens"
+    },
+    "lanternmap_material_veilflower": {
+      "textures": "textures/items/material_veilflower"
+    },
+    "lanternmap_material_amberroot": {
+      "textures": "textures/items/material_amberroot"
+    },
+    "lanternmap_scent_lantern": {
+      "textures": "textures/items/scent_lantern"
+    },
+    "lanternmap_sluice_seal": {
+      "textures": "textures/items/sluice_seal"
+    },
+    "lanternmap_material_pipe_shell": {
+      "textures": "textures/items/material_pipe_shell"
+    },
+    "lanternmap_dusk_elixir": {
+      "textures": "textures/items/dusk_elixir"
+    },
+    "lanternmap_guard_whistle": {
+      "textures": "textures/items/guard_whistle"
+    },
+    "lanternmap_life_whistle": {
+      "textures": "textures/items/life_whistle"
+    }
+  }
+}

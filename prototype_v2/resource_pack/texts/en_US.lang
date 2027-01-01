@@ -129,3 +129,5 @@ tile.lanternmap:trial_shrine_seal.name=Ancient gate battle seal
 entity.lanternmap:merchant.name=Riko, shopkeeper
 action.interact.lanternmap.shop=Shop
 tile.lanternmap:shop_door.name=Shop Door
+item.lanternmap:guard_whistle.name=Ward Whistle
+item.lanternmap:life_whistle.name=Mending Whistle
