@@ -44,7 +44,7 @@ export function fixtureExit(dim,from,to,allow=()=>true){const dist=horizontal(fr
  const n=Math.max(6,Math.ceil(dist*8));for(let i=0;i<=n;i++){const t=i/n,p={x:from.x+(to.x-from.x)*t,y:from.y,z:from.z+(to.z-from.z)*t};if(!allow(p))return false;const contacts=fixtureContacts(dim,p);if(!contacts||[...contacts].some(k=>!start.has(k)))return false;}return true
 }
 export function fixtureExitPoint(dim,from,allow=()=>true){const [x,y,z]=coord(from);const candidates=[[0,0],[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dz])=>point(x+dx,y,z+dz)).sort((a,b)=>horizontal(from,a)-horizontal(from,b));return candidates.find(p=>fixtureExit(dim,from,p,allow))??null}
-export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,talkReach=2.6,allow=()=>true}={}){
+export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,talkReach=2.6,allow=()=>true,allowStep=null}={}){
  const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0,sliceStart=Date.now();const due=()=>Date.now()-sliceStart>=8;
  const underlying=dim,blocks=new Map();
  dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
@@ -98,7 +98,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
    return merged
   }
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=a.x+dx,z=a.z+dz;if(x<minx||x>maxx||z<minz||z>maxz)continue;
-   for(const dy of [0,1,-1]){if(due()){yield;sliceStart=Date.now()}const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z)||!allowSegment(point(a.x,a.y,a.z),point(x,y,z)))continue;
+   for(const dy of [0,1,-1]){if(due()){yield;sliceStart=Date.now()}const y=a.y+dy,k=key(x,y,z);if(closed.has(k)||!solid(x,y,z)||!(dy!==0&&allowStep?allowStep(point(a.x,a.y,a.z),point(x,y,z)):allowSegment(point(a.x,a.y,a.z),point(x,y,z))))continue;
     // Up: headspace above current tile; down: headspace above lower destination.
     if(dy===1&&!AIR.has(typeAt(dim,{x:a.x,y:a.y+2,z:a.z})))continue;
     if(dy===-1&&!AIR.has(typeAt(dim,{x,y:a.y+1,z})))continue;
