@@ -1,0 +1,14 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "item",
+          "name": "lanternmap:material_resin",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}
