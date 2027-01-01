@@ -122,6 +122,7 @@ tile.lanternmap:alchemy_door.name=光の扉
 tile.lanternmap:alchemy_rune.name=光の石
 tile.lanternmap:alchemy_archive.name=朝焼けの書庫
 item.lanternmap:dusk_elixir.name=朝焼けの薬
+item.lanternmap:breathing_elixir.name=水の息の薬
 tile.lanternmap:market_awning.name=市場のひさし
 tile.lanternmap:market_sign.name=共同商店の看板
 tile.lanternmap:market_display.name=商店の商品棚

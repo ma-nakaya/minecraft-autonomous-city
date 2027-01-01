@@ -17,3 +17,10 @@ test('archive journal only reports real player-specific completion, not just wor
 test('potion recipe is native herbal-bench only and native consumption owns the inventory',()=>{
  const b=JSON.parse(readFileSync(new URL('../behavior_pack/blocks/home_herbal_bench.json',import.meta.url)))['minecraft:block'].components;const r=JSON.parse(readFileSync(new URL('../behavior_pack/recipes/dusk_elixir.json',import.meta.url)))['minecraft:recipe_shapeless'];const item=JSON.parse(readFileSync(new URL('../behavior_pack/items/dusk_elixir.json',import.meta.url)))['minecraft:item'];assert.deepEqual(b['minecraft:crafting_table'].crafting_tags,['lanternmap_alchemy']);assert.deepEqual(r.tags,['lanternmap_alchemy']);assert.deepEqual(r.ingredients.map(x=>x.item),['lanternmap:material_resin','lanternmap:material_crystal']);assert.equal(r.result.item,ALCHEMY_POTION);assert.equal(r.result.count,1);assert.deepEqual(r.unlock,[{item:'lanternmap:material_resin'}]);assert.equal(item.components['minecraft:food'].can_always_eat,true);assert.ok(item.components['lanternmap:alchemy_consume']);
 });
+
+test('water breathing potion is an original native herbal recipe with no food reward or scripted inventory mutation',()=>{
+ const r=JSON.parse(readFileSync(new URL('../behavior_pack/recipes/breathing_elixir.json',import.meta.url)))['minecraft:recipe_shapeless'];
+ const c=JSON.parse(readFileSync(new URL('../behavior_pack/items/breathing_elixir.json',import.meta.url)))['minecraft:item'].components;
+ assert.deepEqual(r.tags,['lanternmap_alchemy']);assert.deepEqual(r.unlock,{context:'AlwaysUnlocked'});assert.deepEqual(r.ingredients.map(x=>x.item),['lanternmap:material_pipe_shell','lanternmap:material_veilflower']);assert.equal(r.result.item,'lanternmap:breathing_elixir');assert.equal(r.result.count,1);
+ assert.equal(c['minecraft:food'].nutrition,0);assert.equal(c['minecraft:food'].can_always_eat,true);assert.equal(c['minecraft:use_animation'],'drink');assert.ok(c['lanternmap:breathing_consume']);
+});

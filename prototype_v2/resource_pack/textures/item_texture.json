@@ -73,6 +73,9 @@
     },
     "lanternmap_branch_staff": {
       "textures": "textures/items/branch_staff"
+    },
+    "lanternmap_breathing_elixir": {
+      "textures": "textures/items/breathing_elixir"
     }
   }
 }
