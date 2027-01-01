@@ -1,0 +1,38 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:merchant",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/resident_4"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.resident"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.resident.idle",
+        "walk": "animation.lanternmap.resident.walk",
+        "talk": "animation.lanternmap.resident.talk"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "idle": "!query.property('lanternmap:talking') && query.modified_move_speed <= 0.02"
+          },
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "talk": "query.property('lanternmap:talking')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.merchant"
+      ]
+    }
+  }
+}

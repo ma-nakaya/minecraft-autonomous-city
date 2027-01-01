@@ -222,6 +222,9 @@
     },
     "lanternmap_trial_shrine_seal": {
       "textures": "textures/blocks/trial_shrine_seal"
+    },
+    "lanternmap_shop_door": {
+      "textures": "textures/blocks/shop_door"
     }
   }
 }

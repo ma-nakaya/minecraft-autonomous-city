@@ -126,3 +126,6 @@ tile.lanternmap:workshop_sign.name=工房の看板
 tile.lanternmap:inn_planter.name=旅人宿の花鉢
 tile.lanternmap:workshop_supply.name=工房の資材棚
 tile.lanternmap:trial_shrine_seal.name=古い門のしまった扉
+entity.lanternmap:merchant.name=商店のリコ
+action.interact.lanternmap.shop=買い物
+tile.lanternmap:shop_door.name=商店の自動扉

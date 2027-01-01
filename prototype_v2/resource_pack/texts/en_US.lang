@@ -126,3 +126,6 @@ tile.lanternmap:workshop_sign.name=Artisan workshop sign
 tile.lanternmap:inn_planter.name=Inn flower planter
 tile.lanternmap:workshop_supply.name=Workshop supply shelf
 tile.lanternmap:trial_shrine_seal.name=Ancient gate battle seal
+entity.lanternmap:merchant.name=Riko, shopkeeper
+action.interact.lanternmap.shop=Shop
+tile.lanternmap:shop_door.name=Shop Door
