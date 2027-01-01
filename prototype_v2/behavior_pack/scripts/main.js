@@ -1,5 +1,7 @@
 import {shrineInstallKick,shrineStatus} from "./trial_shrine.js";
 import {townRouteInstall,townRouteStatus} from "./town_routes.js";
+import {alchemyInstall,alchemyInstallStatus} from "./alchemy_install.js";
+import {alchemyBlock,alchemyBench,alchemyTap,alchemyStatus} from "./alchemy.js";
 import {combatMetrics} from "./combat_targets.js";
 import {expeditionIntent,expeditionSite,expeditionWilling,validExpedition,expeditionStep} from "./expedition_rules.js";
 import {scenicStatus,scenicSummary} from "./scenic.js";
@@ -50,7 +52,7 @@ import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js
 import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue,migrateDrainDiscovery} from "./drain.js";
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
-import {summonChatCommand,handleSummonChat,tickSummons,tickSummonMotion,useSummonWhistle,companionDeath,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons} from "./summon_game.js";
+import {summonChatCommand,handleSummonChat,tickSummons,tickSummonMotion,useSummonWhistle,companionDeath,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons,directCaptureTarget,captureLookTarget} from "./summon_game.js";
 import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt,wildlifeFactsFor} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
@@ -265,6 +267,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"shrine_status"&&isServerEvent(ev))system.run(()=>log("shrine status "+JSON.stringify(shrineStatus())));
  if(ev.id===NS+"town_route_install"&&isServerEvent(ev))system.run(()=>log("town route install "+townRouteInstall()));
  if(ev.id===NS+"town_route_status"&&isServerEvent(ev))system.run(()=>log("town route status "+JSON.stringify(townRouteStatus())));
+ if(ev.id===NS+"alchemy_install"&&isServerEvent(ev))system.run(()=>log("alchemy install "+alchemyInstall()));
+ if(ev.id===NS+"alchemy_status"&&isServerEvent(ev))system.run(()=>log("alchemy status "+JSON.stringify({install:alchemyInstallStatus(),archive:alchemyStatus()})));
  if(ev.id===NS+"trial_migrate"&&isServerEvent(ev))system.run(()=>log("trial migrate "+trialInstallStep()));
  if(ev.id===NS+"trial_status"&&isServerEvent(ev))system.run(()=>log("trial status "+JSON.stringify(trialStatus())));
  if(ev.id===NS+"region_status"&&isServerEvent(ev))system.run(()=>log("region status "+JSON.stringify(regionStatus())));
@@ -813,11 +817,12 @@ function onPlayerInput(player,entity,id,source="interact"){
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const lastOpeningTap=new Map();
- function investigationBlock(b){return tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(tutorialBlock(live)){kind="tutorial";ok=tutorialTap(p,live)}
+  if(alchemyBlock(live)){kind="alchemy";ok=alchemyTap(p,live)}
+   else if(tutorialBlock(live)){kind="tutorial";ok=tutorialTap(p,live)}
    else if(trialBlock(live)){kind="trial";ok=trialTap(p,live)}
    else if(relayBlock(live)){kind="relay";ok=relayTap(p,live)}
    else if(sluiceBlock(live)){kind="sluice";ok=sluiceTap(p,live)}
@@ -840,8 +845,9 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&(drainTarget(event.block)||tutorialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(tutorialBlock(event.block)||sluiceBlock(event.block)||eastBlock(event.block)||forageBlock(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
- try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(alchemyBench(ev.block))return; // actual native recipe UI, not a simulated menu.
+ if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
  try{world.afterEvents.entityHitBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.damagingEntity?.typeId==="minecraft:player"&&investigationBlock(ev.hitBlock))takeOpeningTap(ev.damagingEntity,ev.hitBlock.location,"hit")});log("investigation tap route registered")}catch{log("investigation tap route unavailable")}
  // Protect the authored investigation evidence from a prolonged tap; unrelated building is untouched.
@@ -855,19 +861,27 @@ const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicPro
  open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
 
 const directItemAt=new Map();
-function directCombatItem(p,type){
+function directCombatItem(p,type,mode="toggle",target=null){
  try{
   if(!p?.isValid||!world.getDynamicProperty(INIT)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return false;
   const key=p.id+":"+type,now=system.currentTick;if((directItemAt.get(key)??0)>now)return false;directItemAt.set(key,now+12);
-  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle")useSummonWhistle(world,p);else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
+  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle"){const wild=target??captureLookTarget(p);if(wild)directCaptureTarget(world,p,wild);else useSummonWhistle(world,p,mode)}else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
  }catch{return false}
 }
 try{system.beforeEvents.startup.subscribe(ev=>{ev.itemComponentRegistry.registerCustomComponent(NS+"use_whistle",{onUse:e=>directCombatItem(e.source,NS+"binding_whistle")});ev.itemComponentRegistry.registerCustomComponent(NS+"use_staff",{onUse:e=>directCombatItem(e.source,NS+"guard_staff")})});log("direct combat items registered")}catch{log("direct combat items unavailable")}
 try{world.afterEvents.itemUse.subscribe(ev=>{if([NS+"binding_whistle",NS+"guard_staff"].includes(ev.itemStack?.typeId))directCombatItem(ev.source,ev.itemStack.typeId)})}catch{}
+// The attack swing is distinct from the normal Use interaction. Keep the same dedup window.
+try{world.afterEvents.playerSwingStart.subscribe(ev=>{const t=NS+"binding_whistle";if(ev.heldItemStack?.typeId===t&&["Attack","Mine","None"].includes(String(ev.swingSource)))directCombatItem(ev.player,t,"swing")});log("whistle swing route registered")}catch{log("whistle swing route unavailable")}
+
 setEastCompanionOwner(companionOwnerFor);
 configureEastSummons({capture:eastCaptureVeilback,hostiles:d=>[...eastHostiles(d),...tutorialHostiles(d)],node:eastNodeState});
 configureTutorialOwner(companionOwnerFor);
-try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if([NS+'cinderling',NS+'pipe_shell'].includes(ev.target.typeId)&&ev.player.getComponent('minecraft:inventory')?.container?.getItem(ev.player.selectedSlotIndex)?.typeId===NS+'guard_staff'){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}if(eastObserve(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
+// Mobile taps can be melee rather than the native interaction button. Treat an exact
+// unbonded wild target with the selected binding whistle as a capture gesture, not damage.
+function wildWhistleTap(p,e){try{const t=NS+"binding_whistle";if(!world.getDynamicProperty(INIT)||p?.typeId!=="minecraft:player"||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==t||![NS+"mete",NS+"veilback"].includes(e?.typeId)||e.getTags().some(x=>x.startsWith("bond:")))return false;directCombatItem(p,t,"toggle",e);return true}catch{return false}}
+try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.damageSource?.cause==="entityAttack"&&wildWhistleTap(ev.damageSource.damagingEntity,ev.hurtEntity))ev.cancel=true});log("wild capture melee guard registered")}catch{log("wild capture melee guard unavailable")}
+try{world.afterEvents.entityHitEntity.subscribe(ev=>wildWhistleTap(ev.damagingEntity,ev.hitEntity));log("wild capture tap route registered")}catch{log("wild capture tap route unavailable")}
+try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if([NS+"mete",NS+"veilback"].includes(ev.target.typeId)&&!ev.target.getTags().some(t=>t.startsWith("bond:"))){const p=ev.player,t=ev.target,held=p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId;if(held===NS+"binding_whistle"){directCombatItem(p,held,"toggle",t);return}if(t.typeId===NS+"mete"||held===NS+"scent_lantern"){system.run(()=>directCaptureTarget(world,p,t));return}}if([NS+'cinderling',NS+'pipe_shell'].includes(ev.target.typeId)&&ev.player.getComponent('minecraft:inventory')?.container?.getItem(ev.player.selectedSlotIndex)?.typeId===NS+'guard_staff'){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}if(eastObserve(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
 try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT)){if(!companionDeath(world,ev.deadEntity))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)}})}catch(err){log("ecology death event unavailable")}
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();perfPlayers=ps.length>0;timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);

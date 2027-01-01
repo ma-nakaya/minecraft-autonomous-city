@@ -169,6 +169,9 @@ model('wash_basin','metal',[cube([-4,0,-4],[8,7,8]),cube([-7,7,-7],[14,2,14],'wa
 model('cargo_shelf','beam',bookcase()+[cube([-4,2,-4],[6,4,7]),cube([-.5,9,-4],[5,4,7])],box(14,16,10))
 model('herb_planter','foliage',[cube([-6,0,-6],[12,6,12],'stone'),cube([-7,5,-7],[14,2,14]),cube([-2,7,-2],[4,7,4],'herb'),cube([-6,10,-3],[5,3,6]),cube([1,12,0],[5,3,5])],box(14,15,14))
 model('herbal_bench','beam',table(10)+[cube([-5,10,-4],[6,2,6],'stone'),cube([-2,12,-1],[2,3,2],'metal'),cube([3,10,2],[3,4,3],'herb')],box(14,15,14))
+herbal_json=BP/'blocks/home_herbal_bench.json'
+herbal=json.loads(herbal_json.read_text(encoding='utf8'));hc=herbal['minecraft:block']['components'];hc.pop('lanternmap:home_inspect',None);hc['minecraft:crafting_table']={'crafting_tags':['lanternmap_alchemy'],'table_name':'tile.lanternmap:home_herbal_bench.name'};hc['minecraft:destructible_by_mining']=False;emit(herbal_json,herbal)
+
 model('herb_rack','foliage',bookcase()+[cube([-5,9,-5],[4,4,3],'herb'),cube([1,9,-5],[4,4,3],'herb')],box(14,16,10))
 names={
 "cupboard":"収納棚","bookshelf":"書棚","dining_table":"食卓","stool":"腰掛け","map_desk":"地図机",

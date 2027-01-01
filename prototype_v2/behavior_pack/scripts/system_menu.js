@@ -2,6 +2,7 @@
 // directly by menu selections: the existing validated handlers execute the request.
 import {readStory,STORY_KEY,MARKERS} from './story_chapter.js';
 import {openingPhase} from './opening.js';
+import {alchemyJournalText} from './alchemy_plan.js';
 import {readSummonLedger} from './summon_ledger.js';
 import {readTreasureLedger,CHESTS} from './treasure.js';
 import {interiorDiscoveries} from './interior.js';
@@ -57,7 +58,7 @@ function journal(world,p){
  else if(!r.heard.some(id=>['nagi','oru','mitsu'].includes(id)))next='西側の住民から事情を聞こう。話を聞かず探索してもよい。';
  else if(!r.observed.includes('east')||!r.heard.includes('yuno'))next='谷を越え、旧宿場の灯塔の青い調査札をタップしてユノの事情を聞こう。橋、南の尾根、谷の迂回を選べる。';
  else next='トワへ戻り、西側の住民の近くで帰還報告しよう。';
- return '序章　灯のない地図\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし')+drainSummary(world,p);
+ return '序章　灯のない地図\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし')+drainSummary(world,p)+alchemyJournalText(world,p);
 }
 export function nearbyTradePartners(world,p){
  try{return world.getAllPlayers().filter(q=>q.id!==p.id&&q.dimension.id===p.dimension.id&&['survival','adventure'].includes(String(q.getGameMode()).toLowerCase())&&near(p.location,q.location,6)&&canSee(p.dimension,p.location,q.location)).filter(q=>!q.name.includes('|'))}catch{return []}
@@ -127,10 +128,10 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   ]),
   help:()=>basic('遊び方','旅の手帳を持って「メニュー」ボタンを押すとここを開けます。\n住民の近くでは、いつものチャットで自然に会話できます。会話ボタンから話題も選べます。\n物語を進め、街の設備や谷を探索し、召喚獣と冒険しましょう。',[]),
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
-   page('仲間を見る・召喚する','creatures'),page('捕獲・契約の方法','capture'),R('近くの芽蹄を捕獲する','召喚獣:捕獲'),R('ミツの契約報酬を受け取る','召喚獣:報告'),R('召喚中の仲間を戻す','召喚獣:戻す'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従'),page('ほかのプレイヤーと交換','trade')
+   page('仲間の記録・選択','creatures'),page('捕獲・契約の方法','capture'),R('ミツの契約報酬を受け取る','召喚獣:報告'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従'),page('ほかのプレイヤーと交換','trade')
   ])},
-  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づきます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を持って安全な個体に近づき契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
-   R('芽蹄を捕獲する','召喚獣:捕獲'),R('霞背獣と契約する','召喚獣:霞背獣'),R('刻脚の契約報酬を受け取る','召喚獣:報告'),page('← 召喚獣','summon')
+  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づき、笛を持って個体をタップしてください。笛を空振りすると召喚・帰還を切り替えます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を手に持って安全な個体をタップして契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
+   R('刻脚の契約報酬を受け取る','召喚獣:報告'),page('← 召喚獣','summon')
   ]),
   creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと詳細と召喚操作を表示します。':'まだ仲間がいません。'):'記録を確認できません。',[
    ...(s.ok?s.creatures.slice(0,100).map(c=>({label:label(c)+(s.active===c.id?' [召喚中]':''),creature:c})):[]),page('← 召喚獣','summon')

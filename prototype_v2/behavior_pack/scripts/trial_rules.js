@@ -1,3 +1,4 @@
+import {matchesManifest} from './summon_manifestation.js';
 // Exact identities and bounded persistent rules; no Minecraft module imports.
 import {SHRINE_FLOOR,shrineArena,shrineGuardianArea,shrineFloorType} from "./shrine_plan.js";
 import {getActiveSummon} from "./summon_ledger.js";
@@ -52,7 +53,7 @@ const tag=e=>{try{return e.getTags().find(t=>/^trial:g[1-9]\d*$/.test(t))}catch{
 export const guardianTag=gen=>"trial:g"+gen;
 export const isTrialGuardian=(e,s)=>!!s?.encounter&&e?.typeId===GUARDIAN&&tag(e)===guardianTag(s.gen);
 export function loadedGuardian(d,s){if(!s?.encounter)return null;try{const all=d.getEntities({type:GUARDIAN}).filter(e=>tag(e)===guardianTag(s.gen));return all.length===1?all[0]:null}catch{return null}}
-export function activeCompanion(w,p,max=7,requireSight=true){try{const a=getActiveSummon(w,p);if(!a.ok||!a.creature)return null;const tags="bond:"+a.creature.id,types={mete:"lanternmap:mete",kokuashi:"lanternmap:bond_kokuashi",rekkyu:"lanternmap:rekkyu",veilback:"lanternmap:veilback",cinderling:"lanternmap:cinderling"};const all=p.dimension.getEntities({type:types[a.creature.species],tags:[tags]});if(all.length!==1||!((all[0].getComponent?.("minecraft:health")?.currentValue??1)>0)||distance(all[0].location,p.location)>max||requireSight&&!canSee(p.dimension,all[0].location,p.location))return null;return {entity:all[0],creature:a.creature}}catch{return null}}
+export function activeCompanion(w,p,max=7,requireSight=true){try{const a=getActiveSummon(w,p);if(!a.ok||!a.creature)return null;const tags="bond:"+a.creature.id,types={mete:"lanternmap:mete",kokuashi:"lanternmap:bond_kokuashi",rekkyu:"lanternmap:rekkyu",veilback:"lanternmap:veilback",cinderling:"lanternmap:cinderling"};const all=p.dimension.getEntities({type:types[a.creature.species],tags:[tags]}).filter(e=>matchesManifest(w,e,a.creature.id));if(all.length!==1||!((all[0].getComponent?.("minecraft:health")?.currentValue??1)>0)||distance(all[0].location,p.location)>max||requireSight&&!canSee(p.dimension,all[0].location,p.location))return null;return {entity:all[0],creature:a.creature}}catch{return null}}
 export function trialTarget(w,d,p,c){const s=readTrial(w),m=s?.encounter?.members.find(x=>x.who===principal(p));if(!m||s.encounter.phase!=="active"||m.cid!==c.id||!trialPlayerArea(p.location,s.encounter.arena))return null;return loadedGuardian(d,s)}
 export function trialSource(w,d,s,source){
  if(!s?.encounter||s.encounter.phase!=="active"||!source)return null;

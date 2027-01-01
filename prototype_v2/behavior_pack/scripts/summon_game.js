@@ -1,6 +1,7 @@
 import {configureCombatTargets} from "./combat_targets.js";
 // Physical adapter: chat is a request, never a proof. All ownership/evidence are server-side.
 import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,getActiveSummon} from './summon_ledger.js';
+import {manifestGeneration,matchesManifest,reserveManifest,whistleIntent} from './summon_manifestation.js';
 import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './ecology.js';
 import {trialTarget} from "./trial_rules.js";
 import {shrineCrossing} from "./shrine_plan.js";
@@ -27,6 +28,9 @@ const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),
 const playerAttackAt=new Map(),puzzleHolds=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
+const lastKey=p=>'lanternmap:summon.last.v1.'+encodeURIComponent(principal(p));
+function rememberSummon(world,p,id){lastSummon.set(principal(p),id);try{world.setDynamicProperty(lastKey(p),id)}catch{}}
+function lastSelected(world,p){try{return lastSummon.get(principal(p))??world.getDynamicProperty(lastKey(p))}catch{return lastSummon.get(principal(p))}}
 function gamePlayer(p){try{return p.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 function validSummonPlayer(p){return gamePlayer(p)&&['minecraft:overworld','overworld'].includes(p.dimension.id)}
 function near(a,b,range){try{return a.dimension.id===b.dimension.id&&gap(a.location,b.location)<=range&&canSee(a.dimension,a.location,b.location)}catch{return false}}
@@ -84,9 +88,31 @@ export function parseSummonChat(raw){
  return {kind:'invalid'};
 }
 export const summonChatCommand=raw=>parseSummonChat(raw)!==null;
+// A direct target is never substituted with a different nearby wild creature.
+function captureMete(world,p,target=null){
+   if(!hasWhistle(p)){say(p,'結び笛が必要。建材2個を縦に並べてクラフトしてください。');return true}
+   const eco=readEcology(world),wild=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&near(p,v.e,3)&&ecologyClear(p.dimension,v.slot,v.e.location)&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen);
+   wild.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location));
+   const t=target?wild.find(v=>v.e.id===target.id):wild[0];if(!t){say(p,'安全な草地にいる芽蹄へ見える位置から3m以内に近づこう。');return true}
+   if(loadedWild(p.dimension).some(v=>v.slot.species==='rekkyu'&&gap(v.e.location,t.e.location)<4)){say(p,'捕食者が近くにいる。芽蹄が落ち着くまで待とう。');return true}
+   const r=captureSummon(world,p,{species:'mete',kind:'craft',wildId:t.wildId,evidenceId:'bind:'+t.wildId});
+   if(r.ok){retireCaptured(world,t.e);say(p,detail(r.creature)+' が仲間になった！');}else{if(isCapturedWild(world,t.wildId)===true)retireCaptured(world,t.e);tellFailure(p,r)}
+   return true;
+}
+const heldType=p=>{try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId}catch{return null}};
+const catchable=e=>{try{return !!e&&['lanternmap:mete','lanternmap:veilback'].includes(e.typeId)&&!bondTag(e)&&e.isValid}catch{return false}};
+export function captureLookTarget(p){try{const hit=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;return catchable(hit)?hit:null}catch{return null}}
+export function directCaptureTarget(world,p,e){if(!validSummonPlayer(p)||!catchable(e))return false;try{
+ if(e.typeId==='lanternmap:mete'){if(heldType(p)!=='lanternmap:binding_whistle'){say(p,'芽蹄：結び笛を手に持って「捕獲」を選ぼう。建材2個を縦に並べて作れる。');return true}return captureMete(world,p,e)}
+ if(e.typeId==='lanternmap:veilback'&&['lanternmap:binding_whistle','lanternmap:scent_lantern'].includes(heldType(p)))return eastCaptureVeilback(p,e);
+ return false
+ }catch{say(p,'対象の状態が確かめられなかった。');return true}}
 export function summonNearbyHint(world,p){
- try{if(!validSummonPlayer(p)||Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;
- const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地 | 旅の手帳 > 召喚獣";
+ try{if(!validSummonPlayer(p))return null;
+ const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return heldType(p)==='lanternmap:binding_whistle'?'芽蹄：笛を持って個体をタップ・捕獲':'芽蹄：結び笛が必要（建材2個）';
+ if(e?.typeId==='lanternmap:veilback')return '霞背獣：調査と香灯で契約';
+ if(Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;
+ const state=readSummonLedger(world,p);if(state.ok&&!state.creatures.length)return "芽蹄の生息地：結び笛を持って個体をタップ";
  return null}catch{return null}
 }
 
@@ -102,16 +128,7 @@ export function handleSummonChat(world,p,raw){
    say(p,'交換：召喚獣:交換 | 相手の名前 | 自分ID | 相手ID　承諾：召喚獣:承諾 t1');return true
   }
   if(cmd.kind==='霞背獣'){if(!eastCaptureVeilback(p))say(p,'霞野で契約できます。');return true}
-  if(cmd.kind==='捕獲'){
-   if(!hasWhistle(p)){say(p,'結び笛が必要。建材2個を縦に並べてクラフトしてください。');return true}
-   const eco=readEcology(world),wild=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&near(p,v.e,3)&&ecologyClear(p.dimension,v.slot,v.e.location)&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen);
-   wild.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location));
-   const t=wild[0];if(!t){say(p,'安全な草地にいる芽蹄へ見える位置から3m以内に近づこう。');return true}
-   if(loadedWild(p.dimension).some(v=>v.slot.species==='rekkyu'&&gap(v.e.location,t.e.location)<4)){say(p,'捕食者が近くにいる。芽蹄が落ち着くまで待とう。');return true}
-   const r=captureSummon(world,p,{species:'mete',kind:'craft',wildId:t.wildId,evidenceId:'bind:'+t.wildId});
-   if(r.ok){retireCaptured(world,t.e);say(p,detail(r.creature)+' が仲間になった！');}else{if(isCapturedWild(world,t.wildId)===true)retireCaptured(world,t.e);tellFailure(p,r)}
-   return true;
-  }
+  if(cmd.kind==='捕獲')return captureMete(world,p);
   if(cmd.kind==='報告'){
    const m=p.dimension.getEntities({type:'lanternmap:resident',tags:['lanternmap:npc.mitsu']}).find(e=>near(p,e,4));
    if(!m||!storyMissionEligible(world,p)){say(p,'序章の帰還報告を終え、工房のミツへ話しかけよう。');return true}
@@ -120,16 +137,17 @@ export function handleSummonChat(world,p,raw){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){lastSummon.set(principal(p),state.active);recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active)}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
    const c=state.creatures.find(v=>v.id===cmd.id);if(!c){say(p,'自分の図鑑の個体IDを指定してね。');return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
+   const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
    if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.nameTag=c.name+' Lv'+c.level;try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c});guards.add(c.id);followOnly.delete(c.id);lastSummon.set(principal(p),c.id);say(p,detail(c)+' を召喚した！')}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');e.nameTag=c.name+' Lv'+c.level;try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);say(p,detail(c)+' を召喚した！')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }
@@ -159,35 +177,45 @@ export function handleSummonChat(world,p,raw){
   return true;
  }catch{say(p,'状態の照合に失敗したため操作を中止しました。');return true}
 }
-export function useSummonWhistle(world,p){
+export function useSummonWhistle(world,p,mode="toggle"){
  if(!validSummonPlayer(p)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!=="lanternmap:binding_whistle")return false;
  const state=readSummonLedger(world,p);if(!state.ok){tellFailure(p,state);return false}
- if(state.active)return handleSummonChat(world,p,"召喚獣:戻す");
- if(!state.creatures.length)return handleSummonChat(world,p,"召喚獣:捕獲");
- const id=lastSummon.get(principal(p)),c=state.creatures.find(v=>v.id===id)??state.creatures[0];
- return handleSummonChat(world,p,"召喚獣:召喚 "+c.id)
+ if(state.active&&manifestGeneration(world,state.active)===undefined){say(p,'召喚実体の記録が破損しているため操作を停止しました。');return true}
+ const c=state.creatures.find(v=>v.id===state.active)??state.creatures.find(v=>v.id===lastSelected(world,p))??state.creatures[0];
+ const loaded=state.active&&c?entities(p.dimension).filter(e=>bondTag(e)===state.active&&e.typeId===types[c.species]&&matchesManifest(world,e,state.active)&&alive(e)):[];
+ const distance=loaded.length===1?gap(loaded[0].location,p.location):NaN;
+ const intent=whistleIntent({active:state.active,loaded:loaded.length,distance,mode,hasCreatures:!!c});
+ if(intent==='capture')return handleSummonChat(world,p,"召喚獣:捕獲");
+ if(intent==='summon')return handleSummonChat(world,p,"召喚獣:召喚 "+c.id);
+ if(intent==='recall')return handleSummonChat(world,p,"召喚獣:戻す");
+ say(p,'召喚実体の照合を待っている。');return true
 }
+
 export function portalCompanion(world,p,bond,target){
  try{
   if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
   const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
-  if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||entities(p.dimension).filter(q=>bondTag(q)===id).length!==1)return false;
+  if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||!matchesManifest(world,e,id)||entities(p.dimension).filter(q=>bondTag(q)===id&&matchesManifest(world,q,id)).length!==1)return false;
   e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);
   return gap(e.location,target)<.75
  }catch{return false}
 }
 export function companionDeath(world,e){
- const id=bondTag(e),p=id?owners.get(id):null,actual=id?manifestations.get(id):null;if(!p||!actual||actual.e.id!==e.id||!validSummonPlayer(p))return false;
+ // The dead entity may no longer expose tags. Match its cached, previously verified
+ // runtime identity to the persisted generation; an old corpse cannot clear a new summon.
+ let eid;try{eid=e.id}catch{return false}
+ const id=bondTag(e)??[...manifestations].find(([,v])=>v.entityId===eid)?.[0],actual=id?manifestations.get(id):null,p=actual?.p;
+ if(!p||!actual||actual.entityId!==eid||!validSummonPlayer(p)||manifestGeneration(world,id)===undefined||manifestGeneration(world,id)!==actual.gen)return false;
  const r=getActiveSummon(world,p);if(!r.ok||r.creature?.id!==id)return false;
  if(!setActiveSummon(world,p,null).ok)return false;
- lastSummon.set(principal(p),id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
+ rememberSummon(world,p,id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
  say(p,r.creature.name+" は戦闘不能。仲間の記録は残っている。結び笛で再召喚できる。");return true
 }
 function confirmCombatCompanion(t){
  try{const actual=manifestations.get(t.cid),owner=actual?.p;
   if(!combatWorld||!actual||actual.e.id!==t.e.id||owner.id!==t.owner.id||!validSummonPlayer(owner)||gap(owner.location,t.e.location)>OWNER_LEASH)return false;
   const r=getActiveSummon(combatWorld,owner);
-  return r.ok&&r.creature?.id===t.cid&&t.e.typeId===types[r.creature.species]&&bondTag(t.e)===t.cid
+  return r.ok&&r.creature?.id===t.cid&&t.e.typeId===types[r.creature.species]&&bondTag(t.e)===t.cid&&matchesManifest(combatWorld,t.e,t.cid)
  }catch{return false}
 }
 configureCombatTargets({list:()=>[...manifestations.values()],confirm:confirmCombatCompanion});
@@ -267,10 +295,12 @@ export function tickSummons(world,d,players,now=Date.now()){
  const seen=new Set();
  for(const e of all){
   const id=bondTag(e),info=active.get(id);
-  if(!info||seen.has(id)){remove(e);continue}
-  seen.add(id);const {p,c}=info;
-  if(!validSummonPlayer(p)||e.typeId!==types[c.species]){remove(e);continue}
-  owners.set(id,p);if(!followOnly.has(id))guards.add(id);manifestations.set(id,{e,p,c});try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
+  if(!info){remove(e);continue}
+  if(manifestGeneration(world,id)===undefined){stopMotion(e);continue}
+  const {p,c}=info;
+  if(seen.has(id)||!matchesManifest(world,e,id)||!validSummonPlayer(p)||e.typeId!==types[c.species]){remove(e);continue}
+  seen.add(id);
+  owners.set(id,p);if(!followOnly.has(id))guards.add(id);manifestations.set(id,{e,p,c,entityId:e.id,gen:manifestGeneration(world,id)});try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
   // Grounded discovery is checked separately from frequent motion.
   if(gap(e.location,p.location)<7){
    companionSense(d,e,p,c,now);
