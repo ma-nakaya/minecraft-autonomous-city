@@ -43,3 +43,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [北の森の測量所 v0.57](docs/NORTHWOOD_ARCHIVE_V0570.md) / [ギミック再設計](docs/GIMMICK_OVERHAUL.md) / [生態・配置設計](docs/ECOLOGY_PLACEMENT.md)
 
 [天空の空白空間を探索ダンジョンへ（候補）](docs/SKY_BASIN_DUNGEON_DESIGN.md)
+
+[天空の谷の旧集水場 v0.58](docs/SKY_BASIN_V0580.md)（坑道・生物は続編）
