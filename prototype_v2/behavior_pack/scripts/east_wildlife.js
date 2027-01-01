@@ -1,3 +1,4 @@
+import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system} from '@minecraft/server';
 import {EAST_PLAN as P} from './east_plan.js';
 import {eastReady,eastNodeState,eastGraze,eastAnimalDiscovery,eastHasObservation} from './east.js';
@@ -6,7 +7,7 @@ import {bodyClear,clearLine,canSee,typeAt} from './navigation.js';
 import {SPECIES,slotRecord,slotTag,spawnDecision,prepareSpawn,retired,withinZone} from './east_rules.js';
 import {captureSummon,isCapturedWild,getActiveSummon,recordSummonActivity} from './summon_ledger.js';
 const NS='lanternmap:',K=NS+'east.life.v1.',dim=()=>world.getDimension('overworld'),over=d=>['overworld','minecraft:overworld'].includes(d?.id);
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),slots=new Map(P.slots.map(x=>[x.id,x])),animals=new Map(),motions=new Map(),errors=new Set(),stats={spawn:0,grazes:0,hunts:0,observations:0,captures:0};
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),slots=new Map(P.slots.map(x=>[x.id,x])),animals=new Map(),motions=new Map(),errors=new Set(),stats={spawn:0,grazes:0,hunts:0,observations:0,captures:0,combatHits:0,combatSummonHits:0};
 const read=x=>slotRecord(world.getDynamicProperty(K+x.id));
 function save(x,s){const raw=JSON.stringify(s);world.setDynamicProperty(K+x.id,raw);return world.getDynamicProperty(K+x.id)===raw}
 function warn(id){if(!errors.has(id)){errors.add(id);console.warn('[lanternmap] east wildlife quarantine '+id)}}
@@ -90,7 +91,24 @@ function act(d,s,e,ps,now){
  const player=nearest(ps,a,4);
  const others=[...animals.entries()].filter(([id,x])=>id!==s.id&&slots.get(id)?.zone===s.zone).map(([id,x])=>({s:slots.get(id),e:x,location:x.location}));
  const predator=nearest(others.filter(x=>x.s.species==='cinderling'),a,4.5);
- if((player&&!(s.species==='veilback'&&has(player,'scent_lantern')))||s.species==='veilback'&&predator){const b=(player??predator).location,n=Math.hypot(a.x-b.x,a.z-b.z)||1,goal={x:a.x+(a.x-b.x)/n*3,y:s.y,z:a.z+(a.z-b.z)/n*3};if(!chooseWalk(d,s,e,goal,.23)){m.goal=null;roam(d,s,e,m,now)}return}
+ if(s.species==='veilback'&&(player&&!has(player,'scent_lantern')||predator)){const b=(player??predator).location,n=Math.hypot(a.x-b.x,a.z-b.z)||1,goal={x:a.x+(a.x-b.x)/n*3,y:s.y,z:a.z+(a.z-b.z)/n*3};if(!chooseWalk(d,s,e,goal,.23)){m.goal=null;roam(d,s,e,m,now)}return}
+ if(s.species==='cinderling'){
+  const eligible=t=>withinZone(t,P.zones[s.zone])&&Math.abs(t.y-s.y)<1.7;
+  const targets=combatants(d,ps).filter(t=>eligible(t.pos)),night=world.getTimeOfDay()>=12000;
+  const pick=selectCombatant(targets,a,m.lock,now,{acquire:night?8:5,retain:12,hear:2,memory:4000,sight:t=>canSee(d,a,t.pos)});m.lock=pick.lock;
+  if(m.wind){
+   const target=targets.find(t=>t.id===m.wind.id);
+   if(now<m.wind.until){stop(e);return}
+   m.wind=null;m.hitAt=now+2500;
+   if(target&&hitCombatant('cinderling',d,e,target,2,{reach:2.1,inside:eligible,sight:(x,y)=>canSee(d,x,y)})){stats.combatHits++;if(target.kind==='summon')stats.combatSummonHits++}
+   stop(e);return
+  }
+  if(pick.target&&distance(a,pick.target.pos)<=1.9&&canSee(d,a,pick.target.pos)){
+   stop(e);if(now>=m.hitAt){m.wind={id:pick.target.id,until:now+750};combatTell('cinderling');try{pick.target.owner.onScreenDisplay.setActionBar(pick.target.kind==='summon'?"燈尾虫が相棒を狙う！":"燈尾虫が身構えた！");d.spawnParticle(NS+'opening_glint',{x:a.x,y:a.y+.5,z:a.z})}catch{}}
+   return
+  }
+  if(pick.goal){if(chooseWalk(d,s,e,pick.goal,night?.25:.21))return;stop(e);return}
+ }
  if(s.species==='veilback'&&now-r.lastMeal>60000){
   const plant=nearest(P.plants.filter(x=>x.species==='veilflower'&&withinZone(pPos(x),P.zones[s.zone])&&eastNodeState(x)?.phase==='ready'&&typeAt(d,x)===x.block).map(x=>({...x,location:pPos(x)})),a,8);
   if(plant){
