@@ -18,3 +18,20 @@ export function steer(p,target,speed){
 export function chunkSamples(z){
  const a=[];for(let x=Math.floor((z.center.x-z.rx-5)/16);x<=Math.floor((z.center.x+z.rx+5)/16);x++)for(let q=Math.floor((z.center.z-z.rz-5)/16);q<=Math.floor((z.center.z+z.rz+5)/16);q++)a.push({x:x*16+8,y:z.center.y,z:q*16+8});return a
 }
+
+// One synchronous motion slice only: never reuse block or unloaded evidence across ticks.
+export function flightProbe(read,metrics={probeRequests:0,probeReads:0}){
+ const cache=new Map();
+ return p=>{
+  const q={x:Math.floor(p.x),y:Math.floor(p.y+1e-4),z:Math.floor(p.z)},key=q.x+','+q.y+','+q.z;
+  metrics.probeRequests++;
+  if(!cache.has(key)){metrics.probeReads++;cache.set(key,read(q))}
+  return cache.get(key)
+ }
+}
+const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
+export function clearFlight(p,z,probe){
+ if(!inFlight(z,p))return false;
+ const r=z.count===1?1.4:.8;
+ return [[0,0],[-r,0],[r,0],[0,-r],[0,r],[-r,-r],[r,r],[-r,r],[r,-r]].every(([x,w])=>[0,.8,-.4].every(y=>AIR.has(probe({x:p.x+x,y:p.y+y,z:p.z+w}))))
+}
