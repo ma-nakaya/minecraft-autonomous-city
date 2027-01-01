@@ -90,3 +90,28 @@ icon('erased_trace',erased_trace)
 p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8'));v['texture_data']['lanternmap_erased_trace']={'textures':'textures/items/erased_trace'};emit(p,v)
 for lang,txt in [('ja_JP','名前の消えた札の写し'),('en_US','Rubbing of the erased tag')]:
  p=RP/f'texts/{lang}.lang';key='item.lanternmap:erased_trace.name=';raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
+
+# Temporary, owner-bound intro control. Never displaces a real item.
+emit(BP/'items/intro_skip.json',{'format_version':'1.21.90','minecraft:item':{'description':{'identifier':'lanternmap:intro_skip','menu_category':{'category':'none'}},'components':{'minecraft:icon':{'textures':{'default':'lanternmap_intro_skip'}},'minecraft:display_name':{'value':'item.lanternmap:intro_skip.name'},'minecraft:max_stack_size':1,'minecraft:interact_button':'スキップ','lanternmap:skip_intro':{}}}})
+def intro_skip(d):
+ d.rounded_rectangle((3,6,28,25),radius=4,fill=ink)
+ d.rounded_rectangle((5,8,26,23),radius=3,fill=navy)
+ d.polygon([(9,10),(18,16),(9,22)],fill=gold);d.rectangle((20,10,22,22),fill=cream)
+icon('intro_skip',intro_skip)
+p=RP/'textures/item_texture.json';v=json.loads(p.read_text(encoding='utf8'));v['texture_data']['lanternmap_intro_skip']={'textures':'textures/items/intro_skip'};emit(p,v)
+for lang,txt in [('ja_JP','導入をスキップ'),('en_US','Skip intro')]:
+ p=RP/f'texts/{lang}.lang';key='item.lanternmap:intro_skip.name=';raw=p.read_text(encoding='utf8');p.write_text('\n'.join(line for line in raw.splitlines() if not line.startswith(key))+'\n'+key+txt+'\n',encoding='utf8')
+# Original private cutscene sprites: blank paper remains, the ink alone fades out.
+part=RP/'textures/particle';part.mkdir(parents=True,exist_ok=True)
+im=Image.new('RGBA',(32,32));d=ImageDraw.Draw(im)
+d.polygon([(3,7),(26,6),(29,25),(4,26)],fill=ink)
+d.polygon([(5,8),(25,8),(27,23),(6,24)],fill=cream)
+d.rectangle((7,10,24,22),outline=gold,width=1);d.ellipse((5,14,8,17),fill=(46,50,52,255))
+d.polygon([(19,18),(23,18),(24,22),(20,22)],fill=brick);im.save(part/'intro_paper.png')
+im=Image.new('RGBA',(32,32));d=ImageDraw.Draw(im)
+# Hand-drawn blocky characters, abstract address lines.
+for x,y in [(10,12),(16,12),(21,12)]:
+ d.line((x,y,x+2,y),fill=ink,width=1);d.line((x+1,y,x+1,y+5),fill=ink,width=1);d.line((x,y+3,x+3,y+3),fill=ink,width=1)
+d.line((10,19,17,19),fill=ink,width=1);im.save(part/'intro_ink.png')
+for name,lifetime,alpha in [('intro_paper',3.8,'1'),('intro_ink',3.4,'math.clamp((2.7-variable.particle_age)/1.6,0,1)')]:
+ emit(RP/'particles'/(name+'.particle.json'),{'format_version':'1.10.0','particle_effect':{'description':{'identifier':'lanternmap:'+name,'basic_render_parameters':{'material':'particles_blend','texture':'textures/particle/'+name}},'components':{'minecraft:emitter_rate_instant':{'num_particles':1},'minecraft:emitter_lifetime_once':{'active_time':0.05},'minecraft:emitter_shape_point':{'direction':[0,1,0]},'minecraft:particle_initial_speed':0,'minecraft:particle_lifetime_expression':{'max_lifetime':lifetime},'minecraft:particle_motion_dynamic':{'linear_acceleration':[0,0,0],'linear_drag_coefficient':0},'minecraft:particle_appearance_billboard':{'size':[.52,.52],'facing_camera_mode':'lookat_xyz','uv':{'texture_width':32,'texture_height':32,'uv':[0,0],'uv_size':[32,32]}},'minecraft:particle_appearance_tinting':{'color':[1,1,1,alpha]}}}})

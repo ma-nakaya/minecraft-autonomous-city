@@ -1,3 +1,5 @@
+> Historical release notes. Current introduction behavior: [INTRO_V0800.md](INTRO_V0800.md).
+
 # v0.69: first-play introduction, personal and skippable
 
 Issue #99, first small onboarding slice; #100 boss entrance and other pivotal animations are separate follow-up. The introduction conveys actual town stakes before abstract vocabulary: disappearing people, family memories fading, unknown cause, someone has acted. The antagonist's identity and the secret of artificial summons are not revealed in the opening. Later design includes faction conflict; the player can act, has a reason to stop harm, and remains capable of meaningful choices. The second/third force candidates are not final decisions. No existing story state overwritten, new lines are only heard on actual interaction. The annex record remains accessed through the real native signal gate.

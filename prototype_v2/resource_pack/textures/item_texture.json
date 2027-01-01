@@ -67,6 +67,9 @@
     },
     "lanternmap_erased_trace": {
       "textures": "textures/items/erased_trace"
+    },
+    "lanternmap_intro_skip": {
+      "textures": "textures/items/intro_skip"
     }
   }
 }
