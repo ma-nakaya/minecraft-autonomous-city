@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:moss_hare",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/moss_hare"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.moss_hare"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.moss_hare.walk",
+        "idle": "animation.lanternmap.moss_hare.idle"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.moss_hare"
+      ]
+    }
+  }
+}
