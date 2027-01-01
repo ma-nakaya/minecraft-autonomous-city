@@ -52,3 +52,7 @@ __pycache__/
 /behavior_pack/items/sluice_seal.json
 
 /behavior_pack/scripts/tutorial_plan.js
+
+# Generated native alchemy item and recipe (tools/generate_alchemy.py)
+/behavior_pack/items/dusk_elixir.json
+/behavior_pack/recipes/dusk_elixir.json

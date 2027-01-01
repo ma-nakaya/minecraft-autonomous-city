@@ -65,13 +65,13 @@ test('trade selects nearby partner, two stable IDs and explicit confirmation',as
  const f=fixture();
  const a=captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:test-a',evidenceId:'ev:test-a'});
  const b=captureSummon(f.world,f.q,{species:'mete',kind:'craft',wildId:'wild:test-b',evidenceId:'ev:test-b'});
- assert.ok(a.ok&&b.ok);f.formSteps.push(2,0,7,0,0,0,0,0);f.c.open(f.p);await finish(f);
+ assert.ok(a.ok&&b.ok);f.formSteps.push(2,0,5,0,0,0,0,0);f.c.open(f.p);await finish(f);
  assert.deepEqual(f.commands,[['A','召喚獣:交換 | B | '+a.creature.id+' | '+b.creature.id]]);
  assert.match(f.seen.at(-1).b,/相手が承諾/);
 });
 test('cancel trade confirmation does not dispatch',async()=>{
  const f=fixture();captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:test-a',evidenceId:'ev:test-a'});captureSummon(f.world,f.q,{species:'mete',kind:'craft',wildId:'wild:test-b',evidenceId:'ev:test-b'});
- f.formSteps.push(2,0,7,0,0,0,0,1);f.c.open(f.p);await finish(f);assert.equal(f.commands.length,0);
+ f.formSteps.push(2,0,5,0,0,0,0,1);f.c.open(f.p);await finish(f);assert.equal(f.commands.length,0);
 });
 test('disconnected player cannot dispatch a stale form selection',async()=>{
  const f=fixture();f.formSteps.push(form=>{f.players.shift();return {selection:0,canceled:false}});f.c.open(f.p);await finish(f);assert.equal(f.commands.length,0)
@@ -79,7 +79,7 @@ test('disconnected player cannot dispatch a stale form selection',async()=>{
 test('accept received trade requires confirmation on correct offer ID',async()=>{
  const f=fixture(),a=captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:test-a',evidenceId:'ev:test-a'}),b=captureSummon(f.world,f.q,{species:'mete',kind:'craft',wildId:'wild:test-b',evidenceId:'ev:test-b'});
  const r=offerSummon(f.world,f.q,f.p,b.creature.id,a.creature.id);assert.ok(r.ok);
- f.formSteps.push(2,0,7,1,0,0);f.c.open(f.p);await finish(f);assert.deepEqual(f.commands,[['A','召喚獣:承諾 '+r.offer.id]]);
+ f.formSteps.push(2,0,5,1,0,0);f.c.open(f.p);await finish(f);assert.deepEqual(f.commands,[['A','召喚獣:承諾 '+r.offer.id]]);
 });
 test('buying hint is confirmed; cancel does not spend',async()=>{
  const f=fixture();f.formSteps.push(2,2,1,1);f.c.open(f.p);await finish(f);assert.equal(f.commands.length,0)

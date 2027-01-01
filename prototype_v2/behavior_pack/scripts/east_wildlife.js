@@ -32,9 +32,9 @@ function retireCapturedEast(d,s,r,e,now){
 function capture(p,s,r,kind){
  return captureSummon(world,p,{species:s.species,kind,wildId:slotTag(s.id,r),evidenceId:'eastbind:'+slotTag(s.id,r)})
 }
-export function eastCaptureVeilback(p){
+export function eastCaptureVeilback(p,target=null){
  if(!playable(p))return false;
- const d=p.dimension,near=[...animals.entries()].filter(([id,e])=>{try{return slots.get(id).species==='veilback'&&distance(p.location,e.location)<=3.5&&canSee(d,p.location,e.location)}catch{return false}}).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
+ const d=p.dimension,near=[...animals.entries()].filter(([id,e])=>{try{return (!target||e.id===target.id)&&slots.get(id).species==='veilback'&&distance(p.location,e.location)<=3.5&&canSee(d,p.location,e.location)}catch{return false}}).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
  if(!near.length){p.sendMessage('霞野で霞背獣の3.5m以内に近づこう。');return true}
  const [id,e]=near[0],s=slots.get(id),r=read(s);
  if(!r||r.phase!=='alive'||!matching(e,s,r)||d.getEntities({type:SPECIES[s.species].type,location:s,maxDistance:22}).filter(x=>matching(x,s,r)).length!==1||isCapturedWild(world,slotTag(id,r))!==false){p.sendMessage('この個体の状態は確認できません。');return true}

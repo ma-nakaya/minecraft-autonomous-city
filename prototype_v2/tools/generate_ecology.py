@@ -30,6 +30,7 @@ for i,(x,z) in enumerate([(-8,-5),(8,-5),(-8,6),(8,6)]):
  rek.append(bone(f'leg{i}',[x,14,z],[cube([x-2,4,z-2],[4,12,4],[0+i*12,72]),cube([x-3,0,z-4],[6,4,6],[0+i*12,92])],'thorax'))
 asset('rekkyu','裂穹','Rekkyu',42,1.36,2.6,rek,(62,45,73),(213,102,68),({'crest':{'rotation':[0,0,'math.sin(query.anim_time * 96) * 6']}},{f'leg{i}':{'rotation':[f'math.sin(query.anim_time * 400 + {i*180}) * 17',0,0]} for i in range(4)},{'jaw':{'rotation':[22,0,0]},'crest':{'rotation':[-9,0,0]}}))
 
+p=BP/'entities/mete.json';v=json.loads(p.read_text(encoding='utf8'));e=v['minecraft:entity'];e['components']['minecraft:interact']={'interactions':[{'cooldown':0.8,'use_item':False,'swing':False,'interact_text':'action.interact.lanternmap.bind_mete','on_interact':{'filters':{'all_of':[{'test':'is_family','subject':'other','value':'player'},{'test':'bool_property','subject':'self','domain':'lanternmap:bonded','value':False}]},'event':'lanternmap:bind_mete','target':'self'}}]};e['events']={'lanternmap:bind_mete':{}};emit(p,v)
 p=BP/'entities/rekkyu.json';v=json.loads(p.read_text(encoding='utf8'));ent=v['minecraft:entity'];ent['components']['minecraft:interact']={'interactions':[{'cooldown':1.2,'use_item':False,'swing':True,'interact_text':'action.interact.lanternmap.staff_attack','on_interact':{'filters':{'test':'is_family','subject':'other','value':'player'},'event':'lanternmap:staff_attack','target':'self'}}]};ent['events']={'lanternmap:staff_attack':{}};emit(p,v)
 # Separate bonded kokuashi identifier, not handled by the original territorial controller.
 bp=json.loads((BP/'entities/kokuashi.json').read_text(encoding='utf-8'))
@@ -52,6 +53,6 @@ d.line((5,27,25,7),fill=(57,37,27,255),width=7);d.line((5,27,25,7),fill=(151,111
 v['texture_data']['lanternmap_guard_staff']={'textures':'textures/items/guard_staff'};emit(p,v)
 
 for lang,whistle in [('ja_JP','結び笛'),('en_US','Binding Whistle')]:
- p=RP/f'texts/{lang}.lang';raw=p.read_text(encoding='utf-8');entries={'action.interact.lanternmap.staff_attack=':'攻撃' if lang=='ja_JP' else 'Attack','item.lanternmap:guard_staff.name=':'護身杖' if lang=='ja_JP' else 'Guard Staff','item.lanternmap:binding_whistle.name=':whistle,'entity.lanternmap:bond_kokuashi.name=':'刻脚' if lang=='ja_JP' else 'Kokuashi'}
+ p=RP/f'texts/{lang}.lang';raw=p.read_text(encoding='utf-8');entries={'action.interact.lanternmap.bind_mete=':'捕獲' if lang=='ja_JP' else 'Bind','action.interact.lanternmap.staff_attack=':'攻撃' if lang=='ja_JP' else 'Attack','item.lanternmap:guard_staff.name=':'護身杖' if lang=='ja_JP' else 'Guard Staff','item.lanternmap:binding_whistle.name=':whistle,'entity.lanternmap:bond_kokuashi.name=':'刻脚' if lang=='ja_JP' else 'Kokuashi'}
  p.write_text('\n'.join(x for x in raw.splitlines() if not any(x.startswith(k) for k in entries))+'\n'+'\n'.join(k+v for k,v in entries.items())+'\n',encoding='utf-8')
 print('Generated Mete, Rekkyu, bonded Kokuashi, and Binding Whistle')
