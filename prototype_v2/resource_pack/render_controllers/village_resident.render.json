@@ -31,6 +31,9 @@
         },
         {
           "cargo_grain": "query.property('lanternmap:carrying') == 3 && !query.property('lanternmap:lying')"
+        },
+        {
+          "cargo_meal": "query.property('lanternmap:carrying') == 4 && !query.property('lanternmap:lying')"
         }
       ],
       "materials": [

@@ -18,17 +18,20 @@ export const ECONOMY_JOBS=Object.freeze(Object.fromEntries(ZONES.flatMap(z=>[
  [z.id+"WoodProcess",{zone:z.id,op:"woodProcess",resident:z.artisan,pos:z.woodProcess,label:"工房で薪材を部材に加工する",economy:true}],
  ...z.residents.map(id=>[z.id+"Meal"+id,{zone:z.id,op:"collect",resident:id,pos:z.collect,label:"共同炊事場で食事を受け取る",economy:true}])
 ])));
-export const REGEN=3600,MAX_GRAIN=6,MAX_MEALS=8;
+export const REGEN=3600,MAX_GRAIN=6,MAX_MEALS=8,VILLAGE_MEAL_INTERVAL=7200;
 const integer=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
-const val=x=>x&&validShopStock(x)&&typeof x.installed==="boolean"&&integer(x.crop,1)&&integer(x.carried,2)&&integer(x.grain,MAX_GRAIN)&&integer(x.meals,MAX_MEALS)&&integer(x.wood,8)&&integer(x.woodCarry,1)&&integer(x.parts,6)&&!(x.woodCarry&&x.carried)&&integer(x.due)&&x.served&&Object.keys(x.served).every(k=>["nagi","mitsu","oru","yuno"].includes(k)&&integer(x.served[k]))&&(!x.installed?x.crop===0&&x.carried===0&&x.grain===0&&x.meals===0&&x.due===0&&x.wood===0&&x.woodCarry===0&&x.parts===0:true);
+const val=x=>x&&validShopStock(x)&&typeof x.installed==="boolean"&&integer(x.crop,1)&&integer(x.carried,2)&&integer(x.grain,MAX_GRAIN)&&integer(x.meals,MAX_MEALS)&&integer(x.wood,8)&&integer(x.woodCarry,1)&&integer(x.parts,6)&&!(x.woodCarry&&x.carried)&&integer(x.due)&&x.served&&Object.keys(x.served).every(k=>["nagi","mitsu","oru","yuno","runa","toma"].includes(k)&&integer(x.served[k]))&&(!x.installed?x.crop===0&&x.carried===0&&x.grain===0&&x.meals===0&&x.due===0&&x.wood===0&&x.woodCarry===0&&x.parts===0:true);
+const villageResident=id=>['runa','toma'].includes(id);
+const validLocalMeals=x=>(x.mealCarry===undefined||x.mealCarry&&typeof x.mealCarry==='object'&&!Array.isArray(x.mealCarry)&&Object.keys(x.mealCarry).every(k=>villageResident(k)&&x.mealCarry[k]===true))&&(x.mealAt===undefined||x.mealAt&&typeof x.mealAt==='object'&&!Array.isArray(x.mealAt)&&Object.keys(x.mealAt).every(k=>villageResident(k)&&integer(x.mealAt[k])));
+export function villageMealDue(s,id,tick){return !!s&&villageResident(id)&&s.installed&&s.meals>=2&&!s.mealCarry?.[id]&&integer(tick)&&(s.mealAt?.[id]===undefined||tick-s.mealAt[id]>=VILLAGE_MEAL_INTERVAL)}
 const token=x=>typeof x==="string"&&/^[a-zA-Z0-9_:-]{1,120}$/.test(x);
-const event=(e,z)=>e&&token(e.id)&&integer(e.tick)&&(["install","harvest","deliver","cook","collect","regrow","trade","woodPick","woodProcess"].includes(e.op)||z.id==="west"&&shopOp(e.op))&&(e.op==="install"||e.op==="regrow"?e.resident==="system":e.op==="collect"?z.residents.includes(e.resident):(e.op==="trade"||shopOp(e.op))?e.resident==="player":["woodPick","woodProcess"].includes(e.op)?e.resident===z.artisan:e.resident===(e.op==="cook"?(z.cookResident??z.worker):z.worker));
+const event=(e,z)=>e&&token(e.id)&&integer(e.tick)&&(["install","harvest","deliver","cook","collect","regrow","trade","woodPick","woodProcess"].includes(e.op)||z.id==="windgrain"&&e.op==="eat"||z.id==="west"&&shopOp(e.op))&&(e.op==="install"||e.op==="regrow"?e.resident==="system":["collect","eat"].includes(e.op)?z.residents.includes(e.resident):(e.op==="trade"||shopOp(e.op))?e.resident==="player":["woodPick","woodProcess"].includes(e.op)?e.resident===z.artisan:e.resident===(e.op==="cook"?(z.cookResident??z.worker):z.worker));
 export const fresh=()=>({v:1,seq:0,stock:{installed:false,crop:0,carried:0,grain:0,meals:0,wood:0,woodCarry:0,parts:0,due:0,served:{}},events:[],pending:null});
 export function validate(s,z){
- if(!s||s.v!==1||!integer(s.seq)||!val(s.stock)||!Array.isArray(s.events)||s.events.length!==Math.min(32,s.seq)||!s.events.every(e=>event(e,z))||new Set(s.events.map(e=>e.id)).size!==s.events.length)return false;
- if(Object.keys(s.stock.served).some(id=>!z.residents.includes(id))||Object.values(s.stock.served).reduce((a,b)=>a+b,0)>s.seq)return false;
+ if(!s||s.v!==1||!integer(s.seq)||!val(s.stock)||!validLocalMeals(s.stock)||!Array.isArray(s.events)||s.events.length!==Math.min(32,s.seq)||!s.events.every(e=>event(e,z))||new Set(s.events.map(e=>e.id)).size!==s.events.length)return false;
+ if([...Object.keys(s.stock.served),...Object.keys(s.stock.mealCarry??{}),...Object.keys(s.stock.mealAt??{})].some(id=>!z.residents.includes(id))||Object.values(s.stock.served).reduce((a,b)=>a+b,0)>s.seq)return false;
  if(s.pending===null)return true;
- const p=s.pending;return event(p,z)&&(p.op==="trade"?validExchange(p.exchange):shopOp(p.op)?validShopExchange(p.exchange,p.op):p.exchange===undefined)&&val(p.next)&&!s.events.some(e=>e.id===p.id)&&JSON.stringify(p.next)===JSON.stringify(nextStock(s.stock,p.op,p.tick,p.resident,p.exchange?.owner));
+ const p=s.pending;return event(p,z)&&(p.op==="trade"?validExchange(p.exchange):shopOp(p.op)?validShopExchange(p.exchange,p.op):p.exchange===undefined)&&val(p.next)&&validLocalMeals(p.next)&&!s.events.some(e=>e.id===p.id)&&JSON.stringify(p.next)===JSON.stringify(nextStock(s.stock,p.op,p.tick,p.resident,p.exchange?.owner));
 }
 function nextStock(a,op,tick,resident,owner){
  if(shopOp(op))return shopNext(a,op,owner);
@@ -38,7 +41,9 @@ function nextStock(a,op,tick,resident,owner){
  if(op==="harvest"&&a.crop===1&&a.carried===0&&a.woodCarry===0&&a.grain<=MAX_GRAIN-2&&a.meals<MAX_MEALS){n.crop=0;n.carried=2;n.due=tick+REGEN}
  else if(op==="deliver"&&a.carried>0&&a.grain+a.carried<=MAX_GRAIN){n.grain+=a.carried;n.carried=0}
  else if(op==="cook"&&a.grain>0&&a.meals<=MAX_MEALS-2){n.grain--;n.meals+=2}
- else if(op==="collect"&&a.meals>0){n.meals--;n.served={...a.served,[resident]:(a.served[resident]??0)+1}}
+ else if(op==="collect"&&villageResident(resident)&&villageMealDue(a,resident,tick)){n.meals--;n.mealCarry={...a.mealCarry,[resident]:true}}
+ else if(op==="eat"&&villageResident(resident)&&a.mealCarry?.[resident]===true){n.mealCarry={...a.mealCarry};delete n.mealCarry[resident];n.mealAt={...a.mealAt,[resident]:tick};n.served={...a.served,[resident]:(a.served[resident]??0)+1}}
+ else if(op==="collect"&&!villageResident(resident)&&a.meals>0){n.meals--;n.served={...a.served,[resident]:(a.served[resident]??0)+1}}
  else if(op==="trade"&&a.meals>0&&a.wood<8){n.meals--;n.wood++}
  else if(op==="woodPick"&&a.wood>0&&a.woodCarry===0&&a.carried===0&&a.parts<6){n.wood--;n.woodCarry=1}
  else if(op==="woodProcess"&&a.woodCarry===1&&a.parts<6){n.woodCarry=0;n.parts++}
