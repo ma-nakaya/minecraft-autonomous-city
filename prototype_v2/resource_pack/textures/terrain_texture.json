@@ -225,6 +225,12 @@
     },
     "lanternmap_shop_door": {
       "textures": "textures/blocks/shop_door"
+    },
+    "lanternmap_north_bellflower": {
+      "textures": "textures/blocks/north_bellflower"
+    },
+    "lanternmap_north_reed": {
+      "textures": "textures/blocks/north_reed"
     }
   }
 }

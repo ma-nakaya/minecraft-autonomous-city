@@ -132,3 +132,5 @@ tile.lanternmap:shop_door.name=商店の自動扉
 item.lanternmap:guard_whistle.name=守りの笛
 item.lanternmap:life_whistle.name=癒やしの笛
 entity.lanternmap:village_resident.name=風穀の里の住民
+tile.lanternmap:north_bellflower.name=モリスズ草
+tile.lanternmap:north_reed.name=ミズカゲ草

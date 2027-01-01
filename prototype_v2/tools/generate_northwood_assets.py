@@ -1,0 +1,20 @@
+# -*- coding: utf-8 -*-
+"""Two original scenic forest plants with distinct silhouettes and palettes."""
+from generate_assets import BP,RP,Art,emit,cube,bone,geometry
+import json,random
+N='lanternmap:'
+p=RP/'textures/terrain_texture.json';tt=json.loads(p.read_text(encoding='utf8'))
+plants={
+ 'north_bellflower':('モリスズ草','Woodland bellflower',(128,110,169),[([-1,0,-1],[2,15,2]),([-5,3,-1],[4,2,2]),([1,6,-1],[5,2,2]),([-4,10,-3],[4,4,5]),([1,13,-3],[4,3,5]),([-3,8,-2],[2,3,3])]),
+ 'north_reed':('ミズカゲ草','Watershade reed',(110,142,76),[([-3,0,-2],[2,16,2]),([1,0,1],[2,13,2]),([-1,0,-1],[2,10,2]),([-6,5,-2],[4,2,3]),([3,6,1],[4,2,3]),([-4,12,-3],[4,3,4]),([0,10,0],[4,3,4])])
+}
+for name,(ja,en,col,parts) in plants.items():
+ a=Art(32,32);rng=random.Random(name);a.noise(0,0,32,32,col,rng,8)
+ for x in range(3,30,6):a.line(x,1,x-2,30,tuple(min(255,c+32) for c in col))
+ a.save(RP/'textures/blocks'/(name+'.png'));tt['texture_data']['lanternmap_'+name]={'textures':'textures/blocks/'+name}
+ emit(RP/'models/blocks'/(name+'.geo.json'),geometry(name,[bone('root',[0,0,0],[cube(o,s,(0,0),uvsize=(32,32)) for o,s in parts])],32,32,2,2,[0,.5,0]))
+ emit(BP/'blocks'/(name+'.json'),{'format_version':'1.21.90','minecraft:block':{'description':{'identifier':N+name},'components':{'minecraft:geometry':'geometry.lanternmap.'+name,'minecraft:material_instances':{'*':{'texture':'lanternmap_'+name,'render_method':'opaque'}},'minecraft:collision_box':False,'minecraft:selection_box':{'origin':[-7,0,-7],'size':[14,16,14]},'minecraft:destructible_by_mining':{'seconds_to_destroy':1.5},'minecraft:destructible_by_explosion':{'explosion_resistance':100},'minecraft:loot':'loot_tables/blocks/field_empty.json'}}})
+emit(p,tt)
+for i,lang in enumerate(('ja_JP','en_US')):
+ p=RP/'texts'/(lang+'.lang');labels={'tile.'+N+k+'.name':v[i] for k,v in plants.items()};rows=[l for l in p.read_text(encoding='utf8').splitlines() if l.split('=',1)[0] not in labels];p.write_text('\n'.join(rows+[k+'='+v for k,v in labels.items()])+'\n',encoding='utf8')
+print('Original Northwood scenic flora')

@@ -1,4 +1,5 @@
 import {world,system,BlockVolume} from '@minecraft/server';
+import {GROUND_NORTHWOOD as NORTHWOOD,GROUND_NORTHWOOD_SHA as NORTHWOOD_SHA} from './ground_northwood_plan.js';
 import {GROUND_VILLAGE as VILLAGE,GROUND_VILLAGE_SHA as VILLAGE_SHA} from './ground_village_plan.js';
 import {GROUND_TILE as MEADOW,GROUND_TILE_SHA as MEADOW_SHA} from './ground_tile_plan.js';
 import {journal,WATER,AIR} from './coast_rules.js';
@@ -70,7 +71,8 @@ return {id:P.id,busy:()=>!!task,tick,ready:groundTileReady,contains:groundTileCo
 }
 const meadow=makeTile(MEADOW,MEADOW_SHA,'lanternmap:ground_tile.meadow_record.v1.','【発見】風の草原。古い旅の休憩所だ。記録には、東へ続く街道と地下水の話が残されている。','風の草原の記録：川沿いに旧街道が続いている。');
 const village=makeTile(VILLAGE,VILLAGE_SHA,'lanternmap:ground_tile.windgrain_record.v1.','【発見】風麦の休憩宿。棚に古い農具と水路の記録が残っている。ここで休み、工作台で道具を整えよう。','風麦の休憩宿：南の街道と農地の記録。');
-const tiles=new Map([[meadow.id,meadow],[village.id,village]]);
+const northwood=makeTile(NORTHWOOD,NORTHWOOD_SHA,'lanternmap:ground_tile.northwood_record.v1.','【発見】北の森の古い測量所。森の水鏡と街道を見渡すための場所だったようだ。ここから北へ道が続く。','北の森の測量所：水鏡と街道の記録。');
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
