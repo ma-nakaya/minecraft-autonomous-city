@@ -56,6 +56,7 @@ subprocess.run([sys.executable,str(here/"tools/plan_reed_life.py")],cwd=here,che
 subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_sky_basin.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_basin_annex.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"

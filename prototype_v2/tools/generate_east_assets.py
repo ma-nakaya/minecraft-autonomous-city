@@ -32,7 +32,7 @@ for id,ja,en,col in [('material_veilflower','薄霞花の花弁','Veil petals',(
  im.save(RP/'textures/items'/(id+'.png'));it['texture_data']['lanternmap_'+id]={'textures':'textures/items/'+id}
  emit(BP/'items'/(id+'.json'),{'format_version':'1.21.90','minecraft:item':{'description':{'identifier':N+id,'menu_category':{'category':'equipment' if id=='scent_lantern' else 'items'}},'components':{'minecraft:icon':{'textures':{'default':'lanternmap_'+id}},'minecraft:display_name':{'value':'item.'+N+id+'.name'},'minecraft:max_stack_size':1 if id=='scent_lantern' else 64,'minecraft:hand_equipped':id=='scent_lantern'}}})
  labels['item.'+N+id+'.name']=(ja,en)
-emit(BP/'recipes/east_scent_lantern.json',{'format_version':'1.21.90','minecraft:recipe_shapeless':{'description':{'identifier':N+'east_scent_lantern'},'tags':['lanternmap_field','crafting_table'],'ingredients':[{'item':N+'material_veilflower'},{'item':N+'material_amberroot'}],'result':{'item':N+'scent_lantern','count':1},'unlock':[{'item':N+'material_veilflower'}]}})
+emit(BP/'recipes/east_scent_lantern.json',{'format_version':'1.21.90','minecraft:recipe_shapeless':{'description':{'identifier':N+'east_scent_lantern'},'tags':['lanternmap_field','crafting_table'],'ingredients':[{'item':N+'material_veilflower'},{'item':N+'material_amberroot'}],'result':{'item':N+'scent_lantern','count':1},'unlock':{'context':'AlwaysUnlocked'}}})
 emit(tp,tt);emit(ip,it)
 def C(a,b,uv=(0,0)):return cube(a,b,uv,uvsize=(32,32))
 for name,ja,en,col,accent,pred in [('veilback','霞背獣','Veilback',(87,126,101),(160,218,173),False),('cinderling','燈尾虫','Cinderling',(99,56,68),(228,148,75),True)]:

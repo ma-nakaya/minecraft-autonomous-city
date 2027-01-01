@@ -14,8 +14,8 @@ export function currentJourney(world,p){
   return journeyGoal({story,drainReady:drainStatus(world).status==='complete',drain:drainDiscovery(world,p),tutorialReady:tutorialReady(),tutorial:tutorialProgress(p),underground:p.location.y<70&&p.location.y>=65,coast:coastDiscoveries(world,p),ocean,east:eastProgress(p),sluice:sluiceProgress(p),ground:ground&&p.location.y<-12});
  }catch{return journeyGoal()}
 }
-export function journeyText(world,p){return goalText(currentJourney(world,p))}
+export function journeyText(world,p,stage=0){return goalText(currentJourney(world,p),stage)}
 export function journeyCue(world,p){
  const g=currentJourney(world,p);if(g.id==='unknown')return null;
- return '目的：'+g.title+(g.target?' | X'+g.target.x+' Z'+g.target.z:'');
+ return '目的：'+g.title;
 }

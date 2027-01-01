@@ -3,7 +3,7 @@ import {journeyGoal,goalText} from '../behavior_pack/scripts/journey_rules.js';
 const base={story:{observed:[],heard:[],reported:false},drainReady:true,drain:{intake:false,outlet:false,cabinet:false},coast:[],ocean:{found:[],ground:false},east:{markers:[]},sluice:{phase:'new'},ground:false};
 const choose=x=>journeyGoal({...base,...x});
 test('initial identity and single goal then personal evidence advances without extra save flags',()=>{
- let a=choose({});assert.equal(a.id,'label');assert.match(goalText(a),/旅の地図師/);assert.match(goalText(a),/X=17 Z=16/);
+ let a=choose({});assert.equal(a.id,'label');assert.match(goalText(a),/旅の地図師/);assert.doesNotMatch(goalText(a),/X=17 Z=16/);assert.match(goalText(a,2),/X=17 Z=16/);
  const label={...base.story,observed:['label']};assert.equal(choose({story:label}).id,'witness');
  const heard={...label,heard:['nagi']};assert.equal(choose({story:heard}).id,'underground_intake');
  assert.equal(choose({story:heard,drain:{intake:true,outlet:false,cabinet:false}}).id,'underground_outlet');
