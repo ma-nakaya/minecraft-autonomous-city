@@ -1,5 +1,5 @@
 import {world,system,ItemStack} from "@minecraft/server";
-import {NODES,BENCH,RELIC,HIGHLAND_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "./forage_rules.js";
+import {NODES,BENCH,RELIC,HIGHLAND_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,harvestAmount,materialCapacity} from "./forage_rules.js";
 import {highlandReady} from "./ecology.js";
 import {visibleBlock} from "./investigation.js";
 import {typeAt} from "./navigation.js";
@@ -37,7 +37,7 @@ system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;try{cons
 }catch{}},100);
 const identify=b=>b&&[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])].find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
 export function forageBlock(b){return !!identify(b)||!!(b&&sameCell(b.location,RELIC.pos)&&b.typeId===RELIC.block)}
-function canFit(inv,item){for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(!s||s.typeId===item&&s.amount<64)return true}return false}
+
 export function fieldTap(player,b){
  if(world.getDynamicProperty(INIT)!==true||!over(player.dimension)||!forageBlock(b))return false;
  const d=player.dimension,inv=player.getComponent("minecraft:inventory")?.container;if(!inv||!visibleBlock(player,b.location,.35,4))return false;
@@ -49,19 +49,19 @@ export function fieldTap(player,b){
   player.sendMessage("【夜光碑の発見】灯晶で照らすと古い刻印が浮かんだ。『荷を運ぶ者は灯塔を目印に、道が閉じれば南の尾根へ。』この記録を手帳に残した。");try{player.spawnParticle(NS+"opening_glint",center(RELIC.pos))}catch{};logField("relic discovered");return true
  }
  const x=identify(b),s=x&&read(x.id),t=now();if(!x||!s||s.phase!=="ready"||!Number.isSafeInteger(t)||!validFloor(d,x)||typeAt(d,x.pos)!==x.block){player.sendMessage("まだ採取できない状態です。");return true}
- if(!canFit(inv,x.item)){player.sendMessage("持ち物に空きを作ってから採取しよう。");return true}
+ const qty=harvestAmount(x.item);if(materialCapacity(inv,x.item)<qty){player.sendMessage("持ち物に空きを作ってから採取しよう。");return true}
  const next=reserveHarvest(s,t);if(!next)return false;
  try{
   // Reservation before depleting the node and granting inventory. An interrupted award is never replayed.
   save(x.id,next);const live=d.getBlock(x.pos);if(!live||live.typeId!==x.block)return false;live.setType("minecraft:air");if(!air(typeAt(d,x.pos)))return false;
-  const left=inv.addItem(new ItemStack(x.item,1));save(x.id,cooldown(next));
+  const left=inv.addItem(new ItemStack(x.item,qty));save(x.id,cooldown(next));
   if(left){player.sendMessage("素材は採取したが、持ち物に入らなかった。");return true}
-  player.sendMessage("採取：" + x.label +" ×1"+(x.item===NS+"material_wood"?"（旅人の作業台で建材に加工できる）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
+  player.sendMessage("採取：" + x.label +" ×"+qty+(x.item===NS+"material_wood"?"（落ち枝4個を作業台で建材1個に加工）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
  }catch{player.sendMessage("採取の結果を確認できないため、再付与せず待機します。");return true}
 }
 function logField(s){console.log("[lanternmap] field "+s)}
 export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC,...(highlandReady(world)?HIGHLAND_NODES:[])]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
-export function fieldSummary(p){try{const inv=p.getComponent("minecraft:inventory")?.container;const counts={};for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(s)counts[s.typeId]=(counts[s.typeId]??0)+s.amount}return "建材 "+(counts[NS+"beam"]??0)+"　落ち枝 "+(counts[NS+"material_wood"]??0)+"　樹脂 "+(counts[NS+"material_resin"]??0)+"　灯晶 "+(counts[NS+"material_crystal"]??0)+"\n調査灯 "+(counts[LAMP]??0)+"\n夜光碑："+(p.getDynamicProperty(FOUND)===true?"記録発見済み":"未発見")+"\n\n落ち枝は宿の西（X=-14 Z=3）・南の果樹園（X=-20 Z=26）。枝の束をタップして採取し、旅人の作業台（X=3 Z=10）で落ち枝1個→建材1個。建材2個を縦に並べて結び笛、3個をL字に並べて護身杖。樹脂は南の広場、灯晶は尾根道前。3種で調査灯を作る。旧宿場の灯塔近くに、調査灯で読める夜光碑がある。"}catch{return "持ち物を確認できません"}}
+export function fieldSummary(p){try{const inv=p.getComponent("minecraft:inventory")?.container;const counts={};for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(s)counts[s.typeId]=(counts[s.typeId]??0)+s.amount}return "建材 "+(counts[NS+"beam"]??0)+"　落ち枝 "+(counts[NS+"material_wood"]??0)+"　樹脂 "+(counts[NS+"material_resin"]??0)+"　灯晶 "+(counts[NS+"material_crystal"]??0)+"\n調査灯 "+(counts[LAMP]??0)+"\n夜光碑："+(p.getDynamicProperty(FOUND)===true?"記録発見済み":"未発見")+"\n\n落ち枝は宿の西（X=-14 Z=3）・南の果樹園（X=-20 Z=26）。枝の束をタップして採取し、旅人の作業台（X=3 Z=10）で落ち枝4個→建材1個（枝の集まりを1回調べると2本）。建材2個を縦に並べて結び笛、3個をL字に並べて護身杖。樹脂は南の広場、灯晶は尾根道前。3種で調査灯を作る。旧宿場の灯塔近くに、調査灯で読める夜光碑がある。"}catch{return "持ち物を確認できません"}}
 export function fieldStatus(){try{const d=dim();return {nodes:NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),fixtures:[BENCH,RELIC].map(x=>({id:x.id,state:world.getDynamicProperty(KEY+x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})}))}}catch{return {error:"unavailable"}}}
 
 export function highlandFieldStatus(){try{const d=dim();return {nodes:HIGHLAND_NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),bench:{state:world.getDynamicProperty(KEY+HIGHLAND_BENCH.id)??null,type:typeAt(d,HIGHLAND_BENCH.pos)}}}catch{return {error:"unavailable"}}}

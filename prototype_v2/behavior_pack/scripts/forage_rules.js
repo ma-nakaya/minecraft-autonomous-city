@@ -34,3 +34,9 @@ export function nodeTransition(s,type,floor,tick){
  if(s.phase==="cooldown")return air(type)&&tick>=s.due?"regrow":"wait";
  return "blocked"
 }
+
+export const harvestAmount=item=>item===N+'material_wood'?2:1;
+export function materialCapacity(inv,item){
+ let n=0;for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(!s)n+=64;else if(s.typeId===item)n+=Math.max(0,64-s.amount)}
+ return n
+}

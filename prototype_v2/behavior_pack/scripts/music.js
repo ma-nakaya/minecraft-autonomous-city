@@ -6,7 +6,7 @@ import {seaArea,huntArea} from './ocean_rules.js';
 import {MusicDirector,sceneFor,preferences,chooseVolume,DEFAULT_VOLUME,VOLUMES} from './music_rules.js';
 const KEY='lanternmap:music.preferences.v1',INIT='lanternmap:initialized_v2';
 const director=new MusicDirector(),combat=new Map();
-const HOSTILE=['lanternmap:abyss_glider','lanternmap:outer_stalker','lanternmap:trial_guardian','lanternmap:rekkyu'];
+const HOSTILE=['lanternmap:abyss_glider','lanternmap:outer_stalker','lanternmap:trial_guardian','lanternmap:rekkyu','lanternmap:pipe_shell'];
 const principal=p=>p.name.normalize('NFC').toLowerCase();
 const once=new Set();
 function fail(code){if(!once.has(code)){once.add(code);console.warn('[lanternmap] music '+code)}}
