@@ -58,6 +58,7 @@ function starter(p){
  }catch(e){console.log("[lanternmap] starter kit unverified: "+e)}
 }
 try{world.afterEvents.playerSpawn.subscribe(ev=>{if(ev.initialSpawn&&active())system.run(()=>starter(ev.player))})}catch(e){console.log("[lanternmap] starter event unavailable")}
+export function giveStarterToPlayer(p){starter(p)}
 export function giveStarterToPresent(){for(const p of world.getAllPlayers())starter(p)}
 // Scope public-world protection to the isolated region and initialized pack only. Missing stable API remains a blocker, not a claim of protection.
 try{world.beforeEvents.playerBreakBlock.subscribe(ev=>{if(!active()||!overworld(ev.player)||!bound(ev.block.location))return;if(!buildCell(ev.block.location))ev.cancel=true})}catch(e){console.log("[lanternmap] break protection unavailable: "+e)}

@@ -1,0 +1,84 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:trial_guardian",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:bonded": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:alert": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:emerging": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_trial",
+          "trial_guardian"
+        ]
+      },
+      "minecraft:health": {
+        "value": 32,
+        "max": 32
+      },
+      "minecraft:collision_box": {
+        "width": 1.36,
+        "height": 2.6
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.17
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:persistent": {},
+      "minecraft:knockback_resistance": {
+        "value": 1
+      },
+      "minecraft:nameable": {
+        "always_show": false
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 1.2,
+            "use_item": false,
+            "swing": true,
+            "interact_text": "action.interact.lanternmap.staff_attack",
+            "on_interact": {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "player"
+              },
+              "event": "lanternmap:staff_attack",
+              "target": "self"
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:staff_attack": {}
+    }
+  }
+}

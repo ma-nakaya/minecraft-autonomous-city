@@ -1,0 +1,42 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:trial_guardian",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/trial_guardian"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.trial_guardian"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.rekkyu.idle",
+        "move": "animation.lanternmap.rekkyu.move",
+        "alert": "animation.lanternmap.rekkyu.alert",
+        "emerge": "animation.lanternmap.trial_guardian.emerge"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "idle": "!query.property('lanternmap:emerging')"
+          },
+          {
+            "move": "!query.property('lanternmap:emerging') && query.modified_move_speed > 0.02"
+          },
+          {
+            "alert": "!query.property('lanternmap:emerging') && query.property('lanternmap:alert')"
+          },
+          {
+            "emerge": "query.property('lanternmap:emerging')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.rekkyu"
+      ]
+    }
+  }
+}

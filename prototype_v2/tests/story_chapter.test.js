@@ -223,3 +223,5 @@ test("survey placement never overwrites a changed cell or re-creates a removed p
  installSurveys(f.world,f.dim,[a]);assert.equal(f.dim.getBlock(site.pos).typeId,"minecraft:air");
  assert.equal(f.state().players.length,0);
 });
+
+test('personal memory testimony remains limited to the two authored residents, no invented completion or cause',()=>{const f=fixture();const nagi=storyFactsFor(f.world,f.entities.find(e=>e.id==='npc-nagi'));const yuno=storyFactsFor(f.world,f.entities.find(e=>e.id==='npc-yuno'));const oru=storyFactsFor(f.world,f.entities.find(e=>e.id==='npc-oru'));assert.ok(nagi.some(x=>x.id==='story2-nagi-memory'&&x.text.includes('未確認')));assert.ok(yuno.some(x=>x.id==='story2-yuno-memory'&&x.text.includes('知らない')));assert.ok(!oru.some(x=>x.id.startsWith('story2-')));assert.equal(f.state().firstReport,null)});

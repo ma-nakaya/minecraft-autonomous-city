@@ -1,0 +1,9 @@
+# v0.70: guardian appearance, original animation and actual battle proof
+
+Issue #100. A new actual trial guardian wakes from a crouched stone shape; root rises, ring turns, jaws/crest move, limbs brace. Original keyframes generated with assets; existing trial guardian geometry only, no imported protected animation/music. Synced `emerging` property triggers 2.6-second client animation; no player input or camera lock. Particle cue around the actual guardian. Presentation uses real participant and HP data, never a separate invented boss or synthetic fight. The guardian neither attacks nor accepts damage while waking (54 ticks, bounded), and after it finishes ordinary combat resumes with the same exact entity. Recovered/loaded guardians do not replay the entrance, and stale display properties are cleared after restart. No new level, reward, faction or arena progress. UI/iOS visual appearance cannot be confirmed from simulated server test alone.
+
+Also, the existing authored Nagi and Yuno testimony (missing loved one and distinction from voluntary road closure) is now included as their limited personal knowledge in existing resident memory observations. This is not a global fact that a player has already solved the cause; no unsupported culprit or closure is fabricated. The narrative's goal is to prevent further harm; actual detailed first event and faction behavior remain later work.
+
+BDS/actual visual tests pending. Node tests validate synced property and animation/keyframes against original geometry, personal testimony scope and unknown cause, plus existing rules. 
+
+QA70_PASS: actual BDS guardian newly spawned with emerging=true and HP32 (outsider not enrolled); strike during entrance leaves HP32, no boss hit; after bounded end same exact entity, actual attack HP32→30. New generation appearance, restart clears stale property without replay, safe abandonment and older victory preserved. Rendering not verified on iOS.

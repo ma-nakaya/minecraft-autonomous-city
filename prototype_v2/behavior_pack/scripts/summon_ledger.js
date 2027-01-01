@@ -290,3 +290,14 @@ export function getActiveSummon(world,player,now=Date.now()){
  if(!r.ok)return r;
  return {ok:true,creature:r.active?r.creatures.find(c=>c.id===r.active)??null:null};
 }
+// Administrative reset planner: preserves shared history and capture uniqueness.
+export function resetSummonRaw(raw,who,archive){
+ if(raw===undefined)return undefined;
+ if(!canonical(who)||!canonical(archive)||who===archive)throw Error('invalid reset identity');
+ const s=validate(JSON.parse(raw));if(s.creatures.some(c=>c.owner===archive)||s.defeatProofs?.some(p=>p.owner===archive))throw Error('archive collision');
+ const changed=s.creatures.some(c=>c.owner===who)||s.defeatProofs?.some(p=>p.owner===who)||s.active.some(x=>x.owner===who)||s.offers.some(x=>x.from===who||x.to===who);
+ if(!changed)return raw;
+ for(const c of s.creatures)if(c.owner===who)c.owner=archive;
+ for(const p of s.defeatProofs??[])if(p.owner===who)p.owner=archive;
+ s.active=s.active.filter(x=>x.owner!==who);s.offers=s.offers.filter(x=>x.from!==who&&x.to!==who);s.revision++;validate(s);const out=JSON.stringify(s);if(bytes(out)>MAX_LEDGER_BYTES)throw Error('reset archive capacity');return out;
+}

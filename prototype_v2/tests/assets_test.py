@@ -154,7 +154,7 @@ def validate():
     names={b["name"] for b in geometry[client["geometry"]["default"]]["bones"]}
     assert "stone_ring" in names
     for tex in client["textures"].values():png(RP/(tex+".png"),(128,128))
-    trial_anims=read(RP/"animations/rekkyu.animation.json")["animations"]
+    trial_anims={**read(RP/"animations/rekkyu.animation.json")["animations"],**read(RP/"animations/trial_guardian.animation.json")["animations"]}
     trial_renders=read(RP/"render_controllers/rekkyu.render.json")["render_controllers"]
     for anim in client["animations"].values():assert anim in trial_anims and set(trial_anims[anim]["bones"]).issubset(names)
     for render in client["render_controllers"]:assert render in trial_renders

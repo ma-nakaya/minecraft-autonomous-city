@@ -6,6 +6,6 @@ export const INTRO_SHOTS=Object.freeze([
 ]);
 export const INTRO_TICKS=440;
 export const introIdentity=p=>typeof p?.name==='string'&&p.name.trim().length>0?p.name.normalize('NFC').toLowerCase():null;
-export function introRead(raw,who){if(raw===undefined)return null;try{const s=JSON.parse(raw);return s?.v===1&&s.who===who&&['started','done','skipped'].includes(s.phase)?s:undefined}catch{return undefined}}
-export function introDecision({valid,current,initial,health,initialHealth,age,dimension,initialDimension}){if(!valid||dimension!==initialDimension||!Number.isFinite(health)||health<=0||health<initialHealth)return 'skip';if(!current||!initial||Math.hypot(current.x-initial.x,current.y-initial.y,current.z-initial.z)>.8)return 'skip';if(age>=INTRO_TICKS)return 'done';return 'play'}
+export function introRead(raw,who){if(raw===undefined)return null;try{const s=JSON.parse(raw);return s?.v===1&&s.who===who&&['started','done','skipped'].includes(s.phase)&&(s.permissions===undefined||typeof s.permissions.move==='boolean'&&typeof s.permissions.look==='boolean')?s:undefined}catch{return undefined}}
+export function introDecision({valid,current,initial,health,initialHealth,age,dimension,initialDimension}){if(!valid||dimension!==initialDimension||!Number.isFinite(health)||health<=0||health<initialHealth)return 'skip';if(!current||!initial||Math.hypot(current.x-initial.x,current.y-initial.y,current.z-initial.z)>3)return 'skip';if(age>=INTRO_TICKS)return 'done';return 'play'}
 export function introShot(age){return INTRO_SHOTS.findLast?INTRO_SHOTS.findLast(s=>s.at<=age):[...INTRO_SHOTS].reverse().find(s=>s.at<=age)}
