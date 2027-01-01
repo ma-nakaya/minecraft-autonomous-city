@@ -1,0 +1,29 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "lanternmap:lake_breathing_elixir"
+    },
+    "tags": [
+      "lanternmap_alchemy"
+    ],
+    "ingredients": [
+      {
+        "item": "lanternmap:lake_shell"
+      },
+      {
+        "item": "lanternmap:lake_shell"
+      },
+      {
+        "item": "lanternmap:north_petals"
+      }
+    ],
+    "result": {
+      "item": "lanternmap:breathing_elixir",
+      "count": 1
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}

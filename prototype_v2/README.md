@@ -93,3 +93,7 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [マキヅノと森の縄張り（v0.113）](docs/RIDGE_RAM_V1130.md)
 
 [ヨルガラ戦闘の修正と測量所（v0.114）](docs/NORTHWOOD_COMBAT_GUIDE_V1140.md)
+
+[水鏡の湖の水中探索（v0.115）](docs/MIRROR_LAKE_V1150.md)
+
+[自然な地上世界と移動の設計方針](docs/WORLD_NATURAL_DESIGN.md)

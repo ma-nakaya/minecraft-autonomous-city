@@ -79,6 +79,12 @@
     },
     "lanternmap_orchard_berry": {
       "textures": "textures/items/orchard_berry"
+    },
+    "lanternmap_lake_shell": {
+      "textures": "textures/items/lake_shell"
+    },
+    "lanternmap_lake_memory": {
+      "textures": "textures/items/lake_memory"
     }
   }
 }
