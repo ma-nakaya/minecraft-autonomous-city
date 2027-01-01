@@ -1,3 +1,4 @@
+import {chapterArchive} from './ground_chapter.js';
 import {world,system} from '@minecraft/server';
 import {ARCHIVE_PLAN as P,ARCHIVE_SHA as SHA} from './northwood_archive_plan.js';
 import {groundTileReady} from './ground_tile.js';
@@ -83,6 +84,7 @@ system.runInterval(()=>{if(!ready()||!world.getAllPlayers().some(p=>eligible(p)&
 function claim(p){
  const d=p.dimension,s=gate(),now=current(d);
  if(s?.phase!=='open'||!gatePhysical(s,now.g,now.lens)){sendReadable(p,'奥の記録を読むには、測量装置を動かそう。');return true}
+ if(!chapterArchive(p)){sendReadable(p,'航路の記録を確認できないよ。');return true}
  const who=owner(p),k=RECEIPT+encodeURIComponent(who),r=chartRecord(world.getDynamicProperty(k),who);
  if(!r){sendReadable(p,'航路図の記録を確認できないよ。');return true}
  if(r.phase==='done'){sendReadable(p,'【北方の航路図】北の湖から森を越えた街道が描かれている。地図にない集落の記録だ。');return true}

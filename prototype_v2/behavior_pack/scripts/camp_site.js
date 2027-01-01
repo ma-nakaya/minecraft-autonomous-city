@@ -1,3 +1,4 @@
+import {chapterCamp} from './ground_chapter.js';
 import {world} from '@minecraft/server';
 import {CAMP_PLAN as P} from './camp_plan.js';
 import {GROUND_NORTHWOOD as G} from './ground_northwood_plan.js';
@@ -38,7 +39,7 @@ function loot(p,s){if(s.loot==='done'){sendReadable(p,'宝箱：この人の分�
 }
 export function campTap(p,b){if(!campBlock(b)||!visibleBlock(p,b.location,.35,4))return false;const s=record(p);if(!s){sendReadable(p,'野営地の記録を確認できない。');return true}if(same(b,P.cache))return loot(p,s);
  if(!s.found&&!save(p,{...s,found:true}))return true;
- sendReadable(p,'【旧街道の野営地】ここでは森を通る人々が荷物を積み替えていた。今はヨルガラが身を寄せている。争わずに街道を進むこともできる。');return true
+ sendReadable(p,'【旧街道の野営地】ここでは森を通る人々が荷物を積み替えていた。今はヨルガラが身を寄せている。争わずに街道を進むこともできる。');chapterCamp(p);return true
 }
 export function campCue(p){if(!campReady()||p.location.y> -12)return null;for(const [q,label] of [[P.clue,'旧街道の記録'],[P.cache,'野営地の宝箱']]){const pt=pos(q);if(Math.hypot(p.location.x-pt.x-.5,p.location.y-pt.y-.5,p.location.z-pt.z-.5)<4&&visibleBlock(p,pt,.35,4))return label+'：タップ'}return null}
 export function campSummary(p){try{if(!campReady())return '';const s=record(p);return s?.found?'\n北の森の旧街道：野営地を発見・宝箱'+(s.loot==='done'?'受取済み':'未取得'):'\n北の森の旧街道：林の向こうから煙が見える場所がある。'}catch{return ''}}
