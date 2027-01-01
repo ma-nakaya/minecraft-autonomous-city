@@ -30,7 +30,7 @@ import {beginOceanInstall,oceanStatus,oceanBlock,oceanTap,oceanCue,oceanSummary,
 import {outerStatus} from './outer_guard.js';
 import {abyssStatus} from './abyss.js';
 import {beginCoastInstall,coastStatus,coastBlock,coastTap,coastCue,coastSummary} from './coast.js';
-import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialAttack,trialCombatRequest} from "./trial.js";
+import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialAttack,trialCombatRequest,trialCombatMetrics} from "./trial.js";
 import {beginRegionInstall,regionStatus,regionBlock,regionTap,regionCue,regionSummary} from "./region.js";
 import {DRAIN_PLAN} from "./drain_plan.js";
 import {clockStatus,clockSummary} from "./dayclock.js";
@@ -47,7 +47,7 @@ import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js
 import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue,migrateDrainDiscovery} from "./drain.js";
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
-import {summonChatCommand,handleSummonChat,tickSummons,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons} from "./summon_game.js";
+import {summonChatCommand,handleSummonChat,tickSummons,tickSummonMotion,useSummonWhistle,companionDeath,companionOwnerFor,companionParticipated,summonNearbyHint,combatChatCommand,handleCombatChat,playerAttack,configureEastSummons} from "./summon_game.js";
 import {tickEcology,onEcologyDeath,tickEcologyMotion,predatorDangerAt,wildlifeFactsFor} from "./ecology.js";
 import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatus,interiorChatCommand,handleInteriorChat,interiorInspectTarget,inspectInteriorTarget,interiorTapHint} from "./interior.js";
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
@@ -56,11 +56,13 @@ import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent} from "./g
 const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"initialized_v2";
 const TAG=NS+"npc.",DIM="overworld",SESSION=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
 const anchors=Object.fromEntries(LAYOUT.residents.map(v=>[v.id,v]));
-const states=new Map(),quarantined=new Set(),pending=new Map(),trips=new Map(),routeJobs=new Map(),due=new Map(),openForms=new Set();
+const lastResidentSave=new Map();const states=new Map(),quarantined=new Set(),pending=new Map(),trips=new Map(),routeJobs=new Map(),due=new Map(),openForms=new Set();
 let lastRouteTick=-1,routeRound=0;
-const perf={};
+const perf={};let perfPlayers=false,previousTickAt=0;
+const tickGap={n:0,total:0,max:0,over75:0,over100:0};
+system.runInterval(()=>{const now=Date.now();if(perfPlayers&&previousTickAt){const gap=now-previousTickAt;tickGap.n++;tickGap.total+=gap;tickGap.max=Math.max(tickGap.max,gap);if(gap>75)tickGap.over75++;if(gap>100)tickGap.over100++}previousTickAt=now},1);
 function timed(kind,fn){const start=Date.now();try{return fn()}finally{const elapsed=Date.now()-start,r=perf[kind]??(perf[kind]={n:0,max:0,over40:0,total:0});r.n++;r.max=Math.max(r.max,elapsed);r.total+=elapsed;if(elapsed>40)r.over40++}}
-system.runInterval(()=>{if(world.getDynamicProperty(INIT)&&world.getAllPlayers().length){log("perf "+JSON.stringify(perf));for(const key of Object.keys(perf))delete perf[key]}},1200);
+system.runInterval(()=>{if(world.getDynamicProperty(INIT)&&perfPlayers)log("perf "+JSON.stringify({...perf,tickGap}));for(const key of Object.keys(perf))delete perf[key];for(const key of Object.keys(tickGap))tickGap[key]=0},1200);
 const offscreenPause=new Map(),routeFailures=new Map(),guides=new Map();
 function observed(entity,actors,range=48){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=range)}
 let seq=0,brainBackoff=0,lastBrainError=0,initInProgress=false,brainReason="";
@@ -148,7 +150,7 @@ function actorMap(){const map=new Map();for(const e of loadedResidents()){const 
  for(const p of world.getAllPlayers()){if(p.dimension.id==="minecraft:overworld"||p.dimension.id==="overworld")map.set(playerKey(p),p)}return map}
 function store(s){if(quarantined.has(s.id))return false;try{
  const raw=JSON.stringify(s);if(raw.length>27000)throw Error("resident state too large");world.setDynamicProperty(NS+"sim_clock",time());world.setDynamicProperty(NS+"brain."+s.id,raw);if(world.getDynamicProperty(NS+"brain."+s.id)!==raw)throw Error("resident write not confirmed");
- return true;
+ lastResidentSave.set(s.id,{revision:s.revision,at:system.currentTick});return true;
  }catch(e){quarantined.add(s.id);log(s.id+" persistence failed; stopped until inspected: "+e);return false}}
 function state(id){if(quarantined.has(id))return null;if(states.has(id))return states.get(id);
  try{const raw=world.getDynamicProperty(NS+"brain."+id);if(raw===undefined)throw Error("missing state (no auto reset)");const s=loadState(raw,PROFILE_BY_ID[id],time());states.set(id,s);return s}
@@ -236,6 +238,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"machine_health"&&isServerEvent(ev))system.run(()=>log("machine health status "+JSON.stringify(machineHealthStatus())));
  if(ev.id===NS+"clock_status"&&isServerEvent(ev))system.run(()=>log("clock status "+JSON.stringify(clockStatus())));
  if(ev.id===NS+"tutorial_install"&&isServerEvent(ev))system.run(()=>log("tutorial install "+beginTutorialInstall()));
+ if(ev.id===NS+"trial_combat_status"&&isServerEvent(ev))system.run(()=>log("trial combat status "+JSON.stringify(trialCombatMetrics())));
  if(ev.id===NS+"scenic_status"&&isServerEvent(ev))system.run(()=>log("scenic status "+JSON.stringify(scenicStatus())));
  if(ev.id===NS+"battle_display_status"&&isServerEvent(ev))system.run(()=>log("battle display status "+JSON.stringify(battleDisplayStatus())));
  if(ev.id===NS+"tutorial_status"&&isServerEvent(ev))system.run(()=>log("tutorial status "+JSON.stringify(tutorialStatus())));
@@ -842,17 +845,28 @@ system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const r=in
 const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicProperty(INIT)===true,
  resolve:e=>{if(e.typeId!==NS+"resident")return null;const id=residentId(e);return PROFILE_BY_ID[id]?id:null},
  open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
+
+const directItemAt=new Map();
+function directCombatItem(p,type){
+ try{
+  if(!p?.isValid||!world.getDynamicProperty(INIT)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return false;
+  const key=p.id+":"+type,now=system.currentTick;if((directItemAt.get(key)??0)>now)return false;directItemAt.set(key,now+12);
+  system.run(()=>{if(p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!==type)return;if(type===NS+"binding_whistle")useSummonWhistle(world,p);else if(!trialCombatRequest(p))playerAttack(world,p,null,Date.now(),true)});return true
+ }catch{return false}
+}
+try{system.beforeEvents.startup.subscribe(ev=>{ev.itemComponentRegistry.registerCustomComponent(NS+"use_whistle",{onUse:e=>directCombatItem(e.source,NS+"binding_whistle")});ev.itemComponentRegistry.registerCustomComponent(NS+"use_staff",{onUse:e=>directCombatItem(e.source,NS+"guard_staff")})});log("direct combat items registered")}catch{log("direct combat items unavailable")}
+try{world.afterEvents.itemUse.subscribe(ev=>{if([NS+"binding_whistle",NS+"guard_staff"].includes(ev.itemStack?.typeId))directCombatItem(ev.source,ev.itemStack.typeId)})}catch{}
 setEastCompanionOwner(companionOwnerFor);
 configureEastSummons({capture:eastCaptureVeilback,hostiles:d=>[...eastHostiles(d),...tutorialHostiles(d)],node:eastNodeState});
 configureTutorialOwner(companionOwnerFor);
 try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(residentTap.queue(ev.player,ev.target))return;if([NS+'cinderling',NS+'pipe_shell'].includes(ev.target.typeId)&&ev.player.getComponent('minecraft:inventory')?.container?.getItem(ev.player.selectedSlotIndex)?.typeId===NS+'guard_staff'){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}if(eastObserve(ev.player,ev.target))return;if(hasMenuSelected(ev.player)){menu.request(ev.player);return}if(ev.target.typeId==="lanternmap:trial_guardian"){const p=ev.player,target=ev.target;system.run(()=>trialAttack(p,target));return}if(ev.target.typeId==="lanternmap:rekkyu"){const p=ev.player,target=ev.target;system.run(()=>playerAttack(world,p,target,Date.now(),true));return}})}catch(err){log("interact unavailable: "+err)}
 try{world.afterEvents.entityHurt.subscribe(ev=>registerCreatureHit(ev.hurtEntity,system.currentTick))}catch(err){log("creature hurt event unavailable: "+err)}
-try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)})}catch(err){log("ecology death event unavailable")}
-system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);
+try{world.afterEvents.entityDie.subscribe(ev=>{if(world.getDynamicProperty(INIT)){if(!companionDeath(world,ev.deadEntity))onEcologyDeath(world,ev,companionOwnerFor,Date.now(),companionParticipated)}})}catch(err){log("ecology death event unavailable")}
+system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();perfPlayers=ps.length>0;timed("ecology",()=>tickEcology(world,dim(),ps));timed("summons",()=>tickSummons(world,dim(),ps))}catch(e){if(system.currentTick%200===0)log("ecology/summons tick unavailable")}},20);
 system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{tickDrainInstall(world,dim());tickInteriorInstall(world,dim());tickHomeInterior(world,dim());tickWarehouseGate(world,dim())}catch{if(system.currentTick%200===0)log("interior tick unavailable")}},20);
-system.runInterval(()=>{
+system.runInterval(()=>timed("main4",()=>{
  if(!world.getDynamicProperty(INIT))return;
- const actors=actorMap();timed("predatorMotion",()=>tickEcologyMotion(dim()));timed("neutralCreature",()=>tickCreatures(dim(),world.getAllPlayers(),system.currentTick));try{tickOuter(world,dim(),system.currentTick,m=>log("outer: "+m))}catch(err){if(system.currentTick%200===0)log("outer creature: "+err)}
+ const actors=timed("actors4",actorMap);timed("summonMotion",()=>tickSummonMotion(world,dim()));timed("predatorMotion",()=>tickEcologyMotion(dim()));timed("neutralCreature",()=>tickCreatures(dim(),world.getAllPlayers(),system.currentTick));try{tickOuter(world,dim(),system.currentTick,m=>log("outer: "+m))}catch(err){if(system.currentTick%200===0)log("outer creature: "+err)}
  for(const [id,g] of guides){
   if(actors.has(id)){g.missingSince=null;continue}
   g.missingSince??=system.currentTick;
@@ -861,7 +875,7 @@ system.runInterval(()=>{
  for(const ended of sessions.expire(system.currentTick,(a,b)=>{const x=actors.get(a),y=actors.get(b);return !!(x&&y&&x.dimension.id===y.dimension.id&&distance(x.location,y.location)<=chatRange+.5&&canSee(dim(),x.location,y.location))})){clearLease(ended.session,ended.reason)}
  const ordered=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const offset=routeRound++%Math.max(1,ordered.length);
  for(const [id,e] of [...ordered.slice(offset),...ordered.slice(0,offset)]){const s=state(id);if(!s)continue;try{
-  const awake=reconcile(e,s),session=sessions.get(id);syncPresentation(e,s,session);
+  const awake=timed("residentReconcile",()=>reconcile(e,s)),session=sessions.get(id);timed("residentPresentation",()=>syncPresentation(e,s,session));
   if(!awake||quarantined.has(id))continue;
   if(s.action?.kind==="guide"){tickGuide(e,s,actors);continue}
   if(session){
@@ -875,16 +889,16 @@ system.runInterval(()=>{
   act(e,s,actors)
  }catch(err){fail(s,e,"runtime: "+err)}}
 
-},4);
+}),4);
 let stateRound=0;
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;
- const actors=actorMap(),hasPlayer=[...actors.keys()].some(isPlayer);pollDecisions(actors);
+ const actors=timed("actors10",actorMap),hasPlayer=[...actors.keys()].some(isPlayer);pollDecisions(actors);
  if(stateRound%4===0&&hasPlayer){tickWorld();tickStory(world,dim())}
  const residentEntries=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const selected=residentEntries[stateRound++%Math.max(1,residentEntries.length)];
  for(const [id,e] of selected?[selected]:[]){const s=state(id);if(!s)continue;
  try{if(settleEconomyMeals(s))store(s);for(const fact of (observed(e,actors)?[...worldFactsFor(e),...machineFactsFor(e),...developmentFacts(e),...economyFacts(e),...storyFactsFor(world,e),...wildlifeFactsFor(dim(),e,time())]:[])){if(!s.history.some(h=>h.factId===fact.id))record(s,"observed",fact.text,time(),{factId:fact.id})}updateNeeds(s,time(),{working:s.action?.kind==="work"&&s.action.phase==="acting",sleeping:s.action?.phase==="sleeping",social:[...actors].some(([x,o])=>x!==id&&distance(e.location,o.location)<=4)});
  const lr=sessions.get(id);const filtered=s.inbox.filter(m=>isPlayer(m.from)?actors.has(m.from)&&time()-m.tick<20*90:!!lr&&!lr.human&&partnerOf(lr,id)===m.from&&time()-m.tick<20*90);if(filtered.length!==s.inbox.length){s.inbox=filtered;record(s,"conversation_expired","会話の有効期限切れ",time())}
- if(store(s))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
+ const saved=lastResidentSave.get(id);if(saved&&saved.revision===s.revision&&system.currentTick-saved.at<100||timed("residentCheckpoint",()=>store(s)))queueDecision(id,e,s,actors)}catch(err){log(id+" state tick "+err)}}
 },10);
 

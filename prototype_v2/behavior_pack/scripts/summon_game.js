@@ -3,7 +3,7 @@ import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offe
 import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './ecology.js';
 import {trialTarget} from "./trial_rules.js";
 import {storyMissionEligible} from './story_chapter.js';
-import {typeAt,canSee,nextMotion,stopMotion,planWalk} from './navigation.js';
+import {typeAt,canSee,nextMotion,stopMotion,planWalk,planWalkSteps} from './navigation.js';
 import {LAYOUT} from './layout.js';
 import {SURVEYS,SURVEY_TYPE} from './investigation.js';
 import {EAST_PLAN} from './east_plan.js';
@@ -14,6 +14,7 @@ const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'
 const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
 const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on']);
+export const PLAYER_ATTACK_REACH=4.2,ACQUIRE=8,RETAIN=12,OWNER_LEASH=18;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const principal=p=>p.name.normalize('NFC').toLowerCase();
 function hash(s,seed){let h=seed;for(const x of s){h=Math.imul(h^x.codePointAt(0),16777619)}return (h>>>0).toString(16)}
@@ -21,9 +22,9 @@ const personId=p=>hash(principal(p),2166136261)+hash(principal(p),1234567);
 const bondTag=e=>{try{return e.getTags().find(t=>/^bond:s[1-9]\d*$/.test(t))?.slice(5)}catch{return null}};
 function entities(d){return Object.values(types).flatMap(type=>d.getEntities({type})).filter(e=>!!bondTag(e))}
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
-const playerAttackAt=new Map(),puzzleHolds=new Map();
+const playerAttackAt=new Map(),puzzleHolds=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0;
 export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
-export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
+export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 function gamePlayer(p){try{return p.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 function validSummonPlayer(p){return gamePlayer(p)&&['minecraft:overworld','overworld'].includes(p.dimension.id)}
 function near(a,b,range){try{return a.dimension.id===b.dimension.id&&gap(a.location,b.location)<=range&&canSee(a.dimension,a.location,b.location)}catch{return false}}
@@ -52,8 +53,8 @@ export const combatChatCommand=raw=>typeof raw==='string'&&/^戦闘\s*[：:]\s*�
 export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=false){
  if(!validSummonPlayer(p))return {ok:false,reason:'mode'};
  try{
-  const d=p.dimension,s=readEcology(world,now),eligible=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&near(p,v.e,3)&&ecologyClear(d,v.slot,v.e.location)&&s.slots[v.slot.id].gen===v.gen&&s.slots[v.slot.id].state==='alive'&&isCapturedWild(world,v.wildId)===false);
-  eligible.push(...eastHostiles(d).filter(v=>near(p,v.e,3)));
+  const d=p.dimension,s=readEcology(world,now),eligible=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&near(p,v.e,PLAYER_ATTACK_REACH)&&ecologyClear(d,v.slot,v.e.location)&&s.slots[v.slot.id].gen===v.gen&&s.slots[v.slot.id].state==='alive'&&isCapturedWild(world,v.wildId)===false);
+  eligible.push(...eastHostiles(d).filter(v=>near(p,v.e,PLAYER_ATTACK_REACH)));
   const selected=target?eligible.find(v=>v.e.id===target.id):eligible.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location))[0];
   if(!selected)return {ok:false,reason:'not_in_range'};
   const key=principal(p);if((playerAttackAt.get(key)||0)>now)return {ok:false,reason:'cooldown'};
@@ -62,6 +63,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   let durability=null;if(staff){durability=held.getComponent('minecraft:durability');if(!durability||durability.damage>=durability.maxDurability)return {ok:false,reason:'staff_invalid'}}
   playerAttackAt.set(key,now+1200);
   const damage=staff?2:1;const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
+  const own=getActiveSummon(world,p,now);if(own.ok&&own.creature){guards.add(own.creature.id);combatTargets.set(own.creature.id,{id:selected.e.id,until:now+12000})}
   if(staff){try{if(durability.damage+1>=durability.maxDurability)inv.setItem(slot,undefined);else{durability.damage+=1;inv.setItem(slot,held)}}catch{say(p,'装備耐久の反映を確認できませんでした。')}}
   try{p.onScreenDisplay.setActionBar('敵対個体への攻撃 '+damage)}catch{}
   return {ok:true,damage};
@@ -116,22 +118,22 @@ export function handleSummonChat(world,p,raw){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active)}
+   if(state.active){lastSummon.set(principal(p),state.active);recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active)}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
    const c=state.creatures.find(v=>v.id===cmd.id);if(!c){say(p,'自分の図鑑の個体IDを指定してね。');return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active)}
+   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.nameTag=c.name+' Lv'+c.level;try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);say(p,detail(c)+' を召喚した！')}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.nameTag=c.name+' Lv'+c.level;try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);guards.add(c.id);followOnly.delete(c.id);lastSummon.set(principal(p),c.id);say(p,detail(c)+' を召喚した！')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }
   if(cmd.kind==='護衛'||cmd.kind==='追従'){
    if(!state.active){say(p,'先に召喚してください。');return true}
-   if(cmd.kind==='護衛')guards.add(state.active);else {guards.delete(state.active);puzzleHolds.delete(state.active)}
+   if(cmd.kind==='護衛'){guards.add(state.active);followOnly.delete(state.active)}else {guards.delete(state.active);followOnly.add(state.active);puzzleHolds.delete(state.active);combatTargets.delete(state.active)}
    say(p,cmd.kind==='護衛'?'近くの敵対野生個体から護衛する。':'追従に戻す。');return true
   }
   if(cmd.kind==='交換'){
@@ -155,10 +157,25 @@ export function handleSummonChat(world,p,raw){
   return true;
  }catch{say(p,'状態の照合に失敗したため操作を中止しました。');return true}
 }
+export function useSummonWhistle(world,p){
+ if(!validSummonPlayer(p)||p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId!=="lanternmap:binding_whistle")return false;
+ const state=readSummonLedger(world,p);if(!state.ok){tellFailure(p,state);return false}
+ if(state.active)return handleSummonChat(world,p,"召喚獣:戻す");
+ if(!state.creatures.length)return handleSummonChat(world,p,"召喚獣:捕獲");
+ const id=lastSummon.get(principal(p)),c=state.creatures.find(v=>v.id===id)??state.creatures[0];
+ return handleSummonChat(world,p,"召喚獣:召喚 "+c.id)
+}
+export function companionDeath(world,e){
+ const id=bondTag(e),p=id?owners.get(id):null;if(!p||!validSummonPlayer(p))return false;
+ const r=getActiveSummon(world,p);if(!r.ok||r.creature?.id!==id)return false;
+ if(!setActiveSummon(world,p,null).ok)return false;
+ lastSummon.set(principal(p),id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
+ say(p,r.creature.name+" は戦闘不能。仲間の記録は残っている。結び笛で再召喚できる。");return true
+}
 export function companionOwnerFor(e){
  const id=bondTag(e),p=id?owners.get(id):null;
  // Revalidate proximity before assigning a kill to a player (canonical owner map from last tick).
- try{return p&&validSummonPlayer(p)&&near(p,e,12)?p:null}catch{return null}
+ try{return p&&validSummonPlayer(p)&&p.dimension.id===e.dimension.id&&gap(p.location,e.location)<=OWNER_LEASH?p:null}catch{return null}
 }
 export function holdSummonOnPlate(world,p,target){
  if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
@@ -178,25 +195,34 @@ function holdTick(d,e,p,c,now){
  if(!h.path.length){puzzleHolds.delete(c.id);return false}
  if(!nextMotion(e,d,h.path[0]).ok){puzzleHolds.delete(c.id);stopMotion(e)}return true
 }
+function routedMove(d,e,c,target,now,talk=false,reach=2.6){
+ const id=c.id,at=e.location;let route=routes.get(id);
+ const direct=Math.hypot(target.x-at.x,target.z-at.z);
+ if((!route||route.until<now||!route.path.length)&&!routeJobs.has(id)&&direct>.3&&Math.abs(target.y-at.y)<.3){
+  const n=Math.min(1,direct),q={x:at.x+(target.x-at.x)/direct*n,y:at.y,z:at.z+(target.z-at.z)/direct*n};
+  if([.25,.5,.75,1].every(t=>companionClear(d,c.species,{x:at.x+(q.x-at.x)*t,y:at.y,z:at.z+(q.z-at.z)*t}))&&nextMotion(e,d,q).ok){routes.delete(id);return}
+ }
+
+ if(!route||route.talk!==talk||gap(route.goal,target)>2||route.until<now){
+  let job=routeJobs.get(id);
+  if(!job||job.talk!==talk||gap(job.goal,target)>1.5||gap(job.from,at)>.65){
+   const from={...at};job={from,goal:{...target},talk,gen:planWalkSteps(d,from,target,{talk,talkReach:reach,maxNodes:180,nodesPerSlice:12,allow:q=>companionClear(d,c.species,q)})};routeJobs.set(id,job)
+  }
+  if(routeBudget<=0){stopMotion(e);return}
+  routeBudget--;const r=job.gen.next();if(!r.done){stopMotion(e);return}
+  routeJobs.delete(id);if(!r.value?.length){stopMotion(e);routes.set(id,{goal:{...target},talk,path:[],until:now+1000});return}
+  route={goal:{...target},talk,path:r.value,until:now+4000};routes.set(id,route)
+ }
+ while(route.path.length&&gap(at,route.path[0])<.32)route.path.shift();
+ if(!route.path.length){routes.delete(id);stopMotion(e);return}
+ const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
+ const step={x:at.x+(q.x-at.x)/n*Math.min(.5,n),y:at.y,z:at.z+(q.z-at.z)/n*Math.min(.5,n)};
+ if(!companionClear(d,c.species,step)||!nextMotion(e,d,q).ok){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
+}
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
- if(dist<2.5||dist>24){stopMotion(e);routes.delete(c.id);return}
- let route=routes.get(c.id);
- if(!route||gap(route.dest,b)>3||route.until<now){
-  const goals=[[2,0],[-2,0],[0,2],[0,-2]].map(([x,z])=>({x:Math.floor(b.x+x)+.5,y:Math.floor(b.y+.06),z:Math.floor(b.z+z)+.5})).filter(q=>companionClear(d,c.species,q));
-  const dest=goals.sort((x,y)=>gap(a,x)-gap(a,y))[0];
-  if(!dest){stopMotion(e);return}
-  const path=planWalk(d,a,dest,{maxNodes:180});
-  if(!path?.length){stopMotion(e);routes.set(c.id,{dest:{...b},path:[],until:now+2000});return}
-  route={dest:{...b},path:path,until:now+5000};routes.set(c.id,route)
- }
- while(route.path.length&&gap(e.location,route.path[0])<.35)route.path.shift();
- if(!route.path.length){stopMotion(e);return}
- const target=route.path[0],dxy=Math.hypot(target.x-a.x,target.z-a.z);
- if(dxy<.05){stopMotion(e);return}
- const q={x:a.x+(target.x-a.x)/dxy*Math.min(.5,dxy),y:a.y,z:a.z+(target.z-a.z)/dxy*Math.min(.5,dxy)};
- if(!companionClear(d,c.species,q)){stopMotion(e);routes.delete(c.id);return}
- nextMotion(e,d,target);
+ if(dist<2.5||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+ routedMove(d,e,c,b,now,true)
 }
 const explorationCues=new Map();
 function companionSense(d,e,p,c,now){
@@ -212,60 +238,62 @@ function companionSense(d,e,p,c,now){
  say(p,c.name+(c.species==='veilback'?' が採取できる薄霞花を見つけた。':c.species==='cinderling'?' が旧設備の手掛かりを見つけた。':c.species==='mete'?' が近くの調査碑に気づいた。':' が近くの水路設備の振動を感じ取った。')+' X'+Math.floor(found.p.x)+' Z'+Math.floor(found.p.z));
  try{const a=e.location,b=found.p;e.setRotation({x:0,y:Math.atan2(a.x-b.x,b.z-a.z)*180/Math.PI})}catch{}
 }
-// Maintain a destination-adjacent route instead of repeatedly walking into a rune.
-function chaseTrial(d,e,enemy,c,now){
- const a=e.location,q=enemy.location;
- let route=trialRoutes.get(c.id);
- if(!route||gap(q,route.goal)>2||route.until<now||!route.path.length){
-  const goals=[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[1.3,1.3],[-1.3,1.3],[1.3,-1.3],[-1.3,-1.3]].map(([x,z])=>({x:Math.floor(q.x+x)+.5,y:Math.floor(q.y+.06),z:Math.floor(q.z+z)+.5})).filter(v=>companionClear(d,c.species,v)&&gap(v,q)<=2.15&&canSee(d,v,q)).sort((x,y)=>gap(a,x)-gap(a,y));
-  for(const dest of goals.slice(0,3)){const path=planWalk(d,a,dest,{maxNodes:120});if(!path?.length)continue;route={goal:{...q},path,until:now+4000};trialRoutes.set(c.id,route);break}
- }
- if(!route?.path?.length){stopMotion(e);return}
- while(route.path.length&&gap(e.location,route.path[0])<.28)route.path.shift();
- if(!route.path.length){trialRoutes.delete(c.id);stopMotion(e);return}
- if(!nextMotion(e,d,route.path[0]).ok){trialRoutes.delete(c.id);stopMotion(e)}
-}
 const exploreSites=['overlook','oldSettlement','ridgeTrail','oldCargoLine','lightView'];
+const followOnly=new Set();
 export function tickSummons(world,d,players,now=Date.now()){
- const all=entities(d);owners.clear();
- const active=new Map();
+ const all=entities(d);owners.clear();manifestations.clear();const active=new Map();
  for(const p of players){if(!validSummonPlayer(p))continue;const r=getActiveSummon(world,p,now);if(!r.ok){for(const e of all)stopMotion(e);return}if(r.creature)active.set(r.creature.id,{p,c:r.creature})}
- const seen=new Set();for(const e of all){
+ const seen=new Set();
+ for(const e of all){
   const id=bondTag(e),info=active.get(id);
-  // Only one loaded manifestation can act. An absent owner does not change the ledger.
   if(!info||seen.has(id)){remove(e);continue}
   seen.add(id);const {p,c}=info;
   if(!validSummonPlayer(p)||e.typeId!==types[c.species]){remove(e);continue}
-  if(gap(e.location,p.location)>24){stopMotion(e);continue}
-  owners.set(id,p);
-  try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
-  if(holdTick(d,e,p,c,now))continue;
-  const trial=trialTarget(world,d,p,c);
-  if(guards.has(id)||trial){
-   const wild=guards.has(id)?[...loadedWild(d).filter(v=>v.slot.species==='rekkyu'),...eastHostiles(d)].find(v=>near(e,v.e,5)&&near(p,v.e,10)):null;
-   const enemy=trial&&near(p,trial,12)&&gap(e.location,trial.location)<10?trial:wild?.e;
-   if(enemy){
-    if(gap(e.location,enemy.location)<=2.1&&canSee(d,e.location,enemy.location)){
-     stopMotion(e);if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId,{owner:p.id,id:c.id,at:now})}catch{}};continue;
-    }
-    if(trial&&enemy.id===trial.id){chaseTrial(d,e,enemy,c,now);continue}
-    const q=enemy.location,a=e.location,n=Math.hypot(q.x-a.x,q.z-a.z);
-    if(n>.01){const step={x:a.x+(q.x-a.x)/n*.45,y:a.y,z:a.z+(q.z-a.z)/n*.45};if(companionClear(d,c.species,step)){nextMotion(e,d,q);continue}
-
-    }
+  owners.set(id,p);if(!followOnly.has(id))guards.add(id);manifestations.set(id,{e,p,c});try{const name=c.name+' Lv'+c.level;if(e.nameTag!==name)e.nameTag=name}catch{}
+  // Grounded discovery is checked separately from frequent motion.
+  if(gap(e.location,p.location)<7){
+   companionSense(d,e,p,c,now);
+   for(const site of exploreSites){const pos=LAYOUT.sites[site];if(!pos||gap(p.location,pos)>4||gap(e.location,pos)>6||!companionClear(d,c.species,e.location))continue;
+    const ev='explore:'+id+':'+site;if(xpChecked.has(ev))continue;const r=recordSummonActivity(world,p,{creatureId:id,evidenceId:ev,kind:'explore'},now);xpChecked.add(ev);if(r.ok)say(p,c.name+' 探索で '+r.awarded+' XP を得た。')
    }
   }
-  if(!trial)trialRoutes.delete(c.id);
-  follow(d,e,p,c,now);companionSense(d,e,p,c,now);
-  for(const site of exploreSites){
-   const pos=LAYOUT.sites[site];if(!pos||gap(p.location,pos)>4||gap(e.location,pos)>6||!companionClear(d,c.species,e.location))continue;
-   const ev='explore:'+id+':'+site;
-   if(xpChecked.has(ev))continue;const r=recordSummonActivity(world,p,{creatureId:id,evidenceId:ev,kind:'explore'},now);xpChecked.add(ev);
-   if(r.ok)say(p,c.name+' が探索で '+r.awarded+' XP を得た'+(r.levelUp?'！レベルアップ':'。'));
-  }
  }
+ hostiles=active.size?[...loadedWild(d).filter(v=>v.slot.species==='rekkyu'),...eastHostiles(d)]:[];
+ for(const id of followOnly)if(!active.has(id))followOnly.delete(id);for(const id of guards)if(!active.has(id))guards.delete(id);
+ for(const m of [routes,routeJobs,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,until] of explorationCues)if(until<=now)explorationCues.delete(id);
  for(const [id,l] of offerLinks)if(l.until<now)offerLinks.delete(id);
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
+}
+function alive(e){try{return e?.isValid&&e.getComponent('minecraft:health')?.currentValue>0}catch{return false}}
+export function tickSummonMotion(world,d,now=Date.now()){
+ routeBudget=1;
+ for(const [id,{e,p,c}] of manifestations){
+  try{
+   if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
+   const dist=gap(e.location,p.location);if(dist>28){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+   if(holdTick(d,e,p,c,now))continue;
+   const trial=trialTarget(world,d,p,c);
+   let wild=null,enemy=null;
+   if(alive(trial)&&gap(trial.location,p.location)<=OWNER_LEASH&&gap(trial.location,e.location)<=16)enemy=trial;
+   if(!enemy&&guards.has(id)&&dist<=OWNER_LEASH){
+    const lock=combatTargets.get(id);
+    wild=lock&&lock.until>=now?hostiles.find(v=>v.e.id===lock.id&&alive(v.e)&&gap(e.location,v.e.location)<=RETAIN&&gap(p.location,v.e.location)<=OWNER_LEASH):null;
+    if(wild&&canSee(d,e.location,wild.e.location))combatTargets.set(id,{id:wild.e.id,until:now+6000});
+    if(!wild){combatTargets.delete(id);wild=hostiles.filter(v=>alive(v.e)&&gap(e.location,v.e.location)<=ACQUIRE&&gap(p.location,v.e.location)<=14&&(canSee(d,e.location,v.e.location)||canSee(d,p.location,v.e.location))).sort((a,b)=>gap(e.location,a.e.location)-gap(e.location,b.e.location))[0];if(wild)combatTargets.set(id,{id:wild.e.id,until:now+6000})}
+    enemy=wild?.e;
+   }
+   if(enemy){
+    const reach=trial&&enemy.id===trial.id?2.4:2.1;
+    if(gap(e.location,enemy.location)<=reach&&canSee(d,e.location,enemy.location)){
+     stopMotion(e);routes.delete(id);routeJobs.delete(id);
+     if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId+"|"+p.id,{owner:p.id,id:c.id,at:now})}catch{}}
+     continue;
+    }
+    routedMove(d,e,c,enemy.location,now,true,reach-.1);continue
+   }
+   follow(d,e,p,c,now)
+  }catch{stopMotion(e);routes.delete(id);routeJobs.delete(id)}
+ }
 }

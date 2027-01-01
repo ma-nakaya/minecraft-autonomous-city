@@ -32,7 +32,7 @@ const point=(x,y,z)=>({x:x+.5,y,z:z+.5});
 const key=(x,y,z)=>x+","+y+","+z;
 const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
-export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,allow=()=>true}={}){
+export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,talkReach=2.6,allow=()=>true}={}){
  const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0,sliceStart=Date.now();const due=()=>Date.now()-sliceStart>=8;
  const underlying=dim,blocks=new Map();
  dim={getBlock(p){const k=key(p.x,p.y,p.z);if(!blocks.has(k)){let block;try{block=underlying.getBlock(p)}catch{}blocks.set(k,block?.typeId?{typeId:block.typeId}:null)}return blocks.get(k)}};
@@ -49,7 +49,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
  const goals=new Set();
  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=1;dy++){
   if(!talk&&(dx!==0||dz!==0||dy!==0))continue;if(++checks%batch===0||due()){yield;sliceStart=Date.now()};const x=tx+dx,y=ty+dy,z=tz+dz,p=point(x,y,z);
-  if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>2.6||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;
+  if(talk&&(Math.hypot(p.x-to.x,p.y-to.y,p.z-to.z)>talkReach||horizontal(p,to)<1.1||!canSee(dim,p,to)))continue;
   if(solid(x,y,z))goals.add(key(x,y,z))
  }
  if(!goals.size)return null;

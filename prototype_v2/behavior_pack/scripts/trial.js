@@ -1,8 +1,8 @@
 import {publishBattle} from "./battle_display.js";
 import {world,system} from "@minecraft/server";
-import {MARKS,SPAWN,TRIAL_KEY,GUARDIAN,PERSONAL,personal,freshPersonal,savePersonal,puzzle,readTrial,saveTrial,register,strike,victory,principal,inside,playable,activeCompanion,loadedGuardian,guardianTag,isTrialGuardian,trialSource,distance,safeTrialGround} from "./trial_rules.js";
+import {MARKS,SPAWN,TRIAL_KEY,GUARDIAN,PERSONAL,personal,freshPersonal,savePersonal,puzzle,readTrial,saveTrial,register,strike,victory,principal,inside,playable,activeCompanion,loadedGuardian,guardianTag,isTrialGuardian,trialSource,distance,safeTrialGround,trialPlayerArea,TRIAL_PLAYER_REACH,TRIAL_SUMMON_REACH} from "./trial_rules.js";
 import {recordSummonActivity,readSummonLedger} from "./summon_ledger.js";
-import {typeAt,canSee,bodyClear} from "./navigation.js";
+import {typeAt,canSee,bodyClear,planWalkSteps,nextMotion,stopMotion,horizontal} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
 const N="lanternmap:",INIT=N+"initialized_v2",FIX=N+"trial.fixtures.v1",ready=()=>world.getDynamicProperty(INIT)===true,d=()=>world.getDimension("overworld"),air=t=>["minecraft:air","minecraft:cave_air"].includes(t);
 const say=(p,s)=>{try{p.sendMessage("【地図継ぎ】"+s)}catch{}};
@@ -83,23 +83,23 @@ export function trialSummary(p){
 }
 export function trialCue(p){
  if(!playable(p))return null;const s=personal(p);if(!s||available(p))return null;
+ const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location))return "試練：自分 "+member.player+" / 相棒 "+member.summon+" 回の攻撃";
  for(const m of MARKS){if(distance(p.location,center(m))<4&&typeAt(d(),m)===m.type&&near(p,m))return names[m.id]+"：タップで調べる"}
- const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&inside(p.location))return "試練：自分 "+member.player+" / 相棒 "+member.summon+" 回の攻撃";
  if(!s.clue&&distance(p.location,center(MARKS[0]))<23)return "南の継ぎ手の石碑へ | 旅の手帳で試練";
  return null;
 }
 export function trialAttack(p,e){
- try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!g||g.id!==e.id||distance(p.location,g.location)>3||!canSee(d(),p.location,g.location)||!trialSource(world,d(),l,p))return false;
+ try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!g||g.id!==e.id||distance(p.location,g.location)>TRIAL_PLAYER_REACH||!canSee(d(),p.location,g.location)||!trialSource(world,d(),l,p))return false;
  const id=p.id,now=system.currentTick;if((tapAt.get(id)??0)>now)return true;tapAt.set(id,now+24);
  return g.applyDamage(2,{cause:"entityAttack",damagingEntity:p});
  }catch{return false}
 }
 // The existing mobile battle menu also addresses a trial guardian, without a hidden command.
-export function trialCombatRequest(p){try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!l?.encounter?.members.some(m=>m.who===principal(p)))return false;if(!g||!trialAttack(p,g))say(p,"相棒と一緒に、守り手が見える3m以内へ。");return true}catch{return true}}
+export function trialCombatRequest(p){try{const l=readTrial(world),g=loadedGuardian(d(),l);if(!trialPlayerArea(p.location)||!l?.encounter?.members.some(m=>m.who===principal(p)))return false;if(!g||!trialAttack(p,g))say(p,"相棒と一緒に、守り手が見える4m以内へ。");return true}catch{return true}}
 const tapAt=new Map();
 function beforeHurt(ev){
  if(ev.hurtEntity?.typeId!==GUARDIAN)return;
- const l=readTrial(world),g=ev.hurtEntity,a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(!isTrialGuardian(g,l)||d().getEntities({type:GUARDIAN}).length>1||!a||(a.kind==="summon"&&a.m.player===0)||distance(ev.damageSource.damagingEntity.location,g.location)>3.5||!canSee(d(),ev.damageSource.damagingEntity.location,g.location)){ev.cancel=true;return}
+ const l=readTrial(world),g=ev.hurtEntity,a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(!isTrialGuardian(g,l)||d().getEntities({type:GUARDIAN}).length>1||!a||distance(ev.damageSource.damagingEntity.location,g.location)>(a.kind==="player"?TRIAL_PLAYER_REACH+.3:TRIAL_SUMMON_REACH+.25)||!canSee(d(),ev.damageSource.damagingEntity.location,g.location)){ev.cancel=true;return}
 }
 function afterHurt(ev){
  if(ev.hurtEntity?.typeId!==GUARDIAN||!(ev.damage>0))return;
@@ -115,9 +115,34 @@ function death(ev){
 function brake(e){try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}
 function face(e,p){const a=e.location;e.setRotation({x:0,y:Math.atan2(a.x-p.x,p.z-a.z)*180/Math.PI})}
 let absentAt=0;
+const guardianMetrics={hitsPlayer:0,hitsSummon:0,tells:0,routes:0,blocked:0,misses:0};
+export function trialCombatMetrics(){return {...guardianMetrics}}
+let trialCompanionsAt=-100,trialCompanionsGen=-1,trialCompanions=[];
+function guardianWalk(g,target,s,now){
+ const at=g.location,b=target.location;
+ const direct=horizontal(at,b);
+ if(!s.route&&!s.job&&direct>0.2&&canSee(d(),at,b)){
+  const n=Math.min(1.0,direct),q={x:at.x+(b.x-at.x)/direct*n,y:71,z:at.z+(b.z-at.z)/direct*n};
+  if([.25,.5,.75,1].every(t=>safeTrialGround(d(),{x:at.x+(q.x-at.x)*t,y:71,z:at.z+(q.z-at.z)*t}))&&nextMotion(g,d(),q).ok){guardianMetrics.routes++;return}
+ }
+ if(s.route&&(!s.goal||distance(s.goal,b)>1.6)){s.route=null;s.job=null}
+ if(!s.route){
+  if(!s.job||distance(s.job.goal,b)>1.3||distance(s.job.from,at)>.6)s.job={from:{...at},goal:{...b},gen:planWalkSteps(d(),at,b,{talk:true,maxNodes:240,nodesPerSlice:12,allow:q=>safeTrialGround(d(),q)})};
+  const r=s.job.gen.next();if(!r.done){brake(g);return}
+  s.job=null;if(!r.value?.length){guardianMetrics.blocked++;brake(g);s.retry=now+20;s.retarget=true;return}
+  s.route=r.value;s.goal={...b};guardianMetrics.routes++;
+ }
+ while(s.route.length&&horizontal(at,s.route[0])<.15&&Math.abs(at.y-s.route[0].y)<.3)s.route.shift();
+ if(!s.route.length){s.route=null;brake(g);return}
+ const q=s.route[0],dx=q.x-at.x,dz=q.z-at.z,h=Math.hypot(dx,dz);
+ if(h<.05){s.route=null;brake(g);return}
+ const next={x:at.x+dx/h*Math.min(h,.55),y:at.y,z:at.z+dz/h*Math.min(h,.55)};
+ if(!safeTrialGround(d(),next)||!nextMotion(g,d(),q).ok){s.route=null;s.retry=now+15;brake(g);guardianMetrics.blocked++}
+}
 function combat(){
  const l=readTrial(world),enc=l?.encounter;publishBattle("trial",[]);if(!enc){absentAt=0;return}
- const here=world.getAllPlayers().some(q=>playable(q)&&inside(q.location)&&enc.members.some(m=>m.who===principal(q)));
+ const participants=world.getAllPlayers().filter(q=>playable(q)&&trialPlayerArea(q.location)&&enc.members.some(m=>m.who===principal(q)));
+ const here=participants.length>0;
  if(enc.phase==="retiring"){
   if(!arenaLoaded()||here)return;
   const all=d().getEntities({type:GUARDIAN}),g=loadedGuardian(d(),l);if(all.length>1||all.length===1&&!g)return;
@@ -127,20 +152,36 @@ function combat(){
  if(!here){if(!absentAt)absentAt=Date.now();if(Date.now()-absentAt>=120000&&arenaLoaded()){const all=d().getEntities({type:GUARDIAN});if(all.length===0||all.length===1&&loadedGuardian(d(),l))saveTrial(world,{...l,encounter:{...enc,phase:"retiring"}})}}else absentAt=0;
  const g=loadedGuardian(d(),l);if(!g)return;
  if(enc.phase==="pending"){saveTrial(world,{...l,encounter:{...enc,phase:"active"}});return}
- const participants=world.getAllPlayers().filter(q=>playable(q)&&inside(q.location)&&enc.members.some(m=>m.who===principal(q)));
- const p=participants.sort((a,b)=>distance(a.location,g.location)-distance(b.location,g.location))[0];
- if(!p){brake(g);combatState=null;return}
- const now=system.currentTick,a=g.location,b=p.location,dist=distance(a,b);
- if(!combatState||combatState.gen!==l.gen)combatState={gen:l.gen,wind:null,cool:now+15};
- const s=combatState;publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:s.wind?.id===player.id?"後ろへ退避！":""})));face(g,b);
- if(s.wind){if(now<s.wind.due){brake(g);return}const target=world.getAllPlayers().find(q=>q.id===s.wind.id&&playable(q)&&inside(q.location));if(target&&distance(a,target.location)<2.5&&canSee(d(),a,target.location))target.applyDamage(3,{cause:"entityAttack",damagingEntity:g});s.wind=null;s.cool=now+60;return}
- if(dist<=2.2&&canSee(d(),a,b)){brake(g);if(now>=s.cool){s.wind={id:p.id,due:now+20};try{g.setProperty(N+"alert",true);d().spawnParticle(N+"opening_glint",{x:a.x,y:a.y+1.5,z:a.z})}catch{} }return}
+ if(!here){brake(g);combatState=null;return}
+ const now=system.currentTick,a=g.location;
+ if(!combatState||combatState.gen!==l.gen)combatState={gen:l.gen,wind:null,cool:now+15,target:null,route:null,job:null,retry:0};
+ const s=combatState;
+ if(now-trialCompanionsAt>=20||trialCompanionsGen!==l.gen){trialCompanionsAt=now;trialCompanionsGen=l.gen;trialCompanions=participants.flatMap(p=>{const x=activeCompanion(world,p,20,false),m=enc.members.find(m=>m.who===principal(p));return x&&m?.cid===x.creature.id?[{e:x.entity,p,kind:"summon"}]:[]})}
+ const choices=[...participants.map(p=>({e:p,p,kind:"player"})),...trialCompanions.filter(x=>{try{return x.e.isValid&&x.e.getComponent("minecraft:health").currentValue>0&&trialPlayerArea(x.e.location)&&participants.some(p=>p.id===x.p.id)}catch{return false}})];
+ // Retain the target until it actually leaves the encounter; periodically allow a nearer opponent a turn after an attack.
+ let t=choices.find(x=>x.e.id===s.target);
+ if(!t||(!s.wind&&now>=s.cool&&s.retarget===true)){t=choices.sort((x,y)=>distance(x.e.location,a)-distance(y.e.location,a))[0];s.retarget=false}
+ if(!t){brake(g);return}
+ if(s.target!==t.e.id){s.target=t.e.id;s.route=null;s.job=null;s.wind=null}
+ const b=t.e.location,dist=distance(a,b);
+ publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:s.wind?.owner===player.id?(s.wind.kind==="summon"?"相棒に攻撃予告！":"後ろへ退避！"):""})));
+ face(g,b);
+ if(s.wind){
+  if(now<s.wind.due){brake(g);return}
+  const q=choices.find(x=>x.e.id===s.wind.id);
+  if(q&&distance(a,q.e.location)<=3.15&&canSee(d(),a,q.e.location)&&trialSource(world,d(),l,q.e)){
+   if(q.e.applyDamage(3,{cause:"entityAttack",damagingEntity:g})){if(q.kind==="player")guardianMetrics.hitsPlayer++;else guardianMetrics.hitsSummon++}
+  }else guardianMetrics.misses++;
+  s.wind=null;s.cool=now+48;s.retarget=true;return
+ }
+ if(dist<=2.85&&canSee(d(),a,b)){
+  brake(g);s.route=null;s.job=null;
+  if(now>=s.cool){s.wind={id:t.e.id,owner:t.p.id,kind:t.kind,due:now+20};guardianMetrics.tells++;try{g.setProperty(N+"alert",true);d().spawnParticle(N+"opening_glint",{x:a.x,y:a.y+1.5,z:a.z})}catch{}}return
+ }
  try{g.setProperty(N+"alert",false)}catch{}
- const dx=b.x-a.x,dz=b.z-a.z,h=Math.hypot(dx,dz);if(h<.1)return;
- const candidate={x:a.x+dx/h*.75,y:a.y,z:a.z+dz/h*.75};
- if(!safeTrialGround(d(),candidate)){brake(g);return}
- const v=g.getVelocity(),speed=.23;g.applyImpulse({x:dx/h*speed-v.x,y:0,z:dz/h*speed-v.z});
+ if(now<s.retry){brake(g);return}
+ guardianWalk(g,t.e,s,now)
 }
 system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=setup();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}}}catch{}},60);
 system.runInterval(()=>{if(ready())try{combat()}catch{}},4);
-try{world.beforeEvents.entityHurt.subscribe(beforeHurt);world.afterEvents.entityHurt.subscribe(afterHurt);world.afterEvents.entityDie.subscribe(death);console.log("[lanternmap] trial combat registered")}catch{console.warn("[lanternmap] trial combat unavailable")}
+for(const [event,handler] of [[world.beforeEvents.entityHurt,beforeHurt],[world.afterEvents.entityHurt,afterHurt],[world.afterEvents.entityDie,death]]){try{event.subscribe(handler);console.log("[lanternmap] trial registered "+handler.name)}catch{console.warn("[lanternmap] trial unavailable "+handler.name)}}
