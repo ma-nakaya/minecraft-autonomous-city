@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
+test('minimap UI is a bounded opt-in patch and runtime scripts parse',()=>{
+ const ui=JSON.parse(readFileSync(new URL('../resource_pack/ui/hud_screen.json',import.meta.url),'utf8'));
+ assert.equal(ui.namespace,'hud');assert.equal(ui.hud_title_text,undefined);for(const path of ['hud_title_text/title_frame/title','hud_title_text/subtitle_frame/subtitle']){
+ const m=ui[path].modifications[0];assert.equal(m.array_name,'bindings');assert.equal(m.operation,'insert_back');assert.ok(m.value.some(x=>x.source_property_name?.includes("not (#hud_subtitle_text_string = 'LanternMapHUD_v1')")));
+ }
+ const modifications=ui.root_panel.modifications;assert.equal(modifications.length,1);assert.equal(modifications[0].array_name,'controls');assert.equal(modifications[0].operation,'insert_back');
+ assert.equal(ui.lantern_minimap_panel.anchor_to,'top_right');assert.deepEqual(ui.lantern_minimap_panel.size,[76,94]);assert.ok(ui.lantern_minimap_panel.bindings.some(x=>x.source_property_name?.includes("'LanternMapHUD_v1'")));
+ const grid=ui.lantern_minimap_panel.controls[1].lantern_minimap_grid;assert.equal(grid.bindings[0].binding_name,'#hud_title_text_string');
+ for(const n of ['minimap_runtime','minimap_rules','display_ja','traveler_map','main'])execFileSync(process.execPath,['--check',fileURLToPath(new URL('../behavior_pack/scripts/'+n+'.js',import.meta.url))])
+});
