@@ -1,3 +1,4 @@
+import {hungerSnapshot,FOOD_GUIDE} from './hunger_rules.js';
 import {artisanBench,restSeat,facilitySign,facilitySignTap,createInnRest} from "./facility_use.js";
 import {innWorkshopInstall,innWorkshopStatus} from "./inn_workshop.js";
 import {marketFacilityInstall,marketFacilityStatus} from "./market_facility.js";
@@ -769,14 +770,15 @@ try{
   ev.cancel=true;system.run(()=>{if(route.text==="話題"||route.text==="話題を選ぶ"){onPlayerInput(p,actorMap().get(route.id),route.id);return}if(["物語","手がかり"].includes(route.text)){handleStoryChat(world,p,"物語:"+PROFILE_BY_ID[route.id].name);return}acceptPlayerSpeech(p,route.id,route.text)})
  });log("native chat route registered")
 }catch(err){log("native chat route unavailable: "+err)}
+const foodHintDue=new Map();
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
- for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
+ for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{p.sendMessage("おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
   const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{p.onScreenDisplay.setActionBar(next)}catch{};continue}
   if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
- }for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
+ }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
 },40);
 function onPlayerInput(player,entity,id,source="interact"){

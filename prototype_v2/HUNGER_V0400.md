@@ -1,0 +1,6 @@
+# v0.40.0 - hunger and food usability
+
+- A new manifested companion costs 2 actual hunger points; the server first verifies a minimum 2 point reserve and checks the component write by read-back. Returning a creature or choosing the same existing manifestation is free. A failed hunger write removes the attempted manifestation and clears its active selection. Existing data and ordinary reconnect do not cost hunger.
+- The native portable food (携帯食) restores 4 points. Its purchase and barter paths remain stock-backed and the existing shop now labels its recovery. The handbook references where to get/eat it; low hunger notification is throttled and does not interrupt battle HUD.
+- At the real inn's stool, players with severe hunger can get a small rest meal up to 6 points after staying five seconds; uses the existing 120-second per-player rest cooldown and produces no extra item or money. This is a limited safety net; normal food supply still uses the shop or barter. The existing HP recovery still works.
+- BDS actual hunger tests: value 10 -> 8 on native swing, same selected creature and return unchanged, low hunger 2 refuses without spawning, native food consumption 8 -> 12, real inn interaction 2 -> 6 and cooldown prevents repeated relief. Separate players verified. iOS HUD appearance not independently checked.

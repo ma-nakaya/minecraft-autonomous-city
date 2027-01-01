@@ -1,8 +1,9 @@
+import {hungerSnapshot,emergencyHunger,writeHunger} from './hunger_rules.js';
 import {visibleBlock} from './investigation.js';
 import {typeAt} from './navigation.js';
 export const REST_KEY='lanternmap:inn_rest.until.v1',REST_TICKS=100,REST_COOLDOWN_MS=120000;
 const NS='lanternmap:',restPos={x:-16,y:71,z:-5};
-const signs=[{x:-12,y:73,z:-3,type:NS+'inn_sign',text:'【旅人宿】食卓の隣の腰掛けをタップして休憩。5秒動かずにいると負傷を少し回復します。'},{x:12,y:73,z:-3,type:NS+'workshop_sign',text:'【工房】奥の工作台で、木材や素材から建材・ランプ・道具を実際にクラフトできます。'}];
+const signs=[{x:-12,y:73,z:-3,type:NS+'inn_sign',text:'【旅人宿】食卓の隣の腰掛けをタップして休憩。空腹がひどい時は軽食もとれます。5秒動かずにいると負傷を少し回復します。'},{x:12,y:73,z:-3,type:NS+'workshop_sign',text:'【工房】奥の工作台で、木材や素材から建材・ランプ・道具を実際にクラフトできます。'}];
 const same=(a,b)=>a?.x===b.x&&a?.y===b.y&&a?.z===b.z;
 export const artisanBench=b=>b?.typeId===NS+'home_artisan_bench';
 export const restSeat=b=>b?.typeId===NS+'home_stool'&&same(b.location,restPos);
@@ -20,14 +21,14 @@ export function createInnRest({world,system,ready=()=>true,now=()=>Date.now(),vi
   if(!ready()||!p||p.isValid===false||!['overworld','minecraft:overworld'].includes(p.dimension.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return null;
   const c=p.getComponent('minecraft:health'),hp=c?.currentValue,max=c?.effectiveMax??c?.defaultValue;
   if(!Number.isFinite(hp)||!Number.isFinite(max)||hp<=0||hp>max||at(p.dimension,restPos)!==NS+'home_stool'||!visible(p,restPos,.35,2.5))return null;
-  return {c,hp,max,pos:{...p.location}};
+  return {c,hp,max,hunger:hungerSnapshot(p),pos:{...p.location}};
  }catch{return null}};
  function request(p,b){
   if(!restSeat(b))return false;
   const s=snapshot(p);if(!s){say(p,'旅人宿の休憩席に近づいてください。');return true}
   let key;try{key=restPrincipal(p)}catch{return true}if(pending.has(key))return true;
   try{const next=restCooldown(world,p),t=now();if(next===undefined||next>t){say(p,'休憩はしばらくしてから再利用できます。');return true}}catch{return true}
-  if(s.hp>=s.max){say(p,'体力は十分です。休憩の必要はありません。');return true}
+  if(s.hp>=s.max&&emergencyHunger(s.hunger)===null){say(p,'体力は十分です。休憩の必要はありません。');return true}
   pending.set(key,{p,id:p.id,hp:s.hp,pos:s.pos,until:system.currentTick+REST_TICKS});
   say(p,'[旅人宿] 5秒間、席のそばで動かず休憩してください。');return true;
  }
@@ -37,10 +38,10 @@ export function createInnRest({world,system,ready=()=>true,now=()=>Date.now(),vi
   for(const [id,r] of pending){const p=r.p,s=ids.has(r.id)?snapshot(p):null;
    if(!s||s.hp<r.hp||Math.hypot(s.pos.x-r.pos.x,s.pos.y-r.pos.y,s.pos.z-r.pos.z)>.65){pending.delete(id);say(p,'休憩を中断しました。');continue}
    if(system.currentTick<r.until)continue;pending.delete(id);
-   if(s.hp>=s.max){say(p,'体力は十分です。');continue}
+   if(s.hp>=s.max&&emergencyHunger(s.hunger)===null){say(p,'体力は十分です。');continue}
    try{const t=now(),old=restCooldown(world,p);if(old===undefined||old>t||!recordRest(world,p,t))continue;
-    const target=Math.min(s.max,s.hp+4);s.c.setCurrentValue(target);
-    if(s.c.currentValue>=target)say(p,'[旅人宿] 休憩で体力を回復しました。');
+    const target=Math.min(s.max,s.hp+4);if(s.hp<target)s.c.setCurrentValue(target);const food=emergencyHunger(s.hunger);if(food!==null&&writeHunger(s.hunger,food))say(p,'[旅人宿] 軽食で空腹が少し回復した。もっと食べるには共同商店へ。');
+    if(s.hp<target&&s.c.currentValue>=target)say(p,'[旅人宿] 休憩で体力を回復しました。');
    }catch{say(p,'休憩の結果を確認できませんでした。')}
   }
  }
