@@ -1,0 +1,1476 @@
+{
+  "residents": [
+    {
+      "id": "oru",
+      "p": {
+        "x": 8.5,
+        "y": 71.4375,
+        "z": 16
+      },
+      "v": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "clear": false,
+      "lying": true,
+      "action": {
+        "kind": "sleep",
+        "target": null,
+        "reason": "日課: 夜は寝床へ",
+        "text": null,
+        "id": "mycjwgm2-6lx9k-routine-14",
+        "phase": "sleeping",
+        "startedAt": 1976930,
+        "phaseAt": 1977456,
+        "activeTicks": 524,
+        "phaseTicks": 0,
+        "replyIds": [],
+        "routine": true
+      },
+      "d": 23.58901028551219,
+      "cells": [
+        {
+          "x": 8,
+          "y": 70,
+          "z": 15,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 15,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 15,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 15,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 15,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 15,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 15,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 15,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 15,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 8,
+          "y": 70,
+          "z": 16,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 8,
+          "y": 71,
+          "z": 16,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 8,
+          "y": 72,
+          "z": 16,
+          "type": "minecraft:air"
+        }
+      ]
+    },
+    {
+      "id": "nagi",
+      "p": {
+        "x": -12.447643280029297,
+        "y": 71,
+        "z": 24.499975204467773
+      },
+      "v": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "clear": false,
+      "lying": false,
+      "action": null,
+      "d": 1.0523567202628181,
+      "cells": [
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        }
+      ]
+    },
+    {
+      "id": "mitsu",
+      "p": {
+        "x": -12.44843864440918,
+        "y": 71,
+        "z": 24.50006103515625
+      },
+      "v": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "clear": false,
+      "lying": false,
+      "action": null,
+      "d": 1.051561357362134,
+      "cells": [
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        },
+        {
+          "x": -13,
+          "y": 70,
+          "z": 24,
+          "type": "lanternmap:ground"
+        },
+        {
+          "x": -13,
+          "y": 71,
+          "z": 24,
+          "type": "lanternmap:trial_root"
+        },
+        {
+          "x": -13,
+          "y": 72,
+          "z": 24,
+          "type": "minecraft:air"
+        }
+      ]
+    },
+    {
+      "id": "yuno",
+      "p": {
+        "x": 70.5,
+        "y": 71.4375,
+        "z": -11
+      },
+      "v": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "clear": false,
+      "lying": true,
+      "action": {
+        "kind": "sleep",
+        "target": null,
+        "reason": "日課: 夜は寝床へ",
+        "text": null,
+        "id": "myckfi7j-2c75c-routine-9",
+        "phase": "sleeping",
+        "startedAt": 1997344,
+        "phaseAt": 1998280,
+        "activeTicks": 932,
+        "phaseTicks": 0,
+        "replyIds": [],
+        "routine": true
+      },
+      "d": 91.1945250892289,
+      "cells": [
+        {
+          "x": 70,
+          "y": 70,
+          "z": -12,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -12,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -12,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -12,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -12,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -12,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -12,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -12,
+          "type": "lanternmap:bed"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -12,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        },
+        {
+          "x": 70,
+          "y": 70,
+          "z": -11,
+          "type": "lanternmap:plaster"
+        },
+        {
+          "x": 70,
+          "y": 71,
+          "z": -11,
+          "type": "lanternmap:bed_foot"
+        },
+        {
+          "x": 70,
+          "y": 72,
+          "z": -11,
+          "type": "minecraft:air"
+        }
+      ]
+    }
+  ],
+  "rootCells": [
+    {
+      "x": -16,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -16,
+      "y": 71,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:roof"
+    },
+    {
+      "x": -16,
+      "y": 73,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -16,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -16,
+      "y": 71,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -16,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -16,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -16,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -15,
+      "y": 71,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:roof"
+    },
+    {
+      "x": -15,
+      "y": 73,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -15,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:trial_root_plate"
+    },
+    {
+      "x": -15,
+      "y": 71,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -15,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -15,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -15,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -14,
+      "y": 71,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -14,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -14,
+      "y": 73,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -14,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -14,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -14,
+      "y": 71,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -14,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -14,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -14,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -13,
+      "y": 71,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:roof"
+    },
+    {
+      "x": -13,
+      "y": 73,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -13,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -13,
+      "y": 71,
+      "z": 24,
+      "type": "lanternmap:trial_root"
+    },
+    {
+      "x": -13,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -13,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -13,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -13,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -12,
+      "y": 71,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -12,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -12,
+      "y": 73,
+      "z": 22,
+      "type": "lanternmap:beam"
+    },
+    {
+      "x": -12,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -12,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -12,
+      "y": 71,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -12,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -12,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -12,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 70,
+      "z": 22,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -11,
+      "y": 71,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 72,
+      "z": 22,
+      "type": "lanternmap:roof"
+    },
+    {
+      "x": -11,
+      "y": 73,
+      "z": 22,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 70,
+      "z": 23,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -11,
+      "y": 71,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 72,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 73,
+      "z": 23,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 70,
+      "z": 24,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -11,
+      "y": 71,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 72,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 73,
+      "z": 24,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 70,
+      "z": 25,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -11,
+      "y": 71,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 72,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 73,
+      "z": 25,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 70,
+      "z": 26,
+      "type": "lanternmap:ground"
+    },
+    {
+      "x": -11,
+      "y": 71,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 72,
+      "z": 26,
+      "type": "minecraft:air"
+    },
+    {
+      "x": -11,
+      "y": 73,
+      "z": 26,
+      "type": "minecraft:air"
+    }
+  ]
+}

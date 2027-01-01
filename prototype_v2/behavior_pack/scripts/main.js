@@ -1,3 +1,4 @@
+import {crowdFree,movingClear,residentRecoveryPoint,residentAhead,RESIDENT_GAP} from './resident_space.js';
 import {merchantStatus,merchantTap} from './merchant.js';
 import {merchantBuildInstall,merchantBuildStatus} from './merchant_build.js';
 import {sendReadable,readableActionBar,ReadableForm} from './display_ja.js';
@@ -76,6 +77,41 @@ system.runInterval(()=>{const now=Date.now();if(perfPlayers&&previousTickAt){con
 function timed(kind,fn){const start=Date.now();try{return fn()}finally{const elapsed=Date.now()-start,r=perf[kind]??(perf[kind]={n:0,max:0,over40:0,total:0});r.n++;r.max=Math.max(r.max,elapsed);r.total+=elapsed;if(elapsed>40)r.over40++}}
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)&&perfPlayers)log("perf "+JSON.stringify({...perf,tickGap}));for(const key of Object.keys(perf))delete perf[key];for(const key of Object.keys(tickGap))tickGap[key]=0},1200);
 const offscreenPause=new Map(),routeFailures=new Map(),guides=new Map();
+const residentRecoveries=new Map(),residentRecoveryRetry=new Map();
+function residentPeers(id,actors){
+ const out=[];for(const [k,e] of actors)if(k!==id&&PROFILE_BY_ID[k])try{out.push({id:k,...e.location})}catch{}return out
+}
+function reservedResidentPoints(id){return [...residentRecoveries].filter(([k,v])=>k!==id&&v.goal).map(([k,v])=>v.goal)}
+function residentRouteFree(p,id,actors){return crowdFree(p,[...residentPeers(id,actors),...reservedResidentPoints(id)],.76)}
+function residentMotion(e,d,wp,actors,id){
+ const a=e.location,q=residentAhead(a,wp);const peers=residentPeers(id,actors);
+ if(!movingClear(a,q,[...peers,...reservedResidentPoints(id)],.76)){stopMotion(e);return {ok:false,reason:'resident occupied'}}
+ return nextMotion(e,d,wp)
+}
+function recoverResidentSpace(e,s,actors){
+ const id=s.id,d=dim(),a=e.location,peers=residentPeers(id,actors),blocked=!bodyClear(d,a),crowded=!crowdFree(a,peers);
+ let fix=residentRecoveries.get(id);
+ if(!fix&&!blocked&&!crowded){residentRecoveryRetry.delete(id);return false}
+ if(fix&&horizontal(a,fix.goal)<.16&&Math.abs(a.y-fix.goal.y)<.25&&bodyClear(d,a)&&crowdFree(a,peers)){
+  stopMotion(e);residentRecoveries.delete(id);residentRecoveryRetry.delete(id);log('resident space recovered '+id+' '+JSON.stringify(a));return true
+ }
+ // For a pure crowd collision choose one deterministic yielding actor. If both
+ // are embedded in a fixture both must move, but distinct destination reservations prevent re-overlap.
+ if(!fix&&!blocked&&crowded&&peers.some(q=>q.id>id&&Math.abs(a.y-q.y)<1.55&&horizontal(a,q)<RESIDENT_GAP)){stopMotion(e);return true}
+ if(fix&&(!bodyClear(d,fix.goal)||!crowdFree(fix.goal,[...peers,...reservedResidentPoints(id)],.76)||dangerAt(fix.goal))){residentRecoveries.delete(id);fix=null}
+ if(!fix){
+  if((residentRecoveryRetry.get(id)??-100)>system.currentTick){stopMotion(e);return true}
+  const q=residentRecoveryPoint(d,a,peers,{allow:p=>!dangerAt(p),reserved:reservedResidentPoints(id)});
+  if(!q){stopMotion(e);residentRecoveryRetry.set(id,system.currentTick+40);return true}
+  fix={goal:q,started:system.currentTick};residentRecoveries.set(id,fix);residentRecoveryRetry.delete(id);
+  trips.delete(id);routeJobs.delete(id);const guide=guides.get(id);if(guide){guide.route=null;guide.job=null}
+  log('resident space recovery '+id+' '+JSON.stringify({from:a,to:q,blocked,crowded}))
+ }
+ if(system.currentTick-fix.started>100){stopMotion(e);residentRecoveries.delete(id);residentRecoveryRetry.set(id,system.currentTick+20);return true}
+ const move=residentMotion(e,d,fix.goal,actors,id);
+ if(!move.ok){stopMotion(e);residentRecoveries.delete(id);residentRecoveryRetry.set(id,system.currentTick+12)}
+ return true;
+}
 function observed(entity,actors,range=48){return [...actors].some(([id,p])=>isPlayer(id)&&p.dimension.id===entity.dimension.id&&distance(p.location,entity.location)<=range)}
 let seq=0,brainBackoff=0,lastBrainError=0,initInProgress=false,brainReason="";
 const focus=new Map(),playerThrottle=new Map(),nextThought=new Map();
@@ -526,8 +562,8 @@ function returnExpedition(e,s,g,reason,actors){
  stopMotion(e);record(s,"expedition_returning",reason,time(),{to:a.recipient,site:a.target,actionId:a.id});
  if(!store(s))return;const p=actors.get(g.who);if(p)notifyPlayer(p,s.id,"元の場所に戻るね。"+reason);
 }
-function followMotion(e,g,target,talk){
- const d=dim(),now=system.currentTick,allow=p=>guideArea(g.side,p)&&!dangerAt(p);
+function followMotion(e,g,target,talk,actors,id){
+ const d=dim(),now=system.currentTick,allow=p=>guideArea(g.side,p)&&!dangerAt(p)&&residentRouteFree(p,id,actors);
  if(!g.route||!g.dest||distance(g.dest,target)>1.9){
   if(lastRouteTick===now){stopMotion(e);return "planning"}lastRouteTick=now;
   if(!g.job||distance(g.job.dest,target)>1.4||distance(g.job.from,e.location)>.6){const from={...e.location};g.job={from,dest:{...target},gen:planWalkSteps(d,from,target,{talk,nodesPerSlice:16,maxNodes:480,allow})}}
@@ -539,7 +575,7 @@ function followMotion(e,g,target,talk){
  if(!g.route.length){g.route=null;stopMotion(e);return "arrived"}
  if(!allow(g.route[0])||routeCrossesDanger(e.location,[g.route[0]],dangerAt)){g.route=null;stopMotion(e);return "blocked"}
  if(now-(g.moveAt??now)>=60){if(distance(g.moveFrom,e.location)<.18){g.route=null;stopMotion(e);return "blocked"}g.moveAt=now;g.moveFrom={...e.location}}
- const m=nextMotion(e,d,g.route[0]);if(!m.ok){g.route=null;stopMotion(e);return "blocked"}return "moving"
+ const m=residentMotion(e,d,g.route[0],actors,id);if(!m.ok){g.route=null;stopMotion(e);return "blocked"}return "moving"
 }
 function tickExpedition(e,s,actors){
  const a=s.action,exp=a.expedition;let g=guides.get(s.id);
@@ -563,7 +599,7 @@ function tickExpedition(e,s,actors){
  }
  if(exp.phase==="return"&&now-(g.returnAt??now)>1600){finishExpedition(e,s,false,"帰還経路を確保できないため中断",actors);return}
  g.waitSince=null;
- const status=followMotion(e,g,exp.phase==="return"?exp.origin:player.location,exp.phase==="follow");
+ const status=followMotion(e,g,exp.phase==="return"?exp.origin:player.location,exp.phase==="follow",actors,s.id);
  if(status==="blocked"){g.failures=(g.failures??0)+1;if(g.failures>=4){if(exp.phase==="follow")returnExpedition(e,s,g,"安全な同行経路が見つからない",actors);else finishExpedition(e,s,false,"帰還経路が見つからない",actors)}}
  else if(status==="moving")g.failures=0;
  if(player&&!hasBattleDisplay(player))try{readableActionBar(player,PROFILE_BY_ID[s.id].name+"：同行中 / 同行中止")}catch{}
@@ -665,7 +701,7 @@ function act(e,s,actors){
   lastRouteTick=system.currentTick;
   let job=routeJobs.get(id);
   if(!job||job.action!==a.id||distance(job.dest,dest)>1.2||distance(job.from,e.location)>.5){
-   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:a.kind==="guide"?p=>guideArea(guides.get(id)?.side,p)&&!dangerAt(p):p=>!dangerAt(p)})};routeJobs.set(id,job)
+   const from={...e.location};job={action:a.id,from,dest:{...dest},gen:planWalkSteps(dim(),from,dest,{talk,nodesPerSlice:16,maxNodes:Math.min(1200,480+Math.ceil(horizontal(from,dest)/10)*100),allow:p=>!dangerAt(p)&&residentRouteFree(p,id,actors)&&(a.kind!=="guide"||guideArea(guides.get(id)?.side,p))})};routeJobs.set(id,job)
   }
   const result=timed("routeSlice",()=>job.gen.next());
   if(!result.done){stopMotion(e);return}
@@ -677,7 +713,7 @@ function act(e,s,actors){
  while(trip.route.length&&horizontal(e.location,trip.route[0])<.12&&Math.abs(e.location.y-trip.route[0].y)<.30)trip.route.shift();
  if(!trip.route.length){trips.delete(id);return}
  if(Date.now()-trip.last>2000){if(distance(e.location,trip.at)<.12)trip.blocked++;else trip.blocked=0;trip.last=Date.now();trip.at={...e.location};if(trip.blocked>=3){trips.delete(id);if((a.replans??0)>=2)fail(s,e,"経路を再探索しても立ち往生した");else {a.replans=(a.replans??0)+1;store(s)};return}}
- const move=nextMotion(e,dim(),trip.route[0]);if(!move.ok){stopMotion(e);trip.blocked++;if(trip.blocked>=8){trips.delete(id);if((a.replans??0)>=2){log("motion blocked "+JSON.stringify({npc:id,from:e.location,waypoint:trip.route[0],dest:trip.dest}));fail(s,e,move.reason)}else {a.replans=(a.replans??0)+1;store(s)}}}
+ const move=residentMotion(e,dim(),trip.route[0],actors,id);if(!move.ok){stopMotion(e);trip.blocked++;if(trip.blocked>=8){trips.delete(id);if((a.replans??0)>=2){log("motion blocked "+JSON.stringify({npc:id,from:e.location,waypoint:trip.route[0],dest:trip.dest}));fail(s,e,move.reason)}else {a.replans=(a.replans??0)+1;store(s)}}}
 }
 function directGuide(player,id,site,text){
  const actors=actorMap(),e=actors.get(id),s=state(id),key=playerKey(player);
@@ -920,10 +956,12 @@ system.runInterval(()=>timed("main4",()=>{
   if(system.currentTick-g.missingSince>=40){const s=state(id);if(s?.action?.expedition){guides.delete(id);continue}if(s?.action?.kind==="guide")finishGuide(null,s,false,"案内する住民が読み込まれなくなりました",actors);else guides.delete(id)}
  }
  for(const ended of sessions.expire(system.currentTick,(a,b)=>{const x=actors.get(a),y=actors.get(b);return !!(x&&y&&x.dimension.id===y.dimension.id&&distance(x.location,y.location)<=chatRange+.5&&canSee(dim(),x.location,y.location))})){clearLease(ended.session,ended.reason)}
+ for(const id of residentRecoveries.keys())if(!actors.has(id))residentRecoveries.delete(id);
  const ordered=[...actors].filter(([id])=>PROFILE_BY_ID[id]);const offset=routeRound++%Math.max(1,ordered.length);
  for(const [id,e] of [...ordered.slice(offset),...ordered.slice(0,offset)]){const s=state(id);if(!s)continue;try{
   const awake=timed("residentReconcile",()=>reconcile(e,s)),session=sessions.get(id);timed("residentPresentation",()=>syncPresentation(e,s,session));
-  if(!awake||quarantined.has(id))continue;
+  if(!awake||quarantined.has(id)){residentRecoveries.delete(id);continue}
+  if(observed(e,actors)&&timed('residentSpace',()=>recoverResidentSpace(e,s,actors)))continue;
   if(s.action?.kind==="guide"){tickGuide(e,s,actors);continue}
   if(session){
    const other=partnerOf(session,id),target=actors.get(other);
