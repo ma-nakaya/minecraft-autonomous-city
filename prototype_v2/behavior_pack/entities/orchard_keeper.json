@@ -1,0 +1,119 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:orchard_keeper",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:variant": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "lanternmap:lying": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:working": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:talking": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:civic_work": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:carrying": {
+          "type": "int",
+          "range": [
+            0,
+            4
+          ],
+          "default": 0,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_orchard_keeper"
+        ]
+      },
+      "minecraft:health": {
+        "value": 30,
+        "max": 30
+      },
+      "minecraft:collision_box": {
+        "width": 0.65,
+        "height": 1.9
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.2
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:navigation.walk": {
+        "can_path_over_water": false,
+        "can_pass_doors": true,
+        "can_open_doors": true,
+        "avoid_water": true,
+        "avoid_damage_blocks": true
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:nameable": {
+        "always_show": true
+      },
+      "minecraft:persistent": {},
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 0.0,
+            "use_item": false,
+            "swing": false,
+            "interact_text": "action.interact.lanternmap.talk",
+            "on_interact": {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "player"
+              },
+              "event": "lanternmap:talk",
+              "target": "self"
+            }
+          }
+        ]
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": false
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:talk": {}
+    }
+  }
+}
