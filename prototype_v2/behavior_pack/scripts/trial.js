@@ -1,3 +1,4 @@
+import {windPower,oldGeneration,rewardFinal} from './trial_evidence_rules.js';
 import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {shrineCenter,shrineFront,shrineReentry,REENTRY_PADS,activeShrineFight,reconcileSeal,SEAL_TYPE,SEAL_CELLS} from "./shrine_battle_gate.js";
@@ -42,8 +43,9 @@ function installedLegacy(){return fixtureState()?.cursor===LEGACY_MARKS.length&&
 const readTrail=()=>trailRecord(world.getDynamicProperty(TRAIL_KEY));
 function saveTrail(s){const raw=JSON.stringify(s);world.setDynamicProperty(TRAIL_KEY,raw);return world.getDynamicProperty(TRAIL_KEY)===raw}
 const trailReady=()=>readTrail()?.cursor===TRAIL_SIZE;
-const seenPower={level:null,events:0,positive:0,zero:0,maxCallbackMs:0};
+const seenPower={level:null,tick:null,events:0,positive:0,zero:0,maxCallbackMs:0};
 const lightOwners=new Map(),windOwners=new Map();
+const rewardDone=new Set(),rewardRetry=new Map();let manifestHealth='idle';
 export function trialRedstoneStatus(){return {...seenPower}}
 export function trialInstallStep(){
  if(!ready())return "uninitialized";
@@ -67,7 +69,7 @@ export function trialInstallStep(){
  if(typeAt(d(),o.m)!==o.after||!saveTrail({v:2,cursor:s.cursor+1,pending:false}))return "trail_uncertain";
  return "trail_progress"
 }
-export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,seal:sealHealth,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),shrine:shrineStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
+export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,manifestHealth,seal:sealHealth,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),shrine:shrineStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
 function stepHint(s){return s.steps.length===3?"古門へ戻ろう。":HINTS[["root","light","wind"][s.steps.length]]}
 const selected=p=>p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId;
 const freshProof=(m,p)=>{const t=m.get(principal(p));return Number.isFinite(t)&&t>=system.currentTick};
@@ -81,20 +83,22 @@ function directRoot(p){
 }
 function lightLens(p,b){
  if(selected(p)!==N+"field_lantern"){say(p,"調査灯を手に持ち、灯火台をタップ。旅人の作業台で落ち枝（西の林）・樹脂（南西の草地）・結晶（東の尾根）から作れる。");return true}
- if(b.typeId===LENS_TYPES[0])b.setType(LENS_TYPES[1]);if(typeAt(d(),LENS)!==LENS_TYPES[1])return false;
+ if(b.typeId===LENS_TYPES[1]){b.setType(LENS_TYPES[0]);if(typeAt(d(),LENS)!==LENS_TYPES[0])return false;lightOwners.clear();say(p,"いったん灯を消した。もう一度タップして自分の灯具で点灯しよう。");return true}
+ if(b.typeId!==LENS_TYPES[0])return false;b.setType(LENS_TYPES[1]);if(typeAt(d(),LENS)!==LENS_TYPES[1])return false;
  markProof(lightOwners,p);say(p,"灯火台が光った！ 隣の灯の碑に光が届いているうちに調べよう。");return true
 }
-function turnVane(p,b){const i=VANE_TYPES.indexOf(b.typeId);if(i<0)return false;const next=(i+1)%3;seenPower.level=null;b.setType(VANE_TYPES[next]);if(typeAt(d(),VANE)!==VANE_TYPES[next])return false;
+function turnVane(p,b){const i=VANE_TYPES.indexOf(b.typeId);if(i<0)return false;const next=(i+1)%3;seenPower.level=null;seenPower.tick=null;windOwners.clear();b.setType(VANE_TYPES[next]);if(typeAt(d(),VANE)!==VANE_TYPES[next])return false;
  if(next===2){markProof(windOwners,p);say(p,"東！ 風が橋へ流れる。風の碑に伝わったか調べよう。")}
  else {windOwners.delete(principal(p));say(p,next===0?"北へ向いた。":"南へ向いた。")}return true
 }
 function poweredWind(){
  if(typeAt(d(),VANE)!==VANE_TYPES[2])return false;
- try{const v=d().getBlock(MARKS[3])?.getRedstonePower();if(typeof v==="number"&&v>0)return true}catch{}
- return seenPower.level>0
+ if(typeAt(d(),MARKS[3])!==MARKS[3].type)return false;
+ let live;try{live=d().getBlock(MARKS[3])?.getRedstonePower()}catch{}
+ return windPower(live,seenPower,system.currentTick)
 }
 try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent(N+"trial_redstone",{onRedstoneUpdate:e=>{
- const start=Date.now();try{if(e.block.dimension.id===d().id&&sameCell(e.block.location,MARKS[3])&&e.block.typeId===MARKS[3].type){seenPower.level=e.powerLevel;seenPower.events++;if(e.powerLevel>0)seenPower.positive++;else seenPower.zero++;}}finally{seenPower.maxCallbackMs=Math.max(seenPower.maxCallbackMs,Date.now()-start)}
+ const start=Date.now();try{if(e.block.dimension.id===d().id&&sameCell(e.block.location,MARKS[3])&&e.block.typeId===MARKS[3].type){seenPower.level=e.powerLevel;seenPower.tick=system.currentTick;seenPower.events++;if(e.powerLevel>0)seenPower.positive++;else seenPower.zero++;}}finally{seenPower.maxCallbackMs=Math.max(seenPower.maxCallbackMs,Date.now()-start)}
 }}));console.log("[lanternmap] trial redstone registered")}catch{console.warn("[lanternmap] trial redstone unavailable")}
 function intro(p){
  const s=personal(p,world);if(s!==null)return s;
@@ -102,7 +106,9 @@ function intro(p){
  say(p,"あなたは忘れられた土地を地図に刻む旅人。持つ地図には、行き先の消えた印が残る。南の継ぎ手の石碑で、その印の意味を確かめよう。");
  return v;
 }
-function reward(p,r){const a=readSummonLedger(world,p);if(!a.ok||!a.creatures.some(c=>c.id===r.cid))return;const x=recordSummonActivity(world,p,{creatureId:r.cid,evidenceId:"trial:crossroads:"+r.cid,kind:"battle"});if(x.ok)say(p,"相棒が勇気を示した。"+x.awarded+" XP"+(x.levelUp?"、レベルアップ！":"。"))}
+const rewardKey=r=>r.who+'|'+r.gen+'|'+r.cid;
+function reward(p,r){if(r.who!==principal(p)||rewardDone.has(rewardKey(r)))return;const a=readSummonLedger(world,p);if(!a.ok||a.active!==r.cid||!a.creatures.some(c=>c.id===r.cid))return;const x=recordSummonActivity(world,p,{creatureId:r.cid,evidenceId:"trial:crossroads:"+r.cid,kind:"battle"});if(rewardFinal(x))rewardDone.add(rewardKey(r));if(x.ok)say(p,"相棒が勇気を示した。"+x.awarded+" XP"+(x.levelUp?"、レベルアップ！":"。"))}
+function recoverTrialRewards(players){const l=players.length?readTrial(world):null;if(!l)return;for(const p of players){const r=l.cleared.find(x=>x.who===principal(p));if(!r)continue;const k=rewardKey(r);if(rewardDone.has(k)||(rewardRetry.get(k)??0)>system.currentTick)continue;rewardRetry.set(k,system.currentTick+200);reward(p,r)}}
 function available(p){const s=readTrial(world);return s?.cleared.find(r=>r.who===principal(p))}
 function arenaLoaded(arena=undefined){if(arena==="shrine")return shrinePhysicalReady(d());return [{x:7,y:70,z:19},{x:22,y:70,z:19},{x:7,y:70,z:23},{x:22,y:70,z:23}].every(c=>typeAt(d(),c)===N+"ground")}
 // Appearance belongs only to a verified newly spawned guardian, never a loaded or recovered one.
@@ -111,16 +117,29 @@ function appearanceActive(g,l,now=system.currentTick){return !!appearance&&appea
 function beginAppearance(g,gen){try{g.setProperty(N+"emerging",true);appearance={id:g.id,gen,until:system.currentTick+APPEAR_TICKS};guardianMetrics.appearances++;for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]])d().spawnParticle(N+"opening_glint",{x:g.location.x+x,y:g.location.y+.5,z:g.location.z+z});return true}catch(e){console.warn("[lanternmap] guardian entrance unavailable "+String(e).slice(0,80));return false}}
 function finishAppearance(g,l){try{if(appearanceActive(g,l))return false;const stale=g.getProperty(N+"emerging")===true;if(stale)g.setProperty(N+"emerging",false);if(appearance?.id===g.id){appearance=null;guardianMetrics.appearanceEnds++}return true}catch{return true}}
 export function trialAppearanceStatus(){return appearance?{gen:appearance.gen,remaining:Math.max(0,appearance.until-system.currentTick)}:null}
+function markManifest(s){if(s!==manifestHealth){manifestHealth=s;console.log('[lanternmap] trial manifest '+s)}}
+const manifestNotices=new Map();
+function manifestNotice(p,text){const who=principal(p),key=manifestHealth+'|'+text,old=manifestNotices.get(who),tick=system.currentTick;if(old?.key===key&&tick-old.tick<200)return;manifestNotices.set(who,{key,tick});say(p,text)}
+function retireOlder(g){try{const id=g.id;g.remove();return !d().getEntities({type:GUARDIAN}).some(x=>x.id===id)}catch{return false}}
 function manifest(e){
- if(e.encounter?.phase!=="pending"||!arenaLoaded(e.encounter.arena))return false;
+ if(e.encounter?.phase!=="pending"||!arenaLoaded(e.encounter.arena)){markManifest('not_ready');return false}
  const arena=e.encounter.arena,spawn=arena==="shrine"?SHRINE_SPAWN:SPAWN;
  const existing=d().getEntities({type:GUARDIAN}),q=loadedGuardian(d(),e);
- if(existing.length===1&&q)return saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}});
- if(existing.length||!safeTrialGround(d(),spawn,arena)||d().getEntities({location:spawn,maxDistance:1.3}).length)return false;
- const g=d().spawnEntity(GUARDIAN,spawn);g.addTag(guardianTag(e.gen));updateHealthTag(g,"古門の守り手");
- if(!g.getTags().includes(guardianTag(e.gen)))return false;
- if(!saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}}))return false;
- beginAppearance(g,e.gen);console.log("[lanternmap] trial guardian manifest "+e.gen);return true;
+ if(existing.length===1&&q){const ok=saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}});markManifest(ok?'adopted':'save_uncertain');return ok}
+ if(existing.length){
+  // A single strictly older generation in this verified arena cannot be the pending guardian.
+  // Untagged/ambiguous/future entities are not touched.
+  const g=existing[0];if(existing.length===1&&oldGeneration(g.getTags(),e.gen)!==null&&trialPlayerArea(g.location,arena)){markManifest(retireOlder(g)?'older_generation_retired':'retire_uncertain');return false}
+  markManifest('guardian_identity_unverified');return false;
+ }
+ if(!safeTrialGround(d(),spawn,arena)||d().getEntities({location:spawn,maxDistance:1.3}).length){markManifest('spawn_occupied');return false}
+ let g;try{g=d().spawnEntity(GUARDIAN,spawn);g.addTag(guardianTag(e.gen));if(!g.getTags().includes(guardianTag(e.gen)))throw Error('tag not verified')}catch(e2){
+  // Only remove the exact entity returned by this spawn call; never guess an orphan.
+  try{if(g?.isValid)g.remove()}catch{}markManifest('spawn_tag_failed');return false
+ }
+ updateHealthTag(g,"古門の守り手");
+ if(!saveTrial(world,{...e,encounter:{...e.encounter,phase:"active"}})){markManifest('save_uncertain');return false}
+ markManifest('active');beginAppearance(g,e.gen);console.log("[lanternmap] trial guardian manifest "+e.gen);return true;
 }
 // The gate is an actual portal into an enclosed, verified shrine. Only existing
 // nearby owned companions are transported; no entity is duplicated or invented.
@@ -166,8 +185,13 @@ function start(p,s,arena=undefined){
  if(w.encounter&&w.encounter.arena!==arena){say(p,"先の戦闘が続いている。");return true}
  if(arena!=="shrine"&&available(p)){reward(p,available(p));say(p,"試練の証は獲得済み。");return true}
  const member=w.encounter?.members.find(x=>x.who===principal(p));
- if(member){if(w.encounter.phase==="pending"&&member.cid===a.creature.id&&manifest(w))say(p,"守り手が目覚めた。");else say(p,member.cid===a.creature.id?"戦闘に戻った。":"登録した相棒と再会しよう。");return true}
+ if(member){if(w.encounter.phase==="pending"&&member.cid===a.creature.id){if(manifest(w))say(p,"守り手が目覚めた。");else manifestNotice(p,manifestHealth==="guardian_identity_unverified"?"守り手の記録を確認できない。安全のため戦闘を止めている。":"守り手の出現を確認中。中央で少し待とう。")}else say(p,member.cid===a.creature.id?"戦闘に戻った。":"登録した相棒と再会しよう。");return true}
  const spawn=arena==="shrine"?SHRINE_SPAWN:SPAWN;
+ if(!w.encounter&&arenaLoaded(arena)){
+  const all=d().getEntities({type:GUARDIAN});const g=all[0];
+  if(all.length===1&&oldGeneration(g.getTags(),w.gen+1)!==null&&trialPlayerArea(g.location,arena)){const ok=retireOlder(g);markManifest(ok?'previous_generation_retired':'retire_uncertain');manifestNotice(p,ok?"前の戦闘の守り手を片づけた。少し待って再挑戦しよう。":"守り手を片づけられない。安全のため戦闘を止めている。");return true}
+  if(all.length){markManifest('guardian_identity_unverified');manifestNotice(p,"守り手の記録を確認できない。安全のため戦闘を止めている。");return true}
+ }
  if(!w.encounter&&(!arenaLoaded(arena)||!safeTrialGround(d(),spawn,arena)||d().getEntities({location:spawn,maxDistance:1.3}).length||d().getEntities({type:GUARDIAN}).length)){say(p,"出現地点の安全を確認できない。");return true}
  const next=register(w,principal(p),a.creature.id,Date.now(),arena);if(!next||!saveTrial(world,next)){say(p,"試練は準備中か定員に達している。");return true}
  if(!w.encounter){try{if(!manifest(next))throw Error("manifest pending")}catch{say(p,"守り手の出現を確認中。中央で少し待とう。");return true}}
@@ -371,7 +395,7 @@ function shrineEntryTick(){
   if(!enc||enc.phase==="retiring")engaged.clear();
  }
 }
-system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);for(const map of [lightOwners,windOwners])for(const [key,at] of map)if(at<system.currentTick)map.delete(key);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=trialInstallStep();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}if(trailReady()&&!readTrial(world)?.encounter&&!shrinePhysicalReady())shrineInstallKick()}}catch{}},60);
+system.runInterval(()=>{if(!ready())return;try{const players=world.getAllPlayers().filter(playable);for(const p of players)intro(p);recoverTrialRewards(players);for(const [who,v] of manifestNotices)if(system.currentTick-v.tick>1200)manifestNotices.delete(who);for(const map of [lightOwners,windOwners])for(const [key,at] of map)if(at<system.currentTick)map.delete(key);if(players.some(p=>distance(p.location,center(MARKS[0]))<34)){const result=trialInstallStep();if(result!==health){health=result;console.log("[lanternmap] trial fixtures "+result)}if(trailReady()&&!readTrial(world)?.encounter&&!shrinePhysicalReady())shrineInstallKick()}}catch{}},60);
 system.runInterval(()=>{if(ready())try{combat()}catch{}},4);
 system.runInterval(()=>{if(ready())try{shrineEntryTick()}catch(e){console.warn("[lanternmap] shrine entry check "+String(e).slice(0,80))}},10);
 for(const [event,handler] of [[world.beforeEvents.entityHurt,beforeHurt],[world.afterEvents.entityHurt,afterHurt],[world.afterEvents.entityDie,death]]){try{event.subscribe(handler);console.log("[lanternmap] trial registered "+handler.name)}catch{console.warn("[lanternmap] trial unavailable "+handler.name)}}
