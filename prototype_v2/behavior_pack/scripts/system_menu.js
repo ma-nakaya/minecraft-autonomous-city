@@ -113,7 +113,9 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    ]),
   music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
   guide:p=>{const g=guideStatus(p);return basic('案内・同行の記録',g?g.npc+'：'+g.place+(g.waiting?'（待機中）':'（移動中）')+'\n待機・再開・解散は同行中の住民に直接話しかけて選べます。':'現在案内中の住民はいません。',[])},
-  story:p=>{const g=journey?.(p);return basic('本編の目的',g?.text??journal(world,p),[page('素材・クラフト','field'),page('序章の発見と証言','story_all')])},
+  story:p=>{const g=journey?.(p);return basic('本編の目的',g?.text??journal(world,p),[...(g?.target?[page('道に迷ったら：詳しいヒント','story_hint')]:[]),page('素材・クラフト','field'),page('序章の発見と証言','story_all')])},
+  story_hint:p=>{const g=journey?.(p);return basic('詳しい道案内',g?.detailText??g?.text??journal(world,p),g?.target?[page('まだ見つからない：地図座標','story_coords')]:[])},
+  story_coords:p=>{const g=journey?.(p);return basic('地図座標（最後のヒント）',g?.coordinateText??g?.text??journal(world,p),[])},
   story_all:p=>basic('序章の記録',journal(world,p),[]),
   witness:p=>basic('住民の証言',journal(world,p)+'\n住民のそばで本人に直接話しかけよう。',[]),
   facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。北西の宿は寝台の看板と食卓脇の腰掛けで休憩、北東の工房は金床の看板と奥の工作台でクラフト。装置は現地の操作盤をタップして動かす。':'')+civicWorkSummary()+'\n'+clockSummary(),[

@@ -39,7 +39,7 @@ system.runInterval(()=>{
 },1);
 const markers=new Map(P.markers.map(x=>[x.id,x])),plantIds=[...new Set(P.plants.map(x=>x.species))],markerIds=[...markers.keys()];
 const labels={crossroad:'霞野の道標',supply:'旧荷継ぎ小屋',gate:'香灯の門',archive:'灯塔の記録',veilflower:'薄霞花',amberroot:'琥根草'};
-const textFor={crossroad:'北東の旧荷継ぎ小屋には、ここを通った荷運びの者たちの記録が残る。街道の灯りをたどろう。',supply:'霧で迷子にならぬよう、旅人は薄霞花の花弁と琥根草の根を合わせて香灯を作った。作業台で調合し、東の信号塔へ。花は北側の木立と小屋西の保護株、根は南東の斜面にある。',archive:'地上の信号塔は、かつて風渡り台の荷を受け取る人々が交代で守っていた。途絶えた道を使えるようにした。'};
+const textFor={crossroad:'北東の旧荷継ぎ小屋には、ここを通った荷運びの者たちの記録が残る。街道の灯りをたどろう。',supply:'霧を照らすランプを作ろう。北の木立と小屋の西にカスミ花、南東の斜面にコハク草がある。花弁1個と根1個を小屋の作業台で組み合わせる（並べ方自由）。できるのは香りランプ。東の信号塔へ持っていこう。',archive:'地上の信号塔は、かつて風渡り台の荷を受け取る人々が交代で守っていた。途絶えた道を使えるようにした。'};
 const same=(b,x)=>b?.location?.x===x.x&&b.location.y===x.y&&b.location.z===x.z&&b.typeId===x.block;
 const findMarker=b=>P.markers.find(x=>same(b,x)),findPlant=b=>P.plants.find(x=>same(b,x));
 const pos=a=>({x:a[0],y:a[1],z:a[2]});
@@ -90,14 +90,14 @@ function harvest(p,x){
 function openGate(p){
  const d=p.dimension,held=p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId;
  const s=gateRecord(world.getDynamicProperty(GATE)),blocks=P.gate.map(a=>typeAt(d,pos(a))),lamp=typeAt(d,pos(P.lamp));
- if(!gateCanOpen(s,blocks,lamp,held)){sendReadable(p,'香灯を手に持って門を照らそう。装置が破損している場合は開きません。');return true}
+ if(!gateCanOpen(s,blocks,lamp,held)){sendReadable(p,'香りランプを手に持って門を照らそう。装置が破損している場合は開きません。');return true}
  if(s.phase!=='open'){
   if(s.phase==='closed'&&!save(GATE,{v:1,phase:'pending'}))return false;
   for(const a of P.gate){const b=d.getBlock(pos(a));if(!b||![AIR,NS+'metal'].includes(b.typeId))return false;if(b.typeId!==AIR)b.setType(AIR);if(typeAt(d,pos(a))!==AIR)return false}
   const b=d.getBlock(pos(P.lamp));if(!b||![NS+'metal',NS+'lamp'].includes(b.typeId))return false;if(b.typeId!==NS+'lamp')b.setType(NS+'lamp');if(typeAt(d,pos(P.lamp))!==NS+'lamp'||!save(GATE,{v:1,phase:'open'}))return false;
   console.log('[lanternmap] east gate open')
  }
- if(!mark(p,'markers','gate'))return false;sendReadable(p,'香灯に反応して門が開き、塔の灯がともった。中の記録を調べよう。');return true
+ if(!mark(p,'markers','gate'))return false;sendReadable(p,'香りランプに反応して門が開き、塔の灯がともった。中の記録を調べよう。');return true
 }
 export const eastBlock=b=>!!findMarker(b)||!!findPlant(b);
 export function eastTap(p,b){if(!eligible(p)||!visibleBlock(p,b.location,.35,4))return false;const x=findPlant(b);if(x)return harvest(p,x);const m=findMarker(b);if(!m)return false;

@@ -1,6 +1,6 @@
 // Read-only, personal adventure route. No new completion flags or invented facts.
 // Goals describe existing authored interactions; optional routes never lock the world.
-export const PURPOSE='あなたは旅の地図師。地図から消えた土地の謎を追い、天空の島から地上へ。失われた道を見つけ、人々の話と実際の記録から新しい地図を完成させよう。';
+export const PURPOSE='あなたは旅の地図師。土地や大切な人の記憶が消えていく。人々を救うため、手掛かりを探して異変の原因を突き止めよう。地図はその旅を助ける道具だ。';
 const goal=(id,title,detail,x,z,command=null)=>({id,title,detail,target:x===null?null:{x,z},command});
 const WAIT=goal('unknown','冒険の記録を確認中','手帳を開き直そう。まだ確認できない記録を完了したことにはしない。',null,null);
 const has=(a,k)=>Array.isArray(a)&&a.includes(k);
@@ -13,8 +13,8 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
   const e=east.markers;
   if(!has(ocean.found,'signal')&&!e.length)return goal('earth_signal','地上の航路記録を探す','地上の港から東の岩礁へ。灯のそばの調査札をタップ。海中の巨大異形には近づかない。',34,-164);
   if(!e.length)return goal('earth_road','霞野の街道へ','港の東、斜面を下って霞野の道標を調べよう。',89,-174);
-  if(!has(e,'supply')&&!has(e,'gate')&&!has(e,'archive'))return goal('earth_supply','旧荷継ぎ小屋で香灯を学ぶ','道標の先の荷継ぎ小屋で記録を読む。薄霞花と琥根草を採取して香灯を作る。',108,-182);
-  if(!has(e,'gate')&&!has(e,'archive'))return goal('earth_gate','香灯で信号塔の門を開く','薄霞花と琥根草から作った香灯を手に持ち、東の門の調査札をタップ。',136,-172);
+  if(!has(e,'supply')&&!has(e,'gate')&&!has(e,'archive'))return goal('earth_supply','旧荷継ぎ小屋で霧を照らす道具を学ぶ','道標の先の小屋で、霧を照らすランプの記録を読もう。北の木立と小屋西の花、南東の斜面の草を探す。',108,-182);
+  if(!has(e,'gate')&&!has(e,'archive'))return goal('earth_gate','霧を照らすランプで門を開く','カスミ花の花弁1個とコハク草の根1個を小屋の作業台で組み合わせる（並べ方自由）。香りランプを持ち、東の信号塔の門の札をタップ。',136,-172);
   if(!has(e,'archive'))return goal('earth_archive','信号塔の記録を読む','開いた門の奥、灯塔の調査札で地上の航路記録を確認。',135,-181);
   if(!sluice)return WAIT;
   if(sluice.phase!=='done')return goal('earth_sluice','水返しの工房の仕掛けに挑む','霞野から東へ。荷重盤を重り・相棒・仲間で作動させ、導水弁を開いて奥の証を得る。',170,-174);
@@ -44,4 +44,5 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
  if(!has(coast,'reef'))return goal('reef','潮渡りの標を見つける','浜から浅瀬と岩礁を渡り、風渡り台の標をタップ。',9,-81);
  return goal('descent','風渡り台から地上へ降りる','岩礁の風渡り台の青い標を再度タップし「地上へ降りる」を選ぶ。いよいよ地上の冒険へ。',9,-81);
 }
-export function goalText(g){return PURPOSE+'\n\n【次の目的】'+g.title+'\n'+g.detail+(g.target?'\n目印：X='+g.target.x+' Z='+g.target.z:'')}
+const firstHints={label:'中央通りの南、荷運びの場所へ。白い荷札が目印。',witness:'荷札のことを、近くにいる住民に聞いてみよう。',underground_intake:'街の地下へ。青い水路の入口を探そう。',underground_outlet:'水路の流れをたどって奥へ。',underground_cabinet:'水路の奥に整備の記録がある。',tutorial_fight:'点検室の西側にいる小さな怪物を退治しよう。',tutorial_record:'点検室の奥の扉を調べよう。',east_tower:'谷の向こうに見える灯塔を目指そう。',yuno:'灯塔の近くでユノに話を聞こう。',report:'街に戻って、調査で分かったことを伝えよう。',shore:'街の北、海へ続く斜面を下ろう。',reef:'浅瀬の向こうに見える岩礁へ。',descent:'岩礁の標から地上へ降りよう。',earth_signal:'港の東、岩礁の灯りを探そう。',earth_road:'港から東へ、斜面を下ろう。',earth_supply:'道標から先の小屋を目指そう。霧に役立つ道具がある。',earth_gate:'小屋で学んだ道具を持って、東の信号塔へ。',earth_archive:'門の奥に残された記録を探そう。',earth_sluice:'東へ向かい、水を使う工房を探そう。'};
+export function goalText(g,stage=0){return PURPOSE+'\n\n【次の目的】'+g.title+'\n'+(stage===0?firstHints[g.id]??g.detail:g.detail)+(stage>=2&&g.target?'\n目印：X='+g.target.x+' Z='+g.target.z:'')}

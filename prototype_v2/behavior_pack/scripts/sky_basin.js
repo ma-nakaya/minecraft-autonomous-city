@@ -9,6 +9,7 @@ const N='lanternmap:',KEY=N+'sky.basin.install.v1',DISC=N+'sky.basin.discovery.v
 const pos=a=>({x:a[0],y:a[1],z:a[2]}),key=a=>a.slice(0,3).join(','),same=(b,q)=>b?.location?.x===q[0]&&b.location.y===q[1]&&b.location.z===q[2];
 const read=()=>basinRecord(world.getDynamicProperty(KEY)),ready=()=>read()?.phase==='complete';
 const save=(k,s)=>{const raw=JSON.stringify(s);world.setDynamicProperty(k,raw);return world.getDynamicProperty(k)===raw};
+export const basinReady=ready;
 const cells=new Set(P.edits.map(key)),water=new Set(P.water.map(key)),guardmap=new Map(P.guards.map(q=>[key(q),q[3]]));
 let task=null,health='idle',writes=0,maxMs=0;
 const mark=s=>{if(s!==health){health=s;console.log('[lanternmap] sky basin '+s)}};
