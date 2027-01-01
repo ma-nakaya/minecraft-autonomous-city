@@ -1,0 +1,9 @@
+# v0.67 Puzzle recovery and verified treasure writes (Issue #93)
+
+This release changes recovery and write verification only; it does not add terrain, alter rewards or reset player progress.
+
+- Cistern: opening has a 20-second deadline and only native water readback can open the gate. Unloaded cells do not produce a conclusion. Obstructed flow becomes blocked, preserves foreign blocks, and provides a retry cue. Recovery verifies gate, original source/walls, occupancy, restores the dam, turns off both native circuits, and waits for actual drainage. Foreign obstructions must be removed, not overwritten. Opening (legacy due=0) is migrated on observation. Authored flow cells reject player placement.
+- Shrine: if an exact living guardian and participant return during retiring, resume the same encounter. If the fully loaded arena has no guardian, clear the abandoned encounter without a reward, permitting a clean new attempt. Unexpected/duplicate entities are not silently removed. Existing victory receipts remain.
+- Treasure: getDynamicProperty must match the exact serialized world ledger after setDynamicProperty before granting a successful report. Seed must match the stable principal, but valid legacy identity suffixes remain supported. A failed readback does not announce success.
+
+Verification: Node 379 tests, including timeout and failed silent write. Isolated BDS cistern repair A, two players: inject stone after opening, blocked with all four gate cells closed, stone preserved, remove and retry, restored dam and native drainage, cross on foot, native powered levers and real water open gate, personalized marker, restart. BDS shrine B: same guardian on retiring reentry, resumed HP 32->30, missing guardian clears encounter, new generation retries, restart retires safely. Test fixtures inject interrupted states only in isolated copies; not bundled. iOS touch appearance not tested. Remaining low review findings and ideas stay open in #93.

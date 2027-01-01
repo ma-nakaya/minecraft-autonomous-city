@@ -265,14 +265,21 @@ function guardianWalk(g,target,s,now,arena){
  const next={x:at.x+dx/h*Math.min(h,.55),y:at.y,z:at.z+dz/h*Math.min(h,.55)};
  if(!safeTrialGround(d(),next,arena)||!nextMotion(g,d(),q).ok){s.route=null;s.retry=now+15;brake(g);guardianMetrics.blocked++}
 }
+let retiringReported=null;
 function combat(){
  const l=readTrial(world),enc=l?.encounter;publishBattle("trial",[]);if(!enc){absentAt=0;return}
  const arena=enc.arena,participants=world.getAllPlayers().filter(q=>playable(q)&&trialPlayerArea(q.location,arena)&&enc.members.some(m=>m.who===principal(q)));
  const here=participants.length>0;
  if(enc.phase==="retiring"){
-  if(!arenaLoaded(arena)||here)return;
-  const all=d().getEntities({type:GUARDIAN}),g=loadedGuardian(d(),l);if(all.length>1||all.length===1&&!g)return;
-  if(g)g.remove();if(d().getEntities({type:GUARDIAN}).length===0&&saveTrial(world,{...l,encounter:null})){absentAt=0;console.log("[lanternmap] trial abandoned safely")}
+  if(!arenaLoaded(arena))return;
+  const all=d().getEntities({type:GUARDIAN}),g=loadedGuardian(d(),l);
+  if(all.length>1||all.length===1&&!g){if(here&&retiringReported!==l.gen){retiringReported=l.gen;for(const p of participants)say(p,'守り手の状態を確認できない。一度退避してね。')}return}
+  if(here&&g){
+   if(saveTrial(world,{...l,encounter:{...enc,phase:"active"}})){absentAt=0;combatState=null;retiringReported=null;for(const p of participants)say(p,'試練に戻った。戦闘を再開する。');console.log("[lanternmap] trial retiring resumed")}
+   return;
+  }
+  if(g)g.remove();
+  if(d().getEntities({type:GUARDIAN}).length===0&&saveTrial(world,{...l,encounter:null})){absentAt=0;combatState=null;retiringReported=null;for(const m of enc.members){engaged.delete(m.who);entryAttempts.delete(m.who)}for(const p of participants)say(p,'試練を仕切り直した。また部屋の中央へ進もう。');console.log("[lanternmap] trial abandoned safely")}
   return;
  }
  if(!here){if(!absentAt)absentAt=Date.now();if(Date.now()-absentAt>=(arena==="shrine"?20000:120000)&&arenaLoaded(arena)){const all=d().getEntities({type:GUARDIAN});if(all.length===0||all.length===1&&loadedGuardian(d(),l))saveTrial(world,{...l,encounter:{...enc,phase:"retiring"}})}}else absentAt=0;
