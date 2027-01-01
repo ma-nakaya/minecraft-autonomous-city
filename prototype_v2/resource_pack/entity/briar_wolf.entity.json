@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:briar_wolf",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/briar_wolf"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.briar_wolf"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.briar_wolf.walk",
+        "idle": "animation.lanternmap.briar_wolf.idle",
+        "warning": "animation.lanternmap.briar_wolf.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.briar_wolf"
+      ]
+    }
+  }
+}

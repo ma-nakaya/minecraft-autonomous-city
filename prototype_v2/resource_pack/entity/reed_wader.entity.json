@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:reed_wader",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/reed_wader"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.reed_wader"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.reed_wader.walk",
+        "idle": "animation.lanternmap.reed_wader.idle",
+        "warning": "animation.lanternmap.reed_wader.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.reed_wader"
+      ]
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.briar_wolf.walk": {
+      "loop": true,
+      "bones": {
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time*420+720)*24",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "math.sin(query.anim_time*420+900)*24",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "math.sin(query.anim_time*420+1080)*24",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin(query.anim_time*420+1260)*24",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.briar_wolf.idle": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.sin(query.anim_time*75)*6",
+            0,
+            0
+          ]
+        },
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*110)*12",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.briar_wolf.warning": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            -18,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            -8,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}
