@@ -23,7 +23,17 @@ test('door direction does not oscillate across its threshold; workshop corner by
  for(const x of [282.9,282.0,281.9,281.5,281.0,280.1,280.0])assert.equal(villageRouteTarget({x,y:-54,z:-75.5},inside),APPROACH.innIn);
  for(const x of [279.9,279.5,279.0,278.5])assert.equal(villageRouteTarget({x,y:-54,z:-75.5},outside),APPROACH.innOut);
  assert.equal(villageRouteTarget({x:279.9,y:-54,z:-75.5},inside),inside);
- assert.equal(villageRouteTarget({x:280.1,y:-54,z:-75.5},outside),outside);
+ assert.equal(villageRouteTarget({x:280.1,y:-54,z:-75.5},outside),APPROACH.innOut);assert.equal(villageRouteTarget({x:282.2,y:-54,z:-75.5},outside),outside);
  assert.deepEqual(villageWorkTarget('deliver',{x:301.76,y:-54,z:-62.48},inside),{x:298.5,y:-54,z:-61.5});
- assert.equal(villageWorkTarget('deliver',{x:298.8,y:-54,z:-62.5},inside),inside);
+ assert.equal(villageWorkTarget('deliver',{x:298.8,y:-54,z:-62.5},inside),inside);assert.equal(villageWorkTarget('woodPick',{x:283,y:-54,z:-75.5},Z.woodPick),APPROACH.barnOut);assert.equal(villageWorkTarget('woodPick',{x:300.4,y:-54,z:-69.5},Z.woodPick),APPROACH.barnIn);assert.equal(villageWorkTarget('woodPick',{x:303.2,y:-54,z:-69.5},Z.woodPick),Z.woodPick);
+});
+
+test('village exchanges finite wood, real separate pick, process and deliver, never teleport parts to stock',()=>{
+ let s=villageState(undefined);s=advance(s,'install','system',1);s.stock={...s.stock,wood:2,meals:1};
+ assert.equal(villageTask('toma',s,2,false),'woodPick');assert.equal(op.allowed(s,'woodPick','runa',2),false);
+ s=advance(s,'woodPick','toma',2);assert.equal(s.stock.wood,1);assert.equal(s.stock.woodCarry,1);assert.equal(villageTask('toma',s,3,true),'woodProcess');
+ s=advance(s,'woodProcess','toma',3);assert.equal(s.stock.woodCarry,0);assert.equal(s.stock.partsCarry,1);assert.equal(s.stock.parts,0);
+ assert.equal(villageTask('toma',s,4,true),'partsDeliver');assert.equal(op.allowed(s,'harvest','toma',4),false);assert.equal(op.allowed(s,'partsDeliver','runa',4),false);
+ s=advance(s,'partsDeliver','toma',4);assert.equal(s.stock.partsCarry,0);assert.equal(s.stock.parts,1);assert.equal(s.stock.wood+s.stock.parts,2);
+ assert.equal(villageState(JSON.stringify(s)).stock.parts,1);assert.equal(villageState(JSON.stringify({...s,stock:{...s.stock,partsCarry:1,woodCarry:1}})),null)
 });
