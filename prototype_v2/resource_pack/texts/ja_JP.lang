@@ -159,5 +159,7 @@ entity.lanternmap:marsh_frog.name=ヌマピョン
 entity.lanternmap:reed_fish.name=ミズスジ
 entity.lanternmap:reed_stalker.name=アシカミ
 entity.lanternmap:ridge_lizard.name=イワセトカゲ
+entity.lanternmap:ridge_keeper.name=路番ルゥ
+action.interact.lanternmap.ridge_keeper=話す
 entity.lanternmap:mine_claw.name=カゲヅメ
 entity.lanternmap:glow_crawler.name=ホタルモグリ

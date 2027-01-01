@@ -1,0 +1,44 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:ridge_keeper",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/ridge_keeper"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.ridge_keeper"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.ridge_keeper.walk",
+        "idle": "animation.lanternmap.ridge_keeper.idle",
+        "work": "animation.lanternmap.ridge_keeper.work",
+        "talk": "animation.lanternmap.ridge_keeper.talk",
+        "rest": "animation.lanternmap.ridge_keeper.rest"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "work": "query.property('lanternmap:working')"
+          },
+          {
+            "talk": "query.property('lanternmap:talking')"
+          },
+          {
+            "rest": "query.property('lanternmap:resting')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.ridge_keeper"
+      ]
+    }
+  }
+}
