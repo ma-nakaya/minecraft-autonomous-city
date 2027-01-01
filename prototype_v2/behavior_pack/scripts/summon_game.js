@@ -4,10 +4,11 @@ import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
-import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase} from './summon_ability_rules.js';
+import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase,canGlow,glowDecision,GLOW_DURATION,GLOW_COOLDOWN_MS,glowKey,GLOW_COST} from './summon_ability_rules.js';
 import {NODES,HIGHLAND_NODES} from './forage_rules.js';
 import {highlandReady} from './ecology.js';
 import {activeCompanion} from './trial_rules.js';
+import {ALCHEMY_USE_KEY} from './alchemy_plan.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {tradeAtCounter} from './trade_venue.js';
 import {configureCombatTargets} from "./combat_targets.js";
@@ -95,7 +96,7 @@ export function handleCombatChat(world,p,raw){
 }
 export function parseSummonChat(raw){
  if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;let t=(m[1]||'').trim();t=({'カスミ':'霞背獣','落ち枝さがし':'採食探索','帰る':'戻る','まもる':'護衛','ついてくる':'追従'}[t]??t);if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
- if(['捕獲','報告','戻す','護衛','追従','霞背獣','採食探索'].includes(t))return {kind:t};
+ if(['捕獲','報告','戻す','護衛','追従','霞背獣','採食探索','暗がりの灯'].includes(t))return {kind:t};
    const contract=t.match(/^契約\s+(rekkyu|cinderling)$/);if(contract)return {kind:'契約',species:contract[1]};
  const x=t.match(/^(召喚|承諾|取消)\s+([st][1-9]\d*)$/);if(x)return {kind:x[1],id:x[2]};
  const fields=t.split('|').map(v=>v.trim());
@@ -158,11 +159,32 @@ export function requestForageSense(world,p,now=Date.now()){
  return 'found';
  }catch{return 'unknown'}
 }
+export function requestCinderGlow(world,p,now=Date.now()){
+ try{
+  if(!validSummonPlayer(p)||!allowsSummon(whistleProfile(heldType(p)),'cinderling')){say(p,'召喚の笛を手に持って指示してください。');return 'invalid'}
+  const key=glowKey(p.name);if(!key)return 'unknown';const a=activeCompanion(world,p,7,true),old=world.getDynamicProperty(key),h=hungerSnapshot(p),effect=p.getEffect('night_vision'),potionUntil=p.getDynamicProperty(ALCHEMY_USE_KEY),decision=glowDecision({creature:a?.creature,blocked:a&&puzzleHolds.has(a.creature.id),existingEffect:!!effect||Number.isFinite(potionUntil)&&potionUntil>now,cooldown:old,now,hunger:h?.value});
+  if(decision!=='ready'){
+   const text={locked:'Lv3以上のトウビムシを近くに呼んでください。',busy:'相棒は仕掛けを押さえています。',cooldown:'暗がりの灯はあと'+Math.ceil((old-now)/1000)+'秒で使えます。',effect:'すでに暗視効果、または薬の有効期間が残っています。',hungry:'おなかがすいていて力を借りられません。',unknown:'能力の記録が確認できません。'};
+   say(p,text[decision]);return decision
+  }
+  const target=summonCost(h,GLOW_COST),due=now+GLOW_COOLDOWN_MS;
+  // Reserve before the cost/effect; do not permit repetition when readback is uncertain.
+  if(target===null)return 'hungry';
+  world.setDynamicProperty(key,due);if(world.getDynamicProperty(key)!==due)return 'unknown';
+  if(!writeHunger(h,target)){say(p,'空腹の消費が確認できません。');return 'unknown'}
+  try{p.addEffect('night_vision',GLOW_DURATION,{showParticles:true})}catch{}
+  const actual=p.getEffect('night_vision');
+  if(!actual||actual.duration<GLOW_DURATION-2){if(!actual){const after=hungerSnapshot(p);if(after?.value===target)writeHunger(after,h.value)}say(p,'明かりの効果を確認できませんでした。');return 'unknown'}
+  try{const q=a.entity.location;p.dimension.spawnParticle('lanternmap:opening_glint',{x:q.x,y:q.y+.6,z:q.z})}catch{}
+  say(p,'トウビムシが力を貸してくれた。30秒間暗い場所が見える。（空腹 -2）');return 'lit'
+ }catch{return 'unknown'}
+}
 export function handleSummonChat(world,p,raw){
  const cmd=parseSummonChat(raw);if(!cmd)return false;if(!validSummonPlayer(p)){say(p,'冒険・サバイバルモードの地上世界で利用できます。');return true}
  try{
   const state=readSummonLedger(world,p);if(!state.ok){tellFailure(p,state);return true}
       if(cmd.kind==='採食探索'){requestForageSense(world,p);return true}
+  if(cmd.kind==='暗がりの灯'){requestCinderGlow(world,p);return true}
     if(cmd.kind==='契約'){if(!tradeAtCounter(p)||!hasWhistle(p)){say(p,'結び笛を持って灯里の共同商店の受付へ。');return true}const r=claimDefeatContract(world,p,cmd.species);if(r.ok)say(p,detail(r.creature)+' と契約した！');else say(p,r.reason==='already_owned'?'この種族は既に仲間にいます。交換で別個体を迎えられます。':'討伐証が揃っていないか、契約を確認できません。');return true}
 if(cmd.kind==='list'||cmd.kind==='invalid'){
    say(p,'【召喚獣図鑑】'+(state.creatures.length?'':'まだ仲間がいない。トワの南の草地にいる芽蹄が最初の仲間。結び笛（建材2個を縦）を作ろう。'));
