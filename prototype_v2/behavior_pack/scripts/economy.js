@@ -1,7 +1,8 @@
+import {SHOP_OPS,shopOp,shopNext,balance,planShop,shopPhase} from "./shop_rules.js";
 import {ActionFormData} from "@minecraft/server-ui";
 import {WOOD,RATION,planTrade,inventoryPhase,exchangeWrites} from "./market_rules.js";
 import {world,system,ItemStack} from "@minecraft/server";
-import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,reserveTrade,commit,physical,compare,receipt,settleMealReceipt,migrateMarket} from "./economy_rules.js";
+import {ZONES,ECONOMY_JOBS,fresh,validate,allowed,reserve,reserveTrade,reserveShop,commit,physical,compare,receipt,settleMealReceipt,migrateMarket} from "./economy_rules.js";
 import {typeAt,bodyClear} from "./navigation.js";
 import {visibleBlock} from "./investigation.js";
 const NS="lanternmap:",INIT=NS+"initialized_v2",KEY=NS+"economy.v1.",over=d=>["minecraft:overworld","overworld"].includes(d?.id),dim=()=>world.getDimension("overworld"),now=()=>world.getDynamicProperty(NS+"sim_clock");
@@ -14,7 +15,7 @@ function site(z,d){const cells=physical(z,fresh().stock);for(const c of cells){c
 function occupied(d,p){const at={x:p.x+.5,y:p.y+.5,z:p.z+.5},occ=e=>Math.abs(e.location.x-at.x)<.8&&Math.abs(e.location.z-at.z)<.8&&e.location.y<at.y+1&&e.location.y+1.8>at.y-.6;return world.getAllPlayers().some(e=>over(e.dimension)&&occ(e))||d.getEntities({location:at,maxDistance:3}).some(occ)}
 function examine(z,s,d){if(!s)return "corrupt";const floor=site(z,d);return floor==="ready"?compare(z,s,get(d)):floor}
 function finish(z,s,d){
- if(s.pending?.op==="trade"&&s.pending.exchange.stage!=="inventory_done"){report(z,"trade_pending");return null}
+ if((s.pending?.op==="trade"||shopOp(s.pending?.op))&&s.pending.exchange.stage!=="inventory_done"){report(z,"trade_pending");return null}
  const status=examine(z,s,d);
  if(status==="committable"){const next=commit(s,z);if(next&&save(z,next)){report(z,"ready");console.log("[lanternmap] economy committed "+z.id+" "+s.pending.op+" "+s.pending.resident+" "+next.seq);return next}report(z,"corrupt");return null}
  if(!["reserved","partial"].includes(status)){report(z,status);return null}
@@ -32,7 +33,7 @@ function activity(z,s,op,resident,id,tick,d){
 }
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;
  try{const d=dim(),tick=now(),ps=world.getAllPlayers();if(!Number.isSafeInteger(tick)||!ps.length)return;
-  for(const z of ZONES){let s=read(z);if(s?.pending?.op==="trade"){recoverTrade(z,s,d);continue}if(!ps.some(p=>over(p.dimension)&&distance(p.location,z.harvest)<48))continue;const status=examine(z,s,d);
+  for(const z of ZONES){let s=read(z);if(s?.pending?.op==="trade"){recoverTrade(z,s,d);continue}if(shopOp(s?.pending?.op)){recoverShop(z,s,d);continue}if(!ps.some(p=>over(p.dimension)&&distance(p.location,z.harvest)<48))continue;const status=examine(z,s,d);
    if(s?.pending){if(status==="committable"){finish(z,s,d);continue}if(s.pending.resident==="system"){finish(z,s,d);continue}
     // If the responsible actor was interrupted before any block changed, leave the reservation to that actor; do not invent a completed job.
     report(z,status);continue}
@@ -74,7 +75,7 @@ function summary(z,s){return jp[z]+"：穀物 "+s.stock.grain+" / 食事 "+s.sto
 export function economySummary(){return "\n共同炊事場\n"+economyStatus().map(s=>s.stock?.installed?summary(s.id,s)+"（"+(reason[s.health]??s.health)+"）":jp[s.id]+"：設置確認待ち").join("\n")}
 export function economyFacts(e){if(!over(e.dimension))return [];return economyStatus().filter(s=>s.stock?.installed&&distance(e.location,ZONES.find(z=>z.id===s.id).grain)<32).map(s=>({id:"economy-"+s.id+"-"+s.seq+"-"+s.health,site:"food"+s.id,text:summary(s.id,s)+"。"+(reason[s.health]??"確認待ち")}))}
 export function economyBlock(b){return !!(b&&ZONES.some(z=>[z.crop,z.grain,z.meal,z.wood,z.parts].some(c=>c.x===b.location.x&&c.y===b.location.y&&c.z===b.location.z))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate","wood_trade_crate","parts_trade_crate"].some(x=>b.typeId===NS+x))}
-export function economyTap(p,b){if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;const z=ZONES.find(z=>z.meal.x===b.location.x&&z.meal.y===b.location.y&&z.meal.z===b.location.z);if(z){openTrade(p,z);return true}p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true}
+export function economyTap(p,b){if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;const z=ZONES.find(z=>z.meal.x===b.location.x&&z.meal.y===b.location.y&&z.meal.z===b.location.z);if(z){if(z.id==="west")openShop(p,z);else openTrade(p,z);return true}p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true}
 
 // Settle the cumulative receipt and personal inventory in the same resident-state write.
 export function settleEconomyMeals(personal){
@@ -154,4 +155,63 @@ function openTrade(p,z){
    if(labels[r.status])p.sendMessage(labels[r.status])
   }catch{}finally{forms.delete(playerId)}
  };system.run(()=>run());return true
+}
+
+export function shopBalance(p){const s=read(ZONES[0]);return s?balance(s.stock,owner(p)):null}
+function finishShopInventory(z,s,p,d,{newTrade=false}={}){
+ const op=s.pending?.op,x=s.pending?.exchange;if(!shopOp(op)||!p||owner(p)!==x.owner)return {status:"unavailable"};
+ const inv=inventory(p);if(!inv)return {status:"unavailable"};
+ if(x.stage==="inventory_done")return {status:finish(z,s,d)?"complete":"pending"};
+ const phase=shopPhase(x,op,i=>sig(inv,i));
+ if(phase==="ambiguous"){report(z,"trade_uncertain");return {status:"uncertain"}}
+ if(phase==="before"&&!newTrade){
+  if(save(z,{...s,pending:null})){report(z,"ready");p.sendMessage("前回の売買は未実行のため取り消しました。");return {status:"cancelled"}}
+  return {status:"pending"};
+ }
+ try{
+  if(phase==="before"&&!editSlot(inv,{slot:x.slot,item:x.after}))throw Error("shop slot readback failed");
+  if(shopPhase(x,op,i=>sig(inv,i))!=="after")throw Error("shop comparison failed");
+  const next={...s,pending:{...s.pending,exchange:{...x,stage:"inventory_done"}}};
+  if(!save(z,next))throw Error("shop receipt unconfirmed");
+  const done=finish(z,next,d),spec=SHOP_OPS[op];
+  if(done)p.sendMessage(spec.label+"：取引成立（灯貨 "+(spec.coins>0?"+":"")+spec.coins+"） 残高 "+balance(done.stock,x.owner));
+  else p.sendMessage("品物の増減は確認済み。店の記録を照合しています。");
+  return {status:done?"complete":"pending"};
+ }catch{report(z,"trade_uncertain");return {status:"pending"}}
+}
+function recoverShop(z,s,d){
+ if(s.pending.exchange.stage==="inventory_done"){finish(z,s,d);return}
+ const p=world.getAllPlayers().find(p=>owner(p)===s.pending.exchange.owner);
+ if(!p){report(z,"trade_pending");return}
+ finishShopInventory(z,s,p,d)
+}
+export function performShop(p,op){
+ const z=ZONES[0];if(!shopOp(op)||!writable(p,z))return {status:"unavailable"};
+ const d=dim(),s=read(z),t=now();if(!s||!Number.isSafeInteger(t))return {status:"unavailable"};
+ if(s.pending){if(shopOp(s.pending.op)&&s.pending.exchange.owner===owner(p))return finishShopInventory(z,s,p,d);return {status:"busy"}}
+ if(examine(z,s,d)!=="ready")return {status:"unavailable"};
+ const spec=SHOP_OPS[op];if(spec.coins<0&&balance(s.stock,owner(p))<-spec.coins)return {status:"money"};
+ if(!shopNext(s.stock,op,owner(p)))return {status:"stock"};
+ const inv=inventory(p);if(!inv)return {status:"unavailable"};
+ const plan=planShop(Array.from({length:inv.size},(_,i)=>sig(inv,i)),op,owner(p));if(!plan)return {status:"inventory"};
+ const r=reserveShop(s,z,op,"shop-"+(s.seq+1),t,plan);if(!r)return {status:"unavailable"};
+ const before=physical(z,s.stock),delta=physical(z,r.pending.next).filter((c,i)=>c.type!==before[i].type);
+ if(delta.some(c=>occupied(d,c.pos)))return {status:"occupied"};
+ if(!save(z,r))return {status:"unavailable"};
+ return finishShopInventory(z,r,p,d,{newTrade:true})
+}
+function openShop(p,z){
+ if(!writable(p,z)||forms.has(p.id))return false;const playerId=p.id;forms.add(playerId);
+ const run=async()=>{try{
+  const s=read(z);if(!s){p.sendMessage("店の記録を確認できません。");return}
+  const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
+  const form=new ActionFormData().title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n旅糧 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
+  for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
+  const answer=await form.button("閉じる").show(p);
+  if(answer.canceled||!ops[answer.selection])return;
+  await new Promise(resolve=>system.run(resolve));
+  const r=performShop(p,ops[answer.selection]),labels={money:"灯貨が不足しています。",stock:"品切れ、買い取り上限、または残高上限です。",inventory:"素材を同じ枠にまとめるか、持ち物に空きを作ってください。",busy:"他の取引を確認中です。",occupied:"箱のそばを空けてください。",uncertain:"前の取引結果を照合できないため保留中です。",unavailable:"店の近くで在庫を確認してから取引してください。"};
+  if(labels[r.status])p.sendMessage(labels[r.status]);
+ }catch{}finally{forms.delete(playerId)}};
+ system.run(()=>run());return true
 }
