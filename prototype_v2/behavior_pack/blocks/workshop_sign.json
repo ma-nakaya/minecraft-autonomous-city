@@ -1,0 +1,49 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:workshop_sign"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.workshop_sign",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_workshop_sign",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1000
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -8,
+          1,
+          -2
+        ],
+        "size": [
+          16,
+          14,
+          4
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          1,
+          -2
+        ],
+        "size": [
+          16,
+          14,
+          4
+        ]
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:facility_sign": {},
+      "minecraft:light_emission": 2
+    }
+  }
+}

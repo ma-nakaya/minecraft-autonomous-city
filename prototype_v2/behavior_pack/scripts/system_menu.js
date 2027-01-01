@@ -111,8 +111,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   story:p=>{const g=journey?.(p);return basic('本編の目的',g?.text??journal(world,p),[page('素材・クラフト','field'),page('序章の発見と証言','story_all')])},
   story_all:p=>basic('序章の記録',journal(world,p),[]),
   witness:p=>basic('住民の証言',journal(world,p)+'\n住民のそばで本人に直接話しかけよう。',[]),
-  facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。':'')+civicWorkSummary()+'\n'+clockSummary(),[
-   R('近くの装置を調べる','装置:調べる'),R('近くの装置を作動させる','装置:作動')
+  facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。北西の宿は寝台の看板と食卓脇の腰掛けで休憩、北東の工房は金床の看板と奥の工作台でクラフト。装置は現地の操作盤をタップして動かす。':'')+civicWorkSummary()+'\n'+clockSummary(),[
+   // 現地の操作盤が操作入口。手帳は参照専用。
   ])},
   treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body+'\n開封済みの現地の箱をしゃがんで調べると手掛かりを購入できます。',[R('探索手帳の詳細を表示','探索手帳')])},
   combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n護身杖：落ち枝から建材を作業台で作り、建材3個をL字に置いてクラフト。管殻虫・裂穹・燈尾虫の近くで杖を持って攻撃できます。',[

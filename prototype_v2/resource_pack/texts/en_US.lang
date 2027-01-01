@@ -121,3 +121,7 @@ tile.lanternmap:market_awning.name=Market awning
 tile.lanternmap:market_sign.name=Cooperative shop sign
 tile.lanternmap:market_display.name=Market goods display
 tile.lanternmap:market_counter.name=Market counter
+tile.lanternmap:inn_sign.name=Traveller inn sign
+tile.lanternmap:workshop_sign.name=Artisan workshop sign
+tile.lanternmap:inn_planter.name=Inn flower planter
+tile.lanternmap:workshop_supply.name=Workshop supply shelf
