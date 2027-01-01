@@ -56,3 +56,8 @@ for lang,whistle in [('ja_JP','結び笛'),('en_US','Binding Whistle')]:
  p=RP/f'texts/{lang}.lang';raw=p.read_text(encoding='utf-8');entries={'action.interact.lanternmap.bind_mete=':'捕獲' if lang=='ja_JP' else 'Bind','action.interact.lanternmap.staff_attack=':'攻撃' if lang=='ja_JP' else 'Attack','item.lanternmap:guard_staff.name=':'護身杖' if lang=='ja_JP' else 'Guard Staff','item.lanternmap:binding_whistle.name=':whistle,'entity.lanternmap:bond_kokuashi.name=':'刻脚' if lang=='ja_JP' else 'Kokuashi'}
  p.write_text('\n'.join(x for x in raw.splitlines() if not any(x.startswith(k) for k in entries))+'\n'+'\n'.join(k+v for k,v in entries.items())+'\n',encoding='utf-8')
 print('Generated Mete, Rekkyu, bonded Kokuashi, and Binding Whistle')
+
+# Original Mete harvest pose, driven only while the actual bonded helper is at the field.
+p=BP/'entities/mete.json';v=json.loads(p.read_text(encoding='utf8'));v['minecraft:entity']['description']['properties']['lanternmap:harvesting']={'type':'bool','default':False,'client_sync':True};emit(p,v)
+p=RP/'animations/mete.animation.json';v=json.loads(p.read_text(encoding='utf8'));v['animations']['animation.lanternmap.mete.harvest']={'loop':True,'bones':{'body':{'rotation':['18+math.sin(query.anim_time*260)*12',0,0]},'sprout':{'rotation':[0,0,'math.sin(query.anim_time*260)*18']}}};emit(p,v)
+p=RP/'entity/mete.entity.json';v=json.loads(p.read_text(encoding='utf8'));d=v['minecraft:client_entity']['description'];d['animations']['harvest']='animation.lanternmap.mete.harvest';d['scripts']['animate'].append({'harvest':"query.property('lanternmap:harvesting')"});emit(p,v)

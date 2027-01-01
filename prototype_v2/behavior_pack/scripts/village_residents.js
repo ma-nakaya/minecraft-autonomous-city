@@ -1,3 +1,4 @@
+import {harvestPartnerRequest,harvestPartnerState,cancelHarvestPartner,harvestPartnerStatus} from './summon_game.js';
 import {chapterWitnessAvailable,chapterWitness} from './ground_chapter.js';
 import {world,system} from '@minecraft/server';
 import {ActionFormData} from '@minecraft/server-ui';
@@ -5,13 +6,13 @@ import {tradeOwner as owner,tradeInventory as inventory,inventorySignature as si
 import {planTrade,inventoryPhase,exchangeWrites} from './market_rules.js';
 import {visibleBlock} from './investigation.js';
 import {groundTileReady} from './ground_tile.js';
-import {VILLAGE_ZONE as Z,ROLES,MEAL_POINTS,villageRouteTarget,villageWorkTarget,actorRecord,villageState,villageOps as ops,villageTask} from './village_rules.js';
-import {bodyClear,typeAt,planWalkSteps,nextMotion,stopMotion,canSee,horizontal,faceToward} from './navigation.js';
+import {VILLAGE_ZONE as Z,ROLES,MEAL_POINTS,villageRouteTarget,villageWorkTarget,villageWaypointReady,actorRecord,villageState,villageOps as ops,villageTask} from './village_rules.js';
+import {bodyClear,clearLine,typeAt,planWalkSteps,nextMotion,stopMotion,canSee,horizontal,faceToward} from './navigation.js';
 import {sendReadable,ReadableForm} from './display_ja.js';
 const N='lanternmap:',TYPE=N+'village_resident',KEY=N+'windgrain.food.v1',TAG='village:windgrain:',d=()=>world.getDimension('overworld');
 const region=p=>p.x>=240&&p.x<336&&p.z>=-104&&p.z<24&&p.y>=-61&&p.y<-45;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),at=(x,z)=>({x:x+.5,y:-54,z:z+.5});
-const COUNTER={x:278,y:-54,z:-81};let serviceUntil=0;
+const COUNTER={x:278,y:-54,z:-81},PARTNER_AT={x:302.5,y:-54,z:-38.5};let serviceUntil=0,partnerJob=null;const partnerMetrics={requests:0,arrivals:0,commits:0,cancelled:0};
 const homes={runa:ROLES[0].home,toma:at(300,-70)},rests={runa:ROLES[0].rest,toma:at(300,-71)};
 const actors=new Map(ROLES.map(r=>[r.id,{r,entity:null,health:'idle',mode:'idle',route:[],planning:null,replan:0,workSince:0,talkUntil:0}]));
 const players=()=>world.getAllPlayers().filter(p=>['overworld','minecraft:overworld'].includes(p.dimension.id)&&region(p.location));
@@ -58,14 +59,14 @@ function finish(s){
  if(delta.some(v=>occupied(dim,v.pos))){stockState('occupied');return false}
  try{for(const v of delta){const i=after.indexOf(v),b=dim.getBlock(v.pos);if(!b||b.typeId!==before[i].type)throw Error('changed');b.setType(v.type);if(typeAt(dim,v.pos)!==v.type)throw Error('readback')}if(ops.compare(s,p=>typeAt(dim,p))!=='committable')throw Error('postcondition');return finish(s)}catch{stockState('changed');return false}
 }
-function work(op,id,tick){if(op==='woodProcess'&&typeAt(d(),Z.bench)!==N+'field_bench'){stockState('bench_changed');return false}const s=read();if(!s){stockState('corrupt');return false}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return false}if(s.pending)return s.pending.op===op&&s.pending.resident===id&&finish(s);
+function work(op,id,tick,evidence=''){if(op==='woodProcess'&&typeAt(d(),Z.bench)!==N+'field_bench'){stockState('bench_changed');return false}const s=read();if(!s){stockState('corrupt');return false}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return false}if(s.pending)return s.pending.op===op&&s.pending.resident===id&&finish(s);
  if(ops.compare(s,p=>typeAt(d(),p))!=='ready'||!ops.allowed(s,op,id,tick))return false;
- const next=ops.reserve(s,op,id,op+'-'+(s.seq+1),tick);return !!next&&save(KEY,next)&&finish(next)
+ const next=ops.reserve(s,op,id,op+'-'+(s.seq+1)+(evidence?'-'+evidence:''),tick);return !!next&&save(KEY,next)&&finish(next)
 }
 function stockTick(tick){const s=read();if(!s){stockState('corrupt');return}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return}
  if(s.pending){
   if(s.pending.op==='trade'){const p=world.getAllPlayers().find(p=>owner(p)===s.pending.exchange.owner);if(s.pending.exchange.stage==='inventory_done')finish(s);else if(p)finishLocalInventory(s,p);else stockState('trade_pending');return}
-  if(s.pending.resident==='system'||ops.compare(s,p=>typeAt(d(),p))==='committable')finish(s);return}
+  if(s.pending.resident==='system'||s.pending.op==='partnerHarvest'||ops.compare(s,p=>typeAt(d(),p))==='committable')finish(s);return}
  const status=ops.compare(s,p=>typeAt(d(),p));stockState(status);if(status!=='ready')return;if(!s.stock.installed)work('install','system',tick);else if(ops.allowed(s,'regrow','system',tick))work('regrow','system',tick);
 }
 function move(a,goal,now){
@@ -75,33 +76,54 @@ function move(a,goal,now){
  if(a.goal!==key){clearRoute(a);a.goal=key;a.replan=0}
  if(a.planning){const step=a.planning.next();if(step.done){a.planning=null;a.route=step.value??[];if(!a.route.length){a.replan=now+40;state(a,'route_wait')}}return false}
  if(!a.route.length){stopMotion(e);if(now<a.replan)return false;a.replan=now+40;a.planning=planWalkSteps(dim,p,target,{maxNodes:720,nodesPerSlice:12,allow:region});return false}
- if(dist(p,a.route[0])<.30)a.route.shift();if(!a.route.length)return false;
+ if(villageWaypointReady(p,a.route,(x,y)=>clearLine(dim,x,y)))a.route.shift();if(!a.route.length)return false;
  if(!nextMotion(e,dim,a.route[0]).ok){clearRoute(a);a.replan=now+30;stopMotion(e);state(a,'route_wait')}
  return false
 }
+function finishPartner(cancelled=false){if(!partnerJob)return;const j=partnerJob;partnerJob=null;cancelHarvestPartner(j.cid);if(cancelled){partnerMetrics.cancelled++;try{sendReadable(j.p,'収穫の手伝いは中断したよ。トマはいつもの仕事に戻る。')}catch{}}}
+function partnerCompleted(){if(!partnerJob)return;partnerMetrics.commits++;try{sendReadable(partnerJob.p,'メテとトマが穀物を収穫した！ トマが宿へ運ぶよ。')}catch{}finishPartner()}
+function partnerState(){if(!partnerJob)return null;const j=partnerJob,s=read();if(j.eventId&&s?.events?.some(e=>e.id===j.eventId&&e.op==='partnerHarvest')){partnerCompleted();return null}
+ if(j.eventId&&s?.pending?.id===j.eventId)return 'pending';
+ const status=harvestPartnerState(world,j.p,j.cid,PARTNER_AT);if(status==='cancel'||typeAt(d(),Z.crop)!==N+'grain_ripe'){finishPartner(true);return null}if(status!=='arrived')j.at=0;return status}
+export function villagePartnerBlock(b){try{return groundTileReady('windgrain_02')&&b?.location?.x===Z.crop.x&&b.location.y===Z.crop.y&&b.location.z===Z.crop.z&&[N+'grain_ripe',N+'grain_bed'].includes(b.typeId)&&['overworld','minecraft:overworld'].includes(b.dimension.id)}catch{return false}}
+export function villagePartnerTap(p,b){try{if(!villagePartnerBlock(b)||!region(p.location)||!visibleBlock(p,Z.crop,.35,4)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return false;
+ const tod=world.getTimeOfDay(),tick=world.getDynamicProperty(N+'sim_clock'),s=read();if(tod>=13000&&tod<=23000){sendReadable(p,'夜は畑の仕事を休むよ。朝に手伝おう。');return true}
+ if(partnerJob&&partnerState()){sendReadable(p,'今は別の収穫の手伝いを待っているよ。');return true}
+ if(!s||!Number.isSafeInteger(tick)||ops.compare(s,q=>typeAt(d(),q))!=='ready'||!ops.allowed(s,'partnerHarvest','toma',tick)||b.typeId!==N+'grain_ripe'){sendReadable(p,'収穫できる穀物がまだないか、倉庫がいっぱいだよ。');return true}
+ const req=harvestPartnerRequest(world,p,PARTNER_AT);if(req.status!=='ready'){const msg={locked:'Lv3以上のメテを呼んで、結び笛を持って畑をタップしよう。',hungry:'おなかを満たしてから手伝おう。',busy:'相棒は別の作業中だよ。',cooldown:'少し休んでから再び手伝おう。',invalid:'メテと一緒に畑のそばで、笛を持って指示しよう。'};sendReadable(p,msg[req.status]??'手伝いを確認できなかった。');return true}
+ partnerJob={p,cid:req.id,at:0};partnerMetrics.requests++;actors.get('toma').workSince=0;sendReadable(p,'メテに収穫を頼んだ。トマが畑に来たら一緒に収穫するよ。');return true;
+ }catch{return false}}
 function update(a,tick,now,night){
  const e=a.entity,p=pos(e);if(!p||!known(a,e))return;
  const s=read();if(!s){stopMotion(e);return}
  const talk=now<a.talkUntil;sync(e,'talking',talk);sync(e,'carrying',s.stock.mealCarry?.[a.r.id]?4:a.r.id==='toma'?(s.stock.woodCarry?1:(s.stock.partsCarry||s.stock.repairCarry)?2:s.stock.carried>0?3:0):0);
- if(talk){stopMotion(e);sync(e,'working',false);clearRoute(a);return}
+ if(talk){if(a.r.id==='toma'&&partnerJob)partnerJob.at=0;stopMotion(e);sync(e,'working',false);clearRoute(a);return}
  const task=a.r.id==='runa'&&now<serviceUntil&&!night&&!s.pending&&!s.stock.mealCarry?.[a.r.id]?'home':villageTask(a.r.id,s,tick,night);
  const goals={home:homes[a.r.id],rest:rests[a.r.id],harvest:Z.harvest,deliver:Z.deliver,cook:Z.cook,woodPick:Z.woodPick,woodProcess:Z.woodProcess,partsDeliver:Z.partsDeliver,repairPick:Z.repairPick,repair:Z.repair,collect:MEAL_POINTS[a.r.id].collect,eat:MEAL_POINTS[a.r.id].eat};
+ if(a.r.id==='toma'&&partnerJob&&task!=='harvest')partnerJob.at=0;
  if(a.mode!==task){a.mode=task;clearRoute(a);if(task==='eat'&&s.stock.mealCarry?.[a.r.id])mealMetrics.carryObserved++}
  const goal=goals[task];if(!goal){stopMotion(e);return}
- if(dist(p,goal)>.42){sync(e,'working',false);a.workSince=0;const routed=villageWorkTarget(task,p,goal);move(a,routed,now);return}
+ if(dist(p,goal)>.42){if(a.r.id==='toma'&&partnerJob)partnerJob.at=0;sync(e,'working',false);a.workSince=0;const routed=villageWorkTarget(task,p,goal);move(a,routed,now);return}
  stopMotion(e);state(a,'alive');const production=['harvest','deliver','cook','collect','eat','woodPick','woodProcess','partsDeliver','repairPick','repair'].includes(task);sync(e,'working',production&&task!=='eat');
  if(!production){sync(e,'civic_work',false);return;}
  if(task==='woodProcess'){if(typeAt(d(),Z.bench)!==N+'field_bench'){sync(e,'working',false);state(a,'work_wait');return}sync(e,'carrying',0);sync(e,'civic_work',true);faceToward(e,point(Z.bench))}else if(task==='repair'){sync(e,'civic_work',true);faceToward(e,point(Z.repairSite))}else sync(e,'civic_work',false);
+ if(task==='harvest'&&a.r.id==='toma'&&s.pending?.op==='partnerHarvest'){work('partnerHarvest','toma',tick);return}
+ if(task==='harvest'&&a.r.id==='toma'&&partnerJob){
+  const phase=partnerState();if(phase){if(phase!=='arrived'){a.workSince=0;partnerJob.at=0;sync(e,'working',false);return}
+   if(!partnerJob.at){partnerJob.at=now;partnerMetrics.arrivals++;faceToward(e,point(Z.crop));try{d().spawnParticle(N+'work_fitting_chip',point(Z.crop))}catch{};return}
+   if(now-partnerJob.at<32)return;const j=partnerJob;j.eventId='partnerHarvest-'+(s.seq+1)+'-'+j.cid;if(work('partnerHarvest','toma',tick,j.cid)){partnerCompleted();a.workSince=0}else{j.at=now;state(a,'work_wait')}return
+  }
+ }
  if(!a.workSince){a.workSince=now;if(['woodProcess','repair'].includes(task))try{const site=task==='repair'?Z.repairSite:Z.bench;d().spawnParticle(N+'work_fitting_chip',{...point(site),y:site.y+.9});materialMetrics.particles++}catch{}if(task==='eat'){faceToward(e,{x:275.5,y:-54,z:-78.5});try{e.playAnimation('animation.lanternmap.village.eat',{stopExpression:'query.anim_time > 1.6',blendOutTime:.15});mealMetrics.eatAnimations++}catch{mealMetrics.eatAnimationErrors++}}return}if(now-a.workSince<32)return;
  if(work(task,a.r.id,tick)){if(task==='eat')mealMetrics.eatCommits++;if(Object.hasOwn(materialMetrics,task)&&task!=='particles')materialMetrics[task]++;a.workSince=0}else {a.workSince=now;state(a,'work_wait')}
 }
 function loop(){
  if(!groundTileReady('windgrain_02'))return;
- const ps=players(),now=system.currentTick;if(!ps.length){for(const a of actors.values()){if(pos(a.entity))stopMotion(a.entity);a.entity=null;clearRoute(a)}return}
+ const ps=players(),now=system.currentTick;if(!ps.length){finishPartner(true);for(const a of actors.values()){if(pos(a.entity))stopMotion(a.entity);a.entity=null;clearRoute(a)}return}
  const tick=world.getDynamicProperty(N+'sim_clock');if(!Number.isSafeInteger(tick))return;
  if(now-scanAt>=40){scanAt=now;scan(ps)}
  if(now-stockAt>=40){stockAt=now;stockTick(tick)}
- const t=world.getTimeOfDay(),night=t>=13000&&t<=23000;
+ const t=world.getTimeOfDay(),night=t>=13000&&t<=23000;if(night)finishPartner(true);else if(partnerJob)partnerState();
  for(const a of actors.values()){if(pos(a.entity)){if(ps.some(p=>dist(p.location,a.entity.location)<65))update(a,tick,now,night);else {stopMotion(a.entity);clearRoute(a)}}}
  if(now%200===0){const ids=new Set(ps.map(p=>p.id));for(const k of taps.keys())if(!ids.has(k))taps.delete(k);for(const k of openForms)if(!ids.has(k))openForms.delete(k)}
 }
@@ -162,4 +184,4 @@ try{world.afterEvents.entityHitEntity.subscribe(ev=>villageTap(ev.damagingEntity
 try{world.afterEvents.playerSwingStart.subscribe(ev=>{const p=ev.player,e=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;if(e?.typeId===TYPE)villageTap(p,e)})}catch{}
 try{world.afterEvents.entityDie.subscribe(ev=>{for(const a of actors.values()){const s=readActor(a.r.id);if(s?.phase==='alive'&&known(a,ev.deadEntity,s)&&save(actorKey(a.r.id),{...s,phase:'cooldown',due:Date.now()+60000})){a.entity=null;clearRoute(a);state(a,'dead')}}})}catch{}
 system.runInterval(()=>{try{loop()}catch(e){if(stockHealth!=='runtime_error'){stockState('runtime_error');console.warn('[lanternmap] village runtime fault '+String(e).slice(0,120))}}},4)
-export function villageStatus(){return {health:stockHealth,food:read(),forms,mealMetrics:{...mealMetrics},materialMetrics:{...materialMetrics},actors:[...actors.values()].map(a=>({id:a.r.id,record:readActor(a.r.id),health:a.health,mode:a.mode,loc:pos(a.entity)}))}}
+export function villageStatus(){return {health:stockHealth,food:read(),forms,partnerMetrics:{...partnerMetrics},partnerJob:partnerJob?{cid:partnerJob.cid,at:partnerJob.at}:null,partnerWork:harvestPartnerStatus(),mealMetrics:{...mealMetrics},materialMetrics:{...materialMetrics},actors:[...actors.values()].map(a=>({id:a.r.id,record:readActor(a.r.id),health:a.health,mode:a.mode,loc:pos(a.entity)}))}}

@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:mete",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mete"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.mete"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.mete.idle",
+        "move": "animation.lanternmap.mete.move",
+        "alert": "animation.lanternmap.mete.alert",
+        "harvest": "animation.lanternmap.mete.harvest"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "move": "query.modified_move_speed > 0.02"
+          },
+          {
+            "alert": "query.property('lanternmap:alert')"
+          },
+          {
+            "harvest": "query.property('lanternmap:harvesting')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.mete"
+      ]
+    }
+  }
+}

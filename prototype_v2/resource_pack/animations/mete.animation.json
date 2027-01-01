@@ -1,0 +1,81 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.mete.idle": {
+      "loop": true,
+      "bones": {
+        "sprout": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time * 120) * 12"
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.mete.move": {
+      "loop": true,
+      "bones": {
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time * 550 + 0) * 25",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "math.sin(query.anim_time * 550 + 180) * 25",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "math.sin(query.anim_time * 550 + 360) * 25",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin(query.anim_time * 550 + 540) * 25",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.mete.alert": {
+      "loop": true,
+      "bones": {
+        "sprout": {
+          "rotation": [
+            0,
+            0,
+            25
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.mete.harvest": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            "18+math.sin(query.anim_time*260)*12",
+            0,
+            0
+          ]
+        },
+        "sprout": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*260)*18"
+          ]
+        }
+      }
+    }
+  }
+}

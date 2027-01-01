@@ -77,3 +77,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [巡り手の使いとの遭遇 v0.105.0](docs/SPRING_DISPATCH_V1050.md)：実際の攻防・退避と個人別の荷札。
 
 - [泉の森の小動物の移動修正 v0.106.0](docs/SPRING_HARE_MOTION_V1060.md)：実測生息地内の行動、復帰と生態回帰試験。
+
+- [風麦の里の共同収穫 v0.107.0](docs/VILLAGE_PARTNER_V1070.md)：メテの実物作業と住民の食料経済。
