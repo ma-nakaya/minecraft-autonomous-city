@@ -3,6 +3,7 @@ import {isWhistle,protectBasicSlot,protectBasicInventory} from './whistle_rules.
 import {crowdFree,movingClear,residentRecoveryPoint,residentAhead,RESIDENT_GAP} from './resident_space.js';
 import {merchantStatus,merchantTap} from './merchant.js';
 import {villageStatus,villageTap} from './village_residents.js';
+import {explorationCoverage,explorationSummary} from './exploration.js';
 import {merchantBuildInstall,merchantBuildStatus} from './merchant_build.js';
 import {sendReadable,readableActionBar,ReadableForm} from './display_ja.js';
 import {hungerSnapshot,FOOD_GUIDE} from './hunger_rules.js';
@@ -784,7 +785,7 @@ function acceptPlayerSpeech(player,id,msg){
 }
 // One concise initial orientation per join; no reward or progression mutation.
 try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==="生物調査"){eastObserveNearest(p);return}

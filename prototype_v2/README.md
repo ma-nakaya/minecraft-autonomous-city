@@ -32,4 +32,4 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 
 [風穀の里（v0.51）](docs/GROUND_VILLAGE_V0510.md) / [巨大海獣の追跡（v0.50）](docs/ABYSS_TRACKING_V0500.md)
 
-[風穀の里の生活（v0.52）](docs/VILLAGE_LIFE_V0520.md) / [探索率の設計（未実装）](docs/EXPLORATION_TRACKING_DESIGN.md)
+[風穀の里の生活（v0.52）](docs/VILLAGE_LIFE_V0520.md) / [地上探索率 v0.53](docs/EXPLORATION_V0530.md)（天空・地下の対応は今後）
