@@ -33,6 +33,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_alchemy.py")],cwd=here,c
 subprocess.run([sys.executable,str(here/"tools/generate_market_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_inn_workshop_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_shrine_seal.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"
