@@ -35,7 +35,7 @@ const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // A resident may stop partly overlapping a small work crate. Escape only
 // that existing overlap on the same loaded, supported floor; never enter a
 // new obstruction, climb, teleport, cross a door/wall, or cross unsafe terrain.
-const EGRESS_FIXTURES=new Set(['lanternmap:meal_crate','lanternmap:empty_crate','lanternmap:grain_crate','lanternmap:wood_trade_crate','lanternmap:parts_trade_crate','lanternmap:home_stool']);
+const EGRESS_FIXTURES=new Set(['lanternmap:meal_crate','lanternmap:empty_crate','lanternmap:grain_crate','lanternmap:wood_trade_crate','lanternmap:parts_trade_crate','lanternmap:home_stool','lanternmap:trial_root','lanternmap:trial_light','lanternmap:trial_wind','lanternmap:trial_board','lanternmap:survey_tag','lanternmap:field_relic','lanternmap:gather_wood','lanternmap:gather_resin','lanternmap:gather_crystal']);
 function fixtureContacts(dim,p){const y=footY(p.y),cells=new Set(),seen=new Set();
  for(const [dx,dz] of [[0,0],[-.34,-.34],[-.34,.34],[.34,-.34],[.34,.34]]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(unsafe(typeAt(dim,{x,y:y-1,z})))return null;for(let j=0;j<2;j++){const t=typeAt(dim,{x,y:y+j,z});if(!t)return null;if(AIR.has(t))continue;if(!EGRESS_FIXTURES.has(t))return null;cells.add(key(x,y+j,z));}}
  return cells;
