@@ -166,7 +166,7 @@ export function handleSummonChat(world,p,raw){
    const r=offerSummon(world,p,target,cmd.give,cmd.want);if(!r.ok){tellFailure(p,r);return true}
    offerLinks.set(r.offer.id,{from:p,to:target,until:r.offer.expiresAt});
    say(p,'提案 '+r.offer.id+' を送った。60秒以内に相手が承諾すると交換される。');
-   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。共同商店の食料箱をタップし、「召喚獣の契約交換」から承諾または取消できます。');
+   say(target,p.name+' から交換提案 '+r.offer.id+'：受取 '+detail(r.offer.give)+' / 渡す '+detail(r.offer.want)+'。共同商店の受付台か食料箱をタップし、「召喚獣の契約交換」から承諾または取消できます。');
    return true;
   }
   if(cmd.kind==='承諾'){

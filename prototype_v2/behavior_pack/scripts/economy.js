@@ -75,8 +75,21 @@ const jp={west:"トワ",east:"旧宿場"},reason={ready:"稼働中",occupied:"�
 function summary(z,s){return jp[z]+"：穀物 "+s.stock.grain+" / 食事 "+s.stock.meals+" / 運搬中 "+s.stock.carried+" / 薪材 "+s.stock.wood+" / 薪材運搬中 "+s.stock.woodCarry+" / 加工部材 "+s.stock.parts+" / "+(s.stock.crop?"収穫可能":"育成中")}
 export function economySummary(){return "\n共同炊事場\n"+economyStatus().map(s=>s.stock?.installed?summary(s.id,s)+"（"+(reason[s.health]??s.health)+"）":jp[s.id]+"：設置確認待ち").join("\n")}
 export function economyFacts(e){if(!over(e.dimension))return [];return economyStatus().filter(s=>s.stock?.installed&&distance(e.location,ZONES.find(z=>z.id===s.id).grain)<32).map(s=>({id:"economy-"+s.id+"-"+s.seq+"-"+s.health,site:"food"+s.id,text:summary(s.id,s)+"。"+(reason[s.health]??"確認待ち")}))}
-export function economyBlock(b){return !!(b&&ZONES.some(z=>[z.crop,z.grain,z.meal,z.wood,z.parts].some(c=>c.x===b.location.x&&c.y===b.location.y&&c.z===b.location.z))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate","wood_trade_crate","parts_trade_crate"].some(x=>b.typeId===NS+x))}
-export function economyTap(p,b){if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;const z=ZONES.find(z=>z.meal.x===b.location.x&&z.meal.y===b.location.y&&z.meal.z===b.location.z);if(z){if(z.id==="west")openShop(p,z);else openTrade(p,z);return true}p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true}
+const venueCounters=Object.freeze([{zone:'west',pos:{x:-10,y:71,z:5}},{zone:'east',pos:{x:93,y:71,z:20}}]);
+const venueSigns=Object.freeze([{zone:'west',pos:{x:-11,y:74,z:3}},{zone:'east',pos:{x:94,y:73,z:20}}]);
+const atBlock=(b,p)=>b.location.x===p.x&&b.location.y===p.y&&b.location.z===p.z;
+function venueEntry(b){if(!b)return null;const entries=b.typeId===NS+'market_counter'?venueCounters:b.typeId===NS+'market_sign'?venueSigns:[];return entries.find(e=>atBlock(b,e.pos))??null}
+export function economyBlock(b){return !!(b&&(venueEntry(b)||ZONES.some(z=>[z.crop,z.grain,z.meal,z.wood,z.parts].some(c=>atBlock(b,c)))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate","wood_trade_crate","parts_trade_crate"].some(x=>b.typeId===NS+x)))}
+export function economyTap(p,b){
+ if(!economyBlock(b)||!visibleBlock(p,b.location,.35,4))return false;
+ const entry=venueEntry(b),z=entry?ZONES.find(z=>z.id===entry.zone):ZONES.find(z=>atBlock(b,z.meal));
+ if(z){
+  // A new counter represents the same live stock, not an extra shop or inventory.
+  if(entry&&!writable(p,z)){p.sendMessage(z.id==="west"?"【共同商店】受付の前へ。食料箱の見える位置から売買・契約交換ができます。":"【共同炊事場】食料箱の前で物資の交換ができます。");return true}
+  if(z.id==="west")openShop(p,z);else openTrade(p,z);return true
+ }
+ p.sendMessage("【共同炊事場】"+economySummary()+"\n住民が収穫・運搬・調理し、食事を受け取ります。");return true
+}
 
 // Settle the cumulative receipt and personal inventory in the same resident-state write.
 export function settleEconomyMeals(personal){

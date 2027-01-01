@@ -1,0 +1,218 @@
+{
+  "resource_pack_name": "lanternmap",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "lanternmap_ground": {
+      "textures": "textures/blocks/ground"
+    },
+    "lanternmap_stone": {
+      "textures": "textures/blocks/stone"
+    },
+    "lanternmap_plaster": {
+      "textures": "textures/blocks/plaster"
+    },
+    "lanternmap_beam": {
+      "textures": "textures/blocks/beam"
+    },
+    "lanternmap_roof": {
+      "textures": "textures/blocks/roof"
+    },
+    "lanternmap_path": {
+      "textures": "textures/blocks/path"
+    },
+    "lanternmap_lamp": {
+      "textures": "textures/blocks/lamp"
+    },
+    "lanternmap_glass": {
+      "textures": "textures/blocks/glass"
+    },
+    "lanternmap_bed": {
+      "textures": "textures/blocks/bed"
+    },
+    "lanternmap_bed_foot": {
+      "textures": "textures/blocks/bed_foot"
+    },
+    "lanternmap_metal": {
+      "textures": "textures/blocks/metal"
+    },
+    "lanternmap_moss": {
+      "textures": "textures/blocks/moss"
+    },
+    "lanternmap_foliage": {
+      "textures": "textures/blocks/foliage"
+    },
+    "lanternmap_cache": {
+      "textures": "textures/blocks/cache"
+    },
+    "lanternmap_locked_cache": {
+      "textures": "textures/blocks/locked_cache"
+    },
+    "lanternmap_home_furniture": {
+      "textures": "textures/blocks/home_furniture"
+    },
+    "lanternmap_wood_trade_crate": {
+      "textures": "textures/blocks/wood_trade_crate"
+    },
+    "lanternmap_parts_trade_crate": {
+      "textures": "textures/blocks/parts_trade_crate"
+    },
+    "lanternmap_grain_ripe": {
+      "textures": "textures/blocks/grain_ripe"
+    },
+    "lanternmap_grain_bed": {
+      "textures": "textures/blocks/grain_bed"
+    },
+    "lanternmap_empty_crate": {
+      "textures": "textures/blocks/empty_crate"
+    },
+    "lanternmap_grain_crate": {
+      "textures": "textures/blocks/grain_crate"
+    },
+    "lanternmap_meal_crate": {
+      "textures": "textures/blocks/meal_crate"
+    },
+    "lanternmap_gather_wood": {
+      "textures": "textures/blocks/gather_wood"
+    },
+    "lanternmap_gather_resin": {
+      "textures": "textures/blocks/gather_resin"
+    },
+    "lanternmap_gather_crystal": {
+      "textures": "textures/blocks/gather_crystal"
+    },
+    "lanternmap_field_bench": {
+      "textures": "textures/blocks/field_bench"
+    },
+    "lanternmap_field_relic": {
+      "textures": "textures/blocks/field_relic"
+    },
+    "lanternmap_wind_relay_off": {
+      "textures": "textures/blocks/wind_relay_off"
+    },
+    "lanternmap_wind_relay_on": {
+      "textures": "textures/blocks/wind_relay_on"
+    },
+    "lanternmap_trial_board": {
+      "textures": "textures/blocks/trial_board"
+    },
+    "lanternmap_trial_root": {
+      "textures": "textures/blocks/trial_root"
+    },
+    "lanternmap_trial_light": {
+      "textures": "textures/blocks/trial_light"
+    },
+    "lanternmap_trial_wind": {
+      "textures": "textures/blocks/trial_wind"
+    },
+    "lanternmap_trial_gate": {
+      "textures": "textures/blocks/trial_gate"
+    },
+    "lanternmap_trial_root_plate": {
+      "textures": "textures/blocks/trial_root_plate"
+    },
+    "lanternmap_trial_lens_dark": {
+      "textures": "textures/blocks/trial_lens_dark"
+    },
+    "lanternmap_trial_lens_lit": {
+      "textures": "textures/blocks/trial_lens_lit"
+    },
+    "lanternmap_trial_vane_north": {
+      "textures": "textures/blocks/trial_vane_north"
+    },
+    "lanternmap_trial_vane_south": {
+      "textures": "textures/blocks/trial_vane_south"
+    },
+    "lanternmap_trial_vane_east": {
+      "textures": "textures/blocks/trial_vane_east"
+    },
+    "lanternmap_trial_shrine_tile": {
+      "textures": "textures/blocks/trial_shrine_tile"
+    },
+    "lanternmap_trial_shrine_wall": {
+      "textures": "textures/blocks/trial_shrine_wall"
+    },
+    "lanternmap_trial_shrine_inlay": {
+      "textures": "textures/blocks/trial_shrine_inlay"
+    },
+    "lanternmap_trial_shrine_lamp": {
+      "textures": "textures/blocks/trial_shrine_lamp"
+    },
+    "lanternmap_trial_shrine_exit": {
+      "textures": "textures/blocks/trial_shrine_exit"
+    },
+    "lanternmap_trial_shrine_altar": {
+      "textures": "textures/blocks/trial_shrine_altar"
+    },
+    "lanternmap_coast_sand": {
+      "textures": "textures/blocks/coast_sand"
+    },
+    "lanternmap_coast_saltgrass": {
+      "textures": "textures/blocks/coast_saltgrass"
+    },
+    "lanternmap_coast_fanreed": {
+      "textures": "textures/blocks/coast_fanreed"
+    },
+    "lanternmap_east_veilflower": {
+      "textures": "textures/blocks/east_veilflower"
+    },
+    "lanternmap_east_amberroot": {
+      "textures": "textures/blocks/east_amberroot"
+    },
+    "lanternmap_sluice_rail": {
+      "textures": "textures/blocks/sluice_rail"
+    },
+    "lanternmap_sluice_plate_off": {
+      "textures": "textures/blocks/sluice_plate_off"
+    },
+    "lanternmap_sluice_plate_on": {
+      "textures": "textures/blocks/sluice_plate_on"
+    },
+    "lanternmap_sluice_weight": {
+      "textures": "textures/blocks/sluice_weight"
+    },
+    "lanternmap_sluice_door": {
+      "textures": "textures/blocks/sluice_door"
+    },
+    "lanternmap_sluice_valve": {
+      "textures": "textures/blocks/sluice_valve"
+    },
+    "lanternmap_sluice_valve_open": {
+      "textures": "textures/blocks/sluice_valve_open"
+    },
+    "lanternmap_sluice_indicator_off": {
+      "textures": "textures/blocks/sluice_indicator_off"
+    },
+    "lanternmap_sluice_indicator_on": {
+      "textures": "textures/blocks/sluice_indicator_on"
+    },
+    "lanternmap_sluice_reset": {
+      "textures": "textures/blocks/sluice_reset"
+    },
+    "lanternmap_alchemy_door": {
+      "textures": "textures/blocks/alchemy_door"
+    },
+    "lanternmap_alchemy_rune": {
+      "textures": "textures/blocks/alchemy_rune"
+    },
+    "lanternmap_alchemy_archive": {
+      "textures": "textures/blocks/alchemy_archive"
+    },
+    "lanternmap_market_awning": {
+      "textures": "textures/blocks/market_awning"
+    },
+    "lanternmap_market_sign": {
+      "textures": "textures/blocks/market_sign"
+    },
+    "lanternmap_market_display": {
+      "textures": "textures/blocks/market_display"
+    },
+    "lanternmap_market_counter": {
+      "textures": "textures/blocks/market_counter"
+    },
+    "lanternmap_market_furniture": {
+      "textures": "textures/blocks/market_furniture"
+    }
+  }
+}

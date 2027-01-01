@@ -1,0 +1,47 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:market_display"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.market_display",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_market_furniture",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1000
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -7,
+          0,
+          -6
+        ],
+        "size": [
+          14,
+          16,
+          12
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -7,
+          0,
+          -6
+        ],
+        "size": [
+          14,
+          16,
+          12
+        ]
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json"
+    }
+  }
+}

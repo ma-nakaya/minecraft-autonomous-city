@@ -1,3 +1,4 @@
+import {marketFacilityInstall,marketFacilityStatus} from "./market_facility.js";
 import {shrineInstallKick,shrineStatus} from "./trial_shrine.js";
 import {townRouteInstall,townRouteStatus} from "./town_routes.js";
 import {alchemyInstall,alchemyInstallStatus} from "./alchemy_install.js";
@@ -265,6 +266,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"region_install"&&isServerEvent(ev))system.run(()=>log("region install "+beginRegionInstall()));
  if(ev.id===NS+"shrine_install"&&isServerEvent(ev))system.run(()=>log("shrine install "+shrineInstallKick()));
  if(ev.id===NS+"shrine_status"&&isServerEvent(ev))system.run(()=>log("shrine status "+JSON.stringify(shrineStatus())));
+ if(ev.id===NS+"market_facility_install"&&isServerEvent(ev))system.run(()=>log("market facility install "+marketFacilityInstall()));
+ if(ev.id===NS+"market_facility_status"&&isServerEvent(ev))system.run(()=>log("market facility status "+JSON.stringify(marketFacilityStatus())));
  if(ev.id===NS+"town_route_install"&&isServerEvent(ev))system.run(()=>log("town route install "+townRouteInstall()));
  if(ev.id===NS+"town_route_status"&&isServerEvent(ev))system.run(()=>log("town route status "+JSON.stringify(townRouteStatus())));
  if(ev.id===NS+"alchemy_install"&&isServerEvent(ev))system.run(()=>log("alchemy install "+alchemyInstall()));
