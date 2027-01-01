@@ -109,7 +109,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
     {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
     {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
-    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('序章の記録','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help')
+    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('序章の記録','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help'),R('導入を見直す','導入を見る')
    ]),
   music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
   guide:p=>{const g=guideStatus(p);return basic('案内・同行の記録',g?g.npc+'：'+g.place+(g.waiting?'（待機中）':'（移動中）')+'\n待機・再開・解散は同行中の住民に直接話しかけて選べます。':'現在案内中の住民はいません。',[])},

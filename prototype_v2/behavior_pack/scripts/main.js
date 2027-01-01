@@ -1,3 +1,4 @@
+import {beginIntro,recoverIntro,introStatus,introActive,skipIntro,replayIntro} from './intro.js';
 import {annexInstall,annexStatus,annexBlock,annexLeverBlock,annexProtected,annexPlaceProtected,annexTap,annexCue,annexSummary} from './basin_annex.js';
 import {cisternInstall,cisternStatus,cisternBlock,cisternProtected,cisternPlaceProtected,cisternTap,cisternCue,cisternSummary} from './cistern_site.js';
 import {campInstall,campStatus,campBlock,campProtected,campTap,campCue,campSummary} from './camp_site.js';
@@ -69,7 +70,7 @@ import {rememberGuide,recallGuideRelationship} from "./experience.js";
 import {GUIDE_PLACES,sideAt,guideArea,guidePlayerArea,guideSites,guideDestination,explicitGuideRequest,guideRequestIntent,escortDecision,guideControl,ARRIVAL_NPC} from "./guide.js";
 import {installSystemMenu,menuChatCommand,hasMenuSelected} from "./system_menu.js";
 import {storyChatCommand,handleStoryChat,tickStory,storyFactsFor,storyNearbyHint} from "./story_chapter.js";
-import {installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
+import {openingPhase,installOpeningTag,openingCue,openingTap,openingBlock} from "./opening.js";
 import {beginDrainInstall,tickDrainInstall,drainStatus,drainTap,drainTarget,drainCue,migrateDrainDiscovery} from "./drain.js";
 import {installSurveys,surveyCue,surveyBlock,surveyTap} from "./investigation.js";
 import {installResidentTap} from "./resident_tap.js";
@@ -810,10 +811,11 @@ function acceptPlayerSpeech(player,id,msg){
  queueDecision(id,e,s,actors)
 }
 // One concise initial orientation per join; no reward or progression mutation.
-try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
+try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
 const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
+ if(m==='導入を見る'){replayIntro(p);return}
  if(m==="生物調査"){eastObserveNearest(p);return}
  if(musicCommand(p,m))return;
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
@@ -830,6 +832,8 @@ configureTradeEntrance(p=>menu.requestTrade(p));
 try{
  world.beforeEvents.chatSend.subscribe(ev=>{
   const p=ev.sender;if(!world.getDynamicProperty(INIT)||!p||!ev.message||ev.message.startsWith("/"))return;
+  if(ev.message.trim()==='導入を見る'){ev.cancel=true;system.run(()=>replayIntro(p));return}
+  if(introActive(p)&&['導入スキップ','スキップ'].includes(ev.message.trim())){ev.cancel=true;system.run(()=>skipIntro(p));return}
   const cmd=expeditionControl(ev.message)||guideControl(ev.message);if(cmd&&guideByPlayer(playerKey(p))){ev.cancel=true;system.run(()=>controlGuide(p,cmd));return}
   if(ev.message==="生物調査"){ev.cancel=true;system.run(()=>eastObserveNearest(p));return}
   if(/^音楽:(0|30|60|100)$/.test(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>musicCommand(p,m));return}
@@ -851,9 +855,9 @@ try{
 const foodHintDue=new Map();
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
- for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
+ for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(introActive(p)||hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
+  const storyHint=openingCue(world,p)||tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||cisternCue(p)||campCue(p)||mineCue(p)||annexCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{readableActionBar(p,next)}catch{};continue}
   if(nearby.length){try{readableActionBar(p,"近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
@@ -878,6 +882,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  choices.unshift({label:"行き先を選んで案内を頼む",kind:"guide"},{label:"物語の手がかりを聞く",kind:"story"},{label:"調査結果を報告する",kind:"story_report"});
  if(!wasCommitted)choices.unshift({label:"近くを一緒に冒険に行こう",kind:"expedition"});
  if(id==="mitsu")choices.unshift({label:"契約報酬を受け取る",kind:"summon_report"},{label:"召喚獣について",kind:"summon_help"});
+ const opening=openingPhase(world,player);if(opening==='witness'){const i=choices.findIndex(c=>c.kind==='story');if(i>=0){const item=choices.splice(i,1)[0];choices.unshift({...item,label:'困っていることを聞く（手がかり）'})}}
  let selected=false;
  async function choose(){
   const menu=new ReadableForm(ActionFormData).title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
