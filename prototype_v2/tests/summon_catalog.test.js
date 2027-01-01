@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {SUMMON_CATALOG,SUMMON_ENTITY_TYPES,allSummonSpecies,DEFEAT_CONTRACTS,guardSummonSpecies,lifeSummonSpecies,sluiceSummonTypes,catalogDescription} from '../behavior_pack/scripts/summon_catalog.js';
+import {readSummonLedger,recordDefeatProof,claimDefeatContract,captureSummon,setActiveSummon,recordSummonActivity,SUMMON_KEY,summonCatalogStatus} from '../behavior_pack/scripts/summon_ledger.js';
+import {summonAttack} from '../behavior_pack/scripts/summon_game.js';
+const w=()=>{const m=new Map();return {getDynamicProperty:k=>m.get(k),setDynamicProperty:(k,v)=>m.set(k,v),m}};
+test('registry preserves five legacy ids and exact manifestations while adding separate bonded mine species',()=>{
+ assert.deepEqual(allSummonSpecies,['mete','kokuashi','rekkyu','veilback','cinderling','mine_claw']);assert.equal(SUMMON_ENTITY_TYPES.mete,'lanternmap:mete');assert.equal(SUMMON_ENTITY_TYPES.kokuashi,'lanternmap:bond_kokuashi');assert.equal(SUMMON_ENTITY_TYPES.mine_claw,'lanternmap:bond_mine_claw');assert.equal(new Set(Object.values(SUMMON_ENTITY_TYPES)).size,6);assert.equal(SUMMON_CATALOG.mine_claw.headroom,1);assert.equal(summonAttack({species:'mine_claw',level:1}),3);assert.equal(DEFEAT_CONTRACTS.mine_claw,2);assert.ok(guardSummonSpecies.includes('mine_claw'));assert.ok(!lifeSummonSpecies.includes('mine_claw'));assert.ok(sluiceSummonTypes.includes('lanternmap:bond_mine_claw'));assert.ok(catalogDescription('mine_claw').includes('坑道'));assert.equal(catalogDescription('constructor'),'');
+});
+test('two distinct real-proof tokens, no owner leakage or duplicate contract, legacy ledger and XP retained',()=>{
+ const world=w(),a={name:'A'},b={name:'B'},old=captureSummon(world,a,{species:'mete',kind:'craft',wildId:'old',evidenceId:'old-bind'},1);assert.ok(old.ok);assert.ok(setActiveSummon(world,a,old.creature.id,1).ok);assert.ok(recordSummonActivity(world,a,{creatureId:old.creature.id,evidenceId:'old-work',kind:'work'},2).ok);
+ const proof=(id)=>({species:'mine_claw',wildId:'mine:'+id,evidenceId:'defeat:mine:'+id});
+ assert.ok(recordDefeatProof(world,a,proof('a:1'),3).ok);assert.equal(claimDefeatContract(world,a,'mine_claw',4).ok,false);assert.equal(recordDefeatProof(world,b,proof('a:1'),5).ok,false);assert.ok(recordDefeatProof(world,a,proof('b:1'),6).ok);
+ assert.equal(claimDefeatContract(world,b,'mine_claw',7).ok,false);const c=claimDefeatContract(world,a,'mine_claw',8);assert.ok(c.ok);assert.equal(c.creature.species,'mine_claw');assert.equal(claimDefeatContract(world,a,'mine_claw',9).ok,false);
+ assert.ok(setActiveSummon(world,a,c.creature.id,10).ok);const r=readSummonLedger(world,a,11);assert.equal(r.active,c.creature.id);assert.equal(r.creatures.find(x=>x.id===old.creature.id).xp,10);assert.equal(readSummonLedger(world,b,11).creatures.length,0);const before=summonCatalogStatus(world);assert.equal(before.valid,true);assert.equal(before.creatures,2);assert.equal(before.proofs,2);assert.equal(before.active,1);assert.equal(before.digest.length,16);assert.deepEqual(summonCatalogStatus(world),before);
+});

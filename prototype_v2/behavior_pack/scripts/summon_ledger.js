@@ -8,14 +8,9 @@ export const RECOVERY_MS=30_000;
 // Minecraft dynamic-property strings are bounded; fail closed before the write.
 // This deliberately leaves headroom for UTF-8 characters and engine limits.
 export const MAX_LEDGER_BYTES=30_000;
-export const SPECIES=Object.freeze({
- mete:Object.freeze({name:"メテ",capture:"craft",role:"探索・採食"}),
- kokuashi:Object.freeze({name:"コクアシ",capture:"mission",role:"振動を感じる探索支援"}),
- rekkyu:Object.freeze({name:"レッキュウ",capture:"boss",role:"大型異形・防衛"}),
- veilback:Object.freeze({name:"カスミ",capture:"craft",role:"薄霞花の探索・重り"}),
- cinderling:Object.freeze({name:"トウビムシ",capture:"defeat",role:"設備探索・共闘"})
-});
-export const CONTRACT_REQUIRED=Object.freeze({rekkyu:1,cinderling:2});
+import {SUMMON_SPECIES,DEFEAT_CONTRACTS} from './summon_catalog.js';
+export const SPECIES=SUMMON_SPECIES;
+export const CONTRACT_REQUIRED=DEFEAT_CONTRACTS;
 const ACTIVITY=Object.freeze({explore:6,work:10,battle:20});
 const ID_PATTERN=/^[a-zA-Z0-9_.:-]{1,100}$/;
 const CREATURE_PATTERN=/^s[1-9][0-9]*$/;
@@ -301,3 +296,7 @@ export function resetSummonRaw(raw,who,archive){
  for(const p of s.defeatProofs??[])if(p.owner===who)p.owner=archive;
  s.active=s.active.filter(x=>x.owner!==who);s.offers=s.offers.filter(x=>x.from!==who&&x.to!==who);s.revision++;validate(s);const out=JSON.stringify(s);if(bytes(out)>MAX_LEDGER_BYTES)throw Error('reset archive capacity');return out;
 }
+
+// Server-only diagnostic reports a bounded fingerprint, not player names or items.
+export function summonLedgerFingerprint(raw){const text=raw===undefined?'':raw;if(typeof text!=='string')return null;let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){const x=text.charCodeAt(i);a=Math.imul(a^x,16777619);b=Math.imul(b^x,2246822519)}return {length:text.length,digest:(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')}}
+export function summonCatalogStatus(world){try{const raw=world.getDynamicProperty(SUMMON_KEY),s=load(world);return {valid:true,...summonLedgerFingerprint(raw),creatures:s.creatures.length,active:s.active.length,offers:s.offers.length,proofs:(s.defeatProofs??[]).length}}catch{return {valid:false}}}

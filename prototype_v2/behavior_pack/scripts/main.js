@@ -1,3 +1,4 @@
+import {summonCatalogStatus} from './summon_ledger.js';
 import {springDispatchInstall,springDispatchStatus,springDispatchHostiles,springDispatchBlock,springDispatchTap,springDispatchProtected,springDispatchPlaceProtected} from './spring_dispatch.js';
 import {springKeeperStatus,springKeeperTap,springKeeperBlock,springKeeperNote,springKeeperProtected,springKeeperPlaceProtected} from './spring_keeper.js';
 import {springPumpInstall,springPumpStatus,springPumpBlock,springPumpTap,springPumpProtected,springPumpPlaceProtected,springPumpCue,springPumpSummary} from './spring_pump.js';
@@ -314,6 +315,7 @@ function initialize(){
 }
 system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'spring_dispatch_install'&&isServerEvent(ev))system.run(()=>log('spring dispatch install '+springDispatchInstall()));
+ if(ev.id===NS+'summon_catalog_status'&&isServerEvent(ev))system.run(()=>log('summon catalog status '+JSON.stringify(summonCatalogStatus(world))));
  if(ev.id===NS+'spring_dispatch_status'&&isServerEvent(ev))system.run(()=>log('spring dispatch status '+JSON.stringify(springDispatchStatus())));
  if(ev.id===NS+'spring_pump_install'&&isServerEvent(ev))system.run(()=>log('spring pump install '+springPumpInstall()));
  if(ev.id===NS+'spring_pump_status'&&isServerEvent(ev))system.run(()=>log('spring pump status '+JSON.stringify(springPumpStatus())));

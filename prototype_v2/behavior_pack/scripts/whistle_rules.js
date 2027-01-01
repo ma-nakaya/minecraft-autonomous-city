@@ -1,8 +1,9 @@
+import {allSummonSpecies,guardSummonSpecies,lifeSummonSpecies} from './summon_catalog.js';
 export const BASIC_WHISTLE='lanternmap:binding_whistle';
 const profiles=Object.freeze({
- [BASIC_WHISTLE]:Object.freeze({name:'結び笛',cost:2,species:Object.freeze(['mete','kokuashi','rekkyu','veilback','cinderling']),bonus:null,guide:'全種族・空腹2・死亡時も持ち物に残る'}),
- 'lanternmap:guard_whistle':Object.freeze({name:'守りの笛',cost:3,species:Object.freeze(['kokuashi','rekkyu']),bonus:'resistance',guide:'コクアシ・レッキュウ・空腹3・仲間の防御8秒'}),
- 'lanternmap:life_whistle':Object.freeze({name:'癒やしの笛',cost:3,species:Object.freeze(['mete','veilback']),bonus:'heal',guide:'メテ・カスミ・空腹3・自分のHPを2回復'})
+ [BASIC_WHISTLE]:Object.freeze({name:'結び笛',cost:2,species:allSummonSpecies,bonus:null,guide:'全種族・空腹2・死亡時も持ち物に残る'}),
+ 'lanternmap:guard_whistle':Object.freeze({name:'守りの笛',cost:3,species:guardSummonSpecies,bonus:'resistance',guide:'コクアシ・レッキュウ・カゲヅメ・空腹3・仲間の防御8秒'}),
+ 'lanternmap:life_whistle':Object.freeze({name:'癒やしの笛',cost:3,species:lifeSummonSpecies,bonus:'heal',guide:'メテ・カスミ・空腹3・自分のHPを2回復'})
 });
 export const whistleProfile=type=>Object.hasOwn(profiles,type)?profiles[type]:null;
 export const isWhistle=type=>whistleProfile(type)!==null;

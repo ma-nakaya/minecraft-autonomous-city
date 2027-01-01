@@ -168,6 +168,7 @@ entity.lanternmap:spring_dispatcher.name=Masked courier
 action.interact.lanternmap.spring_dispatcher=Talk
 entity.lanternmap:mine_claw.name=Shade claw
 entity.lanternmap:glow_crawler.name=Glow burrower
+entity.lanternmap:bond_mine_claw.name=Kagezume
 entity.lanternmap:spring_dart.name=Spring dart
 entity.lanternmap:moss_hare.name=Woodland moss hare
 item.lanternmap:branch_staff.name=Branch staff

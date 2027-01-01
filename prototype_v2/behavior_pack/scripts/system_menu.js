@@ -1,3 +1,4 @@
+import {catalogDescription} from './summon_catalog.js';
 import {selectedWhistle,allowsSummon} from './whistle_rules.js';
 import {BASIC_RECIPE_GUIDE,MATERIAL_GUIDE} from './recipe_reference.js';
 import {sendReadable,ReadableForm} from './display_ja.js';
@@ -23,7 +24,7 @@ const key=p=>'player:'+p.name;
 const near=(a,b,n)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=n;
 const roles={nagi:'ナギ',oru:'オル',mitsu:'ミツ',yuno:'ユノ'};
 const label=c=>c.name+' Lv'+c.level+' 〔'+c.id+'〕';
-const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'')+(abilityText(c)?'\n'+abilityText(c):'');
+const detail=c=>label(c)+'\n'+c.role+' / '+c.xp+' XP'+(c.xpToNext?'（次まで '+c.xpToNext+'）':'（最大Lv）')+(c.recoverUntil>Date.now()?'\n戦闘不能から回復中：あと '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒':'')+(catalogDescription(c.species)?'\n'+catalogDescription(c.species):'')+(abilityText(c)?'\n'+abilityText(c):'');
 const message=(p,m)=>{try{sendReadable(p,m)}catch{}};
 export const menuChatCommand=m=>typeof m==='string'&&['メニュー','手帳'].includes(m.trim());
 export function hasMenuSelected(p){try{return p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId===MENU_ITEM}catch{return false}}

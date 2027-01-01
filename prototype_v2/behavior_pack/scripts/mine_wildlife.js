@@ -6,7 +6,7 @@ import {mineTag,zoneContains,distance,initialAttack,mineAttack,fleePoint} from '
 import {bodyClear,canSee,nextMotion,stopMotion,planWalk} from './navigation.js';
 import {combatants,selectCombatant,hitCombatant,combatTell,living} from './combat_targets.js';
 import {companionOwnerFor} from './summon_game.js';
-import {getActiveSummon,recordSummonActivity} from './summon_ledger.js';
+import {getActiveSummon,recordSummonActivity,recordDefeatProof} from './summon_ledger.js';
 import {readableActionBar,sendReadable} from './display_ja.js';
 const N='lanternmap:',K=N+'mine.life.v1.',dim=()=>world.getDimension('overworld');
 const slots=new Map(P.slots.map(s=>[s.id,s])),animals=new Map(),motions=new Map(),health=new Map(),stats={spawns:0,hits:0,companionHits:0,tells:0,defeats:0,flees:0,patrols:0};
@@ -82,6 +82,7 @@ try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(e.typeId
  const killer=ev.damageSource?.damagingEntity,p=killer?.typeId==='minecraft:player'?killer:killer?companionOwnerFor(killer):null;
  if(!p||!validPlayer(p)||!nearSlot(p,s))return;
  if(markMineDefeat(p,id))sendReadable(p,'カゲヅメを倒した。奥の坑道を調べよう。');
+ const proof=recordDefeatProof(world,p,{species:'mine_claw',wildId:mineTag(id,r),evidenceId:'defeat:'+mineTag(id,r)});if(proof.ok)sendReadable(p,'カゲヅメの討伐証 '+proof.count+'/'+proof.required+'。2つ集めて共同商店で契約できるよ。');
  if(killer.typeId!=='minecraft:player'){const a=getActiveSummon(world,p);if(a.ok&&a.creature&&killer.hasTag('bond:'+a.creature.id))recordSummonActivity(world,p,{kind:'battle',creatureId:a.creature.id,evidenceId:'battle:'+mineTag(id,r)})}
  return
  }catch{warn(s,'death unavailable')}}})}catch{}

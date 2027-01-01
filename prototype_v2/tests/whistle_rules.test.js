@@ -4,8 +4,8 @@ import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,applyWhistleBonus,pr
 import {summonCost} from '../behavior_pack/scripts/hunger_rules.js';
 test('whistle variants are sidegrades, species and costs bounded',()=>{
  const b=whistleProfile(BASIC_WHISTLE),g=whistleProfile('lanternmap:guard_whistle'),l=whistleProfile('lanternmap:life_whistle');
- assert.equal(b.species.length,5);assert.equal(b.cost,2);assert.equal(g.cost,3);assert.equal(l.cost,3);
- assert.equal(allowsSummon(g,'mete'),false);assert.equal(allowsSummon(g,'rekkyu'),true);assert.equal(allowsSummon(l,'veilback'),true);assert.equal(allowsSummon(l,'cinderling'),false);assert.equal(isWhistle('constructor'),false);
+ assert.equal(b.species.length,6);assert.equal(b.cost,2);assert.equal(g.cost,3);assert.equal(l.cost,3);
+ assert.equal(allowsSummon(g,'mete'),false);assert.equal(allowsSummon(g,'rekkyu'),true);assert.equal(allowsSummon(g,'mine_claw'),true);assert.equal(allowsSummon(l,'mine_claw'),false);assert.equal(allowsSummon(l,'veilback'),true);assert.equal(allowsSummon(l,'cinderling'),false);assert.equal(isWhistle('constructor'),false);
  assert.equal(summonCost({value:4},3),null);assert.equal(summonCost({value:5},3),2);
 });
 test('bonus deadline global, persisted and charged only after activation',()=>{
