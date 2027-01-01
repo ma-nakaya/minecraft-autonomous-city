@@ -1,3 +1,4 @@
+import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
@@ -63,7 +64,7 @@ function spawnPoint(p,species){
  }return null;
 }
 function remove(e){try{e.remove();return true}catch{return false}}
-function recallLoaded(p,id){let ok=true;for(const e of entities(p.dimension).filter(e=>bondTag(e)===id))if(!remove(e))ok=false;return ok}
+function recallLoaded(p,id,world=null){let ok=true,visual=null;const d=p.dimension,loaded=entities(d).filter(e=>bondTag(e)===id);if(world)try{const exact=loaded.filter(e=>matchesManifest(world,e,id)&&alive(e));if(exact.length===1)visual={...exact[0].location}}catch{}for(const e of loaded)if(!remove(e))ok=false;if(ok&&visual)try{if(!entities(d).some(e=>bondTag(e)===id))presentRecall(p,d,visual)}catch{}return ok}
 
 // A same-range, same-target server-validated fallback for a physical melee interaction.
 // Uses no player level and never targets residents, players, owned summons or grazers.
@@ -179,7 +180,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -191,9 +192,9 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active);guards.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
+   if(state.active&&state.active!==c.id){recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);presentArrival(p,e);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }
