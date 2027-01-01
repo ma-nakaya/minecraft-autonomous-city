@@ -1,3 +1,4 @@
+import {groundTileInstall,groundTileStatus,groundTileBlock,groundTileTap} from "./ground_tile.js";
 import {isWhistle,protectBasicSlot,protectBasicInventory} from './whistle_rules.js';
 import {crowdFree,movingClear,residentRecoveryPoint,residentAhead,RESIDENT_GAP} from './resident_space.js';
 import {merchantStatus,merchantTap} from './merchant.js';
@@ -295,6 +296,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"battle_display_status"&&isServerEvent(ev))system.run(()=>log("battle display status "+JSON.stringify(battleDisplayStatus())));
  if(ev.id===NS+"tutorial_status"&&isServerEvent(ev))system.run(()=>log("tutorial status "+JSON.stringify(tutorialStatus())));
  if(ev.id===NS+"tutorial_live_status"&&isServerEvent(ev))system.run(()=>log("tutorial live status "+JSON.stringify(tutorialLiveStatus())));
+ if(ev.id===NS+"ground_tile_install"&&isServerEvent(ev))system.run(()=>log("ground tile install "+groundTileInstall()));
+ if(ev.id===NS+"ground_tile_status"&&isServerEvent(ev))system.run(()=>log("ground tile status "+JSON.stringify(groundTileStatus())));
  if(ev.id===NS+"sluice_install"&&isServerEvent(ev))system.run(()=>log("sluice install "+beginSluiceInstall()));
  if(ev.id===NS+"sluice_status"&&isServerEvent(ev))system.run(()=>log("sluice status "+JSON.stringify(sluiceStatus())));
  if(ev.id===NS+"sluice_mech_status"&&isServerEvent(ev))system.run(()=>log("sluice mech status "+JSON.stringify(sluiceMechStatus())));
@@ -879,11 +882,12 @@ try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registe
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
 const innRest=createInnRest({world,system,ready:()=>world.getDynamicProperty(INIT)===true&&homeInteriorStatus(world).status==="complete"});
 const lastOpeningTap=new Map();
- function investigationBlock(b){return !!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return groundTileBlock(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(facilitySign(live)){kind="facility-sign";ok=facilitySignTap(p,live)}
+  if(groundTileBlock(live)){kind="ground-tile";ok=groundTileTap(p,live)}
+  else if(facilitySign(live)){kind="facility-sign";ok=facilitySignTap(p,live)}
   else if(restSeat(live)){kind="inn-rest";inspectHomeFurniture(world,p,live.location);ok=innRest.request(p,live)}
   else if(alchemyBlock(live)){kind="alchemy";ok=alchemyTap(p,live)}
    else if(tutorialBlock(live)){kind="tutorial";ok=tutorialTap(p,live)}
@@ -910,7 +914,7 @@ const lastOpeningTap=new Map();
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&(drainTarget(event.block)||tutorialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(tutorialBlock(event.block)||sluiceBlock(event.block)||eastBlock(event.block)||forageBlock(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(alchemyBench(ev.block)||artisanBench(ev.block))return; // actual native recipe UI, not a simulated menu.
  if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
