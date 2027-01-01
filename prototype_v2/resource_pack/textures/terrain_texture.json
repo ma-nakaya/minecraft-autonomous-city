@@ -232,6 +232,9 @@
     "lanternmap_north_reed": {
       "textures": "textures/blocks/north_reed"
     },
+    "lanternmap_clay_ground": {
+      "textures": "textures/blocks/clay_ground"
+    },
     "lanternmap_camp_canvas": {
       "textures": "textures/blocks/camp_canvas"
     },

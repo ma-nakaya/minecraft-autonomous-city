@@ -7,7 +7,7 @@ def load(n):
  s=(src/(n+'_plan.js')).read_text(encoding='utf8')
  return json.loads(s.split('Object.freeze(',1)[1].split(');',1)[0]) if 'Object.freeze(' in s else json.loads(s.split('=',1)[1].split(';',1)[0])
 rows=[];all_columns=set()
-for n,label in [('ocean','遠潮海と港'),('east','霞野'),('sluice','古い水路跡'),('ground_tile','東の草原'),('ground_village','風穀の里'),('ground_northwood','北の森'),('ground_reed_basin','ヨシの沼')]:
+for n,label in [('ocean','遠潮海と港'),('east','霞野'),('sluice','古い水路跡'),('ground_tile','東の草原'),('ground_village','風穀の里'),('ground_northwood','北の森'),('ground_reed_basin','ヨシの沼'),('ground_eastway','赤土の古街道')]:
  p=load(n);cols={(x,z) for x,z,y in p['height']};assert len(cols)==p['columns'] and not all_columns&cols
  all_columns|=cols;xs=[x for x,z in cols];zs=[z for x,z in cols];bounds=[min(xs),min(zs),max(xs),max(zs)]
  runs={}

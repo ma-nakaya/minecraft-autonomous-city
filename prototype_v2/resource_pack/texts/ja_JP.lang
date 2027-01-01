@@ -136,6 +136,7 @@ tile.lanternmap:north_bellflower.name=モリスズ草
 tile.lanternmap:north_reed.name=ミズカゲ草
 item.lanternmap:north_petals.name=スズ草の花
 item.lanternmap:north_fiber.name=ミズカゲ草の繊維
+tile.lanternmap:clay_ground.name=赤土
 tile.lanternmap:north_plate_off.name=測量所の重さ板
 tile.lanternmap:north_plate_on.name=測量所の重さ板・作動中
 tile.lanternmap:north_lens_dark.name=測量所のレンズ

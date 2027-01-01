@@ -41,6 +41,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_village_residents.py")],
 subprocess.run([sys.executable,str(here/"tools/generate_northwood_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_northwood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_reed_basin.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_eastway_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ground_eastway.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_archive_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_northwood_archive.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_camp_assets.py")],cwd=here,check=True)

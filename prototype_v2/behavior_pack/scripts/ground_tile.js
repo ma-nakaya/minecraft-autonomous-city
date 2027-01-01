@@ -1,3 +1,4 @@
+import {GROUND_EASTWAY as EASTWAY,GROUND_EASTWAY_SHA as EASTWAY_SHA} from './ground_eastway_plan.js';
 import {GROUND_REED_BASIN as REED,GROUND_REED_BASIN_SHA as REED_SHA} from './ground_reed_basin_plan.js';
 import {world,system,BlockVolume} from '@minecraft/server';
 import {GROUND_NORTHWOOD as NORTHWOOD,GROUND_NORTHWOOD_SHA as NORTHWOOD_SHA} from './ground_northwood_plan.js';
@@ -74,11 +75,12 @@ const meadow=makeTile(MEADOW,MEADOW_SHA,'lanternmap:ground_tile.meadow_record.v1
 const village=makeTile(VILLAGE,VILLAGE_SHA,'lanternmap:ground_tile.windgrain_record.v1.','【発見】風麦の休憩宿。棚に古い農具と水路の記録が残っている。ここで休み、工作台で道具を整えよう。','風麦の休憩宿：南の街道と農地の記録。');
 const northwood=makeTile(NORTHWOOD,NORTHWOOD_SHA,'lanternmap:ground_tile.northwood_record.v1.','【発見】北の森の古い測量所。森の水鏡と街道を見渡すための場所だったようだ。ここから北へ道が続く。','北の森の測量所：水鏡と街道の記録。');
 const reed=makeTile(REED,REED_SHA,'lanternmap:ground_tile.reed_basin_record.v1.','【地上】ヨシの沼。水見小屋に古い水路の記録が残る。ここから南東へ道が続く。','ヨシの沼：水見小屋の記録。');
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed]]);
+const eastway=makeTile(EASTWAY,EASTWAY_SHA,'lanternmap:ground_tile.eastway_record.v1.','【地上】赤土の古街道。風門の先に古い旅の記録が残る。北と南に道が枝分かれする。','赤土の古街道：古い休憩所の記録。');
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
