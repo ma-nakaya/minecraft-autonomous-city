@@ -1,3 +1,5 @@
+> Historical release notes. Current introduction behavior: [INTRO_V0800.md](INTRO_V0800.md).
+
 # Scope-controlled personal reset and protected intro (v0.70)
 
 Authorized by player owner 2027-01-01: reset only the requesting player's full progress, possessions and summoned creatures, restart them from the initial plaza; preserve built world, global world history and other players. A read-only isolated world scan confirmed actual target profile records. The live deployment takes an exact world and pack backup first. No public client command or generic reset chat action.

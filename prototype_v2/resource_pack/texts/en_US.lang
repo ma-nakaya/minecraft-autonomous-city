@@ -28,6 +28,7 @@ entity.lanternmap:bond_kokuashi.name=Kokuashi
 item.lanternmap:adventure_journal.name=Adventure Journal
 item.lanternmap:traveler_map.name=Traveler Map
 item.lanternmap:erased_trace.name=Rubbing of the erased tag
+item.lanternmap:intro_skip.name=Skip intro
 tile.lanternmap:home_cupboard.name=Cupboard
 tile.lanternmap:home_bookshelf.name=Bookshelf
 tile.lanternmap:home_dining_table.name=Dining Table
