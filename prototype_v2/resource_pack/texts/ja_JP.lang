@@ -151,6 +151,7 @@ tile.lanternmap:camp_canvas.name=古い天幕
 entity.lanternmap:reed_wader.name=ミズハネ
 entity.lanternmap:moss_hart.name=モリツノ
 entity.lanternmap:briar_wolf.name=イバラガミ
+entity.lanternmap:dusk_maw.name=ヨイカムイ
 tile.lanternmap:cistern_intake.name=取水弁
 tile.lanternmap:cistern_outlet.name=排水弁
 entity.lanternmap:marsh_frog.name=ヌマピョン

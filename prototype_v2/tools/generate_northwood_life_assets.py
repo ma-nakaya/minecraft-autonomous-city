@@ -37,3 +37,27 @@ for name,kind,jp,en,base,accent,hp,width,height in [
  for lang,lab in [('ja_JP',jp),('en_US',en)]:
   q=RP/'texts'/(lang+'.lang');label='entity.'+N+name+'.name';lines=[l for l in q.read_text(encoding='utf8').splitlines() if l.split('=',1)[0]!=label];q.write_text('\n'.join(lines+[label+'='+lab])+'\n',encoding='utf8')
 print('Original Northwood three animal species')
+
+# Original rare natural apex animal: slate shell, amber slit markings and hinged jaw.
+name='dusk_maw'
+def C79(o,s,uv=(0,0)):return cube(o,s,uv,uvsize=(24,24))
+bs=[bone('root',[0,0,0],[])]
+bs.append(bone('body',[0,12,0],[C79([-6,7,-8],[12,10,17]),C79([-5,15,-7],[10,4,5],(24,24)),C79([-6,14,0],[12,4,5],(24,24)),C79([-4,16,6],[8,3,4],(24,24))],'root'))
+bs.append(bone('head',[0,13,-8],[C79([-6,9,-15],[12,9,9]),C79([-5,10,-20],[10,5,6],(24,24)),C79([-6,15,-14],[2,5,3],(48,48)),C79([4,15,-14],[2,5,3],(48,48)),C79([-6.2,13,-17],[2,2,2],(72,0)),C79([4.2,13,-17],[2,2,2],(72,0))],'body'))
+bs.append(bone('jaw',[0,10,-12],[C79([-5,6,-20],[10,3,8],(48,48)),C79([-4,9,-19],[2,2,2],(72,24)),C79([2,9,-19],[2,2,2],(72,24))],'head'))
+bs.append(bone('tail',[0,12,8],[C79([-2,10,8],[4,4,12]),C79([-1,10,19],[2,2,7],(24,24))],'body'))
+for i,(x,z) in enumerate([(-6,-6),(2,-6),(-5,6),(2,6)]):
+ bs.append(bone('leg'+str(i),[x,10,z],[C79([x,0,z],[4,11,4]),C79([x-0.5,0,z-2],[5,2,5],(48,48))],'root'))
+emit(RP/'models/entity'/(name+'.geo.json'),geometry(name,bs,96,96,4,3,[0,1,0]))
+a=Art(96,96);a.noise(0,0,96,96,(42,57,64),random.Random(name),10);a.noise(24,24,24,24,(108,77,49),random.Random(name+'shell'),9);a.noise(48,48,24,24,(25,31,35),random.Random(name+'jaw'),6);a.noise(72,0,24,24,(235,160,51),random.Random(name+'eyes'),7);a.noise(72,24,24,24,(202,188,152),random.Random(name+'teeth'),5)
+for i in range(0,24,4):a.line(i,0,min(i+3,23),23,(76,96,99))
+a.save(RP/'textures/entity'/(name+'.png'))
+desc={'identifier':N+name,'is_spawnable':False,'is_summonable':True,'properties':{N+'warning':{'type':'bool','default':False,'client_sync':True}}}
+components={'minecraft:type_family':{'family':['lanternmap_rare',name]},'minecraft:health':{'value':38,'max':38},'minecraft:collision_box':{'width':.76,'height':1.5},'minecraft:physics':{'has_gravity':True,'has_collision':True},'minecraft:movement':{'value':.25},'minecraft:movement.basic':{},'minecraft:persistent':{},'minecraft:knockback_resistance':{'value':1},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:interact':{'interactions':[{'cooldown':0.0,'use_item':False,'swing':True,'interact_text':'action.interact.lanternmap.staff_attack','on_interact':{'filters':{'test':'is_family','subject':'other','value':'player'},'event':N+'attack_request','target':'self'}}]}}
+emit(BP/'entities'/(name+'.json'),{'format_version':'1.21.0','minecraft:entity':{'description':desc,'components':components,'events':{N+'attack_request':{}}}})
+p='animation.lanternmap.'+name;legs={b['name']:{'rotation':['math.sin(query.anim_time*420+'+str(i*180)+')*26',0,0]} for i,b in enumerate(bs) if b['name'].startswith('leg')}
+emit(RP/'animations'/(name+'.animation.json'),{'format_version':'1.8.0','animations':{p+'.walk':{'loop':True,'bones':legs},p+'.idle':{'loop':True,'bones':{'tail':{'rotation':[0,'math.sin(query.anim_time*100)*10',0]}}},p+'.warning':{'loop':True,'bones':{'head':{'rotation':[-12,0,0]},'jaw':{'rotation':[35,0,0]},'body':{'rotation':[-6,0,0]}}}}})
+emit(RP/'entity'/(name+'.entity.json'),{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':N+name,'materials':{'default':'entity_alphatest'},'textures':{'default':'textures/entity/'+name},'geometry':{'default':'geometry.lanternmap.'+name},'animations':{k:p+'.'+k for k in ('walk','idle','warning')},'scripts':{'animate':['idle',{'walk':'query.modified_move_speed > 0.02'},{'warning':"query.property('lanternmap:warning')"}]},'render_controllers':['controller.render.lanternmap.'+name]}}})
+emit(RP/'render_controllers'/(name+'.render.json'),{'format_version':'1.10.0','render_controllers':{'controller.render.lanternmap.'+name:{'geometry':'Geometry.default','materials':[{'*':'Material.default'}],'textures':['Texture.default']}}})
+for lang,lab in [('ja_JP','ヨイカムイ'),('en_US','Dusk maw')]:
+ q=RP/'texts'/(lang+'.lang');label='entity.'+N+name+'.name';lines=[l for l in q.read_text(encoding='utf8').splitlines() if l.split('=',1)[0]!=label];q.write_text('\n'.join(lines+[label+'='+lab])+'\n',encoding='utf8')

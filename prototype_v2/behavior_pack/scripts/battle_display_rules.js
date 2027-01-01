@@ -2,6 +2,7 @@ export const PRESENTATIONS=Object.freeze({
  trial:{title:"古門の守り手",subtitle:"灯里・地図継ぎの試練"},
  abyss:{title:"遠潮の巨影",subtitle:"遠潮海・深き水の異形"},
  outer:{title:"外縁の追跡群",subtitle:"未踏の大地"},
+ rare:{title:"ヨイカムイ",subtitle:"北の森・まれなヌシ"},
  camp:{title:"旧街道のヨルガラ",subtitle:"北の森・野営地"}
 });
 const valid=e=>e&&typeof e.id==="string"&&Number.isFinite(e.hp)&&Number.isFinite(e.max)&&e.hp>0&&e.max>0&&e.hp<=e.max;
@@ -16,7 +17,7 @@ export function frameLine(f){
 export function chooseFrame(frames,previous){
  // Prefer a continuing encounter even if an additional adversary emerges.
  const eligible=frames.filter(f=>validFrame(f)&&(!["outer","camp"].includes(f.kind)||f.enemies.length>=2||previous?.key===f.key));
- return eligible.find(f=>f.key===previous?.key)??eligible.sort((a,b)=>["abyss","trial","outer","camp"].indexOf(a.kind)-["abyss","trial","outer","camp"].indexOf(b.kind))[0]??null;
+ return eligible.find(f=>f.key===previous?.key)??eligible.sort((a,b)=>["abyss","trial","rare","outer","camp"].indexOf(a.kind)-["abyss","trial","rare","outer","camp"].indexOf(b.kind))[0]??null;
 }
 export function advanceDisplay(previous,frames){
  const frame=chooseFrame(frames,previous);
