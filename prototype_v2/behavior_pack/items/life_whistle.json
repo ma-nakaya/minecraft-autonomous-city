@@ -17,7 +17,7 @@
       "minecraft:display_name": {
         "value": "item.lanternmap:life_whistle.name"
       },
-      "minecraft:interact_button": "仲間を選ぶ",
+      "minecraft:interact_button": "笛を使う",
       "lanternmap:use_whistle": {}
     }
   }
