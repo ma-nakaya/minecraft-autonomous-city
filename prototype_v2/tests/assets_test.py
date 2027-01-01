@@ -250,7 +250,24 @@ def validate():
         assert {"left","right"}<=set(anim[client["animations"]["flight"]]["bones"])
         png(RP/("textures/entity/"+name+".png"),(64,64))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==90,len(pngs)
+    # New game items expand the atlas. Validate referenced textures rather than
+    # freezing the count from an old release.
+    assert len(pngs)>=90,len(pngs)
+    def paths(value):
+        if isinstance(value,str):yield value
+        elif isinstance(value,list):
+            for v in value:yield from paths(v)
+        elif isinstance(value,dict):
+            if "path" in value:yield from paths(value["path"])
+            elif "textures" in value:yield from paths(value["textures"])
+    for atlas in ("terrain_texture.json","item_texture.json"):
+        for k,v in read(RP/"textures"/atlas)["texture_data"].items():
+            tex=list(paths(v))
+            assert tex,(atlas,k)
+            for name in tex:assert (RP/(name+".png")).is_file(),(atlas,k,name)
+    from PIL import Image
+    for p in pngs:
+        with Image.open(p) as im:im.verify()
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":
