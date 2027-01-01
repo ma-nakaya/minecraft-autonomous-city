@@ -39,3 +39,7 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [風穀の里の食料交換 v0.55](docs/VILLAGE_TRADE_V0550.md)
 
 [北の森の素材採取 v0.56](docs/NORTHWOOD_PLANTS_V0560.md)
+
+[北の森の測量所 v0.57](docs/NORTHWOOD_ARCHIVE_V0570.md) / [ギミック再設計](docs/GIMMICK_OVERHAUL.md) / [生態・配置設計](docs/ECOLOGY_PLACEMENT.md)
+
+[天空の空白空間を探索ダンジョンへ（候補）](docs/SKY_BASIN_DUNGEON_DESIGN.md)

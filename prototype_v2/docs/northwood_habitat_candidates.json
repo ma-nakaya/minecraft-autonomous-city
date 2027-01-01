@@ -1,0 +1,112 @@
+{
+  "status": "authored-candidates-only; verify actual BDS floor/body, route, line of sight and species-specific habitat before placement",
+  "scenic_water_edge": [
+    {
+      "x": 279,
+      "y": -55,
+      "z": -298,
+      "road": 15.0,
+      "tree": 4.5,
+      "water": 3.0,
+      "ruin": 19.1
+    },
+    {
+      "x": 291,
+      "y": -55,
+      "z": -317,
+      "road": 16.0,
+      "tree": 22.0,
+      "water": 3.0,
+      "ruin": 14.0
+    },
+    {
+      "x": 294,
+      "y": -56,
+      "z": -275,
+      "road": 17.0,
+      "tree": 22.7,
+      "water": 3.0,
+      "ruin": 45.3
+    },
+    {
+      "x": 315,
+      "y": -55,
+      "z": -303,
+      "road": 33.7,
+      "tree": 13.9,
+      "water": 3.0,
+      "ruin": 40.5
+    }
+  ],
+  "forest_herd": [
+    {
+      "x": 220,
+      "y": -56,
+      "z": -310,
+      "road": 12.0,
+      "tree": 5.0,
+      "water": 63.2,
+      "ruin": 47.5
+    },
+    {
+      "x": 237,
+      "y": -52,
+      "z": -297,
+      "road": 12.0,
+      "tree": 5.0,
+      "water": 45.0,
+      "ruin": 36.1
+    },
+    {
+      "x": 269,
+      "y": -54,
+      "z": -294,
+      "road": 12.0,
+      "tree": 5.0,
+      "water": 13.0,
+      "ruin": 23.0
+    },
+    {
+      "x": 324,
+      "y": -57,
+      "z": -240,
+      "road": 11.7,
+      "tree": 5.0,
+      "water": 43.4,
+      "ruin": 90.2
+    }
+  ],
+  "predator_range": [
+    {
+      "x": 230,
+      "y": -53,
+      "z": -307,
+      "road": 16.0,
+      "tree": 5.4,
+      "water": 52.8,
+      "ruin": 38.3
+    }
+  ],
+  "optional_camp": [
+    {
+      "x": 235,
+      "y": -53,
+      "z": -279,
+      "road": 14.0,
+      "tree": 4.1,
+      "water": 49.0,
+      "ruin": 49.7
+    },
+    {
+      "x": 312,
+      "y": -54,
+      "z": -267,
+      "road": 14.0,
+      "tree": 10.8,
+      "water": 13.9,
+      "ruin": 61.0
+    }
+  ],
+  "safe_route_buffer": 5,
+  "ruin_safety_radius": 11
+}

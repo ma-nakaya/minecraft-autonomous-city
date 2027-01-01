@@ -40,6 +40,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_ground_village.py")],cwd
 subprocess.run([sys.executable,str(here/"tools/generate_village_residents.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_northwood_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_northwood.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_archive_assets.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_northwood_archive.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"

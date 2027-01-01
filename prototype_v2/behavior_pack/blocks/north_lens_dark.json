@@ -1,0 +1,43 @@
+{
+  "format_version": "1.26.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:north_lens_dark"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.trial_lens_dark",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_trial_lens_dark",
+          "render_method": "opaque",
+          "face_dimming": false
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": {
+        "origin": [
+          -6,
+          0,
+          -6
+        ],
+        "size": [
+          12,
+          16,
+          12
+        ]
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:survey_inspect": {},
+      "minecraft:light_emission": 0,
+      "minecraft:redstone_consumer": {
+        "min_power": 0,
+        "propagates_power": false
+      },
+      "lanternmap:northwood_redstone": {}
+    }
+  }
+}
