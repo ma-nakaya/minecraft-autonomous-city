@@ -21,7 +21,7 @@ const read=()=>{try{return villageState(world.getDynamicProperty(KEY))}catch{ret
 const save=(key,v)=>{try{const raw=JSON.stringify(v);world.setDynamicProperty(key,raw);return world.getDynamicProperty(key)===raw}catch{return false}};
 const pos=e=>{try{return e?.isValid===false?null:e?.location??null}catch{return null}};
 const tag=(id,s)=>TAG+id+':'+s.gen;
-let stockHealth='idle',scanAt=-100,stockAt=-100,forms=0;const mealMetrics={carryObserved:0,eatAnimations:0,eatCommits:0,eatAnimationErrors:0};
+let stockHealth='idle',scanAt=-100,stockAt=-100,forms=0;const materialMetrics={woodPick:0,woodProcess:0,partsDeliver:0,particles:0};const mealMetrics={carryObserved:0,eatAnimations:0,eatCommits:0,eatAnimationErrors:0};
 const taps=new Map(),openForms=new Set();
 function state(a,s){if(a.health!==s){a.health=s;console.log('[lanternmap] village resident '+a.r.id+' '+s)}}
 function stockState(s){if(stockHealth!==s){stockHealth=s;console.log('[lanternmap] village stock '+s)}}
@@ -58,7 +58,7 @@ function finish(s){
  if(delta.some(v=>occupied(dim,v.pos))){stockState('occupied');return false}
  try{for(const v of delta){const i=after.indexOf(v),b=dim.getBlock(v.pos);if(!b||b.typeId!==before[i].type)throw Error('changed');b.setType(v.type);if(typeAt(dim,v.pos)!==v.type)throw Error('readback')}if(ops.compare(s,p=>typeAt(dim,p))!=='committable')throw Error('postcondition');return finish(s)}catch{stockState('changed');return false}
 }
-function work(op,id,tick){const s=read();if(!s){stockState('corrupt');return false}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return false}if(s.pending)return s.pending.op===op&&s.pending.resident===id&&finish(s);
+function work(op,id,tick){if(op==='woodProcess'&&typeAt(d(),Z.bench)!==N+'field_bench'){stockState('bench_changed');return false}const s=read();if(!s){stockState('corrupt');return false}const floor=floorState(d(),s);if(floor!=='ready'){stockState(floor);return false}if(s.pending)return s.pending.op===op&&s.pending.resident===id&&finish(s);
  if(ops.compare(s,p=>typeAt(d(),p))!=='ready'||!ops.allowed(s,op,id,tick))return false;
  const next=ops.reserve(s,op,id,op+'-'+(s.seq+1),tick);return !!next&&save(KEY,next)&&finish(next)
 }
@@ -82,17 +82,18 @@ function move(a,goal,now){
 function update(a,tick,now,night){
  const e=a.entity,p=pos(e);if(!p||!known(a,e))return;
  const s=read();if(!s){stopMotion(e);return}
- const talk=now<a.talkUntil;sync(e,'talking',talk);sync(e,'carrying',s.stock.mealCarry?.[a.r.id]?4:a.r.id==='toma'&&s.stock.carried>0?3:0);
+ const talk=now<a.talkUntil;sync(e,'talking',talk);sync(e,'carrying',s.stock.mealCarry?.[a.r.id]?4:a.r.id==='toma'?(s.stock.woodCarry?1:s.stock.partsCarry?2:s.stock.carried>0?3:0):0);
  if(talk){stopMotion(e);sync(e,'working',false);clearRoute(a);return}
  const task=a.r.id==='runa'&&now<serviceUntil&&!night&&!s.pending&&!s.stock.mealCarry?.[a.r.id]?'home':villageTask(a.r.id,s,tick,night);
- const goals={home:homes[a.r.id],rest:rests[a.r.id],harvest:Z.harvest,deliver:Z.deliver,cook:Z.cook,collect:MEAL_POINTS[a.r.id].collect,eat:MEAL_POINTS[a.r.id].eat};
+ const goals={home:homes[a.r.id],rest:rests[a.r.id],harvest:Z.harvest,deliver:Z.deliver,cook:Z.cook,woodPick:Z.woodPick,woodProcess:Z.woodProcess,partsDeliver:Z.partsDeliver,collect:MEAL_POINTS[a.r.id].collect,eat:MEAL_POINTS[a.r.id].eat};
  if(a.mode!==task){a.mode=task;clearRoute(a);if(task==='eat'&&s.stock.mealCarry?.[a.r.id])mealMetrics.carryObserved++}
  const goal=goals[task];if(!goal){stopMotion(e);return}
  if(dist(p,goal)>.42){sync(e,'working',false);a.workSince=0;const routed=villageWorkTarget(task,p,goal);move(a,routed,now);return}
- stopMotion(e);state(a,'alive');const production=['harvest','deliver','cook','collect','eat'].includes(task);sync(e,'working',production&&task!=='eat');
+ stopMotion(e);state(a,'alive');const production=['harvest','deliver','cook','collect','eat','woodPick','woodProcess','partsDeliver'].includes(task);sync(e,'working',production&&task!=='eat');
  if(!production)return;
- if(!a.workSince){a.workSince=now;if(task==='eat'){faceToward(e,{x:275.5,y:-54,z:-78.5});try{e.playAnimation('animation.lanternmap.village.eat',{stopExpression:'query.anim_time > 1.6',blendOutTime:.15});mealMetrics.eatAnimations++}catch{mealMetrics.eatAnimationErrors++}}return}if(now-a.workSince<32)return;
- if(work(task,a.r.id,tick)){if(task==='eat')mealMetrics.eatCommits++;a.workSince=0}else {a.workSince=now;state(a,'work_wait')}
+ if(task==='woodProcess'){if(typeAt(d(),Z.bench)!==N+'field_bench'){sync(e,'working',false);state(a,'work_wait');return}sync(e,'carrying',0);sync(e,'civic_work',true);faceToward(e,point(Z.bench))}else sync(e,'civic_work',false);
+ if(!a.workSince){a.workSince=now;if(task==='woodProcess')try{d().spawnParticle(N+'work_fitting_chip',{...point(Z.bench),y:Z.bench.y+.9});materialMetrics.particles++}catch{}if(task==='eat'){faceToward(e,{x:275.5,y:-54,z:-78.5});try{e.playAnimation('animation.lanternmap.village.eat',{stopExpression:'query.anim_time > 1.6',blendOutTime:.15});mealMetrics.eatAnimations++}catch{mealMetrics.eatAnimationErrors++}}return}if(now-a.workSince<32)return;
+ if(work(task,a.r.id,tick)){if(task==='eat')mealMetrics.eatCommits++;if(Object.hasOwn(materialMetrics,task)&&task!=='particles')materialMetrics[task]++;a.workSince=0}else {a.workSince=now;state(a,'work_wait')}
 }
 function loop(){
  if(!groundTileReady('windgrain_02'))return;
@@ -151,14 +152,14 @@ export function villageCounterTap(p,b){
 export function villageChapterTalk(p,e){try{const a=actors.get('runa'),q=pos(e);if(!a||!q||!region(p.location)||!["survival","adventure"].includes(String(p.getGameMode()).toLowerCase())||p.dimension.id!==e.dimension.id||!known(a,e)||e.getProperty(N+"lying")===true||dist(p.location,q)>4.3||!canSee(d(),p.location,q)||!chapterWitnessAvailable(p))return false;return chapterWitness(p)}catch{return false}}
 export function villageTap(p,e){try{if(e?.typeId!==TYPE)return false;const a=[...actors.values()].find(x=>known(x,e)),loc=pos(e);if(!a||!loc||!region(p.location)||dist(p.location,loc)>4.3||!canSee(d(),p.location,loc))return false;
  const now=system.currentTick;if((taps.get(p.id)??-100)+12>now)return true;taps.set(p.id,now);
- system.run(()=>{if(!known(a,e)||dist(p.location,e.location)>4.3)return;a.talkUntil=system.currentTick+80;faceToward(e,p.location);const s=read();if(!s){sendReadable(p,a.r.name+'：今は倉庫の記録を確認できないよ。');return}const text=s.stock.mealCarry?.[a.r.id]?'今は食事を食卓へ運んでいるよ。食べ終わったら仕事に戻るね。':a.r.id==='runa'?'宿へようこそ。休むなら食堂のイスを使ってね。':'この里の畑を育て、宿へ運んでいるよ。';sendReadable(p,a.r.name+'：'+text+'（食料 '+s.stock.meals+' / 穀物 '+s.stock.grain+'）');
+ system.run(()=>{if(!known(a,e)||dist(p.location,e.location)>4.3)return;a.talkUntil=system.currentTick+80;faceToward(e,p.location);const s=read();if(!s){sendReadable(p,a.r.name+'：今は倉庫の記録を確認できないよ。');return}const text=s.stock.mealCarry?.[a.r.id]?'今は食事を食卓へ運んでいるよ。食べ終わったら仕事に戻るね。':a.r.id==='runa'?'宿へようこそ。休むなら食堂のイスを使ってね。':s.stock.woodCarry?'今は受け取った建材を工房で加工するよ。':s.stock.partsCarry?'加工した部材を資材置き場まで届けるよ。':'この里の畑を育て、宿へ運んでいるよ。建材を工房で加工する仕事もしているよ。';sendReadable(p,a.r.name+'：'+text+'（食料 '+s.stock.meals+' / 穀物 '+s.stock.grain+'）');
  if(openForms.has(p.id))return;openForms.add(p.id);forms++;
  const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button(a.r.id==='runa'?'食料を交換する':'閉じる');const story=a.r.id==='runa'&&chapterWitnessAvailable(p);if(story)f.button('古い書付を見せる');
- f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried);if(r.selection===3&&story){villageChapterTalk(p,e);return}if(r.selection===2&&a.r.id==='runa')system.runTimeout(()=>{try{const b=d().getBlock(COUNTER);if(!villageCounterTap(p,b))sendReadable(p,'受付の前で話そう。')}catch{}},2)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
+ f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried+' / 建材 '+current.stock.wood+' / 加工部材 '+current.stock.parts);if(r.selection===3&&story){villageChapterTalk(p,e);return}if(r.selection===2&&a.r.id==='runa')system.runTimeout(()=>{try{const b=d().getBlock(COUNTER);if(!villageCounterTap(p,b))sendReadable(p,'受付の前で話そう。')}catch{}},2)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
  }catch{return false}}
 try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId===TYPE&&ev.damageSource?.damagingEntity?.typeId==='minecraft:player'){ev.cancel=true;if(ev.damageSource.cause==='entityAttack')villageTap(ev.damageSource.damagingEntity,ev.hurtEntity)}})}catch{}
 try{world.afterEvents.entityHitEntity.subscribe(ev=>villageTap(ev.damagingEntity,ev.hitEntity))}catch{}
 try{world.afterEvents.playerSwingStart.subscribe(ev=>{const p=ev.player,e=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;if(e?.typeId===TYPE)villageTap(p,e)})}catch{}
 try{world.afterEvents.entityDie.subscribe(ev=>{for(const a of actors.values()){const s=readActor(a.r.id);if(s?.phase==='alive'&&known(a,ev.deadEntity,s)&&save(actorKey(a.r.id),{...s,phase:'cooldown',due:Date.now()+60000})){a.entity=null;clearRoute(a);state(a,'dead')}}})}catch{}
 system.runInterval(()=>{try{loop()}catch(e){if(stockHealth!=='runtime_error'){stockState('runtime_error');console.warn('[lanternmap] village runtime fault '+String(e).slice(0,120))}}},4)
-export function villageStatus(){return {health:stockHealth,food:read(),forms,mealMetrics:{...mealMetrics},actors:[...actors.values()].map(a=>({id:a.r.id,record:readActor(a.r.id),health:a.health,mode:a.mode,loc:pos(a.entity)}))}}
+export function villageStatus(){return {health:stockHealth,food:read(),forms,mealMetrics:{...mealMetrics},materialMetrics:{...materialMetrics},actors:[...actors.values()].map(a=>({id:a.r.id,record:readActor(a.r.id),health:a.health,mode:a.mode,loc:pos(a.entity)}))}}
