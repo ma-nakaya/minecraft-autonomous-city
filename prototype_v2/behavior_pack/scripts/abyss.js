@@ -1,3 +1,4 @@
+import {publishBattle} from "./battle_display.js";
 import {world,system} from '@minecraft/server';
 import {oceanReady,oceanWaterSafe,waterClear,playCue} from './ocean.js';
 import {typeAt} from './navigation.js';
@@ -37,7 +38,7 @@ function scan(d,players,now){
  let e;try{e=d.spawnEntity(ENTITY,HOME);e.addTag(tagOf(pending));if(!has(e,tagOf(pending))||!save({...pending,phase:'alive'}))throw Error('spawn readback');beast=e;report('alive')}catch{report('spawn_uncertain');if(e&&!has(e,tagOf(pending)))try{e.remove()}catch{}}
 }
 function tick(){
- if(!oceanReady())return;const now=system.currentTick,d=dim();if(now%20===0)for(const [k,v] of hits)if(v<=now)hits.delete(k);let ps=world.getAllPlayers().filter(p=>play(p)&&huntArea(p.location)&&oceanWaterSafe(p));
+ publishBattle("abyss",[]);if(!oceanReady())return;const now=system.currentTick,d=dim();if(now%20===0)for(const [k,v] of hits)if(v<=now)hits.delete(k);let ps=world.getAllPlayers().filter(p=>play(p)&&huntArea(p.location)&&oceanWaterSafe(p));
  if(!ps.length){if(beast){brake(beast);flags(beast,false,false)}target=null;wind=null;beast=null;return}
  if(now-scanned>=20||!point(beast)){if(now-scanned<15)return;scanned=now;scan(d,ps,now)}
  const e=beast,a=point(e);if(!a)return;
@@ -45,6 +46,7 @@ function tick(){
  let t=chooseTarget({x:a.x,y:a.y+1.45,z:a.z},choices,target);
  if(!t){if(target)report('return');target=null;wind=null;flags(e,false,false);const angle=now/300,patrol={x:HOME.x+Math.sin(angle)*7,y:HOME.y+Math.sin(angle*.7),z:HOME.z+Math.cos(angle)*7};if(!move(d,e,patrol,RISK.cruise))move(d,e,HOME,RISK.cruise);return}
  if(target!==t.id){target=t.id;wind=null;report('pursuit');try{t.p.sendMessage('遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
+ publishBattle("abyss",[{player:t.p,key:e.id,entities:[e],warning:wind?.id===t.id?"海面・浅瀬へ！":""}]);
  flags(e,true,!!wind);
  const los=visible(d,a,t.pos),canHit=attackAllowed(t.pos,a,los,t.eligible);
  if(wind){

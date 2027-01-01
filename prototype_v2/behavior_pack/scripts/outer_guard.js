@@ -1,3 +1,4 @@
+import {publishBattle} from "./battle_display.js";
 import {SLUICE_PLAN} from './sluice_plan.js';
 import {sluiceReady} from './sluice.js';
 import {EAST_PLAN} from './east_plan.js';
@@ -46,19 +47,22 @@ function scan(d,ps,now){
  }
 }
 function tick(){
- if(!oceanReady())return;const now=system.currentTick,d=dim(),all=world.getAllPlayers(),ps=all.filter(p=>playable(p)&&outside(d,p.location));
+ publishBattle("outer",[]);if(!oceanReady())return;const now=system.currentTick,d=dim(),all=world.getAllPlayers(),ps=all.filter(p=>playable(p)&&outside(d,p.location));
  const ids=new Set(ps.map(p=>p.id));for(const id of warn.keys())if(!ids.has(id))warn.delete(id);
  if(now%20===0)for(const [k,v] of hits)if(v<=now)hits.delete(k);
  if(now-scanAt>=20&&(ps.length||tracked.size||all.some(playable))){scanAt=now;scan(d,ps,now)}
+ const groups=new Map();
  for(const [id,s] of tracked)try{
   const e=s.e,a=e.location;
   const target=ps.filter(p=>distance(a,p.location)<=OUTER_RISK.range).sort((p,q)=>distance(a,p.location)-distance(a,q.location))[0];
   if(!target||!outside(d,a)){brake(e);s.wind=null;flags(e,false,true);if(mayFade(now,s.last,false)){e.remove();tracked.delete(id);console.log('[lanternmap] outer faded')}continue}
+  const group=groups.get(target.id)??{player:target,key:"chase",entities:[],warning:""};group.entities.push(e);if(s.wind?.id===target.id)group.warning="攻撃予告！退避！";groups.set(target.id,group);
   s.last=now;flags(e,!!s.wind,false);const q=target.location,visible=canSee(d,a,q),near=distance(a,q)<=OUTER_RISK.reach&&visible;
   if(s.wind){if(!near||s.wind.id!==target.id){s.wind=null;flags(e,false,false)}else if(now<s.wind.due){brake(e);face(e,a,q);continue}else{s.wind=null;s.cool=now+OUTER_RISK.cool;flags(e,false,false);if((hits.get(target.id)??0)<=now&&outside(d,target.location)&&canSee(d,a,target.location)){hits.set(target.id,now+30);const bite=damageForDifficulty(world.getDifficulty());if(bite>0&&target.applyDamage(bite,{cause:'entityAttack',damagingEntity:e}))console.log('[lanternmap] outer hit raw '+bite)}continue}}
   if(near&&now>=s.cool&&(hits.get(target.id)??0)<=now){brake(e);face(e,a,q);s.wind={id:target.id,due:now+OUTER_RISK.wind};flags(e,true,false);if(now-(s.lastWarn??-100)>100){s.lastWarn=now;target.sendMessage('白殻の追手が腕を振り上げた！');}continue}
   if(near){brake(e);face(e,a,q);continue}move(d,e,q)
  }catch{tracked.delete(id)}
+ publishBattle('outer',[...groups.values()]);
  if(!tracked.size)health='idle'
 }
 let lastError=-1000;system.runInterval(()=>{try{tick()}catch(e){if(system.currentTick-lastError>200){lastError=system.currentTick;console.warn('[lanternmap] outer paused '+String(e).slice(0,100))}}},4);

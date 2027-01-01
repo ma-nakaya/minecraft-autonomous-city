@@ -1,3 +1,4 @@
+import {hasBattleDisplay,battleDisplayStatus} from "./battle_display.js";
 import {beginTutorialInstall,tutorialStatus,tutorialLiveStatus,tutorialBlock,tutorialTap,tutorialCue,tutorialHostiles,configureTutorialOwner} from './tutorial.js';
 import {currentJourney,journeyText,journeyCue} from './journey.js';
 import {beginSluiceInstall,sluiceStatus,sluiceMechStatus,sluiceBlock,sluiceTap,sluiceCue,sluiceSummary} from './sluice.js';
@@ -233,6 +234,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"machine_health"&&isServerEvent(ev))system.run(()=>log("machine health status "+JSON.stringify(machineHealthStatus())));
  if(ev.id===NS+"clock_status"&&isServerEvent(ev))system.run(()=>log("clock status "+JSON.stringify(clockStatus())));
  if(ev.id===NS+"tutorial_install"&&isServerEvent(ev))system.run(()=>log("tutorial install "+beginTutorialInstall()));
+ if(ev.id===NS+"battle_display_status"&&isServerEvent(ev))system.run(()=>log("battle display status "+JSON.stringify(battleDisplayStatus())));
  if(ev.id===NS+"tutorial_status"&&isServerEvent(ev))system.run(()=>log("tutorial status "+JSON.stringify(tutorialStatus())));
  if(ev.id===NS+"tutorial_live_status"&&isServerEvent(ev))system.run(()=>log("tutorial live status "+JSON.stringify(tutorialLiveStatus())));
  if(ev.id===NS+"sluice_install"&&isServerEvent(ev))system.run(()=>log("sluice install "+beginSluiceInstall()));
@@ -472,11 +474,11 @@ function tickGuide(e,s,actors){
   g.waitSince=d.since;stopMotion(e);faceToward(e,player.location);
   const trip=trips.get(s.id);if(trip){trip.last=Date.now();trip.at={...e.location};trip.blocked=0}
   if(!g.lastWaitMessage){g.lastWaitMessage=true;say(e,"ここで待っているね。",player)}
-  try{player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"：待機中 / 案内を中止")}catch{}
+  try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"：待機中 / 案内を中止")}catch{}
   return
  }
  if(g.waitSince!==null){g.waitSince=null;g.lastWaitMessage=false;if(g.started)say(e,"じゃあ、続けよう。",player)}
- try{player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"： "+(g.started?"案内中":"経路確認中")+" / "+GUIDE_PLACES[a.target].label)}catch{}
+ try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"： "+(g.started?"案内中":"経路確認中")+" / "+GUIDE_PLACES[a.target].label)}catch{}
  act(e,s,actors)
 }
 function controlGuide(p,command,expectedId=null){
@@ -614,7 +616,7 @@ function acceptPlayerSpeech(player,id,msg){
  // A direct player request supersedes an uncommitted autonomous plan; a pending player reply remains targeted.
  if(pending.has(id)&&!pending.get(id).replyToId)pending.delete(id);
  markDue(id);player.sendMessage("§7あなた → "+e.nameTag+"： "+clean(msg,240)+"§r");
- try{player.onScreenDisplay.setActionBar(e.nameTag+" が考えています…")}catch{}
+ try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(e.nameTag+" が考えています…")}catch{}
  const active=sessions.get(id),req=pending.get(id);
  if(!active||!active.human||partnerOf(active,id)===key||(!req?.replyToId&&s.action?.kind!=="reply")){
   const session=beginLease(id,key,{replace:true});
@@ -662,7 +664,7 @@ try{
 }catch(err){log("native chat route unavailable: "+err)}
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
- for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
+ for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
   const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{p.onScreenDisplay.setActionBar(next)}catch{};continue}
