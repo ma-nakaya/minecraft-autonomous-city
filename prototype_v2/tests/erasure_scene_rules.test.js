@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sceneState,seenKey,sceneReceipt,viewContains,signalState} from '../behavior_pack/scripts/erasure_scene_rules.js';
+test('scene state is bounded and fails closed on corrupt/invalid operation',()=>{assert.equal(sceneState(undefined).phase,'new');assert.equal(sceneState('garbage'),null);assert.equal(sceneState(JSON.stringify({v:1,phase:'working',step:2,deadline:15})),null);assert.equal(sceneState(JSON.stringify({v:1,phase:'retreat',step:9,deadline:15})),null)});
+test('native signal is not inferred from lever alone',()=>{const tag='lanternmap:survey_tag';assert.equal(signalState(true,15,'minecraft:redstone_lamp',tag).mode,'transition');assert.equal(signalState(true,15,'minecraft:lit_redstone_lamp',tag).mode,'on');assert.equal(signalState(false,0,'minecraft:redstone_lamp',tag).mode,'off');assert.equal(signalState(true,15,'minecraft:stone',tag),null)});
+test('witness record validates owner and looks toward the event',()=>{const a=sceneReceipt(undefined,'QA76A');assert.equal(a.witnessed,false);assert.equal(sceneReceipt(JSON.stringify({...a,witnessed:true}),'QA76B'),null);assert.notEqual(seenKey('QA76A'),seenKey('QA76B'));assert(viewContains({x:0,y:0,z:0},{x:1,y:0,z:0},{x:4,y:0,z:0}));assert(!viewContains({x:0,y:0,z:0},{x:-1,y:0,z:0},{x:4,y:0,z:0}))});

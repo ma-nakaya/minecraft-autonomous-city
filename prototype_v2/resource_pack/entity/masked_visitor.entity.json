@@ -1,0 +1,34 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:masked_visitor",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "default": "textures/entity/masked_visitor"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.masked_visitor"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.resident.walk",
+        "operate": "animation.lanternmap.masked_visitor.operate"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "operate": "query.property('lanternmap:working')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.masked_visitor"
+      ]
+    }
+  }
+}
