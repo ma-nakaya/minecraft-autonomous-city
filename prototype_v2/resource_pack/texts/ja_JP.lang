@@ -180,3 +180,4 @@ tile.lanternmap:orchard_basket_empty.name=果実かご（空）
 tile.lanternmap:orchard_basket_full.name=果実かご
 item.lanternmap:orchard_berry.name=森ベリー
 entity.lanternmap:orchard_keeper.name=果樹園のハル
+entity.lanternmap:bark_ram.name=マキヅノ

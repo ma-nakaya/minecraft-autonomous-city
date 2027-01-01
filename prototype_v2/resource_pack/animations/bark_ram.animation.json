@@ -1,0 +1,149 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.bark_ram.idle": {
+      "loop": true,
+      "bones": {
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*120)*12",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.bark_ram.walk": {
+      "loop": true,
+      "bones": {
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time*450+0)*30",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "math.sin(query.anim_time*450+180)*30",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "math.sin(query.anim_time*450+180)*30",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin(query.anim_time*450+0)*30",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.bark_ram.tell": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            28,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            10,
+            0,
+            0
+          ]
+        },
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time*850)*22",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            12,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.bark_ram.rush": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            35,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            9,
+            0,
+            0
+          ]
+        },
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time*800+0)*44",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "math.sin(query.anim_time*800+180)*44",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "math.sin(query.anim_time*800+0)*44",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin(query.anim_time*800+180)*44",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.bark_ram.recover": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            18,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            -7,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

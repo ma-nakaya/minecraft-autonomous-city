@@ -180,3 +180,4 @@ tile.lanternmap:orchard_basket_empty.name=Empty berry basket
 tile.lanternmap:orchard_basket_full.name=Berry basket
 item.lanternmap:orchard_berry.name=Forest berry
 entity.lanternmap:orchard_keeper.name=Haru, orchard keeper
+entity.lanternmap:bark_ram.name=Bark ram

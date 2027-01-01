@@ -1,0 +1,44 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:bark_ram",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/bark_ram"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.bark_ram"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.bark_ram.idle",
+        "walk": "animation.lanternmap.bark_ram.walk",
+        "tell": "animation.lanternmap.bark_ram.tell",
+        "rush": "animation.lanternmap.bark_ram.rush",
+        "recover": "animation.lanternmap.bark_ram.recover"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02 && !query.property('lanternmap:rushing')"
+          },
+          {
+            "tell": "query.property('lanternmap:warning')"
+          },
+          {
+            "rush": "query.property('lanternmap:rushing')"
+          },
+          {
+            "recover": "query.property('lanternmap:recovering')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.bark_ram"
+      ]
+    }
+  }
+}

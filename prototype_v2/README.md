@@ -89,3 +89,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [住民の会話吹き出し v0.111.0](docs/SPEECH_BUBBLES_V1110.md)
 
 - [春の森の果樹園 v0.112.0](docs/ORCHARD_V1120.md)
+
+[マキヅノと森の縄張り（v0.113）](docs/RIDGE_RAM_V1130.md)
