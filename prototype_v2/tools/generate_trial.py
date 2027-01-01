@@ -9,16 +9,33 @@ defs={
  "trial_root":((84,140,91),"根の碑","Root rune",[(16,4,16,24),(16,19,6,28),(16,19,26,28),(16,12,8,18),(16,12,24,18)]),
  "trial_light":((176,137,48),"光の碑","Light rune",[(16,3,16,29),(3,16,29,16),(7,7,25,25),(7,25,25,7)]),
  "trial_wind":((83,143,166),"風の碑","Wind rune",[(3,10,24,10),(8,16,29,16),(3,22,22,22),(22,10,27,6),(27,16,30,12)]),
- "trial_gate":((111,90,151),"試練の門","Trial gate rune",[(6,27,6,6),(26,6,26,27),(6,6,26,6),(10,14,22,14),(10,20,22,20)])
+ "trial_gate":((111,90,151),"試練の門","Trial gate rune",[(6,27,6,6),(26,6,26,27),(6,6,26,6),(10,14,22,14),(10,20,22,20)]),
+ "trial_root_plate":((75,117,91),"根の重し台","Root pressure stone",[(4,4,28,4),(4,28,28,28),(4,4,4,28),(28,4,28,28),(8,16,24,16),(16,8,16,24)]),
+ "trial_lens_dark":((75,72,63),"灯火台（消灯）","Unlit lens",[(8,8,24,8),(8,24,24,24),(8,8,8,24),(24,8,24,24)]),
+ "trial_lens_lit":((221,174,54),"灯火台（点灯）","Lit lens",[(16,3,16,29),(3,16,29,16),(7,7,25,25),(7,25,25,7)]),
+ "trial_vane_north":((75,130,169),"風見：北","Vane - North",[(16,26,16,6),(16,6,8,14),(16,6,24,14)]),
+ "trial_vane_south":((181,115,61),"風見：南","Vane - South",[(16,6,16,26),(16,26,8,18),(16,26,24,18)]),
+ "trial_vane_east":((74,173,124),"風見：東","Vane - East",[(6,16,26,16),(26,16,18,8),(26,16,18,24)])
 }
 for name,(col,ja,en,lines) in defs.items():
  a=Art(32,32);a.noise(0,0,32,32,col,random.Random(name),9)
  for x,y,X,Y in lines:a.line(x,y,X,Y,(248,222,151))
  a.save(RP/"textures/blocks"/(name+".png"));tt["texture_data"]["lanternmap_"+name]={"textures":"textures/blocks/"+name}
  parts=[([-6,0,-6],[12,2,12]),([-5,2,-2],[10,12,4]),([-6,14,-3],[12,2,6])]
+ if name.startswith("trial_lens_"):parts=[([-7,0,-7],[14,3,14]),([-4,3,-4],[8,8,8]),([-6,11,-2],[12,5,4])]
+ if name.startswith("trial_vane_"):parts=[([-6,0,-6],[12,2,12]),([-1,2,-1],[2,10,2]),([-7,12,-2],[14,4,4])]
  emit(RP/"models/blocks"/(name+".geo.json"),geometry(name,[bone("root",[0,0,0],[cube(o,h,(0,0),uvsize=(32,32)) for o,h in parts])],32,32,2,2,[0,.5,0]))
  c={"minecraft:geometry":"geometry.lanternmap."+name,"minecraft:material_instances":{"*":{"texture":"lanternmap_"+name,"render_method":"opaque","face_dimming":False}},"minecraft:collision_box":False,"minecraft:selection_box":{"origin":[-6,0,-6],"size":[12,16,12]},"minecraft:destructible_by_mining":{"seconds_to_destroy":2},"minecraft:destructible_by_explosion":{"explosion_resistance":100},"minecraft:loot":"loot_tables/blocks/field_empty.json","lanternmap:survey_inspect":{},"minecraft:light_emission":2 if name!="trial_gate" else 4}
- emit(BP/"blocks"/(name+".json"),{"format_version":"1.21.90","minecraft:block":{"description":{"identifier":N+name},"components":c}})
+ format_version="1.21.90"
+ if name=="trial_root_plate":c["minecraft:geometry"]="geometry.lanternmap.block";c["minecraft:collision_box"]=True;c["minecraft:selection_box"]={"origin":[-8,0,-8],"size":[16,16,16]}
+ if name.startswith(("trial_lens_","trial_vane_")) or name=="trial_root_plate":c["minecraft:destructible_by_mining"]=False
+ if name=="trial_lens_lit":c["minecraft:light_emission"]=12
+ if name=="trial_lens_dark":c["minecraft:light_emission"]=0
+ if name=="trial_vane_east":
+  format_version="1.26.0";c["minecraft:redstone_producer"]={"power":15,"connected_faces":["east"],"strongly_powered_face":"east"};c["minecraft:light_emission"]=6
+ if name=="trial_wind":
+  format_version="1.26.0";c["minecraft:redstone_consumer"]={"min_power":0,"propagates_power":False};c[N+"trial_redstone"]={}
+ emit(BP/"blocks"/(name+".json"),{"format_version":format_version,"minecraft:block":{"description":{"identifier":N+name},"components":c}})
 emit(tt_path,tt)
 name="trial_guardian"
 bp=json.loads((BP/"entities/rekkyu.json").read_text(encoding="utf8"));e=bp["minecraft:entity"];e["description"]["identifier"]=N+name;e["components"]["minecraft:type_family"]={"family":["lanternmap_trial",name]};e["components"]["minecraft:health"]={"value":32,"max":32};emit(BP/"entities"/(name+".json"),bp)
@@ -35,4 +52,4 @@ client=json.loads((RP/"entity/rekkyu.entity.json").read_text(encoding="utf8")); 
 for i,lang in enumerate(("ja_JP","en_US")):
  p=RP/"texts"/(lang+".lang");lines=p.read_text(encoding="utf8").splitlines();pairs={"tile."+N+k+".name":v[i+1] for k,v in defs.items()};pairs["entity."+N+name+".name"]=("古門の守り手","Ancient gate guardian")[i]
  lines=[l for l in lines if l.split("=",1)[0] not in pairs];lines.extend(k+"="+v for k,v in pairs.items());p.write_text("\n".join(lines)+"\n",encoding="utf8")
-print("Generated five trial markers and Ancient Gate Guardian")
+print("Generated trial markers, root pad, lens, wind vane, and Ancient Gate Guardian")
