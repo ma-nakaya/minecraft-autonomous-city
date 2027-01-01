@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:orchard_basket_empty"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.orchard_basket_empty",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_orchard_basket_empty",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": {
+        "origin": [
+          -7,
+          0,
+          -7
+        ],
+        "size": [
+          14,
+          8,
+          14
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:field_interact": {}
+    }
+  }
+}

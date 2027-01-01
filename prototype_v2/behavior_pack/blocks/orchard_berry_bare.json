@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:orchard_berry_bare"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.orchard_berry_bare",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_orchard_berry_bare",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": {
+        "origin": [
+          -7,
+          0,
+          -7
+        ],
+        "size": [
+          14,
+          12,
+          14
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:field_interact": {}
+    }
+  }
+}

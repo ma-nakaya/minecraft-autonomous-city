@@ -255,6 +255,18 @@
     },
     "lanternmap_cart_wheel": {
       "textures": "textures/blocks/cart_wheel"
+    },
+    "lanternmap_orchard_berry_ripe": {
+      "textures": "textures/blocks/orchard_berry_ripe"
+    },
+    "lanternmap_orchard_berry_bare": {
+      "textures": "textures/blocks/orchard_berry_bare"
+    },
+    "lanternmap_orchard_basket_empty": {
+      "textures": "textures/blocks/orchard_basket_empty"
+    },
+    "lanternmap_orchard_basket_full": {
+      "textures": "textures/blocks/orchard_basket_full"
     }
   }
 }

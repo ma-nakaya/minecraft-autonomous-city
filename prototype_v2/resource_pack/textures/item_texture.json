@@ -76,6 +76,9 @@
     },
     "lanternmap_breathing_elixir": {
       "textures": "textures/items/breathing_elixir"
+    },
+    "lanternmap_orchard_berry": {
+      "textures": "textures/items/orchard_berry"
     }
   }
 }

@@ -87,3 +87,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [ミニマップの試験機能 v0.110.0](docs/MINIMAP_V1100.md)
 
 - [住民の会話吹き出し v0.111.0](docs/SPEECH_BUBBLES_V1110.md)
+
+- [春の森の果樹園 v0.112.0](docs/ORCHARD_V1120.md)

@@ -69,6 +69,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],c
 subprocess.run([sys.executable,str(here/"tools/generate_branch_staff.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_cart_wheel.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_village_meals.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_orchard_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
