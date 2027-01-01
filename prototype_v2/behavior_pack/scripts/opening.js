@@ -70,12 +70,12 @@ export function openingCue(world,p){
    if(near(loc,marker.anchor,3.5)&&proof(d)&&clearAt(d,marker.anchor)&&canSee(d,loc,marker.anchor)){
     const installed=typeAt(d,TAG_POS)===TAG_TYPE;
     glint(p,{x:installed?17.5:16.5,y:73.05,z:16.5});
-    return installed?'古い荷札を発見！ 荷台の白い荷札をタップ':'荷台の灯をタップして調べよう';
+    return installed?'白い荷札をタップ！':'光る荷台をタップ！';
    }
-   const q=nextVisible(p,world);if(q){glint(p,{...q,y:q.y+0.8});return '気になる光：荷運び拠点へ（'+direction(p,q)+'）'}
+   const q=nextVisible(p,world);if(q){glint(p,{...q,y:q.y+0.8});return '光の方へ歩こう（'+direction(p,q)+'）'}
    return '荷運び拠点：中央通りの南側、オルの建物 | 手帳で目標を見る';
   }
-  if(phase==='witness'&&near(loc,marker.anchor,25))return '荷札の謎：近くの住民に「手がかり」と話しかけよう';
+  if(phase==='witness'&&near(loc,marker.anchor,25)){const e=d.getEntities({type:'lanternmap:resident',location:loc,maxDistance:18}).filter(e=>e.getTags().some(t=>['lanternmap:npc.nagi','lanternmap:npc.oru','lanternmap:npc.mitsu'].includes(t))&&e.getProperty('lanternmap:lying')===false&&canSee(d,loc,e.location)).sort((a,b)=>horizontal(loc,a.location)-horizontal(loc,b.location))[0];if(e){glint(p,{...e.location,y:e.location.y+2.4});return '光の住民をタップして「手がかり」を聞こう'}return '近くの住民をタップ→「手がかり」を聞こう'}
   return null;
  }catch{return null}
 }
