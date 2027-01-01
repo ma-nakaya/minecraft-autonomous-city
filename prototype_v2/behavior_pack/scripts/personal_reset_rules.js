@@ -1,3 +1,4 @@
+import {TUTORIAL_COOP_KEY,resetCoopRaw} from './tutorial_coop_rules.js';
 import {STORY_KEY,readStory} from './story_chapter.js';
 import {SUMMON_KEY,resetSummonRaw} from './summon_ledger.js';
 import {TRIAL_KEY,valid as validTrial} from './trial_rules.js';
@@ -21,10 +22,11 @@ export function resetPlan(world,who,archive){
  }
  const ss=world.getDynamicProperty(STORY_KEY);if(ss!==undefined){const s=readStory(ss),r=s.players.find(x=>x.principal===who);if(r){if(s.players.some(x=>x.principal===archive))throw Error('story archive collision');r.principal=archive;s.revision++;const out=JSON.stringify(s);readStory(out);add(STORY_KEY,out)}}
  const tr=world.getDynamicProperty(TRIAL_KEY);if(tr!==undefined){const s=JSON.parse(tr);if(!validTrial(s)||s.encounter?.members.some(x=>x.who===who))throw Error('active or invalid trial');if(s.cleared.some(x=>x.who===who)){if(s.cleared.some(x=>x.who===archive))throw Error('trial archive collision');s.cleared=s.cleared.map(x=>x.who===who?{...x,who:archive}:x);if(!validTrial(s))throw Error('trial reset invalid');add(TRIAL_KEY,JSON.stringify(s))}}
+ const co=world.getDynamicProperty(TUTORIAL_COOP_KEY);add(TUTORIAL_COOP_KEY,resetCoopRaw(co,who));
  const raw=world.getDynamicProperty(SUMMON_KEY);add(SUMMON_KEY,resetSummonRaw(raw,who,archive));
  for(const z of ZONES){const key=N+'economy.v1.'+z.id,raw=world.getDynamicProperty(key);if(raw===undefined)continue;const v=JSON.parse(raw),pk='p:'+who;if(!validateEconomy(v,z))throw Error('invalid economy');if(v.pending?.owner===who||v.pending?.exchange?.owner===who)throw Error('pending trade');if(v.stock?.wallets&&own(v.stock.wallets,pk)){delete v.stock.wallets[pk];if(!validateEconomy(v,z))throw Error('invalid wallet after');add(key,JSON.stringify(v))}}
  const rk=N+'inn_rest.until.v1',rawRest=world.getDynamicProperty(rk);if(rawRest!==undefined){const o=JSON.parse(rawRest),key='p:'+who;if(own(o,key)){delete o[key];add(rk,JSON.stringify(o))}}
  // Unexpected matching property outside these explicit schemas requires review, never broad deletion.
- const handled=new Set(edits.map(x=>x.key));for(const id of ids){const v=world.getDynamicProperty(id);if(handled.has(id)||id.startsWith(N+'brain.')||id===STORY_KEY||id===TRIAL_KEY||id===SUMMON_KEY||id.startsWith(N+'economy.v1.')||id.startsWith(N+'personal.reset.v1.'))continue;if(id.toLowerCase().endsWith('.'+who)||typeof v==='string'&&v.includes('"'+who+'"'))throw Error('unclassified personal record '+id)}
+ const handled=new Set(edits.map(x=>x.key));for(const id of ids){const v=world.getDynamicProperty(id);if(handled.has(id)||id.startsWith(N+'brain.')||id===STORY_KEY||id===TRIAL_KEY||id===SUMMON_KEY||id===TUTORIAL_COOP_KEY||id.startsWith(N+'economy.v1.')||id.startsWith(N+'personal.reset.v1.'))continue;if(id.toLowerCase().endsWith('.'+who)||typeof v==='string'&&v.includes('"'+who+'"'))throw Error('unclassified personal record '+id)}
  return edits;
 }

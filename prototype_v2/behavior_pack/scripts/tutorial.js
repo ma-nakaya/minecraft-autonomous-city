@@ -6,7 +6,10 @@ import {typeAt,bodyClear,canSee,nextMotion,stopMotion} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {drainStatus} from './drain.js';
 import {lifeRecord,lifeTag,spawnOp,reserveLife,retireLife,personal,doorRecord,inArena,attackStep} from './tutorial_rules.js';
-import {getActiveSummon,recordSummonActivity} from './summon_ledger.js';
+import {getActiveSummon,recordSummonActivity,SUMMON_KEY} from './summon_ledger.js';
+import {activeCompanion} from './trial_rules.js';
+import {matchesManifest} from './summon_manifestation.js';
+import {TUTORIAL_COOP_KEY as COOP,coopRead,coopHit,coopSeal,coopDone,coopEmptyDone,coopEvidence} from './tutorial_coop_rules.js';
 const N='lanternmap:',K=N+'tutorial.install.v1',D=N+'tutorial.door.v1',L=N+'tutorial.life.v1',R=N+'tutorial.player.v1.',TYPE=N+'pipe_shell',dim=()=>world.getDimension('overworld');
 const AIR='minecraft:air',count=P.edits.length,over=p=>['overworld','minecraft:overworld'].includes(p?.dimension?.id);
 const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),eq=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
@@ -54,6 +57,7 @@ function liveTarget(e,r){try{return r?.phase==='alive'&&tagMatch(e,r)&&arena(e.l
 export function tutorialHostiles(d){try{if(!animal||!tutorialReady())return [];const r=life();const es=loaded().filter(e=>liveTarget(e,r));return es.length===1?[{e:es[0],wildId:lifeTag(r),slot:{species:'pipe_shell'}}]:[]}catch{return []}}
 system.runInterval(()=>{
  if(!tutorialReady())return;
+ if(!settleCoop())return;
  const ps=world.getAllPlayers().filter(eligible),nearby=ps.some(p=>near(p.location,P.spawn)<20&&Math.abs(p.location.y-66)<4);
  if(!nearby){if(animal)try{stopMotion(animal);setWarn(animal,false)}catch{}animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};return}
  try{const r=life();if(!r){warn('life corrupt');return}const es=loaded().filter(e=>tagMatch(e,r)),op=spawnOp(r,es.length,Date.now(),ps.some(p=>arena(p.location)));
@@ -91,19 +95,58 @@ system.runInterval(()=>{
   stopMotion(e)
  }catch{warn('motion unavailable')}
 },4);
+const coop=()=>coopRead(world.getDynamicProperty(COOP));
+function verifiedAttacker(source){
+ try{
+  if(!source||!over(source)||near(source.location,P.spawn)>12)return null;
+  const p=source.typeId==='minecraft:player'?source:ownerFor(source);
+  if(!p||!eligible(p)||near(p.location,P.spawn)>12||!over(p))return null;
+  if(source.typeId==='minecraft:player')return {who:who(p),cid:null};
+  if(!arena(source.location))return null;
+  const a=getActiveSummon(world,p);
+  if(!a.ok||!a.creature||!source.hasTag('bond:'+a.creature.id)||!matchesManifest(world,source,a.creature.id))return null;
+  return {who:who(p),cid:a.creature.id}
+ }catch{return null}
+}
+const notifyOwner=(name,text)=>{const p=world.getAllPlayers().find(q=>who(q)===name);if(p)try{sendReadable(p,text)}catch{}};
+function xpReceipt(id,cid){try{const s=JSON.parse(world.getDynamicProperty(SUMMON_KEY));return s.activities.filter(a=>a.evidenceId===id&&a.creatureId===cid&&a.kind==='battle').length===1}catch{return false}}
+function settleCoop(){
+ const c=coop();if(c===undefined){warn('cooperative record corrupt');return false}if(c?.phase!=='sealed')return true;
+ const r=life();if(!r||r.gen!==c.gen){warn('cooperative life mismatch');return false}
+ if(r.phase==='alive'){
+  // The death event seal was saved first. Refuse a live or duplicated entity; a missing
+  // entity alone never creates a seal. Resuming a committed death is safe after restart.
+  if(loaded().some(e=>tagMatch(e,r)&&e.getComponent('minecraft:health')?.currentValue>0)){warn('death seal conflicts with live shell');return false}
+  const next=retireLife(r,c.deathAt);if(!next||!save(L,next)){warn('cooperative death commit uncertain');return false}
+  animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};
+ }else if(r.phase!=='cooldown'){warn('cooperative life phase mismatch');return false}
+ const v=c.rows.find(r=>!r.done);
+ if(!v){const n=coopEmptyDone(c);return !!n&&save(COOP,n)}
+ if(v.award){
+  const p={name:v.who},old=record(p);if(!old){warn('cooperative personal record corrupt');return false}
+  if(!old.defeated&&!save(pk(p),{...old,defeated:true}))return false;
+  if(v.cid){
+   const evidenceId=coopEvidence(c.gen,v.cid),result=recordSummonActivity(world,p,{kind:'battle',creatureId:v.cid,evidenceId});
+   if(result.ok){notifyOwner(v.who,result.creature.name+' が共闘で '+result.awarded+' XP を得た。')}
+   else if(!(result.reason==='evidence_used'&&xpReceipt(evidenceId,v.cid))&&!['not_owned','not_active','trade_locked','max_level'].includes(result.reason)){warn('cooperative XP '+result.reason);return false}
+  }
+ }
+ const n=coopDone(c,v.who);if(!n||!save(COOP,n))return false;
+ if(v.award){metrics.defeats++;notifyOwner(v.who,'管殻虫をたおした！ 点検弁を回して奥の記録箱を調べよう。')}
+ return n.phase==='settled';
+}
+try{world.afterEvents.entityHurt.subscribe(ev=>{
+ try{const r=life(),e=ev.hurtEntity;if(!r||r.phase!=='alive'||!tagMatch(e,r)||!arena(e.location)||!Number.isFinite(ev.damage)||ev.damage<=0||loaded().filter(q=>tagMatch(q,r)).length!==1)return;
+ const actor=verifiedAttacker(ev.damageSource?.damagingEntity);if(!actor)return;
+ const n=coopHit(coop(),r.gen,actor.who,actor.cid,Date.now(),true);if(n&&!save(COOP,n))warn('cooperative hit uncertain')
+ }catch{warn('cooperative hit unavailable')}
+})}catch{warn('cooperative hurt route unavailable')}
 try{world.afterEvents.entityDie.subscribe(ev=>{
  const e=ev.deadEntity;try{const r=life();if(r?.phase!=='alive'||!tagMatch(e,r))return;
-  if(loaded().some(x=>x.id!==e.id&&tagMatch(x,r))){warn('death identity conflict');return}
-  const now=Date.now(),next=retireLife(r,now);if(!next||!save(L,next)){warn('death unconfirmed');return}animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};
-  const killer=ev.damageSource?.damagingEntity;if(!killer)return;
-  const p=killer.typeId==='minecraft:player'?killer:ownerFor(killer);
-  if(!p||!eligible(p)||near(p.location,P.spawn)>12)return;
-  const active=killer.typeId==='minecraft:player'?null:getActiveSummon(world,p);
-  if(active&&(!active.ok||!active.creature||!killer.hasTag('bond:'+active.creature.id)))return;
-  const rec=record(p);if(!rec||rec.defeated)return;
-  if(!save(pk(p),{...rec,defeated:true}))return;
-  metrics.defeats++;sendReadable(p,'管殻虫を倒した！ 点検弁を回して奥の記録箱を調べよう。');
-  if(active){const xp=recordSummonActivity(world,p,{kind:'battle',creatureId:active.creature.id,evidenceId:'battle:'+lifeTag(r)});if(xp.ok)sendReadable(p,active.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}
+ if(loaded().some(x=>x.id!==e.id&&tagMatch(x,r))){warn('death identity conflict');return}
+ const actor=verifiedAttacker(ev.damageSource?.damagingEntity),now=Date.now(),seal=coopSeal(coop(),r.gen,now,actor,name=>record({name})?.defeated===false);
+ if(!seal||!save(COOP,seal)){warn('cooperative death unconfirmed');return}
+ settleCoop()
  }catch{warn('death unavailable')}
 })}catch{warn('death event unavailable')}
 function doorPhysical(d,s){
@@ -133,5 +176,5 @@ function cabinet(p){
 }
 export function tutorialBlock(b){return !!b&&(eq(b.location,P.valve)&&[N+'sluice_valve',N+'sluice_valve_open'].includes(b.typeId)||eq(b.location,P.cabinet)&&b.typeId===N+'drain_cabinet')}
 export function tutorialTap(p,b){try{if(!eligible(p)||!tutorialBlock(b)||typeAt(p.dimension,b.location)!==b.typeId||!visibleBlock(p,b.location,.55,3.8))return false;return eq(b.location,P.valve)?openDoor(p):cabinet(p)}catch{return false}}
-export function tutorialCue(p){try{if(!eligible(p)||near(p.location,P.entry)>12||Math.abs(p.location.y-66)>.8)return null;const r=record(p);if(!r)return '地下点検：記録確認不能';if(arena(p.location)&&!r.defeated)return '管殻虫：膨らんだら後退・護身杖で攻撃';if(r.defeated&&r.reward==='new')return '点検弁を回し、奥の記録箱をタップ';return null}catch{return null}}
-export function tutorialLiveStatus(){const d=dim(),r=life(),s=door();return {life:r,door:s,entity:animal?(()=>{try{return {pos:animal.location,hp:animal.getComponent('minecraft:health').currentValue,warning:animal.getProperty(N+'warning')}}catch{return null}})():null,blocks:P.door.map(q=>typeAt(d,q)),valve:typeAt(d,P.valve),indicator:typeAt(d,P.indicator),metrics:{...metrics},health}}
+export function tutorialCue(p){try{if(!eligible(p)||near(p.location,P.entry)>12||Math.abs(p.location.y-66)>.8)return null;const r=record(p);if(!r)return '地下点検：記録確認不能';if(arena(p.location)&&!r.defeated)return activeCompanion(world,p,8,false)?'相棒と共闘：膨らんだら後退':'管殻虫：膨らんだら後退・護身杖で攻撃';if(r.defeated&&r.reward==='new')return '点検弁を回し、奥の記録箱をタップ';return null}catch{return null}}
+export function tutorialLiveStatus(){const d=dim(),r=life(),s=door();return {life:r,door:s,entity:animal?(()=>{try{return {pos:animal.location,hp:animal.getComponent('minecraft:health').currentValue,warning:animal.getProperty(N+'warning')}}catch{return null}})():null,blocks:P.door.map(q=>typeAt(d,q)),valve:typeAt(d,P.valve),indicator:typeAt(d,P.indicator),metrics:{...metrics},cooperative:{phase:coop()===undefined?'corrupt':coop()?.phase??null,gen:coop()?.gen??null,participants:coop()?.rows.length??0},health}}
