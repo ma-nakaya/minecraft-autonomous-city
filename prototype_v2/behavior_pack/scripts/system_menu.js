@@ -64,7 +64,7 @@ export function nearbyTradePartners(world,p){
 }
 // Each row captures its immutable command/target. Form indices cannot select a different record
 // if another player trades while the UI is open. The gameplay handler revalidates ownership.
-export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",onError=()=>{}}){
+export function menuController({world,system,ActionFormData,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",shopBalance=()=>null,onError=()=>{}}){
  const ready=p=>{try{return world.getDynamicProperty(INIT)===true&&OVER.includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&world.getAllPlayers().some(q=>q.id===p.id&&q.name===p.name)}catch{return false}};
  const later=()=>new Promise(resolve=>system.runTimeout(resolve,2));
  const pick=async(p,title,body,rows)=>{
@@ -94,6 +94,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    explore:p=>basic('近くを探索','目の前の物をタップして調べるのが基本。宝箱の収集品・鍵・探索片は手帳に記録されます。'+drainSummary(world,p),[
     R('近くの手がかりを調べる','物語:調べる'),R('近くの箱を開く','箱:開く'),page('発見の記録・宝箱','treasure'),page('素材とクラフト','field'),page('地域の探索','region'),...(p.location?.y< -12?[R('近くの生物を観察','生物調査')]:[])
    ]),
+   shop:p=>basic('灯里の共同商店','所持金：'+(shopBalance(p)??'確認待ち')+' 灯貨\n西の畑そば（X=-11 Z=5）の食料箱をタップして売買。落ち枝4個を2灯貨、管殻片1個を3灯貨で売却。旅糧2灯貨、建材3灯貨。住民の生産在庫に限り販売します。',[]),
    field:p=>basic('素材とクラフト',fieldSummary(p)+'\n'+clockSummary(),[]),
   region:p=>basic('地域の探索',regionSummary(p),[]),
    other:()=>basic('その他の機能','使いたい時に選べます。冒険を進めるために全てを覚える必要はありません。',[
@@ -101,7 +102,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
     {...page('街と施設','facility'),icon:'textures/items/journal_facility'},
     {...page('探索と宝箱','treasure'),icon:'textures/items/journal_treasure'},
     {...page('戦闘と道具','combat'),icon:'textures/items/journal_combat'},
-    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('物語の全操作','story_all'),page('音楽設定','music'),page('遊び方','help')
+    ...(trialSummary&&journey?[page('継ぎ手の試練','trial')]:[]),page('物語の全操作','story_all'),page('音楽設定','music'),page('商店と灯貨','shop'),page('遊び方','help')
    ]),
   music:p=>basic('音楽設定',musicSummary(p),[R('消音','音楽:0'),R('小さめ','音楽:30'),R('標準','音楽:60'),R('大きめ','音楽:100')]),
   guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
@@ -189,8 +190,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
 }
 // Register components at startup (V2 custom component), native item use as fallback.
 // Dedupe by player's shared form lock and short cooldown. Do not open a menu from a random item.
-export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",log=()=>{}}){
- const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,journey,clockSummary,musicSummary,onError:()=>log('system menu form failed')});
+export function installSystemMenu({world,system,ActionFormData,ItemStack,openForms,dispatch,guideStatus=()=>null,civicWorkSummary=()=>"",fieldSummary=()=>"",regionSummary=()=>"",trialSummary=null,journey=null,clockSummary=()=>"",musicSummary=()=>"",shopBalance=()=>null,log=()=>{}}){
+ const controller=menuController({world,system,ActionFormData,openForms,dispatch,guideStatus,civicWorkSummary,fieldSummary,regionSummary,trialSummary,journey,clockSummary,musicSummary,shopBalance,onError:()=>log('system menu form failed')});
  const requested=new Map(),grants=new Map();
  function request(p){if(!p||!controller.ready(p)||openForms.has(key(p)))return false;const k=key(p),now=system.currentTick;if((requested.get(k)??-1)>now)return false;requested.set(k,now+10);system.run(()=>controller.open(p));return true}
  function give(p){
