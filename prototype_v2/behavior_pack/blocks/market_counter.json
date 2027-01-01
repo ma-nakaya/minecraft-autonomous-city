@@ -1,0 +1,48 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:market_counter"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.market_counter",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_market_furniture",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1000
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -8,
+          0,
+          -7
+        ],
+        "size": [
+          16,
+          14,
+          14
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          0,
+          -7
+        ],
+        "size": [
+          16,
+          14,
+          14
+        ]
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:field_interact": {}
+    }
+  }
+}

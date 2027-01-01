@@ -1,0 +1,47 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:market_awning"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.market_awning",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_market_awning",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1000
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          3,
+          16
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          3,
+          16
+        ]
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json"
+    }
+  }
+}
