@@ -1,0 +1,71 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:camp_watcher",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:warning": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_northwood",
+          "camp_watcher"
+        ]
+      },
+      "minecraft:health": {
+        "value": 14,
+        "max": 14
+      },
+      "minecraft:collision_box": {
+        "width": 0.7,
+        "height": 1.4
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.23
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:persistent": {},
+      "minecraft:knockback_resistance": {
+        "value": 1
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 0.0,
+            "use_item": false,
+            "swing": true,
+            "interact_text": "action.interact.lanternmap.staff_attack",
+            "on_interact": {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "player"
+              },
+              "event": "lanternmap:attack_request",
+              "target": "self"
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:attack_request": {}
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:camp_canvas"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.block",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_camp_canvas",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 4
+      }
+    }
+  }
+}
