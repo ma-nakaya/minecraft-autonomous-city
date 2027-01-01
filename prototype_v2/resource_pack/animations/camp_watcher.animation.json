@@ -1,0 +1,69 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.camp_watcher.idle": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*80)*12",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.camp_watcher.walk": {
+      "loop": true,
+      "bones": {
+        "legl": {
+          "rotation": [
+            "math.sin(query.anim_time*350)*23",
+            0,
+            0
+          ]
+        },
+        "legr": {
+          "rotation": [
+            "-math.sin(query.anim_time*350)*23",
+            0,
+            0
+          ]
+        },
+        "arml": {
+          "rotation": [
+            "-math.sin(query.anim_time*350)*18",
+            0,
+            0
+          ]
+        },
+        "armr": {
+          "rotation": [
+            "math.sin(query.anim_time*350)*18",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.camp_watcher.warning": {
+      "loop": true,
+      "bones": {
+        "arml": {
+          "rotation": [
+            -70,
+            0,
+            0
+          ]
+        },
+        "armr": {
+          "rotation": [
+            -70,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

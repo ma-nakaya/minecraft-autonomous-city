@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+from generate_assets import BP,RP,Art,emit,cube,bone,geometry
+import random,json
+N='lanternmap:'
+# New weathered canvas rooftop, original texture and UV binding.
+name='camp_canvas';a=Art(32,32);a.noise(0,0,32,32,(139,96,60),random.Random(name),8)
+for x in (3,15,27):a.line(x,0,x,31,(193,154,103))
+for z in range(2,31,4):a.line(14,z,16,z,(66,56,45))
+a.save(RP/'textures/blocks/camp_canvas.png')
+p=RP/'textures/terrain_texture.json';o=json.loads(p.read_text(encoding='utf8'));o['texture_data']['lanternmap_camp_canvas']={'textures':'textures/blocks/camp_canvas'};emit(p,o)
+block=json.loads((BP/'blocks/beam.json').read_text(encoding='utf8'));b=block['minecraft:block'];b['description']['identifier']=N+name;b['components']['minecraft:material_instances']['*']['texture']='lanternmap_camp_canvas';b['components']['minecraft:destructible_by_mining']=False;emit(BP/'blocks'/('camp_canvas.json'),block)
+name='camp_watcher'
+def C(o,s,uv=(0,0)):return cube(o,s,uv,uvsize=(24,24))
+# Small masked, brass-eyed scavenger with ragged cloak, two feet and long grasping arms.
+bs=[bone('root',[0,0,0],[]),bone('body',[0,9,0],[C([-4,6,-3],[8,9,6]),C([-5,8,2],[10,10,2],(24,24))],'root'),bone('head',[0,15,0],[C([-4,15,-4],[8,7,8]),C([-3,17,-6],[6,4,3],(24,24)),C([-1,18,-7],[2,2,1],(48,48))],'body')]
+for side,sg in [('l',1),('r',-1)]:
+ x=4*sg;bs.append(bone('arm'+side,[x,13,0],[C([x if sg>0 else x-3,6,-2],[3,8,4],(24,24)),C([x if sg>0 else x-3,3,-2],[3,3,4],(48,48))],'body'))
+ x=2*sg;bs.append(bone('leg'+side,[x,6,0],[C([x if sg>0 else x-2,0,-2],[3,7,4])],'root'))
+emit(RP/'models/entity'/('camp_watcher.geo.json'),geometry(name,bs,96,96,2.5,2.7,[0,.9,0]))
+a=Art(96,96);a.noise(0,0,96,96,(87,79,67),random.Random(name),10);a.noise(24,24,48,48,(173,119,70),random.Random(name+'rag'),9);a.noise(48,48,24,24,(241,191,75),random.Random(name+'eye'),5);a.save(RP/'textures/entity'/(name+'.png'))
+desc={'identifier':N+name,'is_spawnable':False,'is_summonable':True,'properties':{N+'warning':{'type':'bool','default':False,'client_sync':True}}}
+components={'minecraft:type_family':{'family':['lanternmap_northwood',name]},'minecraft:health':{'value':14,'max':14},'minecraft:collision_box':{'width':.7,'height':1.4},'minecraft:physics':{'has_gravity':True,'has_collision':True},'minecraft:movement':{'value':.23},'minecraft:movement.basic':{},'minecraft:persistent':{},'minecraft:knockback_resistance':{'value':1},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:interact':{'interactions':[{'cooldown':0.0,'use_item':False,'swing':True,'interact_text':'action.interact.lanternmap.staff_attack','on_interact':{'filters':{'test':'is_family','subject':'other','value':'player'},'event':N+'attack_request','target':'self'}}]}}
+emit(BP/'entities'/(name+'.json'),{'format_version':'1.21.0','minecraft:entity':{'description':desc,'components':components,'events':{N+'attack_request':{}}}})
+p='animation.lanternmap.'+name
+emit(RP/'animations'/(name+'.animation.json'),{'format_version':'1.8.0','animations':{p+'.idle':{'loop':True,'bones':{'head':{'rotation':[0,'math.sin(query.anim_time*80)*12',0]}}},p+'.walk':{'loop':True,'bones':{'legl':{'rotation':['math.sin(query.anim_time*350)*23',0,0]},'legr':{'rotation':['-math.sin(query.anim_time*350)*23',0,0]},'arml':{'rotation':['-math.sin(query.anim_time*350)*18',0,0]},'armr':{'rotation':['math.sin(query.anim_time*350)*18',0,0]}}},p+'.warning':{'loop':True,'bones':{'arml':{'rotation':[-70,0,0]},'armr':{'rotation':[-70,0,0]}}}}})
+emit(RP/'entity'/(name+'.entity.json'),{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':N+name,'materials':{'default':'entity_alphatest'},'textures':{'default':'textures/entity/'+name},'geometry':{'default':'geometry.lanternmap.'+name},'animations':{k:p+'.'+k for k in ('idle','walk','warning')},'scripts':{'animate':['idle',{'walk':'query.modified_move_speed > 0.02'},{'warning':"query.property('lanternmap:warning')"}]},'render_controllers':['controller.render.lanternmap.'+name]}}})
+emit(RP/'render_controllers'/(name+'.render.json'),{'format_version':'1.10.0','render_controllers':{'controller.render.lanternmap.'+name:{'geometry':'Geometry.default','materials':[{'*':'Material.default'}],'textures':['Texture.default']}}})
+for lang,jp,canvas in [('ja_JP','ヨルガラ','古い天幕'),('en_US','Dusk scavenger','Weathered canvas')]:
+ p=RP/'texts'/(lang+'.lang');labels={'entity.'+N+name+'.name':jp,'tile.lanternmap:camp_canvas.name':canvas};lines=[l for l in p.read_text(encoding='utf8').splitlines() if l.split('=',1)[0] not in labels];p.write_text('\n'.join(lines+[k+'='+v for k,v in labels.items()])+'\n',encoding='utf8')
+print('Original dusk scavenger and weathered canvas')
