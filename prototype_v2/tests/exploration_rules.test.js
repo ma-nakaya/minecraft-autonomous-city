@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {REGIONS,locateGround,visitKey,visitRecord,addVisit,coverage,oldDiscovery} from '../behavior_pack/scripts/exploration_rules.js';
 const all=()=>true;
+const preNorth=id=>id!=='northwood_03';
 test('authored region bounds, layer, floor division, and readiness',()=>{
  assert.deepEqual(locateGround({x:263.5,y:-58,z:-97.5}),{region:'windgrain_02',cell:'16,-7'});
  assert.deepEqual(locateGround({x:263.5,y:-59,z:-106.5}),{region:'east_meadow_01',cell:'16,-7'});
@@ -23,9 +24,9 @@ test('stable principal, idempotent visit and corrupted record refusal',()=>{
 });
 test('coverage explicitly counts observed regional cells, not map completion',()=>{
  const m=new Map(),id='east_meadow_01',cell='16,-7',k=visitKey('A',id);m.set(k,JSON.stringify(addVisit(undefined,'A',id,cell).record));
- const older=coverage('A',id=>id!=='windgrain_02',k=>m.get(k)),newer=coverage('A',all,k=>m.get(k));
+ const older=coverage('A',id=>id!=='windgrain_02'&&id!=='northwood_03',k=>m.get(k)),newer=coverage('A',preNorth,k=>m.get(k));
  assert.equal(older.visited,1);assert.equal(newer.visited,1);assert.equal(older.columns,35726);assert.equal(newer.columns,48014);assert.equal(newer.constructedPercent,1.56);
- assert.equal(newer.total,244);assert.equal(coverage('B',all,k=>m.get(k)).visited,0);
+ assert.equal(newer.total,244);const expanded=coverage('A',all,k=>m.get(k));assert.equal(expanded.total,316);assert.equal(expanded.columns,64398);assert.equal(expanded.visited,1);assert.equal(expanded.constructedPercent,2.1);assert.equal(coverage('B',all,k=>m.get(k)).visited,0);
  m.set(k,'{broken');const bad=coverage('A',all,k=>m.get(k));assert.equal(bad.visited,null);assert.equal(bad.percent,null);
 });
 
