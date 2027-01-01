@@ -1,3 +1,4 @@
+import {shrineInstallKick,shrineStatus} from "./trial_shrine.js";
 import {combatMetrics} from "./combat_targets.js";
 import {expeditionIntent,expeditionSite,expeditionWilling,validExpedition,expeditionStep} from "./expedition_rules.js";
 import {scenicStatus,scenicSummary} from "./scenic.js";
@@ -259,6 +260,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"coast_install"&&isServerEvent(ev))system.run(()=>log("coast install "+beginCoastInstall()));
  if(ev.id===NS+"coast_status"&&isServerEvent(ev))system.run(()=>log("coast status "+JSON.stringify(coastStatus())));
  if(ev.id===NS+"region_install"&&isServerEvent(ev))system.run(()=>log("region install "+beginRegionInstall()));
+ if(ev.id===NS+"shrine_install"&&isServerEvent(ev))system.run(()=>log("shrine install "+shrineInstallKick()));
+ if(ev.id===NS+"shrine_status"&&isServerEvent(ev))system.run(()=>log("shrine status "+JSON.stringify(shrineStatus())));
  if(ev.id===NS+"trial_migrate"&&isServerEvent(ev))system.run(()=>log("trial migrate "+trialInstallStep()));
  if(ev.id===NS+"trial_status"&&isServerEvent(ev))system.run(()=>log("trial status "+JSON.stringify(trialStatus())));
  if(ev.id===NS+"region_status"&&isServerEvent(ev))system.run(()=>log("region status "+JSON.stringify(regionStatus())));

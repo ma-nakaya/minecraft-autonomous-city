@@ -3,6 +3,7 @@ import {configureCombatTargets} from "./combat_targets.js";
 import {readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,getActiveSummon} from './summon_ledger.js';
 import {loadedWild,ecoIdentity,ecologyClear,readEcology,retireCaptured} from './ecology.js';
 import {trialTarget} from "./trial_rules.js";
+import {shrineCrossing} from "./shrine_plan.js";
 import {storyMissionEligible} from './story_chapter.js';
 import {typeAt,canSee,nextMotion,stopMotion,planWalk,planWalkSteps} from './navigation.js';
 import {LAYOUT} from './layout.js';
@@ -14,7 +15,7 @@ export function configureEastSummons(adapter){({capture:eastCaptureVeilback,host
 const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu',veilback:'lanternmap:veilback',cinderling:'lanternmap:cinderling'};
 const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
-const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate']);
+const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay']);
 export const PLAYER_ATTACK_REACH=4.2,ACQUIRE=8,RETAIN=12,OWNER_LEASH=18;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const principal=p=>p.name.normalize('NFC').toLowerCase();
@@ -166,6 +167,15 @@ export function useSummonWhistle(world,p){
  const id=lastSummon.get(principal(p)),c=state.creatures.find(v=>v.id===id)??state.creatures[0];
  return handleSummonChat(world,p,"召喚獣:召喚 "+c.id)
 }
+export function portalCompanion(world,p,bond,target){
+ try{
+  if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
+  const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
+  if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||entities(p.dimension).filter(q=>bondTag(q)===id).length!==1)return false;
+  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);
+  return gap(e.location,target)<.75
+ }catch{return false}
+}
 export function companionDeath(world,e){
  const id=bondTag(e),p=id?owners.get(id):null,actual=id?manifestations.get(id):null;if(!p||!actual||actual.e.id!==e.id||!validSummonPlayer(p))return false;
  const r=getActiveSummon(world,p);if(!r.ok||r.creature?.id!==id)return false;
@@ -229,7 +239,10 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6){
 }
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
- if(dist<2.5||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+  // The wide shrine partition is a real wall. Cross its central doorway before
+  // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
+  const crossing=shrineCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false);return}
+  if(dist<2.5||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
  routedMove(d,e,c,b,now,true)
 }
 const explorationCues=new Map();
