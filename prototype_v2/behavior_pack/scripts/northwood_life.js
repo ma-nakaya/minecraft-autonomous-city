@@ -7,8 +7,8 @@ import {LIFE_PLAN as P} from './northwood_life_plan.js';
 import {groundTileReady} from './ground_tile.js';
 import {groundMode} from './ocean.js';
 import {slotRecord,prepareSpawn,spawnDecision,retired} from './east_rules.js';
-import {lifeTag,distance,coord,allowed,center,escapeGoal,hungry,initialStrike,strike} from './northwood_life_rules.js';
-import {bodyClear,canSee,nextMotion,stopMotion,planWalkSteps,typeAt} from './navigation.js';
+import {lifeTag,distance,coord,allowed,center,escapeGoal,hungry,initialStrike,strike,CAMP_STRIKE,campTargetAllowed,campApproachCandidates} from './northwood_life_rules.js';
+import {bodyClear,canSee,nextMotion,stopMotion,planWalkSteps,typeAt,faceToward} from './navigation.js';
 import {combatants,selectCombatant,hitCombatant,combatTell,living} from './combat_targets.js';
 import {companionOwnerFor} from './summon_game.js';
 import {getActiveSummon,recordSummonActivity} from './summon_ledger.js';
@@ -23,6 +23,18 @@ const read=s=>slotRecord(world.getDynamicProperty(K+s.id));
 const save=(s,r)=>{const raw=JSON.stringify(r);world.setDynamicProperty(K+s.id,raw);return world.getDynamicProperty(K+s.id)===raw};
 const warn=(s,t)=>{if(health.get(s.id)!==t){health.set(s.id,t);if(!['ready','inactive'].includes(t))console.warn('[lanternmap] northwood life '+s.id+' '+t)}};
 const ar=s=>areas.get(s.habitat),inside=(s,q)=>allowed(ar(s),q);
+const isCamp=s=>type(s)==='camp_watcher';
+const targetInside=(s,q)=>isCamp(s)?campTargetAllowed(ar(s),q):inside(s,q);
+// Guard model collision height is 1.4m; sample actual torso, not just 1.5m above its body.
+function guardSee(d,s,a,b){if(!isCamp(s))return canSee(d,a,b);return canSee(d,{...a,y:a.y-.45},{...b,y:b.y-.5})||canSee(d,{...a,y:a.y-.25},{...b,y:b.y-.8})}
+function approachCamp(d,s,e,goal,m,now){
+ if(!goal)return null;const a=e.location;
+ if(!m.approachTarget||m.approachUntil<now||distance(m.approachTarget,goal)>1.0||m.approach&&distance(a,m.approach)<.35){
+  m.approach=campApproachCandidates(ar(s),a,goal).find(q=>actualClear(d,s,q)&&guardSee(d,s,q,goal))??null;
+  m.approachUntil=now+24;m.approachTarget={...goal}
+ }
+ return m.approach;
+}
 const validPlayer=p=>{try{return ready()&&groundMode(p)&&p.dimension.id===dim().id&&p.location.y<-12&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&living(p)}catch{return false}};
 const nearSlot=(p,s)=>distance(p.location,center(s.spawn))<=28;
 const matching=(e,s,r)=>{try{return e.typeId===N+type(s)&&e.hasTag(lifeTag(s,r))}catch{return false}};
@@ -94,27 +106,32 @@ system.runInterval(()=>{
 system.runInterval(()=>{
  publishBattle('camp',[]);if(!animals.size)return;const start=Date.now(),d=dim(),ps=world.getAllPlayers().filter(validPlayer),targets=combatants(d,ps),now=system.currentTick,entries=[...animals.entries()];
  // The predator is serviced every slice; other animals rotate through a capped budget.
- const predator=entries.find(([id])=>type(slots.get(id))==='briar_wolf'),others=entries.filter(e=>e!==predator),work=predator?[predator]:[];
- for(let i=0;i<Math.min(5,others.length);i++)work.push(others[(cursor+i)%others.length]);if(others.length)cursor=(cursor+5)%others.length;
+ const predator=entries.find(([id])=>type(slots.get(id))==='briar_wolf'),camp=entries.filter(([id])=>isCamp(slots.get(id))&&ps.some(p=>targetInside(slots.get(id),p.location))),others=entries.filter(e=>e!==predator&&!camp.includes(e)),work=[...camp,...(predator?[predator]:[])];
+ const budget=Math.max(1,5-camp.length);for(let i=0;i<Math.min(budget,others.length);i++)work.push(others[(cursor+i)%others.length]);if(others.length)cursor=(cursor+budget)%others.length;
  for(const [id,e] of work){if(Date.now()-start>7)break;const s=slots.get(id);try{
   const r=read(s);if(!r||r.phase!=='alive'||!matching(e,s,r)||!living(e)){animals.delete(id);continue}
   const a=e.location;if(type(s)==='reed_fish'){const m=motions.get(id)??{patrol:0,swim:null,swimAt:0};motions.set(id,m);swim(d,s,e,m,ps,now);continue}if(!allowed(ar(s),a,1.3)){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>distance(a,q)<1.6&&actualClear(d,s,q)).sort((p,q)=>distance(a,p)-distance(a,q))[0];if(q&&nextMotion(e,d,q).ok){warn(s,'returning');continue}stopMotion(e);warn(s,'outside habitat');continue}
   const initial=!motions.has(id)&&type(s)==='briar_wolf'?P.predator_to_herd.reduce((best,q,i)=>distance(center(q),a)<distance(center(P.predator_to_herd[best]),a)?i:best,0):0;const m=motions.get(id)??{strike:initialStrike(),lock:null,routeUntil:0,patrolAt:0,patrol:initial};motions.set(id,m);
   if(hostile(s)){
-   const ts=targets.filter(t=>inside(s,t.pos)),pick=selectCombatant(ts,a,m.lock,now,{acquire:10,retain:16,hear:3,memory:70,sight:t=>canSee(d,a,t.pos)});m.lock=pick.lock;
+   const ts=targets.filter(t=>targetInside(s,t.pos)),pick=selectCombatant(ts,a,m.lock,now,{acquire:10,retain:16,hear:3,memory:70,sight:t=>guardSee(d,s,a,t.pos)});m.lock=pick.lock;
    let t=m.strike.until>0?ts.find(t=>t.id===m.strike.target):pick.target,prey=null;
    if(type(s)==='briar_wolf'&&!t&&hungry(r,Date.now())){
     prey=[...animals.entries()].filter(([k,v])=>type(slots.get(k))==='moss_hart'&&living(v)&&inside(s,v.location)&&distance(a,v.location)<14&&(canSee(d,a,v.location)||distance(a,v.location)<3)).sort((x,y)=>distance(a,x[1].location)-distance(a,y[1].location))[0]?.[1]??null
     if(m.strike.until>0&&prey?.id!==m.strike.target)prey=[...animals.values()].find(v=>v.id===m.strike.target&&living(v)&&inside(s,v.location))??null
    }
-   const target=t?.e??prey,step=strike(m.strike,now,target?.id??null,target?distance(a,target.location):Infinity,!!target&&canSee(d,a,target.location),!!target&&inside(s,target.location));m.strike=step.m;
-   if(step.kind==='tell'){setWarn(e,true);stopMotion(e);if(prey)stats.preyTells++;else if(t){combatTell(type(s));try{readableActionBar(t.owner,type(s)==='briar_wolf'?'イバラガミが低くうなっている！':'ヨルガラが腕を振り上げた！')}catch{}}continue}
-   if(step.kind==='warn'){setWarn(e,true);stopMotion(e);continue}
+   const target=t?.e??prey,range=target?distance(a,target.location):Infinity,visible=!!target&&guardSee(d,s,a,target.location),inRange=!!target&&targetInside(s,target.location),step=strike(m.strike,now,target?.id??null,range,visible,inRange,isCamp(s)?CAMP_STRIKE:undefined);m.strike=step.m;
+   if(isCamp(s))m.diag={kind:step.kind,range:Number.isFinite(range)?range:null,visible,inside:inRange,target:target?.id??null,tick:now,goal:pick.goal??null};
+   if(step.kind==='tell'){setWarn(e,true);if(target)faceToward(e,target.location);stopMotion(e);if(prey)stats.preyTells++;else if(t){combatTell(type(s));try{readableActionBar(t.owner,type(s)==='briar_wolf'?'イバラガミが低くうなっている！':'ヨルガラが腕を振り上げた！')}catch{}}continue}
+   if(step.kind==='warn'){setWarn(e,true);if(isCamp(s)&&target)faceToward(e,target.location);stopMotion(e);continue}
    setWarn(e,false);
-   if(step.kind==='hit'){if(t){if(hitCombatant(type(s),d,e,t,type(s)==='camp_watcher'?2:3,{reach:2.4,inside:q=>inside(s,q),sight:(x,y)=>canSee(d,x,y)})){stats.combatHits++;if(t.kind==='summon')stats.companionHits++}}
+   if(step.kind==='hit'){if(t){if(hitCombatant(type(s),d,e,t,type(s)==='camp_watcher'?2:3,{reach:isCamp(s)?CAMP_STRIKE.reach:2.4,inside:q=>targetInside(s,q),sight:(x,y)=>guardSee(d,s,x,y)})){stats.combatHits++;if(t.kind==='summon')stats.companionHits++}}
     else if(prey&&living(prey)&&inside(s,prey.location)&&distance(a,prey.location)<=2.4&&canSee(d,a,prey.location)&&prey.applyDamage(4,{cause:'entityAttack',damagingEntity:e}))stats.preyHits++;stopMotion(e);continue}
-   if(step.kind==='cooldown'||step.kind==='miss'){stopMotion(e);continue}
-   const goal=target&&distance(a,target.location)<7?target.location:pick.goal&&distance(a,pick.goal)<8?pick.goal:patrolGoal(s,m,now,e);if(!move(d,s,e,goal,m,now))stopMotion(e);continue
+   if(step.kind==='miss'||step.kind==='cooldown'&&(!isCamp(s)||!target||range<=CAMP_STRIKE.reach&&visible)){if(isCamp(s)&&target)faceToward(e,target.location);stopMotion(e);continue}
+   // An acquired camp target may be 10–16m away: don't silently patrol instead.
+   // Walk to a verified adjacent cell rather than trying to enter an occupied or fire cell.
+   let goal;if(isCamp(s)&&pick.goal){goal=approachCamp(d,s,e,pick.goal,m,now);if(!goal&&inside(s,pick.goal)&&actualClear(d,s,pick.goal))goal=pick.goal}
+   else goal=target&&distance(a,target.location)<7?target.location:pick.goal&&distance(a,pick.goal)<8?pick.goal:patrolGoal(s,m,now,e);
+   if(!move(d,s,e,goal,m,now))stopMotion(e);continue
   }
   const neighbors=entries.filter(([k,v])=>k!==id&&slots.get(k).habitat===s.habitat&&living(v)).map(v=>v[1].location);const close=neighbors.find(q=>distance(a,q)<.85);if(close){const q=escapeGoal(ar(s),a,close,neighbors);if(q&&move(d,s,e,q,m,now,false))continue}
   const predator=entries.find(([k,v])=>type(slots.get(k))==='briar_wolf'&&living(v)&&distance(v.location,a)<8)?.[1],player=ps.filter(p=>distance(p.location,a)<(type(s)==='reed_wader'?3.5:4.5)).sort((x,y)=>distance(x.location,a)-distance(y.location,a))[0],threat=predator??player;
@@ -126,7 +143,7 @@ system.runInterval(()=>{
   const q=patrolGoal(s,m,now,e);if(!move(d,s,e,q,m,now,false))stopMotion(e)
  }catch{warn(s,'motion unavailable')}}
  const guards=[...animals.entries()].filter(([id,e])=>type(slots.get(id))==='camp_watcher'&&living(e)&&inside(slots.get(id),e.location));
- const rows=ps.flatMap(p=>{const involved=guards.some(([id])=>{const m=motions.get(id),t=targets.find(t=>t.id===m?.lock?.id);return t?.owner.id===p.id&&inside(slots.get(id),p.location)});return involved?[{player:p,key:'northwood_camp_01',entities:guards.map(v=>v[1])}]:[]});publishBattle('camp',rows);
+ const rows=ps.flatMap(p=>{const involved=guards.some(([id])=>{const m=motions.get(id),t=targets.find(t=>t.id===m?.lock?.id);return t?.owner.id===p.id&&targetInside(slots.get(id),p.location)});return involved?[{player:p,key:'northwood_camp_01',entities:guards.map(v=>v[1])}]:[]});publishBattle('camp',rows);
  const elapsed=Date.now()-start;stats.maxMs=Math.max(stats.maxMs,elapsed);if(elapsed>40)stats.motionOver40++
 },5);
 try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(![N+'moss_hart',N+'briar_wolf',N+'camp_watcher',N+'reed_stalker'].includes(e.typeId))return;
@@ -143,6 +160,6 @@ try{world.afterEvents.entityDie.subscribe(ev=>{const e=ev.deadEntity;if(![N+'mos
   return
  }catch{warn(s,'death unavailable')}
 })}catch{}
-function regionalStatus(reed){const chosen=ALL.filter(s=>REED.has(s.id)===reed);return {stats:{...stats},slots:chosen.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:animals.get(s.id)?.location??null,motion:type(s)==='briar_wolf'&&motions.has(s.id)?{patrol:motions.get(s.id).patrol,goal:motions.get(s.id).goal??null,route:motions.get(s.id).route?.slice(0,3)??[],planning:!!motions.get(s.id).job}:null})),active:chosen.filter(s=>animals.has(s.id)).length}}
+function regionalStatus(reed){const chosen=ALL.filter(s=>REED.has(s.id)===reed);return {stats:{...stats},slots:chosen.map(s=>({id:s.id,kind:s.kind,state:read(s),health:health.get(s.id)??'unobserved',loc:animals.get(s.id)?.location??null,motion:(type(s)==='briar_wolf'||isCamp(s))&&motions.has(s.id)?{patrol:motions.get(s.id).patrol,goal:motions.get(s.id).goal??null,route:motions.get(s.id).route?.slice(0,3)??[],planning:!!motions.get(s.id).job,diag:motions.get(s.id).diag??null}:null})),active:chosen.filter(s=>animals.has(s.id)).length}}
 export const northwoodLifeStatus=()=>regionalStatus(false);
 export const reedLifeStatus=()=>regionalStatus(true);

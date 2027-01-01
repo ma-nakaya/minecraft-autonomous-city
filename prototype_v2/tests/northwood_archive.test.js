@@ -26,3 +26,21 @@ test('plate foot contact and per-player chart ownership are exact',()=>{
  const [x,y,z]=P.plate;assert(platePressed({x,y,z},[{x:x+.5,y:y+1,z:z+.5}]));assert(!platePressed({x,y,z},[{x:x+.5,y:y+2,z:z+.5}]));
  const r={v:1,who:'a',phase:'pending',slot:3};assert.deepEqual(chartRecord(JSON.stringify(r),'a'),r);assert.equal(chartRecord(JSON.stringify(r),'b'),null);assert.equal(chartRecord(JSON.stringify({...r,slot:100}),'a'),null);
 });
+import {currentArchivePower,archiveHintCode,archiveHintText} from '../behavior_pack/scripts/northwood_archive_rules.js';
+test('direct power wins and absent direct evidence expires, including future event',()=>{
+ assert.equal(currentArchivePower(0,{level:9,tick:100},101),0);
+ assert.equal(currentArchivePower(8,{level:0,tick:2},101),8);
+ assert.equal(currentArchivePower(null,{level:9,tick:100},112),9);
+ assert.equal(currentArchivePower(null,{level:9,tick:100},113),null);
+ assert.equal(currentArchivePower(null,{level:9,tick:100},99),null);
+});
+test('archive guidance distinguishes tool, plate and current native signal',()=>{
+ const s={phase:'locked',pressed:false,platePower:0,power:0,held:'minecraft:stick',hasLamp:false};
+ assert.equal(archiveHintCode(s),'craft');assert(archiveHintText.craft.includes('スズ草の花2'));
+ assert.equal(archiveHintCode({...s,hasLamp:true}),'equip');
+ assert.equal(archiveHintCode({...s,hasLamp:null}),'unknownInventory');
+ const p={...s,held:'lanternmap:scent_lantern',hasLamp:true};
+ assert.equal(archiveHintCode(p),'plate');assert.equal(archiveHintCode({...p,pressed:true,platePower:15}),'signal');
+ assert.equal(archiveHintCode({...p,pressed:true,platePower:15,power:9}),'ready');
+ assert.equal(archiveHintCode({...p,phase:'open'}),'open');
+});

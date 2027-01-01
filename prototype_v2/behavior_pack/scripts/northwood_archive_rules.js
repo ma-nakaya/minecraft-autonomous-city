@@ -9,3 +9,32 @@ export function gateRequest(s,gate,lens,pressed,held,power){return s?.phase==='l
 export function platePressed(p,positions){return positions.some(q=>Math.abs(q.x-p.x-.5)<.58&&Math.abs(q.z-p.z-.5)<.58&&Math.abs(q.y-p.y-1)<.45)}
 export const chart='lanternmap:northwood_chart';
 export function chartRecord(raw,who){if(typeof who!=='string'||!who)return null;if(raw===undefined)return {v:1,who,phase:'new'};try{const s=JSON.parse(raw);return s?.v===1&&s.who===who&&['new','pending','done'].includes(s.phase)&&(s.phase!=='pending'||Number.isInteger(s.slot)&&s.slot>=0&&s.slot<100)?s:null}catch{return null}}
+export function currentArchivePower(direct,signal,tick){
+ if(Number.isFinite(direct))return direct;
+ if(!Number.isSafeInteger(tick)||!signal||!Number.isSafeInteger(signal.tick)||signal.tick>tick||tick-signal.tick>12||!Number.isFinite(signal.level))return null;
+ return signal.level;
+}
+export function archiveHintCode({phase,pressed,platePower,power,held,hasLamp}){
+ if(phase==='open')return 'open';
+ if(phase==='opening')return 'opening';
+ if(phase!=='locked')return 'uncertain';
+ if(held!=='lanternmap:scent_lantern'){
+  if(hasLamp===true)return 'equip';
+  if(hasLamp===false)return 'craft';
+  return 'unknownInventory';
+ }
+ if(!pressed||!(platePower>0))return 'plate';
+ if(!(power>0))return 'signal';
+ return 'ready';
+}
+export const archiveHintText=Object.freeze({
+ open:'灯がともった。開いた門の奥で航路図をタップしよう。',
+ opening:'門が開いている途中だよ。少し待とう。',
+ uncertain:'装置の状態を確認できないよ。',
+ equip:'持ち物にある「香りランプ」を手に持って、レンズをタップしよう。',
+ craft:'香りランプを作ろう。作業台でスズ草の花2＋ミズカゲ草の繊維2＋木の樹液1。またはカスミ花の花弁1＋コハク草の根1。',
+ unknownInventory:'香りランプを手に持っているか確認しよう。',
+ plate:'レンズの南にある重さ板を押そう。ひとりなら召喚獣を出し、重さ板をタップして待ってもらおう。',
+ signal:'重さ板は押されている。灯に電気が届くまで少し待とう。届かなければ板から降り、もう一度乗ろう。',
+ ready:'重さ板を押したまま、香りランプでこのレンズをタップしよう。'
+});
