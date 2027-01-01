@@ -1,0 +1,114 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.spring_keeper.walk": {
+      "loop": true,
+      "bones": {
+        "leg_l": {
+          "rotation": [
+            "math.sin(query.anim_time*320+0)*24",
+            0,
+            0
+          ]
+        },
+        "leg_r": {
+          "rotation": [
+            "math.sin(query.anim_time*320+180)*24",
+            0,
+            0
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            "math.sin(query.anim_time*320+360)*24",
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            "math.sin(query.anim_time*320+540)*24",
+            0,
+            0
+          ]
+        },
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*140)*10",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.spring_keeper.idle": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.sin(query.anim_time*70)*3",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.spring_keeper.work": {
+      "loop": true,
+      "bones": {
+        "arm_r": {
+          "rotation": [
+            "-45+math.sin(query.anim_time*250)*20",
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            10,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.spring_keeper.talk": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.sin(query.anim_time*90)*6",
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            -15,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.spring_keeper.rest": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            7,
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            12,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

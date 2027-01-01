@@ -1,0 +1,88 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:spring_keeper",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:working": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:talking": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:resting": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_spring_keeper"
+        ]
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:collision_box": {
+        "width": 0.65,
+        "height": 1.85
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.18
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:persistent": {},
+      "minecraft:knockback_resistance": {
+        "value": 1
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": false
+          }
+        ]
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 0,
+            "use_item": false,
+            "swing": true,
+            "interact_text": "action.interact.lanternmap.spring_keeper",
+            "on_interact": {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "player"
+              },
+              "event": "lanternmap:talk_request",
+              "target": "self"
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:talk_request": {}
+    }
+  }
+}
