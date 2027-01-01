@@ -7,8 +7,9 @@ import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {sendReadable} from './display_ja.js';
 import {companionOwnerFor,holdSummonOnPlate} from './summon_game.js';
+import {getActiveSummon} from './summon_ledger.js';
 import {tradeOwner as owner,tradeInventory as inventory,inventorySignature as sig,writeInventorySlot as editSlot} from './trade_inventory.js';
-import {AIR,METAL,DARK,LIT,OFF,ON,installRecord,initialInstall,expectedEdit,gateRecord,gatePhysical,gateRequest,platePressed,chart,chartRecord} from './northwood_archive_rules.js';
+import {AIR,METAL,DARK,LIT,OFF,ON,installRecord,initialInstall,expectedEdit,gateRecord,gatePhysical,gateRequest,platePressed,chart,chartRecord,currentArchivePower,archiveHintCode,archiveHintText} from './northwood_archive_rules.js';
 const N='lanternmap:',KEY=N+'northwood.archive.install.v1',GATE=N+'northwood.archive.gate.v1',RECEIPT=N+'northwood.archive.chart.v1.',dim=()=>world.getDimension('overworld');
 const pos=a=>({x:a[0],y:a[1],z:a[2]}),center=a=>({x:a[0]+.5,y:a[1]+.5,z:a[2]+.5}),same=(b,q)=>b?.location?.x===q[0]&&b.location.y===q[1]&&b.location.z===q[2],dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const read=()=>installRecord(world.getDynamicProperty(KEY)),gate=()=>gateRecord(world.getDynamicProperty(GATE));
@@ -56,7 +57,12 @@ function redstonePower(d,q){try{const n=d.getBlock(pos(q))?.getRedstonePower();r
 function current(d){return {g:P.gate.map(q=>block(d,q)),lens:block(d,P.lens),plate:block(d,P.plate),source:block(d,P.source),platePower:block(d,P.source)==="minecraft:redstone_block"?15:0,wire:P.wire.map(q=>block(d,q)),lensPower:redstonePower(d,P.lens)}}
 const validPlate=t=>[OFF,ON].includes(t);
 const intact=now=>validPlate(now.plate)&&['minecraft:redstone_block','minecraft:stone_bricks'].includes(now.source)&&now.wire.every(t=>t==='minecraft:redstone_wire');
-function power(now){return now.lensPower??seenPower.level}
+function power(now){return currentArchivePower(now.lensPower,seenPower,system.currentTick)}
+function hint(p,s,now){
+ const inv=inventory(p),held=inv?.getItem(p.selectedSlotIndex)?.typeId,hasLamp=inv?Array.from({length:inv.size},(_,i)=>sig(inv,i)).some(v=>v?.type===N+'scent_lantern'):null;
+ const code=archiveHintCode({phase:s?.phase,pressed:pressed(p.dimension),platePower:now.platePower,power:power(now),held,hasLamp});
+ return archiveHintText[code];
+}
 function syncPlate(d){const b=d.getBlock(pos(P.plate)),source=d.getBlock(pos(P.source));if(!b||!validPlate(b.typeId)||!source||!['minecraft:redstone_block','minecraft:stone_bricks'].includes(source.typeId))return false;const on=pressed(d),base=on?ON:OFF,emit=on?'minecraft:redstone_block':'minecraft:stone_bricks';if(b.typeId!==base)b.setType(base);if(source.typeId!==emit)source.setType(emit);return block(d,P.plate)===base&&block(d,P.source)===emit}
 let lastNear=false;
 system.runInterval(()=>{if(!ready())return;const nearby=world.getAllPlayers().some(p=>eligible(p)&&near(p));if(!nearby&&!lastNear)return;lastNear=nearby;try{syncPlate(dim())}catch{}},4);
@@ -83,7 +89,7 @@ system.runInterval(()=>{if(!ready()||!world.getAllPlayers().some(p=>eligible(p)&
  }catch{gmark('fault')}},20);
 function claim(p){
  const d=p.dimension,s=gate(),now=current(d);
- if(s?.phase!=='open'||!gatePhysical(s,now.g,now.lens)){sendReadable(p,'奥の記録を読むには、測量装置を動かそう。');return true}
+ if(s?.phase!=='open'||!gatePhysical(s,now.g,now.lens)){sendReadable(p,gatePhysical(s,now.g,now.lens)&&intact(now)?hint(p,s,now):archiveHintText.uncertain);return true}
  if(!chapterArchive(p)){sendReadable(p,'航路の記録を確認できないよ。');return true}
  const who=owner(p),k=RECEIPT+encodeURIComponent(who),r=chartRecord(world.getDynamicProperty(k),who);
  if(!r){sendReadable(p,'航路図の記録を確認できないよ。');return true}
@@ -100,18 +106,18 @@ function claim(p){
 }
 export function archiveBlock(b){return ready()&&((same(b,P.plate)&&validPlate(b.typeId))||(same(b,P.lens)&&[DARK,LIT].includes(b.typeId))||([P.clue,P.archive].some(q=>same(b,q))&&b.typeId===N+'survey_tag'))}
 export function archiveTap(p,b){if(!eligible(p)||!archiveBlock(b)||!visibleBlock(p,b.location,.35,4))return false;
- if(same(b,P.clue)){sendReadable(p,'【測量所の記録】ひとりは重さ板に、もうひとりは香りの灯を持つ。かつて測量士は、森の獣とともに装置を動かした。');return true}
- if(same(b,P.plate)){const q=pos(P.plate),ok=holdSummonOnPlate(world,p,{x:q.x+.5,y:q.y+1,z:q.z+.5});sendReadable(p,ok?'仲間に重さ板で待つよう頼んだ。':'重さ板には誰かが乗る必要があるよ。仲間に頼むか、別の人と協力しよう。');return true}
+ if(same(b,P.clue)){sendReadable(p,'【測量所の記録】重さ板から赤い線をたどってレンズへ。板を押したまま香りランプを手に持ち、レンズをタップする。ひとりなら召喚獣に板を任せよう。');return true}
+ if(same(b,P.plate)){const q=pos(P.plate),ok=holdSummonOnPlate(world,p,{x:q.x+.5,y:q.y+1,z:q.z+.5});const active=getActiveSummon(world,p);sendReadable(p,ok?'仲間に重さ板で45秒待つよう頼んだ。赤い線の先のレンズへ。':active.ok&&!active.creature?'召喚の笛を振って仲間を呼び、重さ板をタップしよう。もう一人が乗ってもいいよ。':'仲間を板の近くへ連れてきて、もう一度タップしよう。もう一人が乗ってもいいよ。');return true}
  if(same(b,P.archive))return claim(p);
  if(same(b,P.lens)){const d=p.dimension,s=gate(),now=current(d);if(!s||!gatePhysical(s,now.g,now.lens)||!intact(now)){gmark('quarantine');sendReadable(p,'装置の状態を確認できないよ。');return true}
   if(s.phase==='open'){sendReadable(p,'灯がともり、奥の記録室が開いている。');return true}
   if(s.phase==='opening'){finishGate(d,s);return true}
   const held=inventory(p)?.getItem(p.selectedSlotIndex)?.typeId,next=gateRequest(s,now.g,now.lens,pressed(d)&&now.platePower>0,held,power(now));
-  if(!next){sendReadable(p,'重さ板を押したまま、香りのランタンを手に持って調べよう。');return true}
+  if(!next){sendReadable(p,hint(p,s,now));return true}
   if(!structureSafe(d)){gmark('quarantine');sendReadable(p,'装置の一部が変わっている。確認が必要だ。');return true}
   if(save(GATE,next)&&finishGate(d,next)){sendReadable(p,'灯がともり、測量所の記録室が開いた。');return true}return true
  }return false
 }
-export function archiveCue(p){if(!eligible(p))return null;for(const [q,label] of [[P.clue,'測量所の記録'],[P.plate,'重さ板'],[P.lens,'古い灯のレンズ'],[P.archive,'北方の航路図']])if(dist(p.location,center(q))<4&&archiveBlock(p.dimension.getBlock(pos(q)))&&visibleBlock(p,pos(q),.35,4))return label+'：タップ';return null}
+export function archiveCue(p){if(!eligible(p))return null;for(const [q,label] of [[P.clue,'測量所の記録'],[P.plate,'重さ板'],[P.lens,'古い灯のレンズ'],[P.archive,'北方の航路図']])if(dist(p.location,center(q))<4&&archiveBlock(p.dimension.getBlock(pos(q)))&&visibleBlock(p,pos(q),.35,4)){if(same({location:pos(q)},P.lens)){const phase=gate()?.phase;if(phase==='open')return '灯のレンズ：門は開いた';if(phase==='locked'){const held=inventory(p)?.getItem(p.selectedSlotIndex)?.typeId;return held!==N+'scent_lantern'?'灯のレンズ：香りランプを持つ':block(p.dimension,P.source)!=='minecraft:redstone_block'?'灯のレンズ：重さ板を押す':'灯のレンズ：タップ'}}return label+'：タップ'}return null}
 export function archiveSummary(p){try{if(!ready())return '';const r=chartRecord(world.getDynamicProperty(RECEIPT+encodeURIComponent(owner(p))),owner(p));return ['done','pending'].includes(r?.phase)?'\n北の測量所：北方の航路図を発見済み。森の先の集落を探そう。':'\n北の森：古い測量所には、地図にない道の記録が残っている。'}catch{return ''}}
 export function archiveStatus(){return {install:read()===undefined?'corrupt':read(),health,writes,maxMs,digest:SHA,gate:gate(),gateHealth:ghealth,physical:current(dim()),signal:seenPower,wirePower:P.wire.map(q=>redstonePower(dim(),q))}}

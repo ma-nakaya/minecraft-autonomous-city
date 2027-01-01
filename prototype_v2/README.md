@@ -91,3 +91,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [春の森の果樹園 v0.112.0](docs/ORCHARD_V1120.md)
 
 [マキヅノと森の縄張り（v0.113）](docs/RIDGE_RAM_V1130.md)
+
+[ヨルガラ戦闘の修正と測量所（v0.114）](docs/NORTHWOOD_COMBAT_GUIDE_V1140.md)

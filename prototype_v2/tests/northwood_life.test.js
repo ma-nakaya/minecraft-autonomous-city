@@ -19,3 +19,25 @@ test('fleeing animals choose separated safe cells, strike remains fixed, meal ti
  assert(hungry({lastMeal:0},100));assert(!hungry({lastMeal:100},500));assert(hungry({lastMeal:100},70000));
  assert.equal(lifeTag({id:'a'},{gen:2}),'northlife:a:2');
 });
+import {CAMP_STRIKE,campTargetAllowed,campApproachCandidates} from '../behavior_pack/scripts/northwood_life_rules.js';
+test('camp blocker cells adjacent at actual floor height are not safe immunity; road stays out',()=>{
+ const m=new Map([['232,-280',-53],['232,-279',-53],['233,-279',-53],['243,-279',-53]]);
+ assert(campTargetAllowed(m,{x:233.5,y:-52.5625,z:-279.5}));
+ assert(campTargetAllowed(m,{x:231.5,y:-54,z:-279.5}));
+ assert(!campTargetAllowed(m,{x:244.5,y:-53,z:-278.5}));
+ assert(!campTargetAllowed(m,{x:232.5,y:-50,z:-279.5}));
+ assert(!campTargetAllowed(m,{x:240,y:-54,z:-275}));
+});
+test('camp attack warns and hits only actual visible target within its local reach',()=>{
+ const m=initialStrike(),a=strike(m,0,'a',2.6,true,true,CAMP_STRIKE);assert.equal(a.kind,'tell');
+ assert.equal(strike(a.m,9,'a',2.6,true,true,CAMP_STRIKE).kind,'warn');
+ assert.equal(strike(a.m,10,'a',2.6,true,true,CAMP_STRIKE).kind,'hit');
+ assert.equal(strike(a.m,10,'a',2.6,false,true,CAMP_STRIKE).kind,'miss');
+ assert.equal(strike(a.m,10,'a',2.6,true,false,CAMP_STRIKE).kind,'miss');
+});
+test('pursuit candidates stand on authored floor, near but not inside the target',()=>{
+ const m=new Map([['232,-280',-53],['232,-279',-53],['233,-279',-53],['243,-279',-53]]);
+ const a=campApproachCandidates(m,{x:234.5,y:-53,z:-280.5},{x:233.5,y:-52.5625,z:-279.5});
+ assert(a.length>0);assert(a.every(q=>m.has(Math.floor(q.x)+','+Math.floor(q.z))));
+ assert(a.every(q=>Math.hypot(q.x-233.5,q.y+52.5625,q.z+279.5)>=.85));
+});
