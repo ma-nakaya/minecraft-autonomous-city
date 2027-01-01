@@ -25,7 +25,7 @@ export function configureEastSummons(adapter){({capture:eastCaptureVeilback,host
 const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu',veilback:'lanternmap:veilback',cinderling:'lanternmap:cinderling'};
 const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
-const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay']);
+const FLOOR=new Set(['lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay','lanternmap:north_plate_off','lanternmap:north_plate_on','minecraft:stone_bricks']);
 export const PLAYER_ATTACK_REACH=4.2,ACQUIRE=8,RETAIN=12,OWNER_LEASH=18;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const principal=p=>p.name.normalize('NFC').toLowerCase();
@@ -50,7 +50,7 @@ const detail=c=>c.id+' '+c.name+' Lv'+c.level+' ('+c.xp+' XP)'+(c.recoverUntil>D
 const hasWhistle=p=>inventoryWhistle(p);
 export function companionClear(d,species,p){
  const r=width[species],h=height[species];if(!r||!h)return false;const seen=new Set(),y=Math.floor(p.y+.06);
- for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z})))return false}return true;
+ for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z}))&&!(k===0&&typeAt(d,{x,y:y+k,z})==='minecraft:redstone_wire'))return false}return true;
 }
 function spawnPoint(p,species){
  const a=p.location,d=p.dimension;
@@ -260,7 +260,7 @@ export function companionOwnerFor(e){
 export function holdSummonOnPlate(world,p,target){
  if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
  try{const r=getActiveSummon(world,p);if(!r.ok||!r.creature)return false;const c=r.creature,d=p.dimension;
-  if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
+  if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:north_plate_off','lanternmap:north_plate_on'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
   const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;
   const path=planWalk(d,es[0].location,target,{maxNodes:180});if(gap(es[0].location,target)>.38&&!path?.length)return false;
   puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true

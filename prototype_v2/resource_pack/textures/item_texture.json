@@ -58,6 +58,9 @@
     },
     "lanternmap_north_fiber": {
       "textures": "textures/items/north_fiber"
+    },
+    "lanternmap_northwood_chart": {
+      "textures": "textures/items/northwood_chart"
     }
   }
 }
