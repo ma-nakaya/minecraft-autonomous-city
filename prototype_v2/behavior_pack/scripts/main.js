@@ -1,3 +1,4 @@
+import {sendReadable,readableActionBar,ReadableForm} from './display_ja.js';
 import {hungerSnapshot,FOOD_GUIDE} from './hunger_rules.js';
 import {artisanBench,restSeat,facilitySign,facilitySignTap,createInnRest} from "./facility_use.js";
 import {innWorkshopInstall,innWorkshopStatus} from "./inn_workshop.js";
@@ -120,7 +121,7 @@ function syncPresentation(e,s,session){
 }
 
 function focusPlayer(p,id){focus.set(playerKey(p),{id,until:system.currentTick+focusTicks})}
-function notifyPlayer(p,id,message){try{p.sendMessage("§7["+PROFILE_BY_ID[id].name+"] "+message+"§r")}catch{}}
+function notifyPlayer(p,id,message){try{sendReadable(p,"§7["+PROFILE_BY_ID[id].name+"] "+message+"§r")}catch{}}
 function replyFailed(s,req,reason,actors){
  if(!req?.replyToId)return;
  const player=actors.get(req.replyTarget);if(player&&isPlayer(req.replyTarget))notifyPlayer(player,s.id,reason+"。もう一度話しかけられます。");
@@ -166,8 +167,8 @@ function state(id){if(quarantined.has(id))return null;if(states.has(id))return s
  catch(e){quarantined.add(id);log(id+" state unavailable: "+e);return null}}
 function property(e,key,value){try{e.setProperty(key,value);return true}catch(e){log("property write failed "+key+": "+e);return false}}
 function propertyMatches(e,key,value){try{return e.getProperty(key)===value}catch{return false}}
-function say(e,line,target){if(target&&target.typeId==="minecraft:player"){target.sendMessage(e.nameTag+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
- for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)p.sendMessage(e.nameTag+"： "+line)}}
+function say(e,line,target){if(target&&target.typeId==="minecraft:player"){sendReadable(target,e.nameTag+"： "+line);const id=residentId(e);if(id)focusPlayer(target,id);return}
+ for(const p of world.getAllPlayers()){if(p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=12)sendReadable(p,e.nameTag+"： "+line)}}
 function civicSite(id,site,tick,{available=true}={}){
  const job=DUTIES[site];if(!job||job.resident!==id&&job.alternate!==id)return null;
  if(job.development)return availableDevelopment(id,site,{available});
@@ -560,7 +561,7 @@ function tickExpedition(e,s,actors){
  const status=followMotion(e,g,exp.phase==="return"?exp.origin:player.location,exp.phase==="follow");
  if(status==="blocked"){g.failures=(g.failures??0)+1;if(g.failures>=4){if(exp.phase==="follow")returnExpedition(e,s,g,"安全な同行経路が見つからない",actors);else finishExpedition(e,s,false,"帰還経路が見つからない",actors)}}
  else if(status==="moving")g.failures=0;
- if(player&&!hasBattleDisplay(player))try{player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"：同行中 / 同行中止")}catch{}
+ if(player&&!hasBattleDisplay(player))try{readableActionBar(player,PROFILE_BY_ID[s.id].name+"：同行中 / 同行中止")}catch{}
 }
 function tickGuide(e,s,actors){
  const a=s.action;if(a.expedition){tickExpedition(e,s,actors);return}const g=guides.get(s.id);
@@ -577,11 +578,11 @@ function tickGuide(e,s,actors){
   g.waitSince=d.since;stopMotion(e);faceToward(e,player.location);
   const trip=trips.get(s.id);if(trip){trip.last=Date.now();trip.at={...e.location};trip.blocked=0}
   if(!g.lastWaitMessage){g.lastWaitMessage=true;say(e,"ここで待っているね。",player)}
-  try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"：待機中 / 案内を中止")}catch{}
+  try{if(!hasBattleDisplay(player))readableActionBar(player,PROFILE_BY_ID[s.id].name+"：待機中 / 案内を中止")}catch{}
   return
  }
  if(g.waitSince!==null){g.waitSince=null;g.lastWaitMessage=false;if(g.started)say(e,"じゃあ、続けよう。",player)}
- try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(PROFILE_BY_ID[s.id].name+"： "+(g.started?"案内中":"経路確認中")+" / "+GUIDE_PLACES[a.target].label)}catch{}
+ try{if(!hasBattleDisplay(player))readableActionBar(player,PROFILE_BY_ID[s.id].name+"： "+(g.started?"案内中":"経路確認中")+" / "+GUIDE_PLACES[a.target].label)}catch{}
  act(e,s,actors)
 }
 function controlGuide(p,command,expectedId=null){
@@ -694,7 +695,7 @@ async function pickGuideSite(player,id){
  const a=actorMap(),e=a.get(id);if(!e||distance(e.location,player.location)>chatRange){notifyPlayer(player,id,"相手の近くで選んでください");return null}
  const v=viewFor(id,e,a,{dynamic:false}),sites=Object.entries(v.guideSites).sort((x,y)=>distance(e.location,x[1].position)-distance(e.location,y[1].position));
  if(!sites.length){notifyPlayer(player,id,"安全に案内できる場所は今ありません");return null}
- const form=new ActionFormData().title("行き先を選ぶ").body("一緒に歩いて案内します。行き先を選んでください。");
+ const form=new ReadableForm(ActionFormData).title("行き先を選ぶ").body("一緒に歩いて案内します。行き先を選んでください。");
  for(const [_,site] of sites)form.button(site.label);
  await new Promise(resolve=>system.runTimeout(resolve,2));
  const res=await form.show(player);return !res.canceled&&Number.isInteger(res.selection)&&sites[res.selection]?sites[res.selection][0]:null
@@ -722,8 +723,8 @@ function acceptPlayerSpeech(player,id,msg){
  if(!receiveMessage(s,{id:SESSION+"-msg-"+(++seq),from:key,fromName:player.name,text:clean(msg,240)},time())||!store(s))return;
  // A direct player request supersedes an uncommitted autonomous plan; a pending player reply remains targeted.
  if(pending.has(id)&&!pending.get(id).replyToId)pending.delete(id);
- markDue(id);player.sendMessage("§7あなた → "+e.nameTag+"： "+clean(msg,240)+"§r");
- try{if(!hasBattleDisplay(player))player.onScreenDisplay.setActionBar(e.nameTag+" が考えています…")}catch{}
+ markDue(id);sendReadable(player,"§7あなた → "+e.nameTag+"： "+clean(msg,240)+"§r");
+ try{if(!hasBattleDisplay(player))readableActionBar(player,e.nameTag+" が考えています…")}catch{}
  const active=sessions.get(id),req=pending.get(id);
  if(!active||!active.human||partnerOf(active,id)===key||(!req?.replyToId&&s.action?.kind!=="reply")){
   const session=beginLease(id,key,{replace:true});
@@ -732,15 +733,15 @@ function acceptPlayerSpeech(player,id,msg){
  queueDecision(id,e,s,actors)
 }
 // One concise initial orientation per join; no reward or progression mutation.
-try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);p.sendMessage('【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
+try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
 const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==="生物調査"){eastObserveNearest(p);return}
  if(musicCommand(p,m))return;
  const c=/^案内操作:([A-Za-z0-9_-]+):(pause|resume|cancel)$/.exec(m);
- if(c){if(!controlGuide(p,c[2],c[1]))p.sendMessage("案内はすでに終了しました。");return}
- if(storyChatCommand(m)==='journal'){p.sendMessage(journeyText(world,p));return}
+ if(c){if(!controlGuide(p,c[2],c[1]))sendReadable(p,"案内はすでに終了しました。");return}
+ if(storyChatCommand(m)==='journal'){sendReadable(p,journeyText(world,p));return}
  if(storyChatCommand(m))handleStoryChat(world,p,m);
  else if(summonChatCommand(m))handleSummonChat(world,p,m);
  else if(interiorChatCommand(m))handleInteriorChat(world,p,m);
@@ -758,7 +759,7 @@ try{
   if(menuChatCommand(ev.message)){ev.cancel=true;system.run(()=>menu.request(p));return}
   if(combatChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>{if(!trialCombatRequest(p))handleCombatChat(world,p,m)});return}
   if(interiorChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleInteriorChat(world,p,m));return}
-  if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>storyChatCommand(m)==='journal'?p.sendMessage(journeyText(world,p)):handleStoryChat(world,p,m));return}
+  if(storyChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>storyChatCommand(m)==='journal'?sendReadable(p,journeyText(world,p)):handleStoryChat(world,p,m));return}
   if(summonChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleSummonChat(world,p,m));return}
   if(machineChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleMachineChat(p,m));return}
   if(treasureChatCommand(ev.message)){ev.cancel=true;const m=ev.message;system.run(()=>handleTreasureChat(world,p,m));return}
@@ -773,11 +774,11 @@ try{
 const foodHintDue=new Map();
 system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
- for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{p.sendMessage("おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
+ for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{p.onScreenDisplay.setActionBar(storyHint)}catch{};continue}
-  const next=journeyCue(world,p);if(next){try{p.onScreenDisplay.setActionBar(next)}catch{};continue}
-  if(nearby.length){try{p.onScreenDisplay.setActionBar("近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
+  const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
+  const next=journeyCue(world,p);if(next){try{readableActionBar(p,next)}catch{};continue}
+  if(nearby.length){try{readableActionBar(p,"近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
   for(const key of lastOpeningTap.keys())if(!actors.has(key))lastOpeningTap.delete(key);
 },40);
@@ -786,7 +787,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  if(!s||!entity||openForms.has(key)||player.dimension.id!==entity.dimension.id||distance(player.location,entity.location)>chatRange||!canSee(dim(),entity.location,player.location))return;
  if(s.action?.kind==="guide"){
   const g=guides.get(id);if(s.action.recipient!==key||g?.actorId!==player.id){notifyPlayer(player,id,"今は別の旅人と行動中です。");return}
-  openForms.add(key);const ops=["pause","resume","cancel"],form=new ActionFormData().title(PROFILE_BY_ID[id].name+" と同行").body("相手に直接指示を伝えます。"+(g.waitSince!==null?"\n現在は待機中。":""));for(const label of ["ここで待って","再開して","解散する","閉じる"])form.button(label);
+  openForms.add(key);const ops=["pause","resume","cancel"],form=new ReadableForm(ActionFormData).title(PROFILE_BY_ID[id].name+" と同行").body("相手に直接指示を伝えます。"+(g.waitSince!==null?"\n現在は待機中。":""));for(const label of ["ここで待って","再開して","解散する","閉じる"])form.button(label);
   form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
  }
  if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
@@ -802,7 +803,7 @@ function onPlayerInput(player,entity,id,source="interact"){
  if(id==="mitsu")choices.unshift({label:"契約報酬を受け取る",kind:"summon_report"},{label:"召喚獣について",kind:"summon_help"});
  let selected=false;
  async function choose(){
-  const menu=new ActionFormData().title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
+  const menu=new ReadableForm(ActionFormData).title(PROFILE_BY_ID[id].name+" と話す").body("話題を選ぶと、会話AIがその内容に答えます。自由に話すこともできます。");
   for(const item of choices)menu.button(item.label);
   if(source==="tap")log("resident tap conversation form offered "+id);
   const res=await menu.show(player);if(res.canceled||!Number.isInteger(res.selection)||!choices[res.selection])return;
@@ -812,15 +813,15 @@ function onPlayerInput(player,entity,id,source="interact"){
   if(item.kind==="story"||item.kind==="story_report"){system.run(()=>handleStoryChat(world,player,item.kind==="story_report"?"物語:報告":"物語:"+PROFILE_BY_ID[id].name));return}
   if(item.kind==="letter"){
    selected=true;system.run(()=>{
-    const e=actorMap().get(id),now=state(id);if(!e||!now||player.dimension.id!==e.dimension.id||distance(player.location,e.location)>4||!canSee(dim(),e.location,player.location)){player.sendMessage("相手が離れました。");return}
-    const r=applyLetter({operation:item.operation,player:key,npc:id,revision:letter.revision},time());if(!r.ok){player.sendMessage(r.error);return}
-    record(now,"letter",item.label,time(),{sourceId:r.event.id,actor:key});store(now);markDue(id);player.sendMessage(item.label+"：記録に残しました。");
+    const e=actorMap().get(id),now=state(id);if(!e||!now||player.dimension.id!==e.dimension.id||distance(player.location,e.location)>4||!canSee(dim(),e.location,player.location)){sendReadable(player,"相手が離れました。");return}
+    const r=applyLetter({operation:item.operation,player:key,npc:id,revision:letter.revision},time());if(!r.ok){sendReadable(player,r.error);return}
+    record(now,"letter",item.label,time(),{sourceId:r.event.id,actor:key});store(now);markDue(id);sendReadable(player,item.label+"：記録に残しました。");
    });return
   }
   if(item.kind==="guide"){const site=await pickGuideSite(player,id);if(site){selected=true;system.run(()=>directGuide(player,id,site,GUIDE_PLACES[site].label+"へ案内して"))}return}
    if(item.kind==="expedition"){selected=true;system.run(()=>acceptPlayerSpeech(player,id,"一緒に探索しよう。近くの安全な場所へ、私が先に歩くよ。"));return}
    if(item.kind==="topic"){selected=true;system.run(()=>acceptPlayerSpeech(player,id,item.message));return}
-  const form=new ModalFormData().title(PROFILE_BY_ID[id].name+" と話す").textField("何を伝えますか？","会話、相談、質問など",{defaultValue:""});
+  const form=new ReadableForm(ModalFormData).title(PROFILE_BY_ID[id].name+" と話す").textField("何を伝えますか？","会話、相談、質問など",{defaultValue:""});
   const input=await form.show(player);if(input.canceled)return;const msg=clean(input.formValues?.[0],240);if(!msg)return;
   selected=true;system.run(()=>acceptPlayerSpeech(player,id,msg))
  }

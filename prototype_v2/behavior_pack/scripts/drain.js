@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {DRAIN_PLAN as plan} from "./drain_plan.js";
 import {visibleBlock} from "./investigation.js";
 
@@ -179,7 +180,7 @@ export function drainTap(world,player,b){
   const next=drainTransition(found,s.id);if(!next)return false;
   if(next.state!==found&&!saveDiscovery(world,player,next.state))return false;
   if(next.state===found&&!migrateDrainDiscovery(world,player))return false
-  player.sendMessage(next.message);
+  sendReadable(player,next.message);
   try{player.spawnParticle("lanternmap:opening_glint",{x:s.p.x+.5,y:s.p.y+1,z:s.p.z+.5})}catch{}
   return true;
  }catch{return false}

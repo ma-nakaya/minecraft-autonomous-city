@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {HOME_INTERIOR_PLAN as plan} from "./home_interior_plan.js";
 export const HOME_INTERIOR_KEY="lanternmap:home_interior.v1";
 const FOUND_KEY="lanternmap:home_interior.discoveries.v1";
@@ -170,7 +171,7 @@ export function inspectHomeFurniture(world,player,p){
   const s=found(player),fresh=!s.seen.includes(k);
   if(fresh){s.seen.push(k);player.setDynamicProperty(FOUND_KEY,JSON.stringify(s))}
   const m=messages[o.name];
-  player.sendMessage("["+o.room+"] "+m[0]+"： "+m[1]+(fresh?" （発見記録に追加）":""));
+  sendReadable(player,"["+o.room+"] "+m[0]+"： "+m[1]+(fresh?" （発見記録に追加）":""));
   return true;
  }catch{return false}
 }

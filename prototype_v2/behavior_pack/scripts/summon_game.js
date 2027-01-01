@@ -1,3 +1,4 @@
+import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
 import {canForage,locateReadyWood,FORAGE_COOLDOWN_MS} from './summon_ability_rules.js';
 import {NODES,HIGHLAND_NODES} from './forage_rules.js';
@@ -41,7 +42,7 @@ function lastSelected(world,p){try{return lastSummon.get(principal(p))??world.ge
 function gamePlayer(p){try{return p.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 function validSummonPlayer(p){return gamePlayer(p)&&['minecraft:overworld','overworld'].includes(p.dimension.id)}
 function near(a,b,range){try{return a.dimension.id===b.dimension.id&&gap(a.location,b.location)<=range&&canSee(a.dimension,a.location,b.location)}catch{return false}}
-function say(p,t){try{p.sendMessage(t)}catch{}}
+function say(p,t){try{sendReadable(p,t)}catch{}}
 const failText={not_owned:'自分の召喚獣を指定してください。',trade_locked:'交換予約中です。',wild_captured:'この個体はすでに捕獲されています。',evidence_used:'すでに報酬を受け取っています。',active_trade:'交換する2体は先に召還してください。',trade_pending:'進行中の交換があります。',offer_closed:'交換の期限切れ・終了です。',not_recipient:'この交換を承諾できる相手ではありません。',storage_uncertain:'記録状態が不明なため再実行しません。図鑑を確認してください。'};
 const tellFailure=(p,r)=>say(p,r.reason==='recovering'?'戦闘不能からの回復中：あと'+Math.max(1,Math.ceil(r.remainingMs/1000))+'秒。別の仲間を選べます。':failText[r.reason]||'操作を確定できませんでした。図鑑を確認してください。');
 const detail=c=>c.id+' '+c.name+' Lv'+c.level+' ('+c.xp+' XP)'+(c.recoverUntil>Date.now()?' [回復中 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':'');
@@ -78,7 +79,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   const damage=staff?2:1;const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
   const own=getActiveSummon(world,p,now);if(own.ok&&own.creature){guards.add(own.creature.id);followOnly.delete(own.creature.id);combatTargets.set(own.creature.id,{id:selected.e.id,last:{...selected.e.location},until:now+12000})}
   if(staff){try{if(durability.damage+1>=durability.maxDurability)inv.setItem(slot,undefined);else{durability.damage+=1;inv.setItem(slot,held)}}catch{say(p,'装備耐久の反映を確認できませんでした。')}}
-  try{p.onScreenDisplay.setActionBar('敵対個体への攻撃 '+damage)}catch{}
+  try{readableActionBar(p,'敵対個体への攻撃 '+damage)}catch{}
   return {ok:true,damage};
  }catch{return {ok:false,reason:'attack_uncertain'}}
 }
@@ -87,7 +88,7 @@ export function handleCombatChat(world,p,raw){
  if(!r.ok&&r.reason!=='cooldown')say(p,'見える位置で敵対する裂穹から3m以内に近づこう。');return true
 }
 export function parseSummonChat(raw){
- if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;const t=(m[1]||'').trim();if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
+ if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;let t=(m[1]||'').trim();t=({'カスミ':'霞背獣','落ち枝さがし':'採食探索','帰る':'戻る','まもる':'護衛','ついてくる':'追従'}[t]??t);if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
  if(['捕獲','報告','戻す','護衛','追従','霞背獣','採食探索'].includes(t))return {kind:t};
    const contract=t.match(/^契約\s+(rekkyu|cinderling)$/);if(contract)return {kind:'契約',species:contract[1]};
  const x=t.match(/^(召喚|承諾|取消)\s+([st][1-9]\d*)$/);if(x)return {kind:x[1],id:x[2]};

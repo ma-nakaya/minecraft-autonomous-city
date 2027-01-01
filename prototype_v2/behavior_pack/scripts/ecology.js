@@ -1,3 +1,4 @@
+import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 // Bounded wildlife population. Persistent slots represent individuals, never chunk-loading absence.
 // This module does not place blocks or use an AI API.
@@ -207,7 +208,7 @@ function moveWild(d,e,slot,wanted,cache=new Map()){
 const attackAt=new Map(),playerHitAt=new Map(),lastObserved=new Set(),predatorTracks=new Map(),predatorMotions=new Map(),windups=new Map();
 function survival(p){try{return ['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 function makeSeen(d,players,p){return players.filter(q=>q.dimension.id===d.id&&survival(q)&&dist(q.location,p)<=48)}
-const notify=(player,text)=>{try{player.onScreenDisplay.setActionBar(text)}catch{}};
+const notify=(player,text)=>{try{readableActionBar(player,text)}catch{}};
 function clearPredator(id){
  predatorTracks.delete(id);predatorMotions.delete(id);windups.delete(id);attackAt.delete(id);
 }
@@ -348,13 +349,13 @@ export function onEcologyDeath(world,ev,ownerForCompanion=()=>null,now=Date.now(
   if(owner&&survival(owner)){
    if(slot.species==='rekkyu'){
     const result=recordDefeatProof(world,owner,{species:'rekkyu',wildId:ident.wildId,evidenceId:'defeat:'+ident.wildId},now);
-    if(result.ok)owner.sendMessage('レッキュウを倒した証を入手！ 街の共同商店で仲間にできます。');
-    else if(result.reason==='storage_uncertain')owner.sendMessage('討伐報酬の記録状態を確認できないため、再付与しない。図鑑を確認してください。')
+    if(result.ok)sendReadable(owner,'レッキュウを倒した証を入手！ 街の共同商店で仲間にできます。');
+    else if(result.reason==='storage_uncertain')sendReadable(owner,'討伐報酬の記録状態を確認できないため、再付与しない。図鑑を確認してください。')
    }
    const active=getActiveSummon(world,owner,now);
    if(active.ok&&active.creature&&(damager?.typeId!=='minecraft:player'||companionParticipated(owner,active.creature.id,ident.wildId,now))){
     const xp=recordSummonActivity(world,owner,{creatureId:active.creature.id,evidenceId:'battle:'+ident.wildId,kind:'battle'},now);
-    if(xp.ok)owner.sendMessage(active.creature.name+' が戦闘経験値を得た '+xp.awarded+' XP')
+    if(xp.ok)sendReadable(owner,active.creature.name+' が戦闘経験値を得た '+xp.awarded+' XP')
    }
   }
   retireSlot(s,slot.id,now,slot.species);save(world,s);

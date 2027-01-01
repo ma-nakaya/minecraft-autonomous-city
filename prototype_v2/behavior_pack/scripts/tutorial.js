@@ -1,3 +1,4 @@
+import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system,ItemStack} from '@minecraft/server';
 import {TUTORIAL_PLAN as P,TUTORIAL_SHA as SHA} from './tutorial_plan.js';
@@ -81,7 +82,7 @@ system.runInterval(()=>{
   // The warning remains fixed to the actual originally targeted entity.
   const t=motion.windupUntil>0?targets.find(q=>q.id===motion.target):pick.target,p=t?.e,n=p?near(p.location,a):Infinity;
   const step=attackStep(motion,now,p?.id??null,n,!!p&&canSee(d,a,p.location),!!p&&arena(p.location));motion=step.m;
-  if(step.kind==='tell'){metrics.tells++;combatTell('pipe_shell');setWarn(e,true);stopMotion(e);try{t.owner.onScreenDisplay.setActionBar(t.kind==='summon'?"管殻虫が相棒を狙っている！":"管殻虫が殻を振り上げた！");t.owner.spawnParticle(N+'opening_glint',{x:a.x,y:a.y+1,z:a.z})}catch{};return}
+  if(step.kind==='tell'){metrics.tells++;combatTell('pipe_shell');setWarn(e,true);stopMotion(e);try{readableActionBar(t.owner,t.kind==='summon'?"管殻虫が相棒を狙っている！":"管殻虫が殻を振り上げた！");t.owner.spawnParticle(N+'opening_glint',{x:a.x,y:a.y+1,z:a.z})}catch{};return}
   if(step.kind==='warn'){setWarn(e,true);stopMotion(e);return}
   setWarn(e,false);
   if(step.kind==='hit'){if(hitCombatant('pipe_shell',d,e,t,1,{reach:1.7,inside:arena,sight:(x,y)=>canSee(d,x,y)})){metrics.hits++;if(t.kind==='summon')metrics.hitsSummon++}stopMotion(e);return}
@@ -101,8 +102,8 @@ try{world.afterEvents.entityDie.subscribe(ev=>{
   if(active&&(!active.ok||!active.creature||!killer.hasTag('bond:'+active.creature.id)))return;
   const rec=record(p);if(!rec||rec.defeated)return;
   if(!save(pk(p),{...rec,defeated:true}))return;
-  metrics.defeats++;p.sendMessage('管殻虫を倒した！ 点検弁を回して奥の記録箱を調べよう。');
-  if(active){const xp=recordSummonActivity(world,p,{kind:'battle',creatureId:active.creature.id,evidenceId:'battle:'+lifeTag(r)});if(xp.ok)p.sendMessage(active.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}
+  metrics.defeats++;sendReadable(p,'管殻虫を倒した！ 点検弁を回して奥の記録箱を調べよう。');
+  if(active){const xp=recordSummonActivity(world,p,{kind:'battle',creatureId:active.creature.id,evidenceId:'battle:'+lifeTag(r)});if(xp.ok)sendReadable(p,active.creature.name+' が共闘で '+xp.awarded+' XP を得た。')}
  }catch{warn('death unavailable')}
 })}catch{warn('death event unavailable')}
 function doorPhysical(d,s){
@@ -110,25 +111,25 @@ function doorPhysical(d,s){
  return P.door.every(p=>allowed(N+'sluice_door',AIR).includes(typeAt(d,p)))&&allowed(N+'sluice_valve',N+'sluice_valve_open').includes(typeAt(d,P.valve))&&allowed(N+'sluice_indicator_off',N+'sluice_indicator_on').includes(typeAt(d,P.indicator))
 }
 function openDoor(p){
- const d=p.dimension,s=door(),r=record(p);if(!r||!s||!doorPhysical(d,s)){p.sendMessage('点検設備の状態を確認できません。');return true}
- if(s.phase==='open'){p.sendMessage('点検扉は開放済み。奥の記録箱へ。');return true}
- if(!r.defeated){p.sendMessage('管殻虫の攻撃をかわして倒し、安全確認してから点検弁を回そう。');return true}
+ const d=p.dimension,s=door(),r=record(p);if(!r||!s||!doorPhysical(d,s)){sendReadable(p,'点検設備の状態を確認できません。');return true}
+ if(s.phase==='open'){sendReadable(p,'点検扉は開放済み。奥の記録箱へ。');return true}
+ if(!r.defeated){sendReadable(p,'管殻虫の攻撃をかわして倒し、安全確認してから点検弁を回そう。');return true}
  if(s.phase==='locked'&&!save(D,{v:1,phase:'opening'}))return false;
  for(const [q,a,b] of [...P.door.map(q=>[q,N+'sluice_door',AIR]),[P.valve,N+'sluice_valve',N+'sluice_valve_open'],[P.indicator,N+'sluice_indicator_off',N+'sluice_indicator_on']]){
   const block=d.getBlock(q);if(!block||![a,b].includes(block.typeId))return false;if(block.typeId!==b)block.setType(b);if(typeAt(d,q)!==b)return false;
  }
- if(!save(D,{v:1,phase:'open'}))return false;p.sendMessage('点検扉が開いた。奥に整備員の記録箱がある。');return true
+ if(!save(D,{v:1,phase:'open'}))return false;sendReadable(p,'点検扉が開いた。奥に整備員の記録箱がある。');return true
 }
 function cabinet(p){
  const r=record(p),s=door(),d=p.dimension;if(!r||s?.phase!=='open'||!doorPhysical(d,s))return false;
- if(!r.defeated){p.sendMessage('整備員の記録：管殻虫の殻を点検材料として回収する。あなたも退治した記録を残そう。');return true}
- if(r.reward==='done'){p.sendMessage('点検記録と管殻片は受領済み。旧宿場へ向かおう。');return true}
- if(r.reward==='pending'){p.sendMessage('受領結果を確認できません。再付与しません。');return true}
- const inv=p.getComponent('minecraft:inventory')?.container;if(!inv||!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(x=>!x||x.typeId===N+'material_pipe_shell'&&x.amount<64)){p.sendMessage('持ち物に空きを作ろう。');return true}
+ if(!r.defeated){sendReadable(p,'整備員の記録：管殻虫の殻を点検材料として回収する。あなたも退治した記録を残そう。');return true}
+ if(r.reward==='done'){sendReadable(p,'点検記録と管殻片は受領済み。旧宿場へ向かおう。');return true}
+ if(r.reward==='pending'){sendReadable(p,'受領結果を確認できません。再付与しません。');return true}
+ const inv=p.getComponent('minecraft:inventory')?.container;if(!inv||!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(x=>!x||x.typeId===N+'material_pipe_shell'&&x.amount<64)){sendReadable(p,'持ち物に空きを作ろう。');return true}
  if(!save(pk(p),{...r,reward:'pending'}))return false;
  if(inv.addItem(new ItemStack(N+'material_pipe_shell',1)))return false;
  if(!save(pk(p),{...r,reward:'done'}))return false;
- metrics.rewards++;p.sendMessage('入手：管殻片 ×1。整備員の記録を手帳に残した。旧宿場の灯塔へ向かおう。');return true
+ metrics.rewards++;sendReadable(p,'入手：管殻片 ×1。整備員の記録を手帳に残した。旧宿場の灯塔へ向かおう。');return true
 }
 export function tutorialBlock(b){return !!b&&(eq(b.location,P.valve)&&[N+'sluice_valve',N+'sluice_valve_open'].includes(b.typeId)||eq(b.location,P.cabinet)&&b.typeId===N+'drain_cabinet')}
 export function tutorialTap(p,b){try{if(!eligible(p)||!tutorialBlock(b)||typeAt(p.dimension,b.location)!==b.typeId||!visibleBlock(p,b.location,.55,3.8))return false;return eq(b.location,P.valve)?openDoor(p):cabinet(p)}catch{return false}}

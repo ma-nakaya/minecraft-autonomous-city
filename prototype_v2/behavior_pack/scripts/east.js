@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system,BlockVolume,ItemStack} from '@minecraft/server';
 import {EAST_PLAN as P,EAST_SHA as SHA} from './east_plan.js';
 import {oceanReady,groundMode} from './ocean.js';
@@ -80,29 +81,29 @@ function consume(d,x,source,grant){
 export function eastGraze(d,x){return eastReady()&&P.plants.some(v=>v.id===x.id)&&consume(d,x,'wildlife')}
 function harvest(p,x){
  const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return false;
- if(!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(a=>!a||a.typeId===x.item&&a.amount<64)){p.sendMessage('持ち物に空きを作ってね。');return true}
- try{if(!consume(p.dimension,x,'player',()=>!inv.addItem(new ItemStack(x.item,1)))){p.sendMessage('採取できないか、結果の確認が必要です。');return true}
-  mark(p,'plants',x.species);p.sendMessage('採取：'+labels[x.species]+' ×1');try{p.spawnParticle(NS+'opening_glint',center(x))}catch{}
+ if(!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(a=>!a||a.typeId===x.item&&a.amount<64)){sendReadable(p,'持ち物に空きを作ってね。');return true}
+ try{if(!consume(p.dimension,x,'player',()=>!inv.addItem(new ItemStack(x.item,1)))){sendReadable(p,'採取できないか、結果の確認が必要です。');return true}
+  mark(p,'plants',x.species);sendReadable(p,'採取：'+labels[x.species]+' ×1');try{p.spawnParticle(NS+'opening_glint',center(x))}catch{}
   console.log('[lanternmap] east harvest '+x.id);return true
- }catch{warn(x.id);p.sendMessage('採取を確認できません。再付与はしません。');return true}
+ }catch{warn(x.id);sendReadable(p,'採取を確認できません。再付与はしません。');return true}
 }
 function openGate(p){
  const d=p.dimension,held=p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId;
  const s=gateRecord(world.getDynamicProperty(GATE)),blocks=P.gate.map(a=>typeAt(d,pos(a))),lamp=typeAt(d,pos(P.lamp));
- if(!gateCanOpen(s,blocks,lamp,held)){p.sendMessage('香灯を手に持って門を照らそう。装置が破損している場合は開きません。');return true}
+ if(!gateCanOpen(s,blocks,lamp,held)){sendReadable(p,'香灯を手に持って門を照らそう。装置が破損している場合は開きません。');return true}
  if(s.phase!=='open'){
   if(s.phase==='closed'&&!save(GATE,{v:1,phase:'pending'}))return false;
   for(const a of P.gate){const b=d.getBlock(pos(a));if(!b||![AIR,NS+'metal'].includes(b.typeId))return false;if(b.typeId!==AIR)b.setType(AIR);if(typeAt(d,pos(a))!==AIR)return false}
   const b=d.getBlock(pos(P.lamp));if(!b||![NS+'metal',NS+'lamp'].includes(b.typeId))return false;if(b.typeId!==NS+'lamp')b.setType(NS+'lamp');if(typeAt(d,pos(P.lamp))!==NS+'lamp'||!save(GATE,{v:1,phase:'open'}))return false;
   console.log('[lanternmap] east gate open')
  }
- if(!mark(p,'markers','gate'))return false;p.sendMessage('香灯に反応して門が開き、塔の灯がともった。中の記録を調べよう。');return true
+ if(!mark(p,'markers','gate'))return false;sendReadable(p,'香灯に反応して門が開き、塔の灯がともった。中の記録を調べよう。');return true
 }
 export const eastBlock=b=>!!findMarker(b)||!!findPlant(b);
 export function eastTap(p,b){if(!eligible(p)||!visibleBlock(p,b.location,.35,4))return false;const x=findPlant(b);if(x)return harvest(p,x);const m=findMarker(b);if(!m)return false;
  if(m.id==='gate')return openGate(p);
- if(m.id==='archive'&&gateRecord(world.getDynamicProperty(GATE))?.phase!=='open'){p.sendMessage('外の門を開けよう。');return true}
- if(!mark(p,'markers',m.id))return false;p.sendMessage('【'+labels[m.id]+'】'+textFor[m.id]);return true
+ if(m.id==='archive'&&gateRecord(world.getDynamicProperty(GATE))?.phase!=='open'){sendReadable(p,'外の門を開けよう。');return true}
+ if(!mark(p,'markers',m.id))return false;sendReadable(p,'【'+labels[m.id]+'】'+textFor[m.id]);return true
 }
 export function eastCue(p){if(!eligible(p))return null;for(const x of [...P.markers,...P.plants])if(dist(p.location,center(x))<4.3&&typeAt(p.dimension,x)===x.block&&visibleBlock(p,x,.35,4))return (labels[x.id]??labels[x.species])+'：タップ';return null}
 export function eastFieldStatus(){return {gate:gateRecord(world.getDynamicProperty(GATE)),nodes:P.plants.map(x=>({id:x.id,state:eastNodeState(x),type:typeAt(dim(),x)}))}}

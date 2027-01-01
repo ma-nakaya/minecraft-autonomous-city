@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system} from '@minecraft/server';
 import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
@@ -5,7 +6,7 @@ import {ALCHEMY_BENCH,ALCHEMY_RUNESTONE,ALCHEMY_ARCHIVE,ALCHEMY_GATE,ALCHEMY_POT
 const NS='lanternmap:',init=NS+'initialized_v2',closed=NS+'alchemy_door',air='minecraft:air';
 const exact=(a,b)=>a?.x===b.x&&a?.y===b.y&&a?.z===b.z;
 const survival=p=>{try{return p?.typeId==='minecraft:player'&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&['overworld','minecraft:overworld'].includes(p.dimension.id)&&p.getComponent('minecraft:health')?.currentValue>0}catch{return false}};
-const say=(p,t)=>{try{p.sendMessage('[錬金術] '+t)}catch{}};
+const say=(p,t)=>{try{sendReadable(p,'[錬金術] '+t)}catch{}};
 const save=(key,value)=>{world.setDynamicProperty(key,value);return world.getDynamicProperty(key)===value};
 const principal=p=>encodeURIComponent(p.name.normalize('NFC').toLowerCase());
 function inSight(p,m){return survival(p)&&typeAt(p.dimension,m)===m.type&&Math.hypot(p.location.x-(m.x+.5),p.location.y-m.y,p.location.z-(m.z+.5))<=4.3&&visibleBlock(p,m,.5,4.6)}

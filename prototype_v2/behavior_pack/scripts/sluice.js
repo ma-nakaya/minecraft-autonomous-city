@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system,BlockVolume,ItemStack} from '@minecraft/server';
 import {SLUICE_PLAN as P,SLUICE_SHA as SHA} from './sluice_plan.js';
 import {eastReady} from './east.js';
@@ -104,43 +105,43 @@ const rail=b=>b?.typeId===TYPES.weight&&P.rail.some(a=>same(b,pos(a)));
 export const sluiceBlock=b=>!!fix(b)||!!pad(b)||!!rail(b);
 const who=p=>p.name.normalize('NFC').toLowerCase();
 function claim(p,s){
- if(!s||s.stage!=='flowing'||s.pending||!verify(p.dimension,s)){p.sendMessage('水が通ってから奥の記録を調べよう。');return true}
+ if(!s||s.stage!=='flowing'||s.pending||!verify(p.dimension,s)){sendReadable(p,'水が通ってから奥の記録を調べよう。');return true}
  const name=who(p),k=REWARD+encodeURIComponent(name),r=receipt(world.getDynamicProperty(k),name),inv=p.getComponent('minecraft:inventory')?.container;
- if(!r||r.phase==='pending'){p.sendMessage('報酬記録を確認できません。再付与はしません。');return true}
- if(r.phase==='done'){p.sendMessage('水返しの証は受領済み。');return true}
- if(!inv||!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(v=>!v)){p.sendMessage('持ち物に空きを作ろう。');return true}
+ if(!r||r.phase==='pending'){sendReadable(p,'報酬記録を確認できません。再付与はしません。');return true}
+ if(r.phase==='done'){sendReadable(p,'水返しの証は受領済み。');return true}
+ if(!inv||!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(v=>!v)){sendReadable(p,'持ち物に空きを作ろう。');return true}
  if(!save(k,{...r,phase:'pending'}))return false;
- if(inv.addItem(new ItemStack(TYPES.reward,1))||!save(k,{...r,phase:'done'})){p.sendMessage('報酬付与を確認できません。再付与はしません。');return true}
- p.sendMessage('【水返しの証】古い水路は荷継ぎ場へ水を戻すための仕組み。あなたの探索記録に残した。');console.log('[lanternmap] sluice reward claimed');return true
+ if(inv.addItem(new ItemStack(TYPES.reward,1))||!save(k,{...r,phase:'done'})){sendReadable(p,'報酬付与を確認できません。再付与はしません。');return true}
+ sendReadable(p,'【水返しの証】古い水路は荷継ぎ場へ水を戻すための仕組み。あなたの探索記録に残した。');console.log('[lanternmap] sluice reward claimed');return true
 }
 export function sluiceTap(p,b){
  if(!eligible(p)||!visibleBlock(p,b.location,.35,4.5))return false;
  const d=p.dimension,s=mechanism();try{
-  if(!s||!verify(d,s)){p.sendMessage('設備に異常があります。無理に動かさないでね。');return true}
-  if(s.pending){p.sendMessage('装置の動作確認中。少し待ってね。');return true}
+  if(!s||!verify(d,s)){sendReadable(p,'設備に異常があります。無理に動かさないでね。');return true}
+  if(s.pending){sendReadable(p,'装置の動作確認中。少し待ってね。');return true}
   if(rail(b)){
    if(!same(b,pos(P.rail[s.crate])))return false;
-   const i=movementIndex(s,P.rail,p.location,p.isSneaking);if(i===null){p.sendMessage('軌条の方向からタップで押す。しゃがんで離れた位置からタップで引く。');return true}
-   if(occupied(d,P.rail[i])){p.sendMessage('重りの移動先に人や生物がいる。');return true}
-   if(!start(d,s,{kind:'move',from:s.crate,to:i})){p.sendMessage('重りの移動を確認中。');return true}p.sendMessage('重りが軌条を移動した。');return true
+   const i=movementIndex(s,P.rail,p.location,p.isSneaking);if(i===null){sendReadable(p,'軌条の方向からタップで押す。しゃがんで離れた位置からタップで引く。');return true}
+   if(occupied(d,P.rail[i])){sendReadable(p,'重りの移動先に人や生物がいる。');return true}
+   if(!start(d,s,{kind:'move',from:s.crate,to:i})){sendReadable(p,'重りの移動を確認中。');return true}sendReadable(p,'重りが軌条を移動した。');return true
   }
   const q=pad(b);if(q){
    const result=holdSummonOnPlate(world,p,{x:q.x+.5,y:q.y+1,z:q.z+.5});
-   p.sendMessage(result?'召喚獣にこの荷重盤で待つよう頼んだ（45秒）。':'重り、仲間、または自分が盤に乗ると作動する。二つを同時に押そう。');return true
+   sendReadable(p,result?'召喚獣にこの荷重盤で待つよう頼んだ（45秒）。':'重り、仲間、または自分が盤に乗ると作動する。二つを同時に押そう。');return true
   }
-  const f=fix(b)?.[0];if(f==='sign'){p.sendMessage('【水返しの工房】二枚の荷重盤で導水室を開け、導水弁を操作して水を通そう。重りは軌条方向からタップ、引くならしゃがんで少し離れる。仲間や召喚獣も使える。復旧盤で再挑戦。');return true}
+  const f=fix(b)?.[0];if(f==='sign'){sendReadable(p,'【水返しの工房】二枚の荷重盤で導水室を開け、導水弁を操作して水を通そう。重りは軌条方向からタップ、引くならしゃがんで少し離れる。仲間や召喚獣も使える。復旧盤で再挑戦。');return true}
   if(f==='reset'){
-   if(!p.isSneaking){p.sendMessage('しゃがんでタップすると装置を初期状態に戻せる。奥に人がいると復旧できない。');return true}
-   if(roomOccupied(d)||occupied(d,P.rail[0])&&s.crate!==0){p.sendMessage('奥の部屋や重りの移動先に誰かいる。安全になってから復旧してね。');return true}
-   if(start(d,s,{kind:'reset'}))p.sendMessage('水を抜き、隔門と重りを初期状態に戻した。個人報酬は残る。');return true
+   if(!p.isSneaking){sendReadable(p,'しゃがんでタップすると装置を初期状態に戻せる。奥に人がいると復旧できない。');return true}
+   if(roomOccupied(d)||occupied(d,P.rail[0])&&s.crate!==0){sendReadable(p,'奥の部屋や重りの移動先に誰かいる。安全になってから復旧してね。');return true}
+   if(start(d,s,{kind:'reset'}))sendReadable(p,'水を抜き、隔門と重りを初期状態に戻した。個人報酬は残る。');return true
   }
   if(f==='valve'){
-   if(s.stage!=='primed'){p.sendMessage(s.stage==='flowing'?'水はすでに通っている。':'二つの荷重盤で導水室を開けよう。');return true}
-   if(P.tank.some(a=>occupied(d,a))){p.sendMessage('水槽の中に誰かいる。出てから通水しよう。');return true}
-   if(start(d,s,{kind:'fill'}))p.sendMessage('水が通り、もう一つの門が開いた。');return true
+   if(s.stage!=='primed'){sendReadable(p,s.stage==='flowing'?'水はすでに通っている。':'二つの荷重盤で導水室を開けよう。');return true}
+   if(P.tank.some(a=>occupied(d,a))){sendReadable(p,'水槽の中に誰かいる。出てから通水しよう。');return true}
+   if(start(d,s,{kind:'fill'}))sendReadable(p,'水が通り、もう一つの門が開いた。');return true
   }
   if(f==='archive')return claim(p,s)
- }catch(e){if(lastError!==String(e)){lastError=String(e);console.warn('[lanternmap] sluice interaction '+lastError)}p.sendMessage('装置の状態を確認できません。');return true}
+ }catch(e){if(lastError!==String(e)){lastError=String(e);console.warn('[lanternmap] sluice interaction '+lastError)}sendReadable(p,'装置の状態を確認できません。');return true}
  return false
 }
 export function sluiceCue(p){if(!eligible(p)||!nearSite(p))return null;const s=mechanism();if(!s)return '水返しの工房：記録確認不能';const coords=[...Object.values(P.fixtures),...P.plates,pos(P.rail[s.crate])];

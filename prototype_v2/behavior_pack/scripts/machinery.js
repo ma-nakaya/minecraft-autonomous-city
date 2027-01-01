@@ -1,3 +1,5 @@
+import {readableText} from './display_ja.js';
+import {sendReadable} from './display_ja.js';
 import {world,system} from '@minecraft/server';
 import {MACHINES,initialMachine,validMachine,startMachine,finishMachine,siteValid,siteCheck,pauseMachine,resumeMachine,machineDiscovery} from './machine_rules.js';
 import {typeAt,canSee,bodyClear} from './navigation.js';
@@ -18,7 +20,7 @@ function install(d,s=null){
  const es=entities(d),tag=NS+"machine.install."+d.id;
  if(!s){if(es.c.length||es.p.length){report(d,"partial");return false}
   s={...initialMachine(),installing:"control_pending"};save(d,s);
-  const a=dim().spawnEntity(NS+d.control,d.controlPos);a.addTag(tag);a.nameTag=d.title;s={...s,installing:"part_unattempted"};save(d,s);return false
+  const a=dim().spawnEntity(NS+d.control,d.controlPos);a.addTag(tag);a.nameTag=readableText(d.title);s={...s,installing:"part_unattempted"};save(d,s);return false
  }
  if(s.installing==='control_pending'&&es.c.length===1&&es.c[0].hasTag(tag)&&close(es.c[0].location,d.controlPos,.2)&&es.p.length===0){save(d,{...s,installing:'part_unattempted'});return false}
  if(s.installing==="part_unattempted"&&es.c.length===1&&es.c[0].hasTag(tag)&&close(es.c[0].location,d.controlPos,.2)&&es.p.length===0){
@@ -32,11 +34,11 @@ function install(d,s=null){
  }
  report(d,"partial");return false
 }
-function announce(d,text){for(const p of world.getAllPlayers())if(['minecraft:overworld','overworld'].includes(p.dimension.id)&&close(p.location,d.controlPos,18))p.sendMessage(`[${d.title}] ${text}`);}
+function announce(d,text){for(const p of world.getAllPlayers())if(['minecraft:overworld','overworld'].includes(p.dimension.id)&&close(p.location,d.controlPos,18))sendReadable(p,`[${d.title}] ${text}`);}
 function press(d,player,target){if(!world.getDynamicProperty(INIT)||!close(player.location,target.location,5))return;
- const pair=checked(d),s=state(d);if(!pair||!s||pair.control.id!==target.id||!validSite(d)||s.installing){player.sendMessage(reason(d));return;}
+ const pair=checked(d),s=state(d);if(!pair||!s||pair.control.id!==target.id||!validSite(d)||s.installing){sendReadable(player,reason(d));return;}
  if(s.pause){const next=resumeMachine(s);if(!next)return;save(d,next);runs.set(d.id,{started:system.currentTick,from:pair.part.location});nextInstall.delete(d.id);report(d,'running');announce(d,'保留中の機構を再開した。');return;}
- if(s.to!==null){player.sendMessage('装置は作動中。動きを観察しよう。');return;}
+ if(s.to!==null){sendReadable(player,'装置は作動中。動きを観察しよう。');return;}
  const next=startMachine(s);if(!next)return;save(d,{...next,operator:null});runs.set(d.id,{started:system.currentTick,from:pair.part.location});nextInstall.delete(d.id);announce(d,'機構が動き始めた。');}
 function tick(d){if(system.currentTick<(nextInstall.get(d.id)||0))return;let s=state(d);if(!s||s.installing){
   if(system.currentTick>=(nextInstall.get(d.id)||0)){
@@ -62,7 +64,7 @@ export function machineFactsFor(entity){return MACHINES.filter(d=>close(entity.l
 function nativePress(ev,before){
  const d=MACHINES.find(m=>ev.target.typeId===NS+m.control);if(!d)return;
  if(before)ev.cancel=true;
- const player=ev.player,target=ev.target;system.run(()=>{try{press(d,player,target)}catch(e){report(d,'corrupt');try{player.sendMessage(reason(d))}catch{}}})
+ const player=ev.player,target=ev.target;system.run(()=>{try{press(d,player,target)}catch(e){report(d,'corrupt');try{sendReadable(player,reason(d))}catch{}}})
 }
 try{world.beforeEvents.playerInteractWithEntity.subscribe(ev=>nativePress(ev,true));}
 catch{try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>nativePress(ev,false));}catch(e){console.log('[lanternmap] machine interaction unavailable '+e)}}
@@ -75,7 +77,7 @@ export function inspectMachineTarget(player,target){
   if(!world.getDynamicProperty(INIT)||player.typeId!=="minecraft:player"||player.dimension.id!==target.dimension.id||!["overworld","minecraft:overworld"].includes(player.dimension.id))return false;
   const d=MACHINES.find(m=>target.typeId===NS+m.control);let pair,s;try{pair=d&&checked(d);s=d&&state(d)}catch{if(d)report(d,"corrupt")}
   if(!d||!close(player.location,target.location,3.5)||!canSee(dim(),player.location,d.controlPos))return false;
-  player.sendMessage("["+d.title+"] "+(!pair||!s||!validSite(d)||s.pause||s.installing?reason(d):s.to!==null?"作動中。":s.cycle>0?d.hint:"まだ記録板は見えない。装置を作動させると調べられそうだ。"));return true;
+  sendReadable(player,"["+d.title+"] "+(!pair||!s||!validSite(d)||s.pause||s.installing?reason(d):s.to!==null?"作動中。":s.cycle>0?d.hint:"まだ記録板は見えない。装置を作動させると調べられそうだ。"));return true;
  }catch{return false}
 }
 const machineTapAt=new Map();
@@ -90,10 +92,10 @@ export function handleMachineChat(player,message){
  const cmd=machineChatCommand(message);if(!cmd)return false;
  if(!world.getDynamicProperty(INIT)||!["overworld","minecraft:overworld"].includes(player.dimension.id))return false;
  const nearby=MACHINES.filter(d=>close(player.location,d.controlPos,3.5)&&canSee(dim(),player.location,d.controlPos)).sort((a,b)=>Math.hypot(player.location.x-a.controlPos.x,player.location.z-a.controlPos.z)-Math.hypot(player.location.x-b.controlPos.x,player.location.z-b.controlPos.z));
- const d=nearby[0];if(!d){player.sendMessage("装置の近くで調べてください。");return true}
- let pair,s;try{pair=checked(d);s=state(d)}catch{report(d,"corrupt")}if(!pair||!s){player.sendMessage(reason(d));return true}
+ const d=nearby[0];if(!d){sendReadable(player,"装置の近くで調べてください。");return true}
+ let pair,s;try{pair=checked(d);s=state(d)}catch{report(d,"corrupt")}if(!pair||!s){sendReadable(player,reason(d));return true}
  if(cmd==="operate")press(d,player,pair.control);
- else if(!inspectMachineTarget(player,pair.control))player.sendMessage("装置の状態を確認できません。");
+ else if(!inspectMachineTarget(player,pair.control))sendReadable(player,"装置の状態を確認できません。");
  return true
 }
 

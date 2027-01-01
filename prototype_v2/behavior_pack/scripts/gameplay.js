@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {world,system,ItemStack,GameMode} from "@minecraft/server";
 import {oceanWaterSafe,groundSafe} from './ocean.js';
 import {coastWaterSafe} from './coast.js';
@@ -42,7 +43,7 @@ export function tickWorld(){
   const facts=getWorld(),id="bridge-"+world.getAbsoluteTime()+"-"+facts.length;
   facts.push({id,time:world.getAbsoluteTime(),site:"bridge",kind:bridge?"bridge_passable":"bridge_not_passable",by:lastBuilder??"unknown",text:bridge?"旧橋の通行可能な路面が確認された":"旧橋の連続した路面が確認できない"});
   saveWorld(facts);world.setDynamicProperty(NS+"bridgeOpen",bridge);lastBuilder=null;
-  for(const p of world.getAllPlayers())if(overworld(p)&&horizontal(p.location,LAYOUT.sites.brokenBridge)<=20)p.sendMessage(bridge?"旧橋に通れる道が繋がった。":"旧橋の路面が途切れている。")
+  for(const p of world.getAllPlayers())if(overworld(p)&&horizontal(p.location,LAYOUT.sites.brokenBridge)<=20)sendReadable(p,bridge?"旧橋に通れる道が繋がった。":"旧橋の路面が途切れている。")
  }catch(e){console.log("[lanternmap] bridge observation failed: "+e)}
 }
 function starter(p){
@@ -52,8 +53,8 @@ function starter(p){
  try{const inv=p.getComponent("minecraft:inventory")?.container;if(!inv)return;
   // Persist a delivery reservation before giving the physical item. Uncertain delivery is not automatically repeated.
   p.setDynamicProperty(NS+"kit","pending");const rest=inv.addItem(new ItemStack(NS+"beam",24));p.setDynamicProperty(NS+"kit","issued");
-  p.sendMessage("近くの住民とは通常のチャットで会話できます（例: ナギ：こんにちは）。NPC宛ての発言は会話AIが処理します。");
-  p.sendMessage(rest?"建材は持ち物の空きに入る分だけ受け取りました。":"旅のための建材を受け取りました。旧橋を直すか、別の道を探してみましょう。")
+  sendReadable(p,"近くの住民とは通常のチャットで会話できます（例: ナギ：こんにちは）。NPC宛ての発言は会話AIが処理します。");
+  sendReadable(p,rest?"建材は持ち物の空きに入る分だけ受け取りました。":"旅のための建材を受け取りました。旧橋を直すか、別の道を探してみましょう。")
  }catch(e){console.log("[lanternmap] starter kit unverified: "+e)}
 }
 try{world.afterEvents.playerSpawn.subscribe(ev=>{if(ev.initialSpawn&&active())system.run(()=>starter(ev.player))})}catch(e){console.log("[lanternmap] starter event unavailable")}
@@ -72,7 +73,7 @@ function placeBridge(player,target,itemId){
   if(!current||current.typeId!==itemId||current.amount<1)return;
   const original=current.clone(),remaining=current.clone();if(current.amount>1)remaining.amount=current.amount-1;
   inv.setItem(slot,current.amount===1?undefined:remaining);
-  try{block.setType(itemId)}catch(err){if(block.typeId==="minecraft:air"){inv.setItem(slot,original);player.sendMessage("建材を置けませんでした。")};return}
+  try{block.setType(itemId)}catch(err){if(block.typeId==="minecraft:air"){inv.setItem(slot,original);sendReadable(player,"建材を置けませんでした。")};return}
   if(block.typeId!==itemId){if(block.typeId==="minecraft:air")inv.setItem(slot,original);return}
   lastBuilder=player.name;tickWorld();
  }catch(err){console.log("[lanternmap] explicit placement uncertain; no automatic retry: "+err)}
@@ -99,7 +100,7 @@ system.runInterval(()=>{
   const loc=p.location;
   if(rescueRequired(loc)&&!coastWaterSafe(p)&&!oceanWaterSafe(p)&&!groundSafe(p)){
    const saved=safePositions.get(p.id),target=saved&&bodyClear(d,saved,.42)?saved:LAYOUT.arrival;
-   if(bodyClear(d,target,.42)){p.teleport(target,{keepVelocity:false,checkForBlocks:true});p.clearVelocity?.();p.sendMessage("§7谷の外に落ちたため、安全な道へ戻りました。§r")}
+   if(bodyClear(d,target,.42)){p.teleport(target,{keepVelocity:false,checkForBlocks:true});p.clearVelocity?.();sendReadable(p,"§7谷の外に落ちたため、安全な道へ戻りました。§r")}
    continue
   }
   const v=p.getVelocity();if(Math.abs(v.y)>.04||loc.y<68||loc.y>75||!bound(loc)||!bodyClear(d,loc,.45))continue;

@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 const CHESTS=[
  {id:"inn",x:-20,y:71,z:-18,hint:"西の宿の裏手、北風の通る路地。",key:"bronze"},
  {id:"forge",x:4,y:71,z:-14,hint:"工房の外壁沿い。道具を置く場所とは少し離れている。"},
@@ -115,16 +116,16 @@ export function interactTreasure(world,ev){
   const r=claim(s,c);
   if(r.ok){
    saveLedger(world,l); // single durable mutation for key, loot and first-open
-   player.sendMessage("探索手帳に記録しました：収集品「"+r.reward.relic+"」／探索片 +"+r.reward.shards+(r.key?"／手帳の鍵「"+KEYS[r.key]+"」":"")+"（持ち物欄には入りません）");return true;
-  }else if(r.reason==="locked"){if(l.migrate)saveLedger(world,l);player.sendMessage("鍵が掛かっています。必要："+KEYS[c.locked]);}
+   sendReadable(player,"探索手帳に記録しました：収集品「"+r.reward.relic+"」／探索片 +"+r.reward.shards+(r.key?"／手帳の鍵「"+KEYS[r.key]+"」":"")+"（持ち物欄には入りません）");return true;
+  }else if(r.reason==="locked"){if(l.migrate)saveLedger(world,l);sendReadable(player,"鍵が掛かっています。必要："+KEYS[c.locked]);}
   else if(ev.sneaking??player.isSneaking){
    const hint=buyHint(s);
    if(!hint&&l.migrate)saveLedger(world,l);
-   if(hint){saveLedger(world,l);player.sendMessage("探索片 -1｜手掛かり："+hint)}
-   else player.sendMessage("新しい手掛かりはありません。");
-  }else {if(l.migrate)saveLedger(world,l);player.sendMessage("自分の箱は開封済み。しゃがんで調べると探索片1で手掛かりを購入できます。");}
-  player.sendMessage("手帳の記録： "+ledger(s));
- }catch{try{player.sendMessage("探索手帳を確認できません。報酬は再発行しません。")}catch{}}
+   if(hint){saveLedger(world,l);sendReadable(player,"探索片 -1｜手掛かり："+hint)}
+   else sendReadable(player,"新しい手掛かりはありません。");
+  }else {if(l.migrate)saveLedger(world,l);sendReadable(player,"自分の箱は開封済み。しゃがんで調べると探索片1で手掛かりを購入できます。");}
+  sendReadable(player,"手帳の記録： "+ledger(s));
+ }catch{try{sendReadable(player,"探索手帳を確認できません。報酬は再発行しません。")}catch{}}
  return true;
 }
 
@@ -162,16 +163,16 @@ export function handleTreasureChat(world,player,message){
  const cmd=treasureChatCommand(message);if(!cmd)return false;
  try{
   if(cmd==="ledger"){
-   const s=readTreasureLedger(world,player);player.sendMessage("探索手帳に保存された自分専用の記録です。持ち物欄のアイテムではありません。"+ledger(s));
-   for(const hintId of s.hints){const c=CHESTS.find(x=>x.id===hintId);if(c&&!s.opened[c.id])player.sendMessage("購入済みの手掛かり："+c.hint)}
-   player.sendMessage("箱が見える3m以内で「箱：開く」。開封済み箱では「箱：手掛かり」で探索片を使えます。");return true;
+   const s=readTreasureLedger(world,player);sendReadable(player,"探索手帳に保存された自分専用の記録です。持ち物欄のアイテムではありません。"+ledger(s));
+   for(const hintId of s.hints){const c=CHESTS.find(x=>x.id===hintId);if(c&&!s.opened[c.id])sendReadable(player,"購入済みの手掛かり："+c.hint)}
+   sendReadable(player,"箱が見える3m以内で「箱：開く」。開封済み箱では「箱：手掛かり」で探索片を使えます。");return true;
   }
-  if(!["overworld","minecraft:overworld"].includes(player.dimension.id)){player.sendMessage("近くに隠し箱がありません。");return true}
+  if(!["overworld","minecraft:overworld"].includes(player.dimension.id)){sendReadable(player,"近くに隠し箱がありません。");return true}
   const c=CHESTS.filter(c=>chestDistance(player,c)<=3&&world.getDynamicProperty(TAG+".installed."+c.id)===true&&typeAt(player.dimension,c)===type(c)&&canSeeChest(player,c)).sort((a,b)=>chestDistance(player,a)-chestDistance(player,b))[0];
-  if(!c){player.sendMessage("見える位置の箱から3m以内に近づいてください。");return true}
-  if(cmd==="hint"){const s=readTreasureLedger(world,player);if(!s.opened[c.id]){player.sendMessage("先に自分の箱を開けてください。");return true}}
+  if(!c){sendReadable(player,"見える位置の箱から3m以内に近づいてください。");return true}
+  if(cmd==="hint"){const s=readTreasureLedger(world,player);if(!s.opened[c.id]){sendReadable(player,"先に自分の箱を開けてください。");return true}}
   const b=block(player.dimension,c);if(b)interactTreasure(world,{player,block:b,sneaking:cmd==="hint",isFirstEvent:true});
- }catch{try{player.sendMessage("探索手帳を確認できません。報酬は再発行しません。")}catch{}}
+ }catch{try{sendReadable(player,"探索手帳を確認できません。報酬は再発行しません。")}catch{}}
  return true;
 }
 

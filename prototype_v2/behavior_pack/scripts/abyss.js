@@ -1,3 +1,4 @@
+import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {publishBattle} from "./battle_display.js";
 import {world,system} from '@minecraft/server';
@@ -46,7 +47,7 @@ function tick(){
  const choices=ps.map(p=>({p,id:p.id,pos:p.location,eligible:eligible(d,p),sensed:visible(d,a,p.location)||distance(a,p.location)<=RISK.hear}));
  let t=chooseTarget({x:a.x,y:a.y+1.45,z:a.z},choices,target);
  if(!t){if(target)report('return');target=null;wind=null;flags(e,false,false);const angle=now/300,patrol={x:HOME.x+Math.sin(angle)*7,y:HOME.y+Math.sin(angle*.7),z:HOME.z+Math.cos(angle)*7};if(!move(d,e,patrol,RISK.cruise))move(d,e,HOME,RISK.cruise);return}
- if(target!==t.id){target=t.id;wind=null;report('pursuit');try{t.p.sendMessage('遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
+ if(target!==t.id){target=t.id;wind=null;report('pursuit');try{sendReadable(t.p,'遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
  updateHealthTag(e,"遠潮の巨影");
  publishBattle("abyss",[{player:t.p,key:e.id,entities:[e],warning:wind?.id===t.id?"海面・浅瀬へ！":""}]);
  flags(e,true,!!wind);
@@ -63,7 +64,7 @@ function tick(){
  }
  if(canHit&&now>=cool&&(hits.get(t.id)??0)<=now){
   brake(e);face(e,a,t.pos);wind={id:t.id,due:now+RISK.wind};flags(e,true,true);
-  try{t.p.sendMessage('巨影が身を反らす！ 今すぐ横へ逃げろ。')}catch{};playCue(t.p,'abyss_windup',.8);console.log('[lanternmap] abyss windup');return
+  try{sendReadable(t.p,'巨影が身を反らす！ 今すぐ横へ逃げろ。')}catch{};playCue(t.p,'abyss_windup',.8);console.log('[lanternmap] abyss windup');return
  }
  if(canHit){brake(e);face(e,a,t.pos);return}
  const wanted=goal(t.pos);if(!move(d,e,wanted,riskSpeed(t.pos)))move(d,e,HOME,RISK.cruise)
