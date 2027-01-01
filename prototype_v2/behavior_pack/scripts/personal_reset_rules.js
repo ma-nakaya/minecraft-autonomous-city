@@ -9,7 +9,7 @@ export const resetKey=who=>N+'personal.reset.v1.'+encodeURIComponent(who);
 export const resetPrincipal=name=>typeof name==='string'&&/^[A-Za-z0-9_ -]{1,32}$/.test(name)?name.trim().normalize('NFC').toLowerCase():null;
 const own=(x,k)=>Object.hasOwn(x,k);
 function oceanKey(who){let h=2166136261;for(const k of who){h^=k.codePointAt(0);h=Math.imul(h,16777619)}return N+'ocean.survey.v1.'+(h>>>0).toString(16)}
-const prefix=[N+'mine.player.v1.',N+'drain.discovery.v2.',N+'ground_tile.',N+'east.player.v1.',N+'trial.personal.v2.',N+'exploration.v1.',N+'traveler_map.v1.',N+'tutorial.player.v1.',N+'summon.last.v1.',N+'sky.basin.discovery.v1.',N+'waterworks.reward.v1.',N+'camp01.player.v1.',N+'reed.cistern.discovery.v1.',N+'basin.annex.discovery.v1.',N+'intro.v1.',N+'alchemy.archive.read',N+'northwood.archive.'];
+const prefix=[N+'mine.player.v1.',N+'drain.discovery.v2.',N+'ground_tile.',N+'east.player.v1.',N+'trial.personal.v2.',N+'exploration.v1.',N+'traveler_map.v1.',N+'opening.station.player.v1.',N+'tutorial.player.v1.',N+'summon.last.v1.',N+'sky.basin.discovery.v1.',N+'waterworks.reward.v1.',N+'camp01.player.v1.',N+'reed.cistern.discovery.v1.',N+'basin.annex.discovery.v1.',N+'intro.v1.',N+'alchemy.archive.read',N+'northwood.archive.'];
 export function resetPlan(world,who,archive){
  if(resetPrincipal(who)!==who||typeof archive!=='string'||archive.length>128||archive===who)throw Error('invalid reset target');
  const pp={name:who},ids=world.getDynamicPropertyIds(),hashed=new Set([coastRecordKey(pp),treasureLedgerKey(pp),oceanKey(who)]),edits=[];

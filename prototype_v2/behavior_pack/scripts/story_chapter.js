@@ -1,3 +1,4 @@
+import {stationReport,stationReported} from './opening_station_rules.js';
 import {sendReadable} from './display_ja.js';
 // Authored story facts are revealed by physical evidence, never by an arbitrary chat completion.
 // Every change is additive, in one independent world dynamic property. This file never places,
@@ -215,6 +216,7 @@ export function handleStoryChat(world,player,message){
     (role==="mitsu"?" ミツは全面開通ではなく、少量の物資を運ぶ荷さばき台を検討する。":" 工房のミツにも伝えると、小規模な開拓を検討できる。");
   }
   if(changed)save(world,s);
+  if(cmd==='witness:nagi'&&stationReport(world,player.name,nearbyResident(player,'nagi')))text='ナギ：この荷札……父が使っていた印だ。父は突然姿を消した。探してくれる？ 古い荷運び場にも父の手がかりが残っているかもしれない。';
   send(player,text);
   return true;
  }catch{send(player,"物語の記録を確定できなかった。保存状況を確認してから再度試そう。");return true}
@@ -260,7 +262,8 @@ export function storyFactsFor(world,e){
   if(!id)return [];
   const out=[];
   // Authored personal testimony, not a claim that another player observed or solved it.
-  if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、祖母を探している。周囲の人から「そんな人はいなかった」と言われ、自分も祖母の顔を忘れ始めている。祖母の行方と異変の原因は未確認。旅人が助けたという記録はまだない。'});
+  if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、突然姿を消した父を探している。周囲の人から「そんな人はいなかった」と言われ、自分も父の顔を忘れ始めている。父の行方と異変の原因は未確認。祖母への手紙は別の出来事。'});
+  if(id==='nagi'&&stationReported(world))out.push({id:'story2-faded-tag',site:'arrival',text:'旅人が配達台の灯をつけ、かすれた荷札の裏に残ったナギの名前を報告した。ナギは父の印だと気づいたが、父の行方と犯人はまだ確認できていない。'});
   if(id==='yuno')out.push({id:'story2-yuno-memory',site:'oldSettlement',text:'ユノ本人は、旧道を地図から外したことと、今の不可解な記憶の消失は別の出来事だと考えている。記憶消失の原因・犯人は知らない。'});
   if(s.label&&s.knownLabel.includes(id))out.push({id:"story1-label",site:"dispatch",text:`旅人が第${s.label.day}日付の旧宿場の荷札を調べて話を聞いた。荷物が実際に配送されたとは確認していない。`});
   if(s.knownReport.includes(id))out.push({id:"story1-report",site:"oldSettlement",text:"旅人が旧宿場の灯塔とユノの証言を確かめ、旧宿場には住民が暮らすこと、道の拡張と事故を経て地図から外したことを報告した。"});
