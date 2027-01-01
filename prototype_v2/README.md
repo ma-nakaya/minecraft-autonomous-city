@@ -73,3 +73,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [東の街道のイワセトカゲと岩陰 v0.85](docs/EASTWAY_RIDGE_LIFE_V0850.md)
 
 - [泉の森の水番イオ・渡り商会 v0.104.0](docs/SPRING_KEEPER_V1040.md)：実際の生活動作・書付と章進行。
+
+- [巡り手の使いとの遭遇 v0.105.0](docs/SPRING_DISPATCH_V1050.md)：実際の攻防・退避と個人別の荷札。
