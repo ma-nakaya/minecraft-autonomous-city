@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {canForage,abilityText,locateReadyWood} from '../behavior_pack/scripts/summon_ability_rules.js';
+import {NODES} from '../behavior_pack/scripts/forage_rules.js';
+const node=NODES[0], p={x:node.pos.x+4.5,y:node.pos.y+.5,z:node.pos.z+.5};
+const ready={v:1,phase:'ready',due:0,harvests:0};
+const type=q=>q.y===node.pos.y?node.block:'lanternmap:ground';
+test('only mete at level 3 can use, clear future milestone',()=>{assert.equal(canForage({species:'mete',level:2}),false);assert.equal(canForage({species:'mete',level:3}),true);assert.equal(canForage({species:'kokuashi',level:20}),false);assert.match(abilityText({species:'mete',level:2}),/Lv3/)});
+test('actual ready node near companion gives direction and approximate distance',()=>{const x=locateReadyWood([node],p,()=>ready,type);assert.equal(x.status,'found');assert.equal(x.direction,'西');assert.equal(x.meters,4)});
+test('cooldown, displaced blocks, unsupported or unloaded sites, invalid state and out-of-range do not show false target',()=>{assert.equal(locateReadyWood([node],p,()=>({...ready,phase:'cooldown'}),type).status,'none');assert.equal(locateReadyWood([node],p,()=>ready,()=>null).status,'unknown');assert.equal(locateReadyWood([node],p,()=>ready,()=> 'minecraft:air').status,'unknown');assert.equal(locateReadyWood([node],p,()=>undefined,type).status,'unknown');assert.equal(locateReadyWood([node],{...p,x:p.x+40},()=>{throw Error('far read')},type).status,'none');assert.equal(locateReadyWood([node],{...p,y:p.y+10},()=>{throw Error('far read')},type).status,'none')});
