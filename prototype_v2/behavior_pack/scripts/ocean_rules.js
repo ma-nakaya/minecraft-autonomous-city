@@ -2,7 +2,7 @@ import {WATER,AIR} from './coast_rules.js';
 export const SEA_BOUNDS=Object.freeze({minX:-32,maxX:48,minZ:-207,maxZ:-143});
 export const HOME=Object.freeze({x:13.5,y:-35,z:-181.5});
 export const ENTITY='lanternmap:abyss_glider',TAG='abyss:';
-export const RISK={acquire:29,retain:36,hear:6,cruise:.17,pursuit:.38,outer:.47,wind:28,cooldown:110,damage:18,reach:4.6};
+export const RISK={acquire:48,retain:58,hear:7,cruise:.24,pursuit:.70,outer:.84,wind:10,tailWind:14,cooldown:58,damage:18,reach:6.8};
 const inside=(p,b)=>p.x>=b.minX&&p.x<b.maxX&&p.z>=b.minZ&&p.z<b.maxZ;
 export function seaArea(p){return p&&Number.isFinite(p.y)&&p.y>=-48&&p.y<-22&&inside(p,SEA_BOUNDS)}
 export function seaWet(p,type){return seaArea(p)&&WATER.has(type)}
@@ -29,7 +29,31 @@ export function chooseTarget(pos,players,retained){
  const known=players.find(v=>v.id===retained&&v.eligible&&v.sensed&&distance(pos,v.pos)<=RISK.retain);
  return known||players.filter(v=>v.eligible&&v.sensed&&distance(pos,v.pos)<=RISK.acquire).sort((a,b)=>distance(pos,a.pos)-distance(pos,b.pos))[0]||null
 }
-export function attackAllowed(target,beast,visible,eligible){return !!target&&eligible&&visible&&distance({x:beast.x,y:beast.y+1.45,z:beast.z},target)<=RISK.reach}
+// Models use local -Z for the head and +Z for the long tail. Bedrock yaw 0
+// faces world +Z; positive yaw turns toward -X. Attack frame locks at windup.
+export function attackFrame(beast,target,kind='bite'){
+ const yaw=Math.atan2(beast.x-target.x,target.z-beast.z)*180/Math.PI+(kind==='tail'?180:0);
+ return {yaw:((yaw+540)%360)-180,kind};
+}
+export function strikeVolume(target,beast,yaw,kind){
+ if(!target||!beast||!Number.isFinite(yaw))return false;
+ const a=yaw*Math.PI/180,dx=target.x-beast.x,dz=target.z-beast.z;
+ const forward=dx*(-Math.sin(a))+dz*Math.cos(a),side=Math.abs(dx*Math.cos(a)+dz*Math.sin(a));
+ // Jaw tip ~3.7 blocks forward; lunging bite encompasses approach and jaw.
+ // Tail extends ~7.7 blocks aft, wide lateral sweep through its three joints.
+ if(Math.abs(target.y-(beast.y+1.45))>2.8)return false;
+ if(kind==='bite')return forward>=.6&&forward<=6.8&&side<=3.0;
+ if(kind==='tail')return forward<=-.6&&forward>=-9.0&&side<=4.4;
+ return false;
+}
+export function attackAllowed(target,beast,visible,eligible){const f=target&&attackFrame(beast,target);return !!f&&eligible&&visible&&strikeVolume(target,beast,f.yaw,f.kind)}
+export function attackChoice(beast,target,previous){
+ // Every other close approach can use the long tail; mouth is the first attack.
+ const kind=previous==='bite'?'tail':'bite',f=attackFrame(beast,target,kind);
+ // Begin inside the hit volume, leaving slack for inertia/contact and a short dodge.
+ const r=Math.hypot(target.x-beast.x,target.z-beast.z);
+ return r<=(kind==='bite'?6.15:8.3)&&Math.abs(target.y-(beast.y+1.45))<=2.4&&strikeVolume(target,beast,f.yaw,kind)?f:null;
+}
 export function verifyOptions(entry,index,cursor,resume,waterStart){
  const wet=entry[6]==='minecraft:water';
  if(index<cursor)return wet?[...WATER]:[entry[6]];

@@ -1,0 +1,184 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.abyss_glider.swim": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*65)*3"
+          ]
+        },
+        "fin_left": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time*105)*16"
+          ]
+        },
+        "fin_right": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin(query.anim_time*105)*16"
+          ]
+        },
+        "tail1": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*125)*16",
+            0
+          ]
+        },
+        "tail2": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*125-50)*22",
+            0
+          ]
+        },
+        "tail3": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*125-95)*28",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.abyss_glider.bite_open": {
+      "loop": true,
+      "bones": {
+        "jaw": {
+          "rotation": [
+            -48,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            -5,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.abyss_glider.bite_snap": {
+      "loop": true,
+      "bones": {
+        "jaw": {
+          "rotation": [
+            6,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            4,
+            0,
+            0
+          ],
+          "position": [
+            0,
+            0,
+            -10
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.abyss_glider.tail_coil": {
+      "loop": true,
+      "bones": {
+        "tail1": {
+          "rotation": [
+            0,
+            -34,
+            0
+          ]
+        },
+        "tail2": {
+          "rotation": [
+            0,
+            -32,
+            0
+          ]
+        },
+        "tail3": {
+          "rotation": [
+            0,
+            -30,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.abyss_glider.tail_swipe": {
+      "animation_length": 0.3,
+      "loop": true,
+      "bones": {
+        "tail1": {
+          "rotation": {
+            "0.0": [
+              0,
+              -30,
+              0
+            ],
+            "0.12": [
+              0,
+              15,
+              0
+            ],
+            "0.28": [
+              0,
+              38,
+              0
+            ]
+          }
+        },
+        "tail2": {
+          "rotation": {
+            "0.0": [
+              0,
+              -26,
+              0
+            ],
+            "0.12": [
+              0,
+              24,
+              0
+            ],
+            "0.28": [
+              0,
+              32,
+              0
+            ]
+          }
+        },
+        "tail3": {
+          "rotation": {
+            "0.0": [
+              0,
+              -22,
+              0
+            ],
+            "0.12": [
+              0,
+              33,
+              0
+            ],
+            "0.28": [
+              0,
+              29,
+              0
+            ]
+          }
+        }
+      }
+    }
+  }
+}
