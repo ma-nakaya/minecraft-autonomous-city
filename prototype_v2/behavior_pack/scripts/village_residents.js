@@ -1,3 +1,4 @@
+import {chapterWitnessAvailable,chapterWitness} from './ground_chapter.js';
 import {world,system} from '@minecraft/server';
 import {ActionFormData} from '@minecraft/server-ui';
 import {tradeOwner as owner,tradeInventory as inventory,inventorySignature as sig,writeInventorySlot as editSlot} from './trade_inventory.js';
@@ -147,12 +148,13 @@ export function villageCounterTap(p,b){
  const f=new ReadableForm(ActionFormData).title('ルナの宿・食料交換').body('食料の在庫 '+s.stock.meals+' 個\n建材1個を携帯食1個と交換できるよ。').button('建材1個で携帯食1個').button('閉じる');
  f.show(p).then(r=>{if(!r.canceled&&r.selection===0){const result=performVillageTrade(p);sendReadable(p,resultText[result.status]??'交換を確認できません。')}}).catch(()=>{}).finally(()=>openForms.delete(p.id));return true
 }
+export function villageChapterTalk(p,e){try{const a=actors.get('runa'),q=pos(e);if(!a||!q||!region(p.location)||!["survival","adventure"].includes(String(p.getGameMode()).toLowerCase())||p.dimension.id!==e.dimension.id||!known(a,e)||e.getProperty(N+"lying")===true||dist(p.location,q)>4.3||!canSee(d(),p.location,q)||!chapterWitnessAvailable(p))return false;return chapterWitness(p)}catch{return false}}
 export function villageTap(p,e){try{if(e?.typeId!==TYPE)return false;const a=[...actors.values()].find(x=>known(x,e)),loc=pos(e);if(!a||!loc||!region(p.location)||dist(p.location,loc)>4.3||!canSee(d(),p.location,loc))return false;
  const now=system.currentTick;if((taps.get(p.id)??-100)+12>now)return true;taps.set(p.id,now);
  system.run(()=>{if(!known(a,e)||dist(p.location,e.location)>4.3)return;a.talkUntil=system.currentTick+80;faceToward(e,p.location);const s=read();if(!s){sendReadable(p,a.r.name+'：今は倉庫の記録を確認できないよ。');return}const text=a.r.id==='runa'?'宿へようこそ。休むなら食堂のイスを使ってね。':'この里の畑を育て、宿へ運んでいるよ。';sendReadable(p,a.r.name+'：'+text+'（食料 '+s.stock.meals+' / 穀物 '+s.stock.grain+'）');
  if(openForms.has(p.id))return;openForms.add(p.id);forms++;
- const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button(a.r.id==='runa'?'食料を交換する':'閉じる');
- f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried);if(r.selection===2&&a.r.id==='runa')system.runTimeout(()=>{try{const b=d().getBlock(COUNTER);if(!villageCounterTap(p,b))sendReadable(p,'受付の前で話そう。')}catch{}},2)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
+ const f=new ReadableForm(ActionFormData).title(a.r.name).body(text).button(a.r.id==='runa'?'休み方':'畑について').button('今の在庫').button(a.r.id==='runa'?'食料を交換する':'閉じる');const story=a.r.id==='runa'&&chapterWitnessAvailable(p);if(story)f.button('古い書付を見せる');
+ f.show(p).then(r=>{if(r.canceled||!known(a,e)||!pos(e)||dist(p.location,e.location)>4.3)return;const current=read();if(r.selection===0)sendReadable(p,a.r.name==='ルナ'?'食堂のイスをタップして、5秒ほど休んでね。':'畑の穀物を収穫して宿へ届けるよ。');if(r.selection===1&&current)sendReadable(p,'穀物 '+current.stock.grain+' / 食料 '+current.stock.meals+' / 運搬中 '+current.stock.carried);if(r.selection===3&&story){villageChapterTalk(p,e);return}if(r.selection===2&&a.r.id==='runa')system.runTimeout(()=>{try{const b=d().getBlock(COUNTER);if(!villageCounterTap(p,b))sendReadable(p,'受付の前で話そう。')}catch{}},2)}).catch(()=>{}).finally(()=>openForms.delete(p.id))});return true
  }catch{return false}}
 try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId===TYPE&&ev.damageSource?.damagingEntity?.typeId==='minecraft:player'){ev.cancel=true;if(ev.damageSource.cause==='entityAttack')villageTap(ev.damageSource.damagingEntity,ev.hurtEntity)}})}catch{}
 try{world.afterEvents.entityHitEntity.subscribe(ev=>villageTap(ev.damagingEntity,ev.hitEntity))}catch{}
