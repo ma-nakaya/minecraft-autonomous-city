@@ -22,7 +22,7 @@ import {ModalFormData,ActionFormData} from "@minecraft/server-ui";
 import {LAYOUT} from "./layout.js";
 import {PROFILES,PROFILE_BY_ID} from "./profiles.js";
 import {createState,loadState,record,updateNeeds,receiveMessage,makeSnapshot,beginDecision,setPhase,advanceActionClock,endAction,finishWork,finishRestock,finishEating,finishConversation,sleepInvariant,sleepFinish,wake,isNight,distance,clean} from "./engine.js";
-import {horizontal,planWalkSteps,typeAt,clearAt,clearLine,canSee,faceToward,nextMotion,stopMotion} from "./navigation.js";
+import {horizontal,planWalkSteps,typeAt,clearAt,bodyClear,clearLine,canSee,faceToward,nextMotion,stopMotion} from "./navigation.js";
 import {tickOuter,outerDangerAt} from "./outer.js";
 import {tickCreatures,registerCreatureHit} from "./creature.js";
 import {conversationChoices} from "./conversation_menu.js";
@@ -636,9 +636,9 @@ function act(e,s,actors){
  const anchor=returnAnchor(s);if(anchor&&!a.crossing&&!a.crossed&&!passageTarget(s,e)){const cross=beginCrossing(e.location,anchor);if(cross){a.crossing=cross;store(s);trips.delete(id);routeJobs.delete(id);log(id+" ridge crossing "+cross.dir)}}
  const priorTrip=trips.get(id),cachedDest=!passageTarget(s,e)&&!a.crossing&&!isSpeech(a)&&priorTrip?.action===a.id&&system.currentTick-(priorTrip.verifiedAt??-100)<20?priorTrip.dest:null;
  const dest=cachedDest??destination(s,actors);if(priorTrip&&!cachedDest&&dest)priorTrip.verifiedAt=system.currentTick;if(!dest){fail(s,e,"目的地が現在利用できない");return}
- const pass=passageTarget(s,e),talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=pass||a.crossing ? .28 : talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
+ const pass=passageTarget(s,e),talk=["approach_talk","reply","offer_letter"].includes(a.kind),d=distance(e.location,dest),threshold=pass||a.crossing||DUTIES[a.target]?.economy ? .28 : talk?(sessions.get(id)?.human&&a.kind==="reply"?chatRange:3.2):0.65;
  if(a.kind==="guide"&&d<=ARRIVAL_NPC){stopMotion(e);return}
- if(d<=threshold&&(!talk||canSee(dim(),e.location,dest))){
+ if(d<=threshold&&(!talk||canSee(dim(),e.location,dest))&&(!DUTIES[a.target]?.economy||bodyClear(dim(),e.location))){
   if(cachedDest&&!destination(s,actors)){fail(s,e,"目的地が現在利用できない");return}
   stopMotion(e);trips.delete(id);routeJobs.delete(id);
   if(pass&&pass.inbound&&pass.idx>0){a.passageIn=pass.idx-1;store(s);return}

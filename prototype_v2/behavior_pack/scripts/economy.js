@@ -56,7 +56,7 @@ export function economySite(id,jobId,personal,{available=true}={}){
 }
 export function performEconomy(jobId,e,actionId,tick,personal){
  const j=ECONOMY_JOBS[jobId],z=j&&ZONES.find(x=>x.id===j.zone);if(!j||personal?.id!==j.resident)return {status:"unavailable"};
- try{const d=dim(),s=read(z);if(!s||!over(e.dimension)||e.typeId!==NS+"resident"||!e.hasTag(NS+"npc."+j.resident)||distance(e.location,j.pos)>.85||!bodyClear(d,j.pos))return {status:"unavailable"};
+ try{const d=dim(),s=read(z);if(!s||!over(e.dimension)||e.typeId!==NS+"resident"||!e.hasTag(NS+"npc."+j.resident)||distance(e.location,j.pos)>.85||!bodyClear(d,j.pos)||!bodyClear(d,e.location))return {status:"unavailable"};
   // Exact action receipt enables recovery after the shared ledger is committed but the resident state was not saved.
   if(receipt(s,z,j.op,j.resident,actionId))return {status:"complete"};
   if(j.op==="collect"&&(personal.stock.meal??0)>=2)return {status:"unavailable"};

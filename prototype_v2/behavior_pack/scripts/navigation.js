@@ -32,6 +32,18 @@ const point=(x,y,z)=>({x:x+.5,y,z:z+.5});
 const key=(x,y,z)=>x+","+y+","+z;
 const coord=p=>[Math.floor(p.x),footY(p.y),Math.floor(p.z)];
 // Bounded, actual block-based A*. Unlike nearest-waypoint routing this cannot choose an anchor through a wall.
+// A resident may stop partly overlapping a small work crate. Escape only
+// that existing overlap on the same loaded, supported floor; never enter a
+// new obstruction, climb, teleport, cross a door/wall, or cross unsafe terrain.
+const EGRESS_FIXTURES=new Set(['lanternmap:meal_crate','lanternmap:empty_crate','lanternmap:grain_crate','lanternmap:wood_trade_crate','lanternmap:parts_trade_crate','lanternmap:home_stool']);
+function fixtureContacts(dim,p){const y=footY(p.y),cells=new Set(),seen=new Set();
+ for(const [dx,dz] of [[0,0],[-.34,-.34],[-.34,.34],[.34,-.34],[.34,.34]]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(unsafe(typeAt(dim,{x,y:y-1,z})))return null;for(let j=0;j<2;j++){const t=typeAt(dim,{x,y:y+j,z});if(!t)return null;if(AIR.has(t))continue;if(!EGRESS_FIXTURES.has(t))return null;cells.add(key(x,y+j,z));}}
+ return cells;
+}
+export function fixtureExit(dim,from,to,allow=()=>true){const dist=horizontal(from,to);if(dist<.05||dist>1.25||Math.abs(from.y-to.y)>.15||!bodyClear(dim,to))return false;const start=fixtureContacts(dim,from);if(!start?.size)return false;
+ const n=Math.max(6,Math.ceil(dist*8));for(let i=0;i<=n;i++){const t=i/n,p={x:from.x+(to.x-from.x)*t,y:from.y,z:from.z+(to.z-from.z)*t};if(!allow(p))return false;const contacts=fixtureContacts(dim,p);if(!contacts||[...contacts].some(k=>!start.has(k)))return false;}return true
+}
+export function fixtureExitPoint(dim,from,allow=()=>true){const [x,y,z]=coord(from);const candidates=[[0,0],[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dz])=>point(x+dx,y,z+dz)).sort((a,b)=>horizontal(from,a)-horizontal(from,b));return candidates.find(p=>fixtureExit(dim,from,p,allow))??null}
 export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlice=16,talkReach=2.6,allow=()=>true}={}){
  const batch=Math.max(1,Math.min(64,nodesPerSlice));let checks=0,sliceStart=Date.now();const due=()=>Date.now()-sliceStart>=8;
  const underlying=dim,blocks=new Map();
@@ -53,6 +65,7 @@ export function* planWalkSteps(dim,from,to,{talk=false,maxNodes=480,nodesPerSlic
   if(solid(x,y,z))goals.add(key(x,y,z))
  }
  if(!goals.size)return null;
+ const escape=bodyClear(dim,from)?null:fixtureExitPoint(dim,from,allow);if(escape){[sx,sy,sz]=coord(escape);settling=escape;}
  if(!solid(sx,sy,sz)){
   // A resident can be caught one block above a walkable floor while falling.
   // Do not teleport or plan through an unverified cell: allow gravity to
@@ -112,7 +125,7 @@ export function stepCorridor(dim,from,to){
 export function nextMotion(entity,dim,wp){const loc=entity.location,d=horizontal(loc,wp);if(d<.08)return {ok:true};const vx=(wp.x-loc.x)/d,vz=(wp.z-loc.z)/d;
  const ahead={x:loc.x+vx*Math.min(.52,d),y:loc.y,z:loc.z+vz*Math.min(.52,d)};
  const delta=Math.round(wp.y-footY(loc.y));
- let hop=false;if(!bodyClear(dim,ahead)){if(delta>0&&bodyClear(dim,{...ahead,y:footY(loc.y)+1}))hop=true;else if(delta<0&&bodyClear(dim,{...ahead,y:footY(loc.y)-1})){}else if(stepCorridor(dim,loc,wp)){hop=wp.y>loc.y+.12}else return {ok:false,reason:"blocked or unloaded"}}
+ let hop=false;if(!bodyClear(dim,ahead)){if(delta>0&&bodyClear(dim,{...ahead,y:footY(loc.y)+1}))hop=true;else if(delta<0&&bodyClear(dim,{...ahead,y:footY(loc.y)-1})){}else if(fixtureExit(dim,loc,wp)){}else if(stepCorridor(dim,loc,wp)){hop=wp.y>loc.y+.12}else return {ok:false,reason:"blocked or unloaded"}}
  const speed=Math.min(.16,Math.max(.026,d*.19));try{const v=entity.getVelocity();entity.applyImpulse({x:vx*speed-v.x,y:hop?Math.max(0,.40-v.y):0,z:vz*speed-v.z});faceToward(entity,wp);return {ok:true}}catch(e){return {ok:false,reason:"motion API failed: "+e}}
 }
 export function stopMotion(entity){try{const v=entity.getVelocity();entity.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}
