@@ -1,11 +1,11 @@
-import {groundTileInstall,groundTileStatus,groundTileBlock,groundTileTap} from "./ground_tile.js";
+import {groundTileInstall,groundTileStatus,groundTileBlock,groundTileTap,groundVillageFacility} from "./ground_tile.js";
 import {isWhistle,protectBasicSlot,protectBasicInventory} from './whistle_rules.js';
 import {crowdFree,movingClear,residentRecoveryPoint,residentAhead,RESIDENT_GAP} from './resident_space.js';
 import {merchantStatus,merchantTap} from './merchant.js';
 import {merchantBuildInstall,merchantBuildStatus} from './merchant_build.js';
 import {sendReadable,readableActionBar,ReadableForm} from './display_ja.js';
 import {hungerSnapshot,FOOD_GUIDE} from './hunger_rules.js';
-import {artisanBench,restSeat,facilitySign,facilitySignTap,createInnRest} from "./facility_use.js";
+import {artisanBench,restSeat,facilitySign,facilitySignTap,createInnRest,configureGroundFacilities} from "./facility_use.js";
 import {innWorkshopInstall,innWorkshopStatus} from "./inn_workshop.js";
 import {marketFacilityInstall,marketFacilityStatus} from "./market_facility.js";
 import {shrineInstallKick,shrineStatus} from "./trial_shrine.js";
@@ -296,8 +296,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"battle_display_status"&&isServerEvent(ev))system.run(()=>log("battle display status "+JSON.stringify(battleDisplayStatus())));
  if(ev.id===NS+"tutorial_status"&&isServerEvent(ev))system.run(()=>log("tutorial status "+JSON.stringify(tutorialStatus())));
  if(ev.id===NS+"tutorial_live_status"&&isServerEvent(ev))system.run(()=>log("tutorial live status "+JSON.stringify(tutorialLiveStatus())));
- if(ev.id===NS+"ground_tile_install"&&isServerEvent(ev))system.run(()=>log("ground tile install "+groundTileInstall()));
- if(ev.id===NS+"ground_tile_status"&&isServerEvent(ev))system.run(()=>log("ground tile status "+JSON.stringify(groundTileStatus())));
+ if(ev.id===NS+"ground_tile_install"&&isServerEvent(ev))system.run(()=>log("ground tile install "+groundTileInstall(ev.message)));
+ if(ev.id===NS+"ground_tile_status"&&isServerEvent(ev))system.run(()=>log("ground tile status "+JSON.stringify(groundTileStatus(ev.message))));
  if(ev.id===NS+"sluice_install"&&isServerEvent(ev))system.run(()=>log("sluice install "+beginSluiceInstall()));
  if(ev.id===NS+"sluice_status"&&isServerEvent(ev))system.run(()=>log("sluice status "+JSON.stringify(sluiceStatus())));
  if(ev.id===NS+"sluice_mech_status"&&isServerEvent(ev))system.run(()=>log("sluice mech status "+JSON.stringify(sluiceMechStatus())));
@@ -879,10 +879,11 @@ function onPlayerInput(player,entity,id,source="interact"){
  })
 }
 try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:cache_open",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&treasureBlock(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("treasure custom component unavailable")}
-try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&homeFurnitureTarget(event.block))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
+try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registerCustomComponent("lanternmap:home_inspect",{onPlayerInteract:event=>{if(world.getDynamicProperty(INIT)&&event.player&&(restSeat(event.block)||homeFurnitureTarget(event.block)))takeOpeningTap(event.player,event.block.location)}})})}catch(err){log("home furniture custom component unavailable")}
+configureGroundFacilities(groundVillageFacility);
 const innRest=createInnRest({world,system,ready:()=>world.getDynamicProperty(INIT)===true&&homeInteriorStatus(world).status==="complete"});
 const lastOpeningTap=new Map();
- function investigationBlock(b){return groundTileBlock(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return groundTileBlock(b)||restSeat(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
@@ -911,7 +912,7 @@ const lastOpeningTap=new Map();
  }catch{}})}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_sign",{onPlayerInteract:event=>{if(event.player&&facilitySign(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility sign component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&interiorInspectTarget(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&(restSeat(event.block)||interiorInspectTarget(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&(drainTarget(event.block)||tutorialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(tutorialBlock(event.block)||sluiceBlock(event.block)||eastBlock(event.block)||forageBlock(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}

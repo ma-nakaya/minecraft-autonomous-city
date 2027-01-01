@@ -1,9 +1,11 @@
 import {world,system,BlockVolume} from '@minecraft/server';
-import {GROUND_TILE as P,GROUND_TILE_SHA as SHA} from './ground_tile_plan.js';
+import {GROUND_VILLAGE as VILLAGE,GROUND_VILLAGE_SHA as VILLAGE_SHA} from './ground_village_plan.js';
+import {GROUND_TILE as MEADOW,GROUND_TILE_SHA as MEADOW_SHA} from './ground_tile_plan.js';
 import {journal,WATER,AIR} from './coast_rules.js';
 import {typeAt,canSee} from './navigation.js';
 import {sendReadable} from './display_ja.js';
 import {sluiceReady} from './sluice.js';
+function makeTile(P,SHA,markerKey,firstText,laterText){
 const KEY='lanternmap:ground_tile.'+P.id+'.v1',dim=()=>world.getDimension('overworld'),n=P.volumes.length;
 const read=()=>journal(world.getDynamicProperty(KEY),SHA,n);
 const save=s=>{const raw=JSON.stringify(s);world.setDynamicProperty(KEY,raw);return world.getDynamicProperty(KEY)===raw};
@@ -16,12 +18,12 @@ const base=[];
 for(let x=P.bounds[0];x<=P.bounds[2];){const X=Math.min(P.bounds[2],(Math.floor(x/16)+1)*16-1);for(let z=P.bounds[1];z<=P.bounds[3];){const Z=Math.min(P.bounds[3],(Math.floor(z/16)+1)*16-1);base.push([x,P.baseY,z,X,P.baseY,Z]);z=Z+1}x=X+1}
 const bottom=new Map();for(let i=0;i<n;i++){const [x,y,z,X,Y,Z,t]=P.volumes[i];if(y!==P.baseY+1)continue;for(let a=x;a<=X;a++)for(let b=z;b<=Z;b++)bottom.set(a+','+b,{i,t})}
 function contains(x,z){return x>=P.bounds[0]&&x<=P.bounds[2]&&z>=P.bounds[1]&&z<=P.bounds[3]}
-export const groundTileReady=()=>read()?.phase==='complete';
-export const groundTileContains=(x,z)=>contains(x,z)&&groundTileReady();
+const groundTileReady=()=>read()?.phase==='complete';
+const groundTileContains=(x,z)=>contains(x,z)&&groundTileReady();
 function occupied(d){return world.getAllPlayers().length>0||d.getEntities({location:{x:(P.bounds[0]+P.bounds[2])/2,y:-32,z:(P.bounds[1]+P.bounds[3])/2},maxDistance:110}).some(e=>contains(e.location.x,e.location.z)&&e.location.y<=-10)}
 function options(i,cursor,resume){const t=P.volumes[i][6];if(i<cursor)return exact(t);if(resume&&(i===cursor||cursor>=P.waterStart&&t==='minecraft:water'))return [AIR,...exact(t)];return [AIR]}
-export function groundTileStatus(){const s=read();return {id:P.id,digest:SHA,phase:s===undefined?'corrupt':s?.phase??'absent',cursor:s?.cursor??0,total:n,columns:P.columns,health,checks,writes,maxMs,task:task?.phase??null}}
-export function groundTileInstall(){if(!sluiceReady()||occupied(dim())||task)return false;const s=read();if(s===undefined){report('corrupt');return false}if(s?.phase==='complete')return true;task={phase:'base',i:0,record:s};report('preflight');return true}
+function groundTileStatus(){const s=read();return {id:P.id,digest:SHA,phase:s===undefined?'corrupt':s?.phase??'absent',cursor:s?.cursor??0,total:n,columns:P.columns,health,checks,writes,maxMs,task:task?.phase??null}}
+function groundTileInstall(){if(!sluiceReady()||occupied(dim())||task)return false;const s=read();if(s===undefined){report('corrupt');return false}if(s?.phase==='complete')return true;task={phase:'base',i:0,record:s};report('preflight');return true}
 function tick(){if(!task)return;const d=dim(),start=Date.now();let loops=0;
  try{
   if(occupied(d)){task=null;report('occupied');return}
@@ -56,11 +58,46 @@ function tick(){if(!task)return;const d=dim(),start=Date.now();let loops=0;
   }
  }catch(e){task=null;report('blocked',String(e).slice(0,120))}finally{maxMs=Math.max(maxMs,Date.now()-start)}
 }
-system.runInterval(tick,1);
-export function groundTileBlock(b){try{const [x,y,z]=P.marker;return groundTileReady()&&b?.typeId==='lanternmap:survey_tag'&&b.location.x===x&&b.location.y===y&&b.location.z===z}catch{return false}}
-export function groundTileTap(p,b){try{if(!groundTileBlock(b)||!['overworld','minecraft:overworld'].includes(p.dimension.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return false;const q=b.location;if(Math.hypot(p.location.x-q.x-.5,p.location.y-q.y,p.location.z-q.z-.5)>4.2||!canSee(p.dimension,p.location,{x:q.x+.5,y:q.y+.45,z:q.z+.5}))return false;
- const who=p.name.normalize('NFC').toLowerCase(),key='lanternmap:ground_tile.meadow_record.v1.'+encodeURIComponent(who),prior=world.getDynamicProperty(key);if(prior!==undefined&&prior!==who)return false;
+function groundTileBlock(b){try{const [x,y,z]=P.marker;return groundTileReady()&&b?.typeId==='lanternmap:survey_tag'&&b.location.x===x&&b.location.y===y&&b.location.z===z}catch{return false}}
+function groundTileTap(p,b){try{if(!groundTileBlock(b)||!['overworld','minecraft:overworld'].includes(p.dimension.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return false;const q=b.location;if(Math.hypot(p.location.x-q.x-.5,p.location.y-q.y,p.location.z-q.z-.5)>4.2||!canSee(p.dimension,p.location,{x:q.x+.5,y:q.y+.45,z:q.z+.5}))return false;
+ const who=p.name.normalize('NFC').toLowerCase(),key=markerKey+encodeURIComponent(who),prior=world.getDynamicProperty(key);if(prior!==undefined&&prior!==who)return false;
  if(prior!==who){world.setDynamicProperty(key,who);if(world.getDynamicProperty(key)!==who)return false}
- sendReadable(p,prior===who?'風の草原の記録：川沿いに旧街道が続いている。':'【発見】風の草原。古い旅の休憩所だ。記録には、東へ続く街道と地下水の話が残されている。');return true
+ sendReadable(p,prior===who?laterText:firstText);return true
  }catch{return false}}
 
+
+return {id:P.id,busy:()=>!!task,tick,ready:groundTileReady,contains:groundTileContains,status:groundTileStatus,install:groundTileInstall,block:groundTileBlock,tap:groundTileTap};
+}
+const meadow=makeTile(MEADOW,MEADOW_SHA,'lanternmap:ground_tile.meadow_record.v1.','【発見】風の草原。古い旅の休憩所だ。記録には、東へ続く街道と地下水の話が残されている。','風の草原の記録：川沿いに旧街道が続いている。');
+const village=makeTile(VILLAGE,VILLAGE_SHA,'lanternmap:ground_tile.windgrain_record.v1.','【発見】風麦の休憩宿。棚に古い農具と水路の記録が残っている。ここで休み、工作台で道具を整えよう。','風麦の休憩宿：南の街道と農地の記録。');
+const tiles=new Map([[meadow.id,meadow],[village.id,village]]);
+let activeTile=null;
+const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
+export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export const groundTileReady=id=>select(id)?.ready()??false;
+export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
+export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
+export const groundTileTap=(p,b)=>[...tiles.values()].find(t=>t.block(b))?.tap(p,b)??false;
+system.runInterval(()=>{if(activeTile?.busy())activeTile.tick();else activeTile=null},1);
+
+const xyz=v=>({x:v[0],y:v[1],z:v[2]});
+export function groundVillageFacility(){
+ if(!village.ready())return {rests:[],signs:[]};
+ return {rests:[xyz(VILLAGE.rest)],signs:[{...xyz(VILLAGE.sign),type:'lanternmap:inn_sign',text:'【風麦の休憩宿】食卓の腰掛けで休憩。東の農具小屋に旅の工作台があります。'}]};
+}
+let doorFault=new Set();
+function villageDoors(){
+ if(!village.ready())return;const d=world.getDimension("overworld"),ps=world.getAllPlayers().filter(p=>['minecraft:overworld','overworld'].includes(p.dimension.id));
+ if(!ps.length)return;
+ for(let k=0;k<VILLAGE.doors.length;k++)try{
+  const cells=VILLAGE.doors[k].map(xyz),c={x:cells.reduce((n,v)=>n+v.x+.5,0)/cells.length,y:Math.min(...cells.map(v=>v.y)),z:cells.reduce((n,v)=>n+v.z+.5,0)/cells.length};
+  const dist=p=>Math.hypot(p.location.x-c.x,p.location.y-c.y,p.location.z-c.z);
+  if(!ps.some(p=>dist(p)<16))continue;
+  const opening=ps.some(p=>dist(p)<3.1)||d.getEntities({location:c,maxDistance:2}).some(e=>dist(e)<2);
+  const wanted=opening?'minecraft:air':'lanternmap:shop_door',types=cells.map(v=>typeAt(d,v));
+  if(types.some(t=>!['minecraft:air','lanternmap:shop_door'].includes(t))){if(types.every(Boolean)&&!doorFault.has(k)){doorFault.add(k);console.warn('[lanternmap] village door blocked '+k)}continue}
+  doorFault.delete(k);for(let i=0;i<cells.length;i++)if(types[i]!==wanted){d.getBlock(cells[i]).setType(wanted)}
+ }catch{}
+}
+system.runInterval(villageDoors,8);
