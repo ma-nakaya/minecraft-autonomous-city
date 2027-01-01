@@ -1,3 +1,4 @@
+import {basinInstall,basinStatus,basinBlock,basinProtected,basinTap,basinCue,basinSummary} from './sky_basin.js';
 import {archiveInstall,archiveStatus,archiveBlock,archiveProtected,archiveTap,archiveCue,archiveSummary} from './northwood_archive.js';
 import {groundTileInstall,groundTileStatus,groundTileBlock,groundTileTap,groundVillageFacility} from "./ground_tile.js";
 import {isWhistle,protectBasicSlot,protectBasicInventory} from './whistle_rules.js';
@@ -321,7 +322,9 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+"shrine_status"&&isServerEvent(ev))system.run(()=>log("shrine status "+JSON.stringify(shrineStatus())));
  if(ev.id===NS+"inn_workshop_install"&&isServerEvent(ev))system.run(()=>log("inn workshop install "+innWorkshopInstall()));
  if(ev.id===NS+"inn_workshop_status"&&isServerEvent(ev))system.run(()=>log("inn workshop status "+JSON.stringify(innWorkshopStatus())));
- if(ev.id===NS+"northwood_archive_install"&&isServerEvent(ev))system.run(()=>log("northwood archive install "+JSON.stringify(archiveInstall())));
+ if(ev.id===NS+"sky_basin_install"&&isServerEvent(ev))system.run(()=>log("sky basin install "+JSON.stringify(basinInstall())));
+  if(ev.id===NS+"sky_basin_status"&&isServerEvent(ev))system.run(()=>log("sky basin status "+JSON.stringify(basinStatus())));
+  if(ev.id===NS+"northwood_archive_install"&&isServerEvent(ev))system.run(()=>log("northwood archive install "+JSON.stringify(archiveInstall())));
   if(ev.id===NS+"northwood_archive_status"&&isServerEvent(ev))system.run(()=>log("northwood archive status "+JSON.stringify(archiveStatus())));
   if(ev.id===NS+"northwood_plant_status"&&isServerEvent(ev))system.run(()=>log("northwood plant status "+JSON.stringify(northwoodPlantStatus())));
  if(ev.id===NS+"village_status"&&isServerEvent(ev))system.run(()=>log("village status "+JSON.stringify(villageStatus())));
@@ -790,7 +793,7 @@ function acceptPlayerSpeech(player,id,msg){
 }
 // One concise initial orientation per join; no reward or progression mutation.
 try{world.afterEvents.playerSpawn.subscribe(ev=>{if(!ev.initialSpawn)return;const p=ev.player;system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;migrateDrainDiscovery(world,p);const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},30)})}catch{}
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+archiveSummary(p)+basinSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==="生物調査"){eastObserveNearest(p);return}
@@ -832,7 +835,7 @@ system.runInterval(()=>{
  if(!world.getDynamicProperty(INIT))return;const actors=actorMap();
  for(const [key,p] of actors){if(!key.startsWith("player:"))continue;if(hasBattleDisplay(p))continue;const food=hungerSnapshot(p);if(food&&food.value<=6&&(foodHintDue.get(key)??0)<=system.currentTick){foodHintDue.set(key,system.currentTick+1800);try{sendReadable(p,"おなかがすいています。"+FOOD_GUIDE)}catch{}}if(guideByPlayer(key))continue;const f=focus.get(key);if(f&&f.until>=system.currentTick&&actors.has(f.id))continue;
   const nearby=[...actors].filter(([id,e])=>PROFILE_BY_ID[id]&&p.dimension.id===e.dimension.id&&distance(p.location,e.location)<=chatRange&&canSee(dim(),p.location,e.location)).sort((a,b)=>distance(p.location,a[1].location)-distance(p.location,b[1].location));
-  const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
+  const storyHint=tutorialCue(p)||trialCue(p)||sluiceCue(p)||eastCue(p)||basinCue(p)||archiveCue(p)||northwoodPlantCue(p)||oceanCue(p)||coastCue(p)||relayCue(p)||regionCue(p)||drainCue(world,p)||interiorTapHint(world,p)||surveyCue(world,p)||summonNearbyHint(world,p)||openingCue(world,p)||developmentCue(p)||fieldCue(p)||storyNearbyHint(world,p);if(storyHint){try{readableActionBar(p,storyHint)}catch{};continue}
   const next=journeyCue(world,p);if(next){try{readableActionBar(p,next)}catch{};continue}
   if(nearby.length){try{readableActionBar(p,"近くの住民："+nearby.slice(0,3).map(([id])=>PROFILE_BY_ID[id].name).join("・")+" | チャットで会話・手帳で冒険")}catch{}}
  }for(const key of foodHintDue.keys())if(!actors.has(key))foodHintDue.delete(key);for(const key of focus.keys())if(!actors.has(key)||focus.get(key).until<system.currentTick){focus.delete(key);playerThrottle.delete(key)}
@@ -891,11 +894,12 @@ try{system.beforeEvents.startup.subscribe(ev=>{ev.blockComponentRegistry.registe
 configureGroundFacilities(groundVillageFacility);
 const innRest=createInnRest({world,system,ready:()=>world.getDynamicProperty(INIT)===true&&homeInteriorStatus(world).status==="complete"});
 const lastOpeningTap=new Map();
- function investigationBlock(b){return archiveBlock(b)||groundTileBlock(b)||restSeat(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||northwoodPlantBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||villageCounter(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
+ function investigationBlock(b){return basinBlock(b)||archiveBlock(b)||groundTileBlock(b)||restSeat(b)||!!facilitySign(b)||alchemyBlock(b)||tutorialBlock(b)||sluiceBlock(b)||eastBlock(b)||northwoodPlantBlock(b)||oceanBlock(b)||coastBlock(b)||trialBlock(b)||relayBlock(b)||regionBlock(b)||villageCounter(b)||economyBlock(b)||forageBlock(b)||developmentBoard(b)||!!drainTarget(b)||openingBlock(b)||surveyBlock(b)||!!interiorInspectTarget(b)||homeFurnitureTarget(b)||treasureBlock(b)}
  function takeOpeningTap(p,b,mode="interact"){const key=playerKey(p),now=system.currentTick,blockKey=p.dimension.id+":"+b.x+","+b.y+","+b.z,old=lastOpeningTap.get(key);lastOpeningTap.set(key,{blockKey,now});if(old?.blockKey===blockKey&&now-old.now<10)return;system.run(()=>{try{
   const live=p.dimension.getBlock(b);if(!live)return;
   let ok=false,kind="";
-  if(archiveBlock(live)){kind="northwood-archive";ok=archiveTap(p,live)}
+  if(basinBlock(live)){kind="sky-basin";ok=basinTap(p,live)}
+   else if(archiveBlock(live)){kind="northwood-archive";ok=archiveTap(p,live)}
    else if(groundTileBlock(live)){kind="ground-tile";ok=groundTileTap(p,live)}
   else if(facilitySign(live)){kind="facility-sign";ok=facilitySignTap(p,live)}
   else if(restSeat(live)){kind="inn-rest";inspectHomeFurniture(world,p,live.location);ok=innRest.request(p,live)}
@@ -923,16 +927,16 @@ const lastOpeningTap=new Map();
  }catch{}})}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_sign",{onPlayerInteract:event=>{if(event.player&&facilitySign(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility sign component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:opening_inspect",{onPlayerInteract:event=>{if(event.player&&openingBlock(event.block))takeOpeningTap(event.player,event.block.location)}}))}catch{log("opening custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&(restSeat(event.block)||interiorInspectTarget(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:facility_inspect",{onPlayerInteract:event=>{if(event.player&&(basinBlock(event.block)||restSeat(event.block)||interiorInspectTarget(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("facility custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:drain_inspect",{onPlayerInteract:event=>{if(event.player&&(drainTarget(event.block)||tutorialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}));log("drain tap route registered")}catch{log("drain custom component unavailable")}
  try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:field_interact",{onPlayerInteract:event=>{if(event.player&&(tutorialBlock(event.block)||sluiceBlock(event.block)||eastBlock(event.block)||northwoodPlantBlock(event.block)||forageBlock(event.block)||villageCounter(event.block)||economyBlock(event.block)||relayBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("field custom component unavailable")}
- try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(archiveBlock(event.block)||groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
+ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.registerCustomComponent("lanternmap:survey_inspect",{onPlayerInteract:event=>{if(event.player&&(basinBlock(event.block)||archiveBlock(event.block)||groundTileBlock(event.block)||alchemyBlock(event.block)||surveyBlock(event.block)||developmentBoard(event.block)||regionBlock(event.block)||coastBlock(event.block)||oceanBlock(event.block)||eastBlock(event.block)||sluiceBlock(event.block)||trialBlock(event.block)))takeOpeningTap(event.player,event.block.location)}}))}catch{log("survey custom component unavailable")}
  try{world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{if(!world.getDynamicProperty(INIT))return;if(alchemyBench(ev.block)||artisanBench(ev.block))return; // actual native recipe UI, not a simulated menu.
  if(investigationBlock(ev.block)){ev.cancel=true;if(ev.isFirstEvent!==false)takeOpeningTap(ev.player,ev.block.location);return}})}catch(err){log("treasure/opening interaction unavailable")}
  // The mobile "tap to break" gesture may be delivered as an entityHitBlock event.
  try{world.afterEvents.entityHitBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&ev.damagingEntity?.typeId==="minecraft:player"&&investigationBlock(ev.hitBlock))takeOpeningTap(ev.damagingEntity,ev.hitBlock.location,"hit")});log("investigation tap route registered")}catch{log("investigation tap route unavailable")}
  // Protect the authored investigation evidence from a prolonged tap; unrelated building is untouched.
- try{world.beforeEvents.playerBreakBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&(investigationBlock(ev.block)||archiveProtected(ev.block))){ev.cancel=true;}})}catch{log("investigation break protection unavailable")}
+ try{world.beforeEvents.playerBreakBlock.subscribe(ev=>{if(world.getDynamicProperty(INIT)&&(investigationBlock(ev.block)||archiveProtected(ev.block)||basinProtected(ev.block))){ev.cancel=true;}})}catch{log("investigation break protection unavailable")}
  let openingInstalled=false,lastSurveyCount=-1;
  system.runInterval(()=>{if(!world.getDynamicProperty(INIT))return;try{const ps=world.getAllPlayers();if(!ps.length)return;if(!openingInstalled){const status=installOpeningTag(world,dim(),ps);if(status==='installed'){openingInstalled=true;log('opening cargo tag verified')}}if(lastSurveyCount!==5){const n=installSurveys(world,dim(),ps);if(n.installed!==lastSurveyCount){lastSurveyCount=n.installed;log("survey plaques ready "+n.installed+"/"+n.total)}}}catch{}},100);
 let lastTreasureCount=-1;
