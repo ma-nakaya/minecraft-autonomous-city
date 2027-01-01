@@ -1,0 +1,111 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.ridge_lizard.walk": {
+      "loop": true,
+      "bones": {
+        "leg0": {
+          "rotation": [
+            "math.sin(query.anim_time*550+1080)*30",
+            0,
+            0
+          ]
+        },
+        "leg1": {
+          "rotation": [
+            "math.sin(query.anim_time*550+1260)*30",
+            0,
+            0
+          ]
+        },
+        "leg2": {
+          "rotation": [
+            "math.sin(query.anim_time*550+1440)*30",
+            0,
+            0
+          ]
+        },
+        "leg3": {
+          "rotation": [
+            "math.sin(query.anim_time*550+1620)*30",
+            0,
+            0
+          ]
+        },
+        "tail1": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*310)*20",
+            0
+          ]
+        },
+        "tail2": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*310-45)*25",
+            0
+          ]
+        },
+        "tail3": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*310-90)*30",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.ridge_lizard.idle": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.sin(query.anim_time*80)*4",
+            0,
+            0
+          ]
+        },
+        "tail1": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time*90)*5",
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.ridge_lizard.hide": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [
+            0,
+            -0.4,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            -8,
+            0,
+            0
+          ]
+        },
+        "tail1": {
+          "rotation": [
+            0,
+            32,
+            0
+          ]
+        },
+        "tail2": {
+          "rotation": [
+            0,
+            32,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

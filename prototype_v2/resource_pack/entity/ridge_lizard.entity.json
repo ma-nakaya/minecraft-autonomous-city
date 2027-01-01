@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:ridge_lizard",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/ridge_lizard"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.ridge_lizard"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.ridge_lizard.walk",
+        "idle": "animation.lanternmap.ridge_lizard.idle",
+        "hide": "animation.lanternmap.ridge_lizard.hide"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "hide": "query.property('lanternmap:sheltered')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.ridge_lizard"
+      ]
+    }
+  }
+}
