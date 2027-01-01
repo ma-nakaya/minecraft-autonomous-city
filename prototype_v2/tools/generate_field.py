@@ -53,7 +53,7 @@ for name,(ja,en,col) in items.items():
 emit(ip,it)
 for name,pattern,keys,result in [
  ("field_lantern",[" C ","RWR"],{"C":"material_crystal","R":"material_resin","W":"material_wood"},"field_lantern"),
- ("field_staff",[" W","WW"],{"W":"material_wood"},"guard_staff")]:
+ ("field_staff",[" W","WW"],{"W":"material_wood"},"branch_staff")]:
  if name=="field_lantern":pattern=[" C","RW"] # 1 of each for first discovery
  emit(BP/"recipes"/(name+".json"),{"format_version":"1.21.90","minecraft:recipe_shaped":{"description":{"identifier":N+name},"tags":["lanternmap_field"],"pattern":pattern,"key":{k:{"item":N+v} for k,v in keys.items()},"result":{"item":N+result,"count":1},"unlock":{"context":"AlwaysUnlocked"}}})
 # Four renewable branches become one bound construction material; native crafting

@@ -70,6 +70,9 @@
     },
     "lanternmap_intro_skip": {
       "textures": "textures/items/intro_skip"
+    },
+    "lanternmap_branch_staff": {
+      "textures": "textures/items/branch_staff"
     }
   }
 }

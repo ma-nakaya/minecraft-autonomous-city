@@ -60,6 +60,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,chec
 subprocess.run([sys.executable,str(here/"tools/generate_sky_basin.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_basin_annex.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_branch_staff.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
