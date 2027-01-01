@@ -1,3 +1,4 @@
+import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as height,SUMMON_ATTACK,DEFEAT_CONTRACTS} from './summon_catalog.js';
 import {isStaff} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep} from './companion_stairs.js';
@@ -26,8 +27,6 @@ import {EAST_PLAN} from './east_plan.js';
 import {DRAIN_PLAN} from './drain_plan.js';
 let eastCaptureVeilback=()=>false,eastHostiles=()=>[],eastNodeState=()=>null;
 export function configureEastSummons(adapter){({capture:eastCaptureVeilback,hostiles:eastHostiles,node:eastNodeState}=adapter)}
-const types={mete:'lanternmap:mete',kokuashi:'lanternmap:bond_kokuashi',rekkyu:'lanternmap:rekkyu',veilback:'lanternmap:veilback',cinderling:'lanternmap:cinderling'};
-const width={mete:.32,kokuashi:.78,rekkyu:.68,veilback:.36,cinderling:.42},height={mete:2,kokuashi:3,rekkyu:3,veilback:2,cinderling:1};
 const AIR=new Set(['minecraft:air','minecraft:cave_air','minecraft:void_air']);
 const FLOOR=new Set(["lanternmap:clay_ground",'lanternmap:ground','lanternmap:moss','lanternmap:stone','lanternmap:path','lanternmap:beam','lanternmap:plaster','lanternmap:metal','lanternmap:sluice_rail','lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:trial_shrine_tile','lanternmap:trial_shrine_inlay','lanternmap:north_plate_off','lanternmap:north_plate_on','minecraft:stone_bricks']);
 export const PLAYER_ATTACK_REACH=4.2,ACQUIRE=8,RETAIN=12,OWNER_LEASH=18;
@@ -40,7 +39,7 @@ function entities(d){return Object.values(types).flatMap(type=>d.getEntities({ty
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const stairMotions=new Map();
 const civicWork=new Map(),playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
-export const summonAttack=c=>Math.min(7,({mete:2,kokuashi:4,rekkyu:5,veilback:2,cinderling:3}[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
+export const summonAttack=c=>Math.min(7,(SUMMON_ATTACK[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 const lastKey=p=>'lanternmap:summon.last.v1.'+encodeURIComponent(principal(p));
 function rememberSummon(world,p,id){lastSummon.set(principal(p),id);try{world.setDynamicProperty(lastKey(p),id)}catch{}}
@@ -97,7 +96,7 @@ export function handleCombatChat(world,p,raw){
 export function parseSummonChat(raw){
  if(typeof raw!=='string')return null;const m=raw.trim().match(/^召喚獣(?:\s*[：:]\s*(.*))?$/);if(!m)return null;let t=(m[1]||'').trim();t=({'カスミ':'霞背獣','落ち枝さがし':'採食探索','帰る':'戻る','まもる':'護衛','ついてくる':'追従'}[t]??t);if(!t||t==='図鑑'||t==='ヘルプ')return {kind:'list'};
  if(['捕獲','報告','戻す','護衛','追従','霞背獣','採食探索','暗がりの灯'].includes(t))return {kind:t};
-   const contract=t.match(/^契約\s+(rekkyu|cinderling)$/);if(contract)return {kind:'契約',species:contract[1]};
+   const contract=t.match(/^契約\s+([a-z_]+)$/);if(contract&&Object.hasOwn(DEFEAT_CONTRACTS,contract[1]))return {kind:'契約',species:contract[1]};
  const x=t.match(/^(召喚|承諾|取消)\s+([st][1-9]\d*)$/);if(x)return {kind:x[1],id:x[2]};
  const fields=t.split('|').map(v=>v.trim());
  if(fields[0]==='交換'&&fields.length===4&&fields[1]&&/^s[1-9]\d*$/.test(fields[2])&&/^s[1-9]\d*$/.test(fields[3]))return {kind:'交換',player:fields[1],give:fields[2],want:fields[3]};

@@ -1,3 +1,4 @@
+import {sluiceSummonTypes} from './summon_catalog.js';
 import {sendReadable} from './display_ja.js';
 import {world,system,BlockVolume,ItemStack} from '@minecraft/server';
 import {SLUICE_PLAN as P,SLUICE_SHA as SHA} from './sluice_plan.js';
@@ -82,7 +83,7 @@ function start(d,s,op){
 }
 function activeActors(d,ps){
  const out=ps.map(p=>p.location);
- for(const t of [NS+'mete',NS+'bond_kokuashi',NS+'rekkyu']){
+ for(const t of sluiceSummonTypes){
   for(const e of d.getEntities({type:t,location:{x:177,y:-51,z:-176},maxDistance:13})){
    const owner=companionOwnerFor(e);if(owner&&ps.some(p=>p.id===owner.id))out.push(e.location)
   }

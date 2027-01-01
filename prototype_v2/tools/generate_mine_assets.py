@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Two original cave creatures with different silhouettes, habitats and attack animations."""
 from generate_assets import BP,RP,Art,emit,cube,bone,geometry
-import random
+import random,json
 N='lanternmap:'
 for name,hostile,jp,en,base,accent in [
  ('mine_claw',True,'カゲヅメ','Shade claw',(75,59,85),(214,125,82)),
@@ -38,3 +38,17 @@ for name,hostile,jp,en,base,accent in [
  for lang,lab in [('ja_JP',jp),('en_US',en)]:
   q=RP/'texts'/(lang+'.lang');label='entity.'+N+name+'.name';lines=[l for l in q.read_text(encoding='utf8').splitlines() if l.split('=',1)[0]!=label];q.write_text('\n'.join(lines+[label+'='+lab])+'\n',encoding='utf8')
 print('Original mine claw and glow burrower models, textures and animations')
+
+# Owned mine claw uses the original wild model/animation with its own contract
+# shell colours. A separate behavior entity cannot be mistaken for a wild slot.
+from copy import deepcopy
+name='bond_mine_claw';wild='mine_claw'
+v=json.loads((BP/'entities'/ (wild+'.json')).read_text(encoding='utf8'))
+e=v['minecraft:entity'];e['description']['identifier']=N+name;e['description']['properties'][N+'bonded']={'type':'bool','default':True,'client_sync':True}
+c=e['components'];c['minecraft:type_family']={'family':['lanternmap_bond',name]};c.pop('minecraft:interact',None);e['events']={};emit(BP/'entities'/(name+'.json'),v)
+art=Art(96,96);art.noise(0,0,96,96,(80,83,90),random.Random(name),10);art.noise(24,24,48,48,(188,156,77),random.Random(name+'accent'),6);art.noise(48,48,24,24,(30,39,53),random.Random(name+'dark'),8)
+for i in range(0,24,5):art.line(i,0,min(i+3,23),23,(198,166,77))
+art.save(RP/'textures/entity'/(name+'.png'))
+v=json.loads((RP/'entity'/(wild+'.entity.json')).read_text(encoding='utf8'));d=v['minecraft:client_entity']['description'];d['identifier']=N+name;d['textures']['default']='textures/entity/'+name;emit(RP/'entity'/(name+'.entity.json'),v)
+for lang,lab in [('ja_JP','カゲヅメ'),('en_US','Kagezume')]:
+ q=RP/'texts'/(lang+'.lang');label='entity.'+N+name+'.name';lines=[l for l in q.read_text(encoding='utf8').splitlines() if l.split('=',1)[0]!=label];q.write_text('\n'.join(lines+[label+'='+lab])+'\n',encoding='utf8')

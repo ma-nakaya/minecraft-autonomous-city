@@ -168,6 +168,7 @@ entity.lanternmap:spring_dispatcher.name=巡り手の使い
 action.interact.lanternmap.spring_dispatcher=話す
 entity.lanternmap:mine_claw.name=カゲヅメ
 entity.lanternmap:glow_crawler.name=ホタルモグリ
+entity.lanternmap:bond_mine_claw.name=カゲヅメ
 entity.lanternmap:spring_dart.name=イズミヒレ
 entity.lanternmap:moss_hare.name=コモリウサ
 item.lanternmap:branch_staff.name=小枝の杖
