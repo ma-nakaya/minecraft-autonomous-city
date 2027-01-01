@@ -32,3 +32,11 @@ test('unreadable evidence is never inferred completed',()=>{
  assert.equal(choose({ground:true,east:null}).id,'unknown');
  assert.equal(choose({ground:null}).id,'unknown');
 });
+test('optional new underground training is after existing record and before tower; old completion never reset',()=>{
+ const story={observed:['label'],heard:['nagi'],reported:false};
+ const drain={intake:true,outlet:true,cabinet:true},tutorial={defeated:false,reward:'new'};
+ assert.equal(choose({story,drain,tutorialReady:true,tutorial}).id,'tutorial_fight');
+ assert.equal(choose({story,drain,tutorialReady:true,tutorial:{defeated:true,reward:'new'}}).id,'tutorial_record');
+ assert.equal(choose({story,drain,tutorialReady:true,tutorial:{defeated:true,reward:'done'}}).id,'east_tower');
+ assert.equal(choose({story:{...story,observed:['label','east']},drain,tutorialReady:true,tutorial}).id,'yuno');
+});

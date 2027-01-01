@@ -167,7 +167,7 @@ def validate():
         png(RP/(texture[tex]["textures"]+".png"),(32,32))
     # Native renewable building material and public workbench contract.
     recipe=read(BP/"recipes/field_beam.json")["minecraft:recipe_shapeless"]
-    assert recipe["ingredients"]==[{"item":"lanternmap:material_wood"}] and recipe["result"]=={"item":"lanternmap:beam","count":1}
+    assert recipe["ingredients"]==[{"item":"lanternmap:material_wood"}]*4 and recipe["result"]=={"item":"lanternmap:beam","count":1}
     assert set(recipe["tags"])=={"crafting_table","lanternmap_field"}
     bench=read(BP/"blocks/field_bench.json")["minecraft:block"]["components"]["minecraft:crafting_table"]
     assert set(recipe["tags"])<=set(bench["crafting_tags"])
@@ -226,8 +226,17 @@ def validate():
         assert b["minecraft:geometry"] in geometry
         png(RP/("textures/blocks/"+name+".png"),(32,32))
     png(RP/"textures/items/sluice_seal.png",(32,32))
+    pipe=read(BP/"entities/pipe_shell.json")["minecraft:entity"]
+    pc=read(RP/"entity/pipe_shell.entity.json")["minecraft:client_entity"]["description"]
+    assert pipe["components"]["minecraft:health"]=={"value":6,"max":6}
+    assert pipe["description"]["properties"]["lanternmap:warning"]["client_sync"] is True
+    assert pc["geometry"]["default"] in geometry
+    bones={b["name"] for b in geometry[pc["geometry"]["default"]]["bones"]}
+    for v in read(RP/"animations/pipe_shell.animation.json")["animations"].values():assert set(v["bones"])<=bones
+    png(RP/"textures/entity/pipe_shell.png",(96,96))
+    png(RP/"textures/items/material_pipe_shell.png",(32,32))
     pngs=list(RP.glob("textures/**/*.png"))
-    assert len(pngs)==86,len(pngs)
+    assert len(pngs)==88,len(pngs)
     assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs})==len(pngs),"texture duplicates"
     return {str(p.relative_to(BASE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs+list(RP.glob("sounds/**/*.wav"))}
 if __name__=="__main__":

@@ -107,7 +107,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   guide:p=>{const g=guideStatus(p);return basic('案内・同行',g?g.npc+' と '+g.place+'へ向かっています。'+(g.waiting?'\n待機中':'\n移動中'):'現在案内中の住民はいません。',g?[
    R('少し待ってもらう','案内操作:'+g.id+':pause'),R('案内を再開','案内操作:'+g.id+':resume'),R('案内を中止','案内操作:'+g.id+':cancel')
   ]:[])},
-  story:p=>{const phase=openingPhase(world,p);if(journey){const g=journey(p);return basic('本編の目的',g.text,[...(g.command?[R('近くで実行：'+g.title,g.command)]:[]),...(g.id==='witness'||g.id==='yuno'?[page('住民の証言を聞く','witness')]:[]),...(g.id.startsWith('underground')?[R('倉庫の配管点検室への案内','施設:排水室')]:[]),page('素材・クラフト','field'),page('序章の発見と証言','story_all')])}return basic('物語・目標',journal(world,p),
+  story:p=>{const phase=openingPhase(world,p);if(journey){const g=journey(p);return basic('本編の目的',g.text,[...(g.command?[R('近くで実行：'+g.title,g.command)]:[]),...(g.id==='witness'||g.id==='yuno'?[page('住民の証言を聞く','witness')]:[]),...(g.id.startsWith('tutorial')?[page('戦闘と道具','combat')]:[]),...(g.id.startsWith('underground')?[R('倉庫の配管点検室への案内','施設:排水室')]:[]),page('素材・クラフト','field'),page('序章の発見と証言','story_all')])}return basic('物語・目標',journal(world,p),
     phase==='label'?[R('目の前の荷札を調べる','物語:調べる')]:
     phase==='witness'?[page('近くの住民に聞く','witness')]:
     phase==='travel'?[R('周辺を調べる','物語:調べる'),page('住民の証言を聞く','witness')]:
@@ -119,14 +119,14 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
    R('倉庫の案内','施設:倉庫'),R('地下・配管点検室の案内','施設:排水室'),R('二階の書庫を調べる（代替操作）','施設:書庫'),R('地下の点検弁を調べる（代替操作）','施設:点検弁'),R('近くの装置を調べる','装置:調べる'),R('近くの装置を作動させる','装置:作動')
   ])},
   treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body,[R('近くの宝箱を開く','箱:開く'),R('開封済みの箱で手掛かりを買う','箱:手掛かり'),R('探索手帳の詳細を表示','探索手帳')])},
-  combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n護身杖：落ち枝から建材を作業台で作り、建材3個をL字に置いてクラフト。裂穹・燈尾虫の近くで杖を持って攻撃できます。',[
+  combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n護身杖：落ち枝から建材を作業台で作り、建材3個をL字に置いてクラフト。管殻虫・裂穹・燈尾虫の近くで杖を持って攻撃できます。',[
    R('近くの敵対異形を攻撃（3m以内）','戦闘:攻撃'),R('召喚獣に護衛を指示','召喚獣:護衛'),R('召喚獣に追従を指示','召喚獣:追従')
   ]),
   help:()=>basic('遊び方','旅の手帳を持って「メニュー」ボタンを押すとここを開けます。\n住民の近くでは、いつものチャットで自然に会話できます。会話ボタンから話題も選べます。\n物語を進め、街の設備や谷を探索し、召喚獣と冒険しましょう。',[]),
   summon:p=>{const s=readSummonLedger(world,p);return basic('召喚獣',s.ok?(s.creatures.length?'仲間 '+s.creatures.length+'体　'+(s.active?'召喚中：'+label(s.creatures.find(c=>c.id===s.active)):'召喚中：なし'):'まだ仲間がいません。トワ南の草地にいる芽蹄から始めましょう。'):'記録を確認できません。',[
    page('仲間を見る・召喚する','creatures'),page('捕獲・契約の方法','capture'),R('近くの芽蹄を捕獲する','召喚獣:捕獲'),R('ミツの契約報酬を受け取る','召喚獣:報告'),R('召喚中の仲間を戻す','召喚獣:戻す'),R('護衛を指示','召喚獣:護衛'),R('追従を指示','召喚獣:追従'),page('ほかのプレイヤーと交換','trade')
   ])},
-  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝を旅人の作業台で加工。安全な草地で個体の3m以内に近づきます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を持って安全な個体に近づき契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
+  capture:()=>basic('捕獲と契約','芽蹄：結び笛（建材2個を縦に並べてクラフト）が必要。建材は宿・果樹園の落ち枝4個を旅人の作業台で加工すると1個。安全な草地で個体の3m以内に近づきます。\n刻脚：序章の帰還報告後、ミツの近くで契約報酬を受け取ります。\n裂穹：大きな敵対個体を討伐すると仲間になります。\n霞背獣：霞野で観察し、香灯を持って安全な個体に近づき契約。\n燈尾虫：結び笛を持ち、実際に討伐する（召喚獣での共闘も可）。',[
    R('芽蹄を捕獲する','召喚獣:捕獲'),R('霞背獣と契約する','召喚獣:霞背獣'),R('刻脚の契約報酬を受け取る','召喚獣:報告'),page('← 召喚獣','summon')
   ]),
   creatures:p=>{const s=readSummonLedger(world,p);return basic('仲間の一覧',s.ok?(s.creatures.length?'仲間を選ぶと詳細と召喚操作を表示します。':'まだ仲間がいません。'):'記録を確認できません。',[

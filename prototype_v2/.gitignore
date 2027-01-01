@@ -50,3 +50,5 @@ __pycache__/
 
 /behavior_pack/scripts/sluice_plan.js
 /behavior_pack/items/sluice_seal.json
+
+/behavior_pack/scripts/tutorial_plan.js

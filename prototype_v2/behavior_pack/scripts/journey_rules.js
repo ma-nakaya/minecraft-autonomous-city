@@ -4,7 +4,7 @@ export const PURPOSE='あなたは旅の地図師。地図から消えた土地�
 const goal=(id,title,detail,x,z,command=null)=>({id,title,detail,target:x===null?null:{x,z},command});
 const WAIT=goal('unknown','冒険の記録を確認中','手帳を開き直そう。まだ確認できない記録を完了したことにはしない。',null,null);
 const has=(a,k)=>Array.isArray(a)&&a.includes(k);
-export function journeyGoal({story,drain,drainReady,coast,ocean,east,sluice,ground,regionReady=true}={}){
+export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial=null,underground=false,coast,ocean,east,sluice,ground,regionReady=true}={}){
  if(!story||!Array.isArray(story.observed)||!Array.isArray(story.heard)||typeof story.reported!=='boolean')return WAIT;
  // A player who took a different legitimate path can keep exploring. Never send
  // a player already on the ground back to the sky to repeat an earlier chapter.
@@ -25,9 +25,15 @@ export function journeyGoal({story,drain,drainReady,coast,ocean,east,sluice,grou
  if(!story.reported&&!has(story.observed,'east')&&!story.heard.some(x=>['nagi','mitsu','oru'].includes(x)))return goal('witness','街の住民に荷札の話を聞く','ナギ、オル、ミツの近くで「手がかり」の話題を選ぶ。古い宿場の事情と谷を越える理由がわかる。',17,16);
  if(!story.reported&&!has(story.observed,'east')&&drainReady){
   if(!drain)return WAIT;
-  if(!drain.intake)return goal('underground_intake','地下水路で旧街道の手掛かりを探す','市場の東南、灯の立つ階段（X=-3 Z=21）から地下へ。貯水槽の取水弁を調べる。地下調査は別の道を選んでも進められる。',-3,21);
+  if(!drain.intake)return goal('underground_intake','地下水路で旧街道の手掛かりを探す','市場の東南、灯の立つ階段（X=-3 Z=21）から地下へ。貯水槽の取水弁を調べる。地下調査は別の道を選んでも進められる。',underground?-15:-3,underground?16:21);
   if(!drain.outlet)return goal('underground_outlet','導水路をたどって排水弁へ','青い水路に沿って排水弁をタップ。地下で水がどこへ運ばれるかを確かめる。',-11,18);
   if(!drain.cabinet)return goal('underground_cabinet','旧水路の整備記録を読む','取水弁と排水弁を調べたので、奥の記録箱をタップ。旧宿場への手掛かりがある。',-11,20);
+ }
+ if(!story.reported&&!has(story.observed,'east')&&tutorialReady&&drain?.cabinet){
+  if(!tutorial)return WAIT;
+  if(!tutorial.defeated)return goal('tutorial_fight','地下の管殻虫を退治する','旧水路の西側に点検室がある。護身杖（落ち枝3個または建材3個を作業台でL字）を装備。管殻虫が膨らんだら一歩下がり、反撃しよう。相棒の護衛でも良い。先へ行く別ルートも自由。',underground?-18:-3,underground?15:21);
+  if(tutorial.reward==='new')return goal('tutorial_record','点検弁を回し奥の記録箱を調べる','管殻虫を倒した。点検室の弁をタップして扉を開け、奥の記録箱で管殻片と記録を受け取る。',-19,17);
+  if(tutorial.reward==='pending')return goal('tutorial_uncertain','点検材料の受領結果を確認する','受領が未確定のため同じ素材は再付与しない。旧宿場への旅は続けられる。',-19,17);
  }
  if(!story.reported&&!has(story.observed,'east'))return goal('east_tower','谷の向こうの旧宿場へ','旧宿場の灯塔へ。南の尾根道、谷の迂回、旧橋の補修から選べる。灯塔の青い調査札をタップ。',92,-15);
  if(!story.reported&&!has(story.heard,'yuno'))return goal('yuno','旧宿場のユノに話を聞く','灯塔付近のユノに「手がかり」の話題を選ぶ。なぜ地図から消えたのか確かめよう。',92,-15,'物語:ユノ');
