@@ -1,5 +1,4 @@
-import {ROUTE_WIRE_CAPS as RWC} from './route_wire_caps_plan.js';
-import {secondaryGuard} from './secondary_guard_rules.js';
+import {northwoodGuard,WALKOVER_KEY,CAPS_KEY} from './northwood_walkover_rules.js';
 import {chapterArchive} from './ground_chapter.js';
 import {world,system} from '@minecraft/server';
 import {ARCHIVE_PLAN as P,ARCHIVE_SHA as SHA} from './northwood_archive_plan.js';
@@ -74,7 +73,7 @@ function pressed(d){const ps=world.getAllPlayers().filter(p=>eligible(p)&&near(p
  return platePressed(q,pts)
 }
 const dynamicKeys=new Set([P.plate,P.source,P.lens,...P.gate].map(q=>q.join(',')));
-function structureSafe(d){return P.edits.every(q=>dynamicKeys.has(q.slice(0,3).join(','))||block(d,q)===q[4])&&P.guards.every(q=>secondaryGuard(RWC,world.getDynamicProperty(N+'route.wire.caps.v1'),'northwood_archive_plan',q,block(d,q)))}
+function structureSafe(d){return P.edits.every(q=>dynamicKeys.has(q.slice(0,3).join(','))||block(d,q)===q[4])&&P.guards.every(q=>northwoodGuard(world.getDynamicProperty(CAPS_KEY),world.getDynamicProperty(WALKOVER_KEY),q,block(d,q)))}
 export function archiveProtected(b){return !!b&&ready()&&b.dimension.id===dim().id&&P.edits.some(q=>same(b,q))}
 function finishGate(d,s){
  const now=current(d);

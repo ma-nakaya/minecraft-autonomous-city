@@ -6,7 +6,8 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 最新の実装記録: [v0.152.0 北の浜の岩礁探索と相棒の階段追従](prototype_v2/docs/REEF_ROUTE_V1520.md)。
 最新の実装記録: [v0.155.0 地上港の古い桟橋と霞野への冒険導線](prototype_v2/docs/SIGNAL_JETTY_V1540.md)。
-最新の実装記録: [v0.157.0 水車工房から草原への旧作業道](prototype_v2/docs/WATERWORKS_TRACK_V1570.md)。
+最新の実装記録: [v0.158.0 北の測量所の配線カバーと通路修正](prototype_v2/docs/NORTHWOOD_WALKOVER_V1580.md)。
+前回の実装記録: [v0.157.0 水車工房から草原への旧作業道](prototype_v2/docs/WATERWORKS_TRACK_V1570.md)。
 最新の実装検証: [v0.156.0 メニューと小さなUI修正](prototype_v2/MENU_UI_V1560.md)。
 
 ## 開発の入口

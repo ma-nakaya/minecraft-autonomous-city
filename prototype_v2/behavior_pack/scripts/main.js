@@ -15,6 +15,7 @@ import {kayeriLifeSummary,kayeriLifeStatus} from './kayeri_life.js';
 import {kayeriStatus,kayeriResidentTap,kayeriBlock,kayeriTap,kayeriProtected} from './kayeri.js';
 import {signalJettyInstall,signalJettyStatus,signalJettyProtected} from './signal_jetty.js';
 import {waterworksTrackInstall,waterworksTrackStatus,waterworksTrackProtected} from './waterworks_track.js';
+import {northwoodWalkoverInstall,northwoodWalkoverStatus} from './northwood_walkover.js';
 import {reefJumpInstall,reefJumpStatus,reefJumpProtected} from './reef_jump.js';
 import {coastApproachInstall,coastApproachStatus,coastApproachProtected,coastApproachBlock,coastApproachTap,coastApproachCue} from './coast_approach.js';
 import {guardianRewardInstall,guardianRewardStatus,guardianRewardProtected,guardianRewardBlock,guardianRewardTap,guardianRewardCue} from './guardian_reward.js';
@@ -386,6 +387,8 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'sky_wire_casing_status'&&isServerEvent(ev))system.run(()=>log('sky wire casing status '+JSON.stringify(skyWireCasingStatus())));
  if(ev.id===NS+'valley_wind_install'&&isServerEvent(ev))system.run(()=>log('valley wind install '+JSON.stringify(valleyWindInstall())));
  if(ev.id===NS+'valley_wind_status'&&isServerEvent(ev))system.run(()=>log('valley wind status '+JSON.stringify(valleyWindStatus())));
+ if(ev.id===NS+'northwood_walkover_install'&&isServerEvent(ev))system.run(()=>log('northwood walkover install '+JSON.stringify(northwoodWalkoverInstall())));
+ if(ev.id===NS+'northwood_walkover_status'&&isServerEvent(ev))system.run(()=>log('northwood walkover status '+JSON.stringify(northwoodWalkoverStatus())));
  if(ev.id===NS+'waterworks_track_install'&&isServerEvent(ev))system.run(()=>log('waterworks track install '+JSON.stringify(waterworksTrackInstall())));
  if(ev.id===NS+'waterworks_track_status'&&isServerEvent(ev))system.run(()=>log('waterworks track status '+JSON.stringify(waterworksTrackStatus())));
  if(ev.id===NS+'signal_jetty_install'&&isServerEvent(ev))system.run(()=>log('signal jetty install '+JSON.stringify(signalJettyInstall())));

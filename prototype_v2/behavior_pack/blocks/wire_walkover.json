@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:wire_walkover"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.wire_walkover",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_wire_case",
+          "render_method": "opaque",
+          "face_dimming": true
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": false,
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": false
+    }
+  }
+}
