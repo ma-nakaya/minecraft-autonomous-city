@@ -51,16 +51,35 @@
       "bones": {
         "arml": {
           "rotation": [
-            -70,
+            -30,
             0,
             0
           ]
         },
         "armr": {
           "rotation": [
-            -70,
+            -125,
             0,
             0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.camp_watcher.throw_tell": {
+      "loop": true,
+      "bones": {
+        "arml": {
+          "rotation": [
+            -40,
+            0,
+            -10
+          ]
+        },
+        "armr": {
+          "rotation": [
+            -115,
+            0,
+            20
           ]
         }
       }

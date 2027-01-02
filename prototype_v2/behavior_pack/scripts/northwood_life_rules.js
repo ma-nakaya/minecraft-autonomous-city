@@ -35,3 +35,18 @@ export function campApproachCandidates(area,from,target){
  }
  return out.sort((a,b)=>a.score-b.score).slice(0,8).map(v=>v.q);
 }
+
+// Slot-stable game roles. Same creature identity and persistent generation.
+export const campRole=s=>s?.id==='camp_0_1'?'thrower':'club';
+export const CAMP_THROW=Object.freeze({reach:6.5,tellTicks:15,cooldownTicks:36});
+export const campRoleCode=s=>campRole(s)==='thrower'?1:0;
+export const campRangedEligible=(role,range)=>role==='thrower'&&Number.isFinite(range)&&range>=1.8&&range<=CAMP_THROW.reach;
+
+// Game voxel check for the next short native movement step; unloaded cells block it.
+export function campPebbleBlocked(from,delta,read){
+ if(!from||!delta||![from.x,from.y,from.z,delta.x,delta.y,delta.z].every(Number.isFinite))return true;
+ const len=Math.hypot(delta.x,delta.y,delta.z);if(len>3)return true;
+ const n=Math.max(1,Math.ceil(len*8));
+ for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+delta.x*t,y:from.y+delta.y*t,z:from.z+delta.z*t};if(!['minecraft:air','minecraft:water','minecraft:flowing_water'].includes(read(q)))return true}
+ return false;
+}
