@@ -77,6 +77,9 @@ subprocess.run([sys.executable,str(here/"tools/generate_ground_kayeri.py")],cwd=
 subprocess.run([sys.executable,str(here/"tools/plan_kayeri_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_hollow.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_guard_outpost.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ground_final_engine.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_final_boss.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_final_reward.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_windridge_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_branch_staff.py")],cwd=here,check=True)
@@ -91,6 +94,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_map_raster.py")],cwd=her
 subprocess.run([sys.executable,str(here/"tools/generate_valley_boots.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_tide_hood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_roadguard_coat.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_roadguard_spear.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_field_bag.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)

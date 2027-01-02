@@ -1,0 +1,147 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.final_regent.walk": {
+      "loop": true,
+      "bones": {
+        "leg_l": {
+          "rotation": [
+            "math.sin(query.anim_time*300+0)*22",
+            0,
+            0
+          ]
+        },
+        "leg_r": {
+          "rotation": [
+            "math.sin(query.anim_time*300+180)*22",
+            0,
+            0
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            "math.sin(query.anim_time*300+360)*22",
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            "math.sin(query.anim_time*300+540)*22",
+            0,
+            0
+          ]
+        },
+        "mantle": {
+          "rotation": [
+            "math.sin(query.anim_time*110)*8",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.final_regent.idle": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.sin(query.anim_time*60)*3",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.final_regent.warning": {
+      "loop": true,
+      "bones": {
+        "arm_r": {
+          "rotation": [
+            "-85+math.sin(query.anim_time*360)*18",
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            -8,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.final_regent.strike": {
+      "loop": true,
+      "bones": {
+        "arm_r": {
+          "rotation": [
+            -130,
+            0,
+            -24
+          ]
+        },
+        "body": {
+          "rotation": [
+            16,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.final_regent.shield": {
+      "loop": true,
+      "bones": {
+        "arm_l": {
+          "rotation": [
+            -75,
+            0,
+            -22
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            -45,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.final_regent.pulse": {
+      "loop": true,
+      "bones": {
+        "arm_r": {
+          "rotation": [
+            -155,
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            -95,
+            0,
+            20
+          ]
+        },
+        "head": {
+          "rotation": [
+            -18,
+            0,
+            0
+          ]
+        },
+        "mantle": {
+          "rotation": [
+            20,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:final_regent",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/final_regent"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.final_regent"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.final_regent.walk",
+        "idle": "animation.lanternmap.final_regent.idle",
+        "warning": "animation.lanternmap.final_regent.warning",
+        "strike": "animation.lanternmap.final_regent.strike",
+        "shield": "animation.lanternmap.final_regent.shield",
+        "pulse": "animation.lanternmap.final_regent.pulse"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "shield": "query.property('lanternmap:shielded')"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          },
+          {
+            "strike": "query.property('lanternmap:striking')"
+          },
+          {
+            "pulse": "query.property('lanternmap:pulse')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.final_regent"
+      ]
+    }
+  }
+}

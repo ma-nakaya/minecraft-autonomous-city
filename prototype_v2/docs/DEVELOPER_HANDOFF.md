@@ -49,3 +49,11 @@ build.py が生成を再現する。カスタムID、pack UUID、永続キーの
 5. Issueに実測結果、変更PR、リリース、iOS未確認を記録。検証済PRをmerge、不要ならclose。公開リポジトリに認証情報・個人IP・保存ワールド・本番ログの秘密を上げない。
 
 GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たしたもののみclose。三層世界の全体設計、地域データ・境界契約を共有し、施工は同一世界を段階拡張する。
+
+
+### v0.133.0 本編最終戦
+- 地上最終地域は `tools/generate_ground_final_engine.py` / `ground_final_engine_plan.js` / `tests/ground_final_engine_measured.json`。既存の地形・実測した接続境界を変更しない。
+- `final_encounter.js` は入口の実的・配線・ランプ・感圧板と世代つきの実戦、最終装置と扉の読み戻し、個人の物語段階を扱う。共有戦闘と個人の見届けを混同しない。
+- BDSの before entityHurt ではHPが今回の仮ダメージ適用後に見える。段階境界は `preHurtHealth` で被弾前HPに戻して判定する。予測HP0を死亡済みと混同せず、世代/実体の本人性を検証する。ネイティブ矢は衝突後に一度だけHP処理し、重複するネイティブダメージを防ぐ。
+- `final_reward.js` / `final_reward_rules.js` は個人別の所有者・世代つき報酬と書込・読戻し。実体生成と台帳保存を省略しない。
+- 詳細 [FINALE_V1330.md](../FINALE_V1330.md)。GameTestの `tests/bds_finale_fixture.js` は隔離BDSだけで使用する。製品パックにテスト依存や過去章の前提付与を入れない。

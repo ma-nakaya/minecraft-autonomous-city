@@ -28,3 +28,7 @@ export function outpostTrail(points,owner,companion,clear,visible){
  if(gap(companion,owner)<2.6&&visible(companion,owner))return {points:[],target:null};
  return {points:trail,target:trail.length&&gap(companion,trail[0])<14&&clear(trail[0])?trail[0]:null};
 }
+export const outpostCombatPosition=p=>inOutpost(p)&&p.x>=872&&p.x<=894&&p.z>=120&&p.z<=155&&!(p.x<875.5&&p.z>=137&&p.z<=145);
+export const finalCombatPosition=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)&&p.x>=929&&p.x<954&&p.z>=116&&p.z<142&&p.y>=-56.4&&p.y<=-47;
+export const regionalCombatTarget=(type,p)=>type==='lanternmap:outpost_scout'&&outpostCombatPosition(p)||type==='lanternmap:final_regent'&&finalCombatPosition(p);
+export const regionalCombatPosition=p=>outpostCombatPosition(p)||finalCombatPosition(p);

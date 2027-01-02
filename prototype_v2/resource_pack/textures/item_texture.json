@@ -97,6 +97,12 @@
     },
     "lanternmap_roadguard_coat": {
       "textures": "textures/items/roadguard_coat"
+    },
+    "lanternmap_roadguard_spear": {
+      "textures": "textures/items/roadguard_spear"
+    },
+    "lanternmap_memoria_emblem": {
+      "textures": "textures/items/memoria_emblem"
     }
   }
 }

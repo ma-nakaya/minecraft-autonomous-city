@@ -1,4 +1,4 @@
-import {inOutpost,outpostCrossing,outpostTrail} from './outpost_navigation.js';
+import {inOutpost,outpostCrossing,outpostTrail,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
 import {GROUND_GUARD_OUTPOST as O,GROUND_GUARD_OUTPOST_SHA as OSHA} from './ground_guard_outpost_plan.js';
 import {journal as tileJournal} from './coast_rules.js';
 const outpostReady=w=>tileJournal(w.getDynamicProperty('lanternmap:ground_tile.'+O.id+'.v1'),OSHA,O.volumes.length)?.phase==='complete';
@@ -8,7 +8,7 @@ const clawVeinStance=clawPlan.stance,clawVeinFace=clawPlan.face;
 let clawApi=null;export function configureClawVein(api){clawApi=api}
 import {canClaw,clawWorkDecision,CLAW_WORK_MS} from './claw_vein_rules.js';
 import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as height,SUMMON_ATTACK,DEFEAT_CONTRACTS} from './summon_catalog.js';
-import {isStaff} from './staff_rules.js';
+import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
@@ -99,7 +99,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   const staff=isStaff(held?.typeId);if(requireStaff&&!staff)return {ok:false,reason:'staff_required'};
   let durability=null;if(staff){durability=held.getComponent('minecraft:durability');if(!durability||durability.damage>=durability.maxDurability)return {ok:false,reason:'staff_invalid'}}
   playerAttackAt.set(key,now+1200);
-  const damage=staff?2:1;const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
+  const damage=staffDamage(held?.typeId);const applied=selected.e.applyDamage(damage,{cause:'entityAttack',damagingEntity:p});if(!applied)return {ok:false,reason:'damage_not_applied'};
   const own=getActiveSummon(world,p,now);if(own.ok&&own.creature){guards.add(own.creature.id);followOnly.delete(own.creature.id);combatTargets.set(own.creature.id,{id:selected.e.id,last:{...selected.e.location},until:now+12000})}
   if(staff){try{if(durability.damage+1>=durability.maxDurability)inv.setItem(slot,undefined);else{durability.damage+=1;inv.setItem(slot,held)}}catch{say(p,'装備耐久の反映を確認できませんでした。')}}
   try{readableActionBar(p,'敵対個体への攻撃 '+damage)}catch{}
@@ -404,7 +404,7 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
   // A sweep samples overlapping footprints. Deduplicate only within this
   // call; never reuse safety evidence across world ticks.
   const blocks=new Map(),cached={getBlock(p){const k=p.x+','+p.y+','+p.z;if(!blocks.has(k)){let value;try{value=d.getBlock(p)?.typeId}catch{}blocks.set(k,value?{typeId:value}:null)}return blocks.get(k)}};
-  return combatPulse(e,q,{speed:combatSpeed,period:4,clear:p=>towaCombatPosition(p)&&companionClear(cached,c.species,p)});
+  return combatPulse(e,q,{speed:combatSpeed,period:4,clear:p=>(towaCombatPosition(p)||regionalCombatPosition(p))&&companionClear(cached,c.species,p)});
  };
  const direct=Math.hypot(target.x-at.x,target.z-at.z);
  if((!route||route.until<now||!route.path.length)&&!routeJobs.has(id)&&direct>.3&&Math.abs(target.y-at.y)<.3){
@@ -494,7 +494,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
  for(const [id,{e,p,c}] of manifestations){
   try{
    if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
-   const dist=gap(e.location,p.location);if(dist>28){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+   const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
    if(stairMotion(d,e,c))continue;
    if(holdTick(d,e,p,c,now)){cancelClaw(id,e,p,null);continue}
    const trial=trialTarget(world,d,p,c);
@@ -517,7 +517,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
      if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId+"|"+p.id,{owner:p.id,id:c.id,at:now})}catch{}}
      continue;
     }
-    const boost=towaCombatTarget(enemy.typeId,enemy.location)&&towaCombatPosition(e.location)&&towaCombatPosition(p.location)?TOWA_COMPANION.fight:0;
+    const boost=towaCombatTarget(enemy.typeId,enemy.location)&&towaCombatPosition(e.location)&&towaCombatPosition(p.location)?TOWA_COMPANION.fight:regionalCombatTarget(enemy.typeId,enemy.location)&&regionalCombatPosition(e.location)&&regionalCombatPosition(p.location)?.30:0;
     routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1,boost);continue
    }
    if(clawTick(world,d,e,p,c,now))continue;
