@@ -1,4 +1,5 @@
 export const PRESENTATIONS=Object.freeze({
+ hollow:{title:"巡り手の番人",subtitle:"忘れられた研究所"},
  trial:{title:"古門の守り手",subtitle:"灯里・地図継ぎの試練"},
  abyss:{title:"遠潮の巨影",subtitle:"遠潮海・深き水の異形"},
  outer:{title:"外縁の追跡群",subtitle:"未踏の大地"},
@@ -18,7 +19,7 @@ export function frameLine(f){
 export function chooseFrame(frames,previous){
  // Prefer a continuing encounter even if an additional adversary emerges.
  const eligible=frames.filter(f=>validFrame(f)&&(!["outer","camp"].includes(f.kind)||f.enemies.length>=2||previous?.key===f.key));
- return eligible.find(f=>f.key===previous?.key)??eligible.sort((a,b)=>["abyss","trial","dispatch","rare","outer","camp"].indexOf(a.kind)-["abyss","trial","dispatch","rare","outer","camp"].indexOf(b.kind))[0]??null;
+ return eligible.find(f=>f.key===previous?.key)??eligible.sort((a,b)=>["abyss","trial","hollow","dispatch","rare","outer","camp"].indexOf(a.kind)-["abyss","trial","hollow","dispatch","rare","outer","camp"].indexOf(b.kind))[0]??null;
 }
 export function advanceDisplay(previous,frames){
  const frame=chooseFrame(frames,previous);
