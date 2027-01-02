@@ -54,3 +54,13 @@ test('native beforeHurt projected HP does not prevent exact phase boundary or le
  assert.equal(preHurtHealth(0,3),3);assert.equal(phaseForHP(preHurtHealth(0,3)),2);assert.equal(damageAllowance(3,3,true),3);
  assert.equal(preHurtHealth(0,0),null);
 });
+
+import {finalEntranceDecision} from '../behavior_pack/scripts/final_rules.js';
+test('final battle waits for the actual companion, not a timer or owner position alone',()=>{
+ assert.equal(finalEntranceDecision({elapsed:2500,companionOutside:true,entranceDone:true}),'wait');
+ assert.equal(finalEntranceDecision({elapsed:9000,companionOutside:true,entranceDone:true}),'wait');
+ assert.equal(finalEntranceDecision({elapsed:9000,companionOutside:false,entranceDone:true}),'start');
+ assert.equal(finalEntranceDecision({elapsed:15001,companionOutside:true,entranceDone:true}),'retire');
+ assert.equal(finalEntranceDecision({elapsed:2200,companionOutside:false,entranceDone:true}),'wait');
+ assert.equal(finalEntranceDecision({elapsed:5000,companionOutside:false,entranceDone:false}),'wait');
+});

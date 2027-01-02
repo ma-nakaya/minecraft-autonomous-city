@@ -7,8 +7,10 @@ import {GROUND_FINAL_ENGINE as P} from './ground_final_engine_plan.js';
 import {groundTileReady} from './ground_tile.js';
 import {recoveryProgress} from './outpost_residents.js';
 import {hollowEligible,hollowSave} from './hollow_relay.js';
-import {finalKey,finalRead,finalAdvance,shotProof,latchedProof,entryProof,phaseForHP,shieldWindow,preHurtHealth,damageAllowance,finishProof,completionMode,pulseHit} from './final_rules.js';
+import {finalKey,finalRead,finalAdvance,shotProof,latchedProof,entryProof,phaseForHP,shieldWindow,preHurtHealth,damageAllowance,finishProof,completionMode,pulseHit,finalEntranceDecision} from './final_rules.js';
 import {principal} from './exploration_rules.js';
+import {getActiveSummon} from './summon_ledger.js';
+import {activeCompanion} from './trial_rules.js';
 import {living,combatants,currentCombatant,selectCombatant,hitCombatant,combatTell} from './combat_targets.js';
 import {bodyClear,clearLine,canSee,nextMotion,stopMotion,faceToward,planWalkSteps,typeAt} from './navigation.js';
 import {sendReadable} from './display_ja.js';
@@ -38,7 +40,7 @@ function plateInfo(){try{const dim=d(),plate=typeAt(dim,q(P.objects.weight_socke
 function plateHolders(ps){const a=P.objects.weight_socket,at=center(a);return combatants(d(),ps).filter(t=>currentCombatant(t,d())&&t.e.isOnGround&&Math.abs(t.e.location.x-at.x)<=.35&&Math.abs(t.e.location.z-at.z)<=.35&&Math.abs(t.e.location.y-a[1])<=.28)}
 function plateRelay(on){if(on&&plateInfo()?.plate!=='minecraft:stone_pressure_plate')return false;return setRelay(P.objects.weight_relay,on?RED:'minecraft:stone_bricks',on?'minecraft:stone_bricks':RED)}
 let boss=null,scanAt=0,attack={phase:'idle',until:0,lock:null,target:null},motion={goal:null,route:[],job:null,delay:0},idleAt=0,phaseNotice=-1,threat=null,retargetAt=0,pulseAt=0;
-const shots=new Map(),prior=new Map(),stats={shots:0,latches:0,opens:0,spawns:0,hits:0,pulses:0,damage:0,summonDamage:0,summonHits:0,companionVictims:0,arrowContacts:0,arrowHits:0,arrowDamage:0,retargets:0,shieldBlocks:0,arrowShieldBlocks:0,hurtSourceRejected:0,hurtPhaseRejected:0,hurtPhysicalRejected:0,arrowNoDamage:0,defeats:0,finishes:0,maxMs:0,over40:0};
+const waitingCompanion=new Map(),shots=new Map(),prior=new Map(),stats={shots:0,latches:0,opens:0,spawns:0,hits:0,pulses:0,damage:0,summonDamage:0,summonHits:0,companionVictims:0,arrowContacts:0,arrowHits:0,arrowDamage:0,retargets:0,shieldBlocks:0,arrowShieldBlocks:0,hurtSourceRejected:0,hurtPhaseRejected:0,hurtPhysicalRejected:0,arrowNoDamage:0,defeats:0,finishes:0,maxMs:0,over40:0};
 function shot(name,p){if(!eligible(p)||dist(p.location,center(P.objects[name+'_target']))<3||dist(p.location,center(P.objects[name+'_target']))>24)return;const v=finalProgress(p);if((names.includes(name)?v?.phase==='challenge'&&arena(p.location):v?.phase==='new'&&entrance(p.location)))shots.set(name,{p,until:system.currentTick+18})}
 try{world.afterEvents.projectileHitBlock.subscribe(ev=>{if(!ready()||ev.projectile?.typeId!=='minecraft:arrow')return;const tag=groups.find(k=>same(ev.getBlockHit()?.block,P.objects[k+'_target']));if(tag)shot(tag,ev.source??ev.projectile.getComponent('minecraft:projectile')?.owner)})}catch{}
 function checkShot(name){const v=physical(name);if(!v)return null;const level=Number.isInteger(v.wire)?v.wire:0,rise=level>=7&&(prior.get(name)??0)<7;prior.set(name,level);
@@ -56,7 +58,7 @@ const tag=gen=>'final:regent:'+gen,identity=(e,s)=>{try{return !!e&&e.typeId===T
 function find(s){const es=d().getEntities({type:T,location:q(P.boss),maxDistance:36});const own=es.filter(e=>matched(e,s));if(es.length!==own.length||own.length>1)throw Error('final regent identity conflict');return own[0]??null}
 function prop(e,k,v){try{if(e.getProperty(N+k)!==v)e.setProperty(N+k,v)}catch{}}
 function resetMotion(){motion={goal:null,route:[],job:null,delay:0}}
-function stopAttack(){threat=null;retargetAt=0;pulseAt=0;attack={phase:'idle',until:0,lock:null,target:null};resetMotion();if(living(boss)){stopMotion(boss);for(const k of ['warning','striking','pulse'])prop(boss,k,false)}}
+function stopAttack(){waitingCompanion.clear();threat=null;retargetAt=0;pulseAt=0;attack={phase:'idle',until:0,lock:null,target:null};resetMotion();if(living(boss)){stopMotion(boss);for(const k of ['warning','striking','pulse'])prop(boss,k,false)}}
 function move(e,t){const loc=e.location,dim=d();if(!arena(t)||dist(loc,t)<.3){stopMotion(e);resetMotion();return}
  if(!motion.goal||dist(motion.goal,t)>.8){resetMotion();motion.goal=t}
  if(Math.abs(loc.y-t.y)<.2&&clearLine(dim,loc,t)){const dx=t.x-loc.x,dz=t.z-loc.z,n=Math.hypot(dx,dz),speed=Math.min(.23,Math.max(.035,n*.2)),v=e.getVelocity();if(n>.02&&bodyClear(dim,{x:loc.x+dx/n*Math.min(.55,n),y:loc.y,z:loc.z+dz/n*Math.min(.55,n)})){e.applyImpulse({x:dx/n*speed-v.x,y:0,z:dz/n*speed-v.z});faceToward(e,t);return}}
@@ -106,7 +108,15 @@ let lastFault='';function tick(){if(!ready())return;const ps=world.getAllPlayers
  if(s.phase==='reserved'){if(!ps.some(p=>arena(p.location))){if(t-s.at>15000)save({...s,phase:'retiring',at:t});return}
   boss=find(s);if(!boss&&bodyClear(d(),q(P.boss),.45)&&!d().getEntities({location:q(P.boss),maxDistance:1.2}).length){boss=d().spawnEntity(T,q(P.boss));boss.addTag(tag(s.gen));if(!matched(boss,s)){boss.remove();boss=null;return}boss.nameTag='巡り手の長 レグナ';prop(boss,'shielded',true);regentEntrance.begin(boss,s.gen,ps.filter(p=>arena(p.location)));stats.spawns++}
   if(matched(boss,s)&&!regentEntrance.complete(boss,s.gen)){updateHealthTag(boss,'巡り手の長 レグナ');publishBattle('final',ps.filter(p=>arena(p.location)).map(player=>({player,key:String(s.gen),entities:[boss],warning:'目を覚ます…'})));return}
-   if(matched(boss,s)&&t-s.at>2200&&gates(P.battleGate,METAL)&&save({...s,phase:'active',at:t})){s=join(ps,encounter());for(const p of ps.filter(p=>playerMember(p,s))){sendReadable(p,'レグナ：古い世界を終わらせる。人が消えても命は続く。')}}else if(t-s.at>15000)save({...s,phase:'retiring',at:t});return}
+   const entrants=ps.filter(p=>arena(p.location)),outside=[];
+   for(const p of entrants){
+    const a=getActiveSummon(world,p),bound=a.ok&&a.creature?activeCompanion(world,p,Infinity,false):null;
+    if(a.ok&&a.creature&&(!bound||!arena(bound.entity.location))){
+     outside.push(p);const old=waitingCompanion.get(p.id)??{seen:0,told:0};if(t-old.told>=4000){sendReadable(p,'相棒がまだ外にいる。近くに来るまで待つか、笛で呼び直そう。');old.told=t}waitingCompanion.set(p.id,{seen:t,told:old.told});
+    }else if(!a.ok||!a.creature&&t-(waitingCompanion.get(p.id)?.seen??0)<2500)outside.push(p);
+   }
+   const decision=finalEntranceDecision({elapsed:t-s.at,companionOutside:outside.length>0,entranceDone:matched(boss,s)});
+   if(decision==='start'&&gates(P.battleGate,METAL)&&save({...s,phase:'active',at:t})){waitingCompanion.clear();s=join(ps,encounter());for(const p of ps.filter(p=>playerMember(p,s))){sendReadable(p,'レグナ：古い世界を終わらせる。人が消えても命は続く。')}}else if(decision==='retire')save({...s,phase:'retiring',at:t});return}
  if(s.phase==='active'){s=join(ps,s);fight(s,ps);return}
  if(s.phase==='retiring'){regentEntrance.clear();boss=find(s);if(matched(boss,s))boss.remove();boss=null;stopAttack();if(names.every(n=>latch(n,false))&&gates(P.battleGate,AIR)&&save({...s,phase:'ready',at:t,members:[],contributors:[],shield:-1,until:0,death:false}))idleAt=0;return}
  if(s.phase==='shutdown'){publishBattle('final',[]);if(!setRelay(P.objects.engine_relay,METAL,RED))return;if(engine().engineLamp!=='minecraft:redstone_lamp')return;if(!gates(P.exitGate,AIR)||!gates(P.battleGate,AIR))return;if(finished(s)&&save({...s,phase:'finished',at:t})){stats.defeats++;for(const p of ps.filter(p=>arena(p.location)))complete(p,encounter(),true)}return}

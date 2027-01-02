@@ -18,3 +18,13 @@ export function damageAllowance(hp,amount,shieldOpen){if(!shieldOpen||!Number.is
 export function finishProof({nativeDeath,verifiedIdentity,health,engineRelay,engineLamp,exitTypes}){return nativeDeath===true&&verifiedIdentity===true&&health===0&&engineRelay==='lanternmap:metal'&&engineLamp==='minecraft:redstone_lamp'&&Array.isArray(exitTypes)&&exitTypes.length===9&&exitTypes.every(x=>x==='minecraft:air')}
 export function completionMode({eligible,contributed,witnessed,physical}){if(eligible!==true||physical!==true)return null;return contributed===true?'battle':witnessed===true?'aftermath':null}
 export function pulseHit({distance,covered,equipped}){if(covered===true||!Number.isFinite(distance)||distance>12||distance<0)return 0;const base=8;return equipped==='lanternmap:roadguard_coat'?Math.ceil(base*.55):base}
+
+// The gate must not strand a physically present, bound companion outside the room.
+// A player can recall it or wait for it to cross; the existing reservation timeout
+// remains a recovery path instead of starting battle with the companion trapped.
+export function finalEntranceDecision({elapsed,companionOutside,entranceDone}){
+ if(!Number.isFinite(elapsed)||elapsed<0||typeof companionOutside!=='boolean'||typeof entranceDone!=='boolean')return 'wait';
+ if(elapsed>15000)return 'retire';
+ if(!entranceDone||elapsed<=2200||companionOutside)return 'wait';
+ return 'start';
+}
