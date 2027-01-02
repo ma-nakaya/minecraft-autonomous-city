@@ -3,6 +3,7 @@ import {GROUND_WINDRIDGE as WINDRIDGE,GROUND_WINDRIDGE_SHA as WINDRIDGE_SHA} fro
 import {journal as tileJournal} from './coast_rules.js';
 const WINDRIDGE_KEY='lanternmap:ground_tile.windridge_07.v1';
 import {sendReadable} from './display_ja.js';
+import {physicalReward,claimPhysical} from './physical_treasure_rules.js';
 import {WRECK_PLAN,WRECK_KEY} from './wreck_plan.js';
 import {exactRecord} from './exact_site_rules.js';
 const CHESTS=[
@@ -118,6 +119,18 @@ function ledger(s){
  const keys=Object.keys(KEYS).filter(x=>s.keys[x]).map(x=>KEYS[x]).join("、")||"なし";
  return "探索手帳 "+Object.keys(s.opened).length+"/"+CHESTS.length+"箱｜探索片 "+s.shards+"｜鍵 "+keys+"｜収集品 "+list;
 }
+let physicalInventory=null;
+export function configurePhysicalTreasure(adapter){physicalInventory=adapter}
+function physicalPayout(world,player,l,c){
+ const reward=physicalReward(c.id);if(!reward||!l.state.opened[c.id])return false;
+ let result='uncertain';try{const inv=physicalInventory?.inventory(player);if(!inv)return false;const key=l.key+'.physical.'+c.id;
+ result=claimPhysical({raw:world.getDynamicProperty(key),who:l.principal,id:c.id,size:inv.size,read:i=>physicalInventory.read(inv,i),write:(i,item)=>physicalInventory.write(inv,i,item),save:r=>{const raw=JSON.stringify(r);world.setDynamicProperty(key,raw);return world.getDynamicProperty(key)===raw}})}catch{}
+ if(result==='granted')sendReadable(player,'宝箱から '+reward.label+' を手に入れた！');
+ else if(result==='recovered')sendReadable(player,reward.label+' の受け取りを確認した。');
+ else if(result==='full')sendReadable(player,'宝箱に '+reward.label+' が残っている。持ち物を空けて、もう一度調べよう。');
+ else if(result==='pending'||result==='uncertain')sendReadable(player,'装備の受け取り記録を確認できない。二重取得を防ぐため、追加の受け取りは保留した。');
+ return result!=='already';
+}
 export function treasureBlock(b){return !!b&&CHESTS.some(c=>b.location?.x===c.x&&b.location?.y===c.y&&b.location?.z===c.z&&b.typeId===type(c))}
 function near(player,c){const p=player.location;return Math.hypot(p.x-c.x-.5,p.y-c.y,p.z-c.z-.5)<=5}
 export function interactTreasure(world,ev){
@@ -133,14 +146,14 @@ export function interactTreasure(world,ev){
   const r=claim(s,c);
   if(r.ok){
    saveLedger(world,l); // single durable mutation for key, loot and first-open
-   sendReadable(player,"探索手帳に記録しました：収集品「"+r.reward.relic+"」／探索片 +"+r.reward.shards+(r.key?"／手帳の鍵「"+KEYS[r.key]+"」":"")+"（持ち物欄には入りません）");return true;
+   sendReadable(player,"探索手帳に記録しました：収集品「"+r.reward.relic+"」／探索片 +"+r.reward.shards+(r.key?"／手帳の鍵「"+KEYS[r.key]+"」":"")+(physicalReward(c.id)?"（記録は手帳へ）":"（持ち物欄には入りません）"));physicalPayout(world,player,l,c);return true;
   }else if(r.reason==="locked"){if(l.migrate)saveLedger(world,l);sendReadable(player,"鍵が掛かっています。必要："+KEYS[c.locked]);}
   else if(ev.sneaking??player.isSneaking){
    const hint=buyHint(s);
    if(!hint&&l.migrate)saveLedger(world,l);
    if(hint){saveLedger(world,l);sendReadable(player,"探索片 -1｜手掛かり："+hint)}
    else sendReadable(player,"新しい手掛かりはありません。");
-  }else {if(l.migrate)saveLedger(world,l);sendReadable(player,"自分の箱は開封済み。しゃがんで調べると探索片1で手掛かりを購入できます。");}
+  }else {if(l.migrate)saveLedger(world,l);if(physicalPayout(world,player,l,c))return true;sendReadable(player,"自分の箱は開封済み。しゃがんで調べると探索片1で手掛かりを購入できます。");}
   sendReadable(player,"手帳の記録： "+ledger(s));
  }catch{try{sendReadable(player,"探索手帳を確認できません。報酬は再発行しません。")}catch{}}
  return true;

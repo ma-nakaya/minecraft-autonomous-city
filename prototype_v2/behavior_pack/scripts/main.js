@@ -104,7 +104,7 @@ import {horizontal,planWalkSteps,typeAt,clearAt,bodyClear,clearLine,canSee,faceT
 import {tickOuter,outerDangerAt} from "./outer.js";
 import {tickCreatures,registerCreatureHit} from "./creature.js";
 import {conversationChoices} from "./conversation_menu.js";
-import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat,interactTreasure,treasureBlock} from "./treasure.js";
+import {installTreasureBoxes,handleTreasureBefore,handleTreasureCustom,treasureChatCommand,handleTreasureChat,interactTreasure,treasureBlock,configurePhysicalTreasure} from "./treasure.js";
 import {ConversationSessions,partnerOf,isPlayer,NPC_TURNS} from "./conversation_sessions.js";
 import {verifiedSites,restrictResidentSites,chooseLeisure,resolveSite,routeCrossesDanger} from "./destinations.js";
 import {machineFactsFor,machineChatCommand,handleMachineChat,machineDutyAvailable,operateResidentMachine,civicWorkSummary,machineHealthStatus} from "./machinery.js";
@@ -141,6 +141,7 @@ import {beginInteriorInstall,tickInteriorInstall,tickWarehouseGate,interiorStatu
 import {beginHomeInterior,tickHomeInterior,homeInteriorStatus,handleHomeFurnitureInteract,inspectHomeFurniture,homeFurnitureTarget} from "./home_interior.js";
 import {canOffer,optionsFor,applyLetter} from "./letter.js";
 import {layoutWithBridge,tickWorld,worldFactsFor,giveStarterToPresent,giveStarterToPlayer} from "./gameplay.js";
+configurePhysicalTreasure({inventory:p=>p.getComponent('minecraft:inventory')?.container,read:(inv,i)=>{const v=inv.getItem(i);return v?{type:v.typeId,amount:v.amount}:null},write:(inv,i,item)=>{if(inv.getItem(i))return false;inv.setItem(i,new ItemStack(item.type,item.amount));const v=inv.getItem(i);return v?.typeId===item.type&&v.amount===item.amount}});
 configureClawVein({rock:clawVeinRock,visible:clawVeinVisible,closed:clawVeinClosed,strike:clawVeinStrike,tick:()=>system.currentTick});
 const NS="lanternmap:",RESIDENT=NS+"resident",CREATURE=NS+"kokuashi",INIT=NS+"initialized_v2";
 const TAG=NS+"npc.",DIM="overworld",SESSION=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
