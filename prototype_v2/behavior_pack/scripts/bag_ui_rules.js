@@ -8,6 +8,8 @@ export const bagCategoryLabel=(label,count)=>label+'  '+(count?count:'（なし�
 // word like "boots", and no offhand/mainhand aliases that can dupe a held item.
 export function armorKind(id){
  if(id==='lanternmap:valley_boots')return 'Feet';
+ if(id==='lanternmap:tide_hood')return 'Head';
+ if(id==='lanternmap:roadguard_coat')return 'Chest';
  if(id==='minecraft:elytra')return 'Chest';
  if(typeof id!=='string')return null;
  const m=/^minecraft:(leather|chainmail|iron|golden|diamond|netherite|copper)_(helmet|chestplate|leggings|boots)$/.exec(id);
