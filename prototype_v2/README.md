@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.155.0 更新: 地上港の見張り台への古い桟橋と冒険導線。詳細 [SIGNAL_JETTY_V1540.md](docs/SIGNAL_JETTY_V1540.md)。 [ミニマップ統合検証](docs/INTEGRATION_V1550.md)。
 > v0.154.0 開発: ミニマップ刷新第1弾（25×25化・多数決サンプリング・記号色・円形フレーム）。詳細 [MINIMAP_REFRESH_V1540.md](MINIMAP_REFRESH_V1540.md)。
 > v0.153.0 開発: NPC応答待ちの「…」吹き出し（吹き出し第1弾）。詳細 [SPEECH_WAITING_V1530.md](SPEECH_WAITING_V1530.md)。
 > v0.152.0 更新: 北の浜の岩礁探索と相棒の下り階段追従。詳細 [REEF_ROUTE_V1520.md](docs/REEF_ROUTE_V1520.md)。
