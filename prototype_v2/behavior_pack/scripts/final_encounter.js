@@ -1,3 +1,4 @@
+import {storyTitle} from './story_title.js';
 import {grantFinalReward,finalRewardRecord} from './final_reward.js';
 import {world,system,EquipmentSlot} from '@minecraft/server';
 import {GROUND_FINAL_ENGINE as P} from './ground_final_engine_plan.js';
@@ -93,7 +94,7 @@ function finished(s){return finishProof({nativeDeath:s.death,verifiedIdentity:s.
 function complete(p,s,witnessed){const v=finalProgress(p);if(!v||!finished(s))return false;const mode=completionMode({eligible:eligible(p),contributed:s.contributors.includes(who(p)),witnessed,physical:true});if(!mode)return false;
  if(v.phase==='entry'&&!advance(p,'challenge',s.gen))return false;
  if(finalProgress(p)?.phase==='challenge'&&finalProgress(p).generation!==s.gen&&!rebind(p,s))return false;
- if(finalProgress(p)?.phase==='challenge'&&advance(p,'finished',s.gen,mode==='battle')){stats.finishes++;sendReadable(p,'装置は止まった。セナたちの記憶を、これからも守っていこう。');system.runTimeout(()=>{try{if(p.isValid&&['finished','memorial'].includes(finalProgress(p)?.phase))p.onScreenDisplay.setTitle('失われた世界',{subtitle:'新しい明日へ',fadeInDuration:8,stayDuration:44,fadeOutDuration:12})}catch{}},16);return true}return false
+ if(finalProgress(p)?.phase==='challenge'&&advance(p,'finished',s.gen,mode==='battle')){stats.finishes++;sendReadable(p,'装置は止まった。セナたちの記憶を、これからも守っていこう。');system.runTimeout(()=>{try{if(p.isValid&&['finished','memorial'].includes(finalProgress(p)?.phase))storyTitle(p,'失われた世界',{subtitle:'新しい明日へ',fadeInDuration:8,stayDuration:44,fadeOutDuration:12})}catch{}},16);return true}return false
 }
 let lastFault='';function tick(){if(!ready())return;const ps=world.getAllPlayers().filter(p=>eligible(p)&&whole(p.location));const t=Date.now();try{
  if(ps.some(p=>entrance(p.location)))entryTick(ps);else if(system.currentTick%20===0)plateRelay(false);

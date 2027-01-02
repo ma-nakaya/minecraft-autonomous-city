@@ -1,3 +1,4 @@
+import {storyTitle} from './story_title.js';
 import {world,system} from '@minecraft/server';
 import {GROUND_HOLLOW as P} from './ground_hollow_plan.js';
 import {groundTileReady} from './ground_tile.js';
@@ -89,7 +90,7 @@ function observeAftermath(s,players){
 }
 function actualLoss(s,players){
  const proof=players.filter(p=>participant(p,s)&&arena(p.location));
- for(const p of proof){const seen=changed&&visibleWitness(p,changed);const next=witnessLoss(s,who(p),{devicePowered:device().on,captiveChanged:match(changed,M,'changed',s)&&!actual(C,'captive',s),seen:!!seen,inArena:true});if(next&&save(next)){s=next;if(hollowProgress(p)?.phase==='confrontation'&&hollowCommit(p,'loss',s.gen)){sendReadable(p,'セナの名前が消え、目の前の生き物へ変わった。');system.runTimeout(()=>{try{if(hollowEligible(p)&&hollowProgress(p)?.phase==='loss')p.onScreenDisplay.setTitle('間に合わなかった',{subtitle:'セナを忘れない',fadeInDuration:3,stayDuration:35,fadeOutDuration:8})}catch{}},16)}}}
+ for(const p of proof){const seen=changed&&visibleWitness(p,changed);const next=witnessLoss(s,who(p),{devicePowered:device().on,captiveChanged:match(changed,M,'changed',s)&&!actual(C,'captive',s),seen:!!seen,inArena:true});if(next&&save(next)){s=next;if(hollowProgress(p)?.phase==='confrontation'&&hollowCommit(p,'loss',s.gen)){sendReadable(p,'セナの名前が消え、目の前の生き物へ変わった。');system.runTimeout(()=>{try{if(hollowEligible(p)&&hollowProgress(p)?.phase==='loss')storyTitle(p,'間に合わなかった',{subtitle:'セナを忘れない',fadeInDuration:3,stayDuration:35,fadeOutDuration:8})}catch{}},16)}}}
  return s
 }
 function scan(s){boss=actual(W,'warden',s);captive=actual(C,'captive',s);changed=actual(M,'changed',s)}

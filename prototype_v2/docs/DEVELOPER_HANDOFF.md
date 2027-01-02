@@ -92,3 +92,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - field_bag.js／bag_ui_rules.js は所持品の部位別候補、実アイテム署名、既存のswap、選択枠の準備を扱う。ネイティブ使用による装備が正本。新たな装備の生成と強化効果の変更なし。
 - tools/generate_memoria_bag_ui.py は独自カテゴリアイコンと任意の装飾ヘッダー。標準フォームの送信・ボタン・退出機構を維持し、本人の切替でのみ識別タイトルを使う。iOSレンダラーはBDS試験と混同しない。
 - 詳細 [BAG_UI_V1390.md](../BAG_UI_V1390.md)。tests/bds_bag_ui_fixture.js は隔離専用。
+
+### v0.140.0 物語タイトルの優先権
+- title_priority_rules.js／story_title.js は明示的な物語表示期間と readableTitle の地図観測フックを使う。battle_display.js は物語表示中にタイトルの描画/消去を控える。世界記録は追加しない。
+- 中盤と終章は実際のイベントから物語タイトルを要求する。既存の ScreenDisplay.setTitle('') が消去API。HP/タイトル/地図のBDS実動作はクライアント表示そのものとは別。
+- 詳細 [TITLE_PRIORITY_V1400.md](../TITLE_PRIORITY_V1400.md)。tests/bds_finale_hud_fixture.js と tests/bds_hollow_hud_fixture.js は隔離専用。
