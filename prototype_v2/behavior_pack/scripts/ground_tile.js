@@ -1,3 +1,4 @@
+import {GROUND_KAYERI as KAYERI,GROUND_KAYERI_SHA as KAYERI_SHA} from './ground_kayeri_plan.js';
 import {GROUND_WINDRIDGE as WINDRIDGE,GROUND_WINDRIDGE_SHA as WINDRIDGE_SHA} from './ground_windridge_plan.js';
 import {GROUND_SPRINGWOOD as SPRINGWOOD,GROUND_SPRINGWOOD_SHA as SPRINGWOOD_SHA} from './ground_springwood_plan.js';
 import {GROUND_EASTWAY as EASTWAY,GROUND_EASTWAY_SHA as EASTWAY_SHA} from './ground_eastway_plan.js';
@@ -82,11 +83,12 @@ const reed=makeTile(REED,REED_SHA,'lanternmap:ground_tile.reed_basin_record.v1.'
 const eastway=makeTile(EASTWAY,EASTWAY_SHA,'lanternmap:ground_tile.eastway_record.v1.','【地上】赤土の古街道。風門の先に古い旅の記録が残る。北と南に道が枝分かれする。','赤土の古街道：古い休憩所の記録。');
 const spring=makeTile(SPRINGWOOD,SPRINGWOOD_SHA,'lanternmap:ground_tile.springwood_record.v1.','【発見】泉の森の古い水くみ小屋。湖の水を街道の宿へ運んでいたらしい。東の林に、昔の見張り場が残っている。','泉の森：古い水くみ小屋。',{key:'lanternmap:ground_tile.spring_overlook_record.v1.',first:'【発見】森の岩屋。ここから湖と橋を見張っていたのか。記録には「水を使う者は森を守れ」とある。',later:'泉の森：岩屋の記録。'});
 const windridge=makeTile(WINDRIDGE,WINDRIDGE_SHA,'lanternmap:ground_tile.windridge_record.v1.','【発見】風切りの丘の見張り台。かつて北の旅人を迎えた場所だ。荷物の送り先は残っているのに、見張り役の名前が削れたように消えている。丘の南側の岩屋にも旅人の痕跡がある。','風切りの丘：見張り台の記録。谷の道からも北の森に帰れる。');
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge]]);
+const kayeri=makeTile(KAYERI,KAYERI_SHA,'lanternmap:ground_tile.kayeri_record.v1.','【地上】カエリの里。集落の広場。ここには名前を失った住民を探す人がいる。','カエリの里：広場',{key:'lanternmap:ground_tile.kayeri_overlook_record.v1.',first:'北の見晴らし台。東の大きな倉庫が見える。',later:'北の見晴らし台'});
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge],[kayeri.id,kayeri]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(t===kayeri&&!spring.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
@@ -96,7 +98,7 @@ system.runInterval(()=>{if(activeTile?.busy())activeTile.tick();else activeTile=
 const xyz=v=>({x:v[0],y:v[1],z:v[2]});
 export function groundVillageFacility(){
  if(!village.ready())return {rests:[],signs:[]};
- return {rests:[xyz(VILLAGE.rest)],signs:[{...xyz(VILLAGE.sign),type:'lanternmap:inn_sign',text:'【風麦の休憩宿】食卓の腰掛けで休憩。東の農具小屋に旅の工作台があります。'}]};
+ return {rests:[xyz(VILLAGE.rest),...(kayeri.ready()?[xyz(KAYERI.rest)]:[])],signs:[{...xyz(VILLAGE.sign),type:'lanternmap:inn_sign',text:'【風麦の休憩宿】食卓の腰掛けで休憩。東の農具小屋に旅の工作台があります。'}]};
 }
 let doorFault=new Set();
 function villageDoors(){
