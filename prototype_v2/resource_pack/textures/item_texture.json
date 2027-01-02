@@ -85,6 +85,9 @@
     },
     "lanternmap_lake_memory": {
       "textures": "textures/items/lake_memory"
+    },
+    "lanternmap_field_bag": {
+      "textures": "textures/items/field_bag"
     }
   }
 }

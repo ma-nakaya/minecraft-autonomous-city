@@ -1,3 +1,4 @@
+import {towaWaterworkProgress} from './towa_waterwork.js';
 import {groundChapterProgress} from './ground_chapter.js';
 import {noviceGuideGoal} from './novice_companion.js';
 import {stationGoalFor} from './opening_station.js';
@@ -19,7 +20,7 @@ export function currentJourney(world,p){
   if(first==='report')return {id:'station_report',title:'ナギに荷札を知らせる',detail:'ナギを見つけて、手がかりの話を聞こう。',target:null,command:null};
   const novice=noviceGuideGoal(world,p);if(novice)return novice;
   const ocean=oceanProgress(p),ground=ocean?ocean.ground:null;
-  return journeyGoal({story,drainReady:drainStatus(world).status==='complete',drain:drainDiscovery(world,p),tutorialReady:tutorialReady(),tutorial:tutorialProgress(p),underground:p.location.y<70&&p.location.y>=65,coast:coastDiscoveries(world,p),ocean,east:eastProgress(p),sluice:sluiceProgress(p),groundChapter:groundChapterProgress(p),ground:ground&&p.location.y<-12});
+  return journeyGoal({story,drainReady:drainStatus(world).status==='complete',drain:drainDiscovery(world,p),tutorialReady:tutorialReady(),tutorial:tutorialProgress(p),towaWaterwork:towaWaterworkProgress(p),underground:p.location.y<70&&p.location.y>=65,coast:coastDiscoveries(world,p),ocean,east:eastProgress(p),sluice:sluiceProgress(p),groundChapter:groundChapterProgress(p),ground:ground&&p.location.y<-12});
  }catch{return journeyGoal()}
 }
 export function journeyText(world,p,stage=0){return goalText(currentJourney(world,p),stage)}

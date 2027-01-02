@@ -1,3 +1,4 @@
+import {towaSanctuary} from './towa_combat_rules.js';
 import {windPower,oldGeneration,rewardFinal} from './trial_evidence_rules.js';
 import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
@@ -147,12 +148,13 @@ function transfer(p,pads,entering,allowSolo=false){
  const dim=d(),bond=activeCompanion(world,p,entering?12:28,false),ledger=getActiveSummon(world,p);
  if(entering&&!allowSolo&&(!ledger.ok||ledger.creature&&!bond)){say(p,"相棒は近くにいない。一度帰還させ、再召喚するか単身で入り召喚しよう。");return false}
  const old={...p.location},oldBond=bond?{...bond.entity.location}:null;
- let person=null,mate=null;
+ let person=null,mate=null,solo=null;
  for(const q of pads){
-  if(!bodyClear(dim,q,.42)||dim.getEntities({location:q,maxDistance:1.35}).some(e=>e.id!==p.id&&e.id!==bond?.entity.id))continue;
-  if(bond){mate=[{x:q.x+2,y:q.y,z:q.z},{x:q.x-2,y:q.y,z:q.z},{x:q.x,y:q.y,z:q.z+1.5},{x:q.x,y:q.y,z:q.z-1.5}].find(r=>(entering?shrineInside(r):r.y===71)&&companionClear(dim,bond.creature.species,r)&&dim.getEntities({location:r,maxDistance:1.25}).every(e=>e.id===p.id||e.id===bond.entity.id));if(!mate&&entering&&!allowSolo)continue}
+  if((!entering&&!towaSanctuary(q))||!bodyClear(dim,q,.42)||dim.getEntities({location:q,maxDistance:1.35}).some(e=>e.id!==p.id&&e.id!==bond?.entity.id))continue;
+  if(bond){mate=[{x:q.x+2,y:q.y,z:q.z},{x:q.x-2,y:q.y,z:q.z},{x:q.x,y:q.y,z:q.z+1.5},{x:q.x,y:q.y,z:q.z-1.5}].find(r=>(entering?shrineInside(r):r.y===71&&[-.78,0,.78].every(dx=>[-.78,0,.78].every(dz=>towaSanctuary({...r,x:r.x+dx,z:r.z+dz}))))&&companionClear(dim,bond.creature.species,r)&&dim.getEntities({location:r,maxDistance:1.25}).every(e=>e.id===p.id||e.id===bond.entity.id));if(!mate){if(!entering||allowSolo)solo??=q;continue}}
   person=q;break
  }
+ if(!person&&solo)person=solo;
  if(!person){say(p,"安全な入退場地点が空いていない。少し待ってください。");return false}
  let moved=false;
  try{

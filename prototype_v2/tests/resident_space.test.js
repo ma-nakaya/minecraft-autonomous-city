@@ -22,3 +22,10 @@ test('normal crowd overlap can only get further apart, cannot enter another occu
  assert.equal(movingClear({x:.4,y:71,z:0},x,[x]),false);
  assert.ok(crowdFree(x,[{...q,y:74}]));
 });
+test('measured Towa drainage marker overlap recovers onto safe path, not stairs or wall',()=>{
+ const cells=new Map();for(let z=19;z<=23;z++)for(let x=-5;x<=0;x++)for(let y=70;y<=72;y++)cells.set([x,y,z].join(','),y===70?'lanternmap:ground':'minecraft:air');
+ for(const [x,y,z,t] of [[-5,71,21,'lanternmap:stone'],[-4,71,21,'lanternmap:beam'],[-4,72,21,'lanternmap:beam'],[-3,71,21,'lanternmap:drain_marker'],[-5,70,22,'minecraft:air'],[-5,70,23,'minecraft:air']])cells.set([x,y,z].join(','),t);
+ const d={getBlock(p){return {typeId:cells.get([p.x,p.y,p.z].join(','))??'lanternmap:stone'}}};
+ const p={x:-2.5002899169921875,y:71,z:21.170934677124023},q=residentRecoveryPoint(d,p,[]);
+ assert.equal(bodyClear(d,p),false);assert.ok(q&&fixtureExit(d,p,q)&&bodyClear(d,q));assert.notEqual(Math.floor(q.x),-4);assert.ok(Math.abs(q.z-p.z)<1.25);
+});

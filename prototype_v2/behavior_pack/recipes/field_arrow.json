@@ -1,0 +1,31 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "lanternmap:field_arrow"
+    },
+    "tags": [
+      "lanternmap_field",
+      "crafting_table"
+    ],
+    "pattern": [
+      "C",
+      "W"
+    ],
+    "key": {
+      "W": {
+        "item": "lanternmap:material_wood"
+      },
+      "C": {
+        "item": "lanternmap:material_crystal"
+      }
+    },
+    "result": {
+      "item": "minecraft:arrow",
+      "count": 4
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    }
+  }
+}

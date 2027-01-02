@@ -1,3 +1,4 @@
+import {towaCombatPosition,towaCombatTarget,TOWA_COMPANION,combatPulse} from './towa_combat_rules.js';
 import {CLAW_VEIN as clawPlan} from './claw_vein_plan.js';
 const clawVeinStance=clawPlan.stance,clawVeinFace=clawPlan.face;
 let clawApi=null;export function configureClawVein(api){clawApi=api}
@@ -385,12 +386,19 @@ function stairMotion(d,e,c){
   e.applyImpulse({x:dist>.06?(q.x-a.x)/dist*speed-v.x:-v.x,y:jump?Math.max(0,.53-v.y):0,z:dist>.06?(q.z-a.z)/dist*speed-v.z:-v.z});faceToward(e,q);return true
  }catch{stairMotions.delete(id);return false}
 }
-function routedMove(d,e,c,target,now,talk=false,reach=2.6){
+function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
  const id=c.id,at=e.location;if(stairMotion(d,e,c))return;let route=routes.get(id);
+ const walk=q=>{
+  if(!(combatSpeed>0&&Math.abs(q.y-e.location.y)<.30))return nextMotion(e,d,q).ok;
+  // A sweep samples overlapping footprints. Deduplicate only within this
+  // call; never reuse safety evidence across world ticks.
+  const blocks=new Map(),cached={getBlock(p){const k=p.x+','+p.y+','+p.z;if(!blocks.has(k)){let value;try{value=d.getBlock(p)?.typeId}catch{}blocks.set(k,value?{typeId:value}:null)}return blocks.get(k)}};
+  return combatPulse(e,q,{speed:combatSpeed,period:4,clear:p=>towaCombatPosition(p)&&companionClear(cached,c.species,p)});
+ };
  const direct=Math.hypot(target.x-at.x,target.z-at.z);
  if((!route||route.until<now||!route.path.length)&&!routeJobs.has(id)&&direct>.3&&Math.abs(target.y-at.y)<.3){
   const n=Math.min(1,direct),q={x:at.x+(target.x-at.x)/direct*n,y:at.y,z:at.z+(target.z-at.z)/direct*n};
-  if([.25,.5,.75,1].every(t=>companionClear(d,c.species,{x:at.x+(q.x-at.x)*t,y:at.y,z:at.z+(q.z-at.z)*t}))&&nextMotion(e,d,q).ok){routes.delete(id);return}
+  if([.25,.5,.75,1].every(t=>companionClear(d,c.species,{x:at.x+(q.x-at.x)*t,y:at.y,z:at.z+(q.z-at.z)*t}))&&walk(combatSpeed>0?{...target,y:at.y}:q)){routes.delete(id);return}
  }
 
  if(!route||route.talk!==talk||gap(route.goal,target)>2||route.until<now){
@@ -408,7 +416,7 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6){
  const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
  if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500});stairMotion(d,e,c);return}
  const step={x:at.x+(q.x-at.x)/n*Math.min(.5,n),y:at.y,z:at.z+(q.z-at.z)/n*Math.min(.5,n)};
- if(!(companionClear(d,c.species,step)||companionStep(d,c.species,at,q))||!nextMotion(e,d,q).ok){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
+ if(!(companionClear(d,c.species,step)||companionStep(d,c.species,at,q))||!walk(q)){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
 }
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
@@ -416,7 +424,8 @@ function follow(d,e,p,c,now){
   // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
   const crossing=shrineCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false);return}
   if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
- routedMove(d,e,c,b,now,true)
+ const catchUp=dist>4&&towaCombatPosition(a)&&towaCombatPosition(b)?TOWA_COMPANION.catchUp:0;
+ routedMove(d,e,c,b,now,true,2.6,catchUp)
 }
 const explorationCues=new Map();
 function companionSense(d,e,p,c,now){
@@ -494,7 +503,8 @@ export function tickSummonMotion(world,d,now=Date.now()){
      if((attackDue.get(id)||0)<now){attackDue.set(id,now+1800);try{if(enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})&&wild?.e.id===enemy.id)participation.set(wild.wildId+"|"+p.id,{owner:p.id,id:c.id,at:now})}catch{}}
      continue;
     }
-    routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1);continue
+    const boost=towaCombatTarget(enemy.typeId,enemy.location)&&towaCombatPosition(e.location)&&towaCombatPosition(p.location)?TOWA_COMPANION.fight:0;
+    routedMove(d,e,c,remembered??enemy.location,now,true,reach-.1,boost);continue
    }
    if(clawTick(world,d,e,p,c,now))continue;
    if(civicTick(world,d,e,p,c,now))continue;

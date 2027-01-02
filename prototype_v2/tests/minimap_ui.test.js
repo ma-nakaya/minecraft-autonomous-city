@@ -5,7 +5,7 @@ test('minimap UI is a bounded opt-in patch and runtime scripts parse',()=>{
  const m=ui[path].modifications[0];assert.equal(m.array_name,'bindings');assert.equal(m.operation,'insert_back');assert.ok(m.value.some(x=>x.source_property_name?.includes("not (#hud_subtitle_text_string = 'LanternMapHUD_v1')")));
  }
  const modifications=ui.root_panel.modifications;assert.equal(modifications.length,1);assert.equal(modifications[0].array_name,'controls');assert.equal(modifications[0].operation,'insert_back');
- assert.equal(ui.lantern_minimap_panel.anchor_to,'top_right');assert.deepEqual(ui.lantern_minimap_panel.size,[76,94]);assert.ok(ui.lantern_minimap_panel.bindings.some(x=>x.source_property_name?.includes("'LanternMapHUD_v1'")));
- const grid=ui.lantern_minimap_panel.controls[1].lantern_minimap_grid;assert.equal(grid.bindings[0].binding_name,'#hud_title_text_string');
+ assert.equal(ui.lantern_minimap_panel.anchor_to,'top_right');assert.deepEqual(ui.lantern_minimap_panel.size,[98,112]);assert.ok(ui.lantern_minimap_panel.bindings.some(x=>x.source_property_name?.includes("'LanternMapHUD_v1'")));
+ const grid=ui.lantern_minimap_panel.controls[1].lantern_minimap_grid;assert.equal(grid.color.join(','),'1,1,1');const png=readFileSync(new URL('../resource_pack/font/glyph_EA.png',import.meta.url));assert.equal(png.readUInt32BE(16),256);assert.equal(png.readUInt32BE(20),256);assert.equal(grid.bindings[0].binding_name,'#hud_title_text_string');
  for(const n of ['minimap_runtime','minimap_rules','display_ja','traveler_map','main'])execFileSync(process.execPath,['--check',fileURLToPath(new URL('../behavior_pack/scripts/'+n+'.js',import.meta.url))])
 });

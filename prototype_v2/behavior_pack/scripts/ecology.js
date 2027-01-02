@@ -1,3 +1,4 @@
+import {towaSanctuary,towaSanctuaryFootprint,towaPredator,TOWA_FIELD_RISK,combatPulse} from './towa_combat_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 // Bounded wildlife population. Persistent slots represent individuals, never chunk-loading absence.
@@ -44,8 +45,8 @@ const areas={meadow:{x:[62.5,76.5],z:[26.5,29.5]},refuge:{x:[83.5,93.5],z:[26.5,
 export const PREDATOR_TERRITORY=Object.freeze({minX:61.7,maxX:78.3,minZ:26.1,maxZ:29.75,outward:1});
 export const PREDATOR_TERRITORIES=Object.freeze({
  meadow:PREDATOR_TERRITORY,
- westSouth:Object.freeze({minX:7.0,maxX:22.5,minZ:24.5,maxZ:27.75,outward:1}),
- westNorth:Object.freeze({minX:-20.5,maxX:-5.5,minZ:-27.5,maxZ:-23.8,outward:-1}),
+ westSouth:Object.freeze({minX:4.5,maxX:22.5,minZ:24.5,maxZ:27.75,outward:1}),
+ westNorth:Object.freeze({minX:-20.5,maxX:3.5,minZ:-27.5,maxZ:-23.8,outward:-1}),
  eastNorth:Object.freeze({minX:88.5,maxX:95.5,minZ:-24.3,maxZ:-19.7,outward:-1}),
  highGrove:Object.freeze({minX:155.7,maxX:159.3,minZ:-24.3,maxZ:-16.7,outward:-1,y:62}),
  highRuin:Object.freeze({minX:192.7,maxX:196.3,minZ:-19.3,maxZ:-15.7,outward:-1,y:59}),
@@ -109,19 +110,20 @@ const preyWithin=(slot,p)=>{const a=areas[slot.zone];return p.x>=a.x[0]-.08&&p.x
 const predatorBodyIn=(slot,p)=>inXZ(PREDATOR_TERRITORIES[slot.zone],p)&&Math.abs(p.y-slot.y)<.35;
 // A jumping player remains trackable; the hostile itself requires ground footprint.
 const inTerritory=(p,a)=>{const y=a?.y??71;return p.y>=y-.3&&p.y<=y+2.3&&inXZ(a,p)};
-export const predatorTerritory=(p,slot=null)=>slot?inTerritory(p,PREDATOR_TERRITORIES[slot.zone]):Object.values(PREDATOR_TERRITORIES).some(a=>inTerritory(p,a));
+export const predatorTerritory=(p,slot=null)=>!!p&&!towaSanctuary(p)&&(slot?inTerritory(p,PREDATOR_TERRITORIES[slot.zone]):Object.values(PREDATOR_TERRITORIES).some(a=>inTerritory(p,a)));
 export const predatorDangerAt=p=>predatorTerritory(p);
 export function predatorRisk(slot,p){
  if(!predatorTerritory(p,slot))return RISK_PROFILES.safe;
  const a=PREDATOR_TERRITORIES[slot.zone],u=(p.z-a.minZ)/(a.maxZ-a.minZ),depth=a.outward===1?u:1-u;
- return depth<.34?RISK_PROFILES.boundary:depth<.70?RISK_PROFILES.fringe:RISK_PROFILES.outer;
+ const profiles=towaPredator(slot)?TOWA_FIELD_RISK:RISK_PROFILES;
+ return depth<.34?profiles.boundary:depth<.70?profiles.fringe:profiles.outer;
 }
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const preyPoint=(slot,x,z)=>{const a=areas[slot.zone];return {x:clamp(x,...a.x),y:slot.y,z:clamp(z,...a.z)}};
 const predatorPoint=(slot,p,pad=.18)=>{const a=PREDATOR_TERRITORIES[slot.zone];return {x:clamp(p.x,a.minX+pad,a.maxX-pad),y:slot.y,z:clamp(p.z,a.minZ+pad,a.maxZ-pad)}};
 const homePoint=slot=>({x:slot.x,y:slot.y,z:slot.z});
-export function ecologyClear(d,slot,p,cache=new Map()){
- if(slot.species==='rekkyu'?!predatorBodyIn(slot,p):!preyWithin(slot,p))return false;
+export function ecologyClear(d,slot,p,cache=new Map(),egress=false){
+ if(slot.species==='rekkyu'?!predatorBodyIn(slot,p)||!egress&&towaPredator(slot)&&towaSanctuaryFootprint(p):!preyWithin(slot,p))return false;
  const r=slot.species==='rekkyu'?.68:.34, h=slot.species==='rekkyu'?3:2,seen=new Set();
  // Deduplicate reads in this movement check only; no stale map data across ticks.
  const cached=(x,y,z)=>{const k=x+','+y+','+z;if(!cache.has(k))cache.set(k,typeAt(d,{x,y,z}));return cache.get(k)};
@@ -186,6 +188,12 @@ function moveWild(d,e,slot,wanted,cache=new Map()){
  // Predator receives small continuous velocity corrections every 4 ticks. Each
  // projected segment is checked before movement (including collision footprint).
  const base=wanted.kind==='defend'?(wanted.risk?.speed??.26):wanted.kind==='investigate'?Math.max(.19,(wanted.risk?.speed??.26)*.72):wanted.kind==='hunt'?.22:wanted.kind==='return'?.22:wanted.kind==='flee'?.14:.075;
+ if(towaPredator(slot)){
+  // Full swept collision, real territory and sanctuary verification. Slower
+  // near walls and the safe exit buffers; only combat speed is changed here.
+  const safe=q=>ecologyClear(d,slot,q,cache)&&[...predatorMotions.values()].every(other=>{if(other.e.id===e.id||other.slot.zone!==slot.zone)return true;try{return dist(q,other.e.location)>=1.30||dist(q,other.e.location)>=dist(p,other.e.location)-.025}catch{return true}});
+  combatPulse(e,to,{speed:base,period:4,clear:safe,detour:true});return;
+ }
  const speed=Math.min(base,n/4);
  const direction={x:dx/n,z:dz/n};
  const candidates=[direction];
@@ -212,10 +220,29 @@ const notify=(player,text)=>{try{readableActionBar(player,text)}catch{}};
 function clearPredator(id){
  predatorTracks.delete(id);predatorMotions.delete(id);windups.delete(id);attackAt.delete(id);
 }
+// The upgrade can find an already-existing predator on a formerly dangerous
+// return pad. Never replace or teleport it; suppress its attacks and walk it
+// to the nearest verified habitat point. An obstructed egress stays stopped.
+function recoverTowaSanctuary(d,e,slot,pos,cache){
+ windups.delete(e.id);predatorTracks.delete(e.id);attackAt.delete(e.id);
+ try{if(e.getProperty('lanternmap:alert')!==false)e.setProperty('lanternmap:alert',false)}catch{}
+ const candidates=[homePoint(slot)];
+ for(const r of [.7,1.4,2.1,2.8,3.5])for(let i=0;i<8;i++){const a=i*Math.PI/4;candidates.push({x:pos.x+Math.cos(a)*r,y:slot.y,z:pos.z+Math.sin(a)*r})}
+ const physical=q=>ecologyClear(d,slot,q,cache,true);
+ for(const q of candidates.filter(q=>dist(pos,q)<=3.6&&ecologyClear(d,slot,q,cache)).sort((a,b)=>dist(pos,a)-dist(pos,b)).slice(0,6)){
+  const n=dist(pos,q),steps=Math.max(1,Math.ceil(n/.28));
+  if(!Array.from({length:steps},(_,i)=>i+1).every(i=>physical({x:pos.x+(q.x-pos.x)*i/steps,y:slot.y,z:pos.z+(q.z-pos.z)*i/steps})))continue;
+  if(combatPulse(e,q,{speed:.13,period:4,clear:physical}))return;
+ }
+ stop(e);
+}
 function movePredator(d,entry,now){
  const {slot,e,decision}=entry,id=e.id,player=decision.kind==='defend'?decision.target?.e:null;
  let pos;const cache=new Map();
- try{pos=e.location;if(!ecologyClear(d,slot,pos,cache)){stop(e);return}}catch{clearPredator(id);return}
+ try{pos=e.location;
+  if(towaPredator(slot)&&towaSanctuaryFootprint(pos)&&ecologyClear(d,slot,pos,cache,true)){recoverTowaSanctuary(d,e,slot,pos,cache);return}
+  if(!ecologyClear(d,slot,pos,cache)){stop(e);return}
+ }catch{clearPredator(id);return}
  if(player){
   let targetPos,valid=false,risk=RISK_PROFILES.safe;
   try{targetPos=player.location;risk=predatorRisk(slot,targetPos);valid=currentCombatant(decision.target,d)&&risk.level>0&&dist(targetPos,pos)<=risk.retain}catch{}
@@ -309,7 +336,7 @@ export function tickEcology(world,d,players,now=Date.now()){
    for(const p of combatants(d,makeSeen(d,players,pos))){const q=p.pos,risk=predatorRisk(slot,q),distance=dist(pos,q);
     if(risk.level>0)ps.push({...p,visible:distance<=risk.retain&&canSee(d,pos,q),heard:distance<=risk.hear});
    }
-   const decision=chooseWildIntent(slot,pos,others,s.hunger,now,ps,prior,life);
+   const decision=towaPredator(slot)&&towaSanctuaryFootprint(pos)?{kind:'return',goal:homePoint(slot),alert:false,track:null}:chooseWildIntent(slot,pos,others,s.hunger,now,ps,prior,life);
    if(evolveLife(life,slot.species,now,{kind:decision.kind,threat:decision.kind==="defend"}))dirty=true;
    if(decision.track)predatorTracks.set(e.id,decision.track);else predatorTracks.delete(e.id);
    if(decision.kind==='defend'&&targetId(decision.target)!==prior?.id){
