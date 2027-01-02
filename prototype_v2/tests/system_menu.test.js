@@ -11,7 +11,7 @@ function fixture(guideStatus=()=>null,tradeAccess=p=>p.atCounter!==false){
     getComponent:()=>({container:{size:slots.length,getItem:i=>slots[i],setItem:(i,v)=>{slots[i]=v}}})}};
  const p=player('A',0),q=player('B',2),players=[p,q];
  const events=[],commands=[],seen=[],formSteps=[];
- class Form {title(v){this.t=v;return this}body(v){this.b=v;return this}button(v){(this.rows??=[]).push(v);return this}async show(){seen.push(this);const sel=formSteps.shift();if(typeof sel==='function')return sel(this);return sel===undefined?{canceled:true}:{canceled:false,selection:sel}}}
+ class Form {title(v){this.t=v;return this}body(v){this.b=v;return this}button(v,icon){(this.rows??=[]).push(v);(this.icons??=[]).push(icon??null);return this}async show(){seen.push(this);const sel=formSteps.shift();if(typeof sel==='function')return sel(this);return sel===undefined?{canceled:true}:{canceled:false,selection:sel}}}
  const system={currentTick:0,runTimeout:f=>queueMicrotask(f),run:f=>queueMicrotask(f),runInterval:f=>events.push(f)};
  const openForms=new Set(),c=menuController({world,system,ActionFormData:Form,openForms,guideStatus,tradeAccess,dispatch:(p,m)=>commands.push([p.id,m])});
  return {world,p,q,players,seen,commands,formSteps,c,openForms,system,Form,events};
@@ -132,3 +132,27 @@ test('trade partner leaving during confirmation prevents dispatch',async()=>{
 });
 
 test('forage ability is shown only for an actively summoned level 3 mete in whistle menu',async()=>{const f=fixture(),r=captureSummon(f.world,f.p,{species:'mete',kind:'craft',wildId:'wild:forage',evidenceId:'ev:forage'});assert.ok(r.ok);assert.ok(setActiveSummon(f.world,f.p,r.creature.id).ok);f.c.open(f.p,'summon_controls');await finish(f);assert.ok(!f.seen.at(-1).rows.some(x=>x.includes('落ち枝さがし')));for(let i=0;i<3;i++)assert.ok(recordSummonActivity(f.world,f.p,{creatureId:r.creature.id,evidenceId:'xp:forage:'+i,kind:'battle'}).ok);f.formSteps.push(v=>({canceled:false,selection:v.rows.findIndex(x=>x.includes('落ち枝さがし'))}));f.c.open(f.p,'summon_controls');await finish(f);assert.deepEqual(f.commands,[['A','召喚獣:採食探索']]);});
+
+test('back rows point to the parent page, never duplicate, main rows all carry icons',async()=>{
+ const f=fixture();
+ const last=form=>({canceled:false,selection:form.rows.length-1});
+ f.formSteps.push(2,0,last,undefined);
+ f.c.open(f.p);await finish(f);
+ assert.deepEqual(f.seen.map(v=>v.t),['旅の手帳','世界・仲間・記録','召喚獣','世界・仲間・記録']);
+ assert.ok(f.seen[0].icons.every(Boolean));
+ const summon=f.seen[2];
+ assert.equal(summon.rows.at(-1),'← 世界・仲間・記録');
+ assert.equal(summon.rows.filter(r=>r.startsWith('←')).length,1);
+});
+test('summon children return to summon, trade context keeps a single close row',async()=>{
+ const f=fixture();
+ const last=form=>({canceled:false,selection:form.rows.length-1});
+ f.formSteps.push(2,0,0,last,1,last,undefined);
+ f.c.open(f.p);await finish(f);
+ const creatures=f.seen[3];
+ assert.equal(creatures.t,'仲間の一覧');assert.equal(creatures.rows.at(-1),'← 召喚獣');assert.equal(creatures.rows.filter(r=>r.startsWith('←')).length,1);
+ const capture=f.seen[5];
+ assert.equal(capture.t,'捕獲と契約');assert.equal(capture.rows.at(-1),'← 召喚獣');assert.equal(capture.rows.filter(r=>r.startsWith('←')).length,1);
+ const g=fixture();g.formSteps.push(undefined);g.c.open(g.p,'trade');await finish(g);
+ assert.equal(g.seen[0].t,'交換');assert.equal(g.seen[0].rows.filter(r=>r==='閉じる').length,1);assert.ok(!g.seen[0].rows.some(r=>r.includes('メインメニュー')));
+});

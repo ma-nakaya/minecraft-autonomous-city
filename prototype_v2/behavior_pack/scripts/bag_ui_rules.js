@@ -3,6 +3,7 @@ export const BAG_ICONS_UI=Object.freeze(Object.fromEntries(['combat','food','mat
 export const bagRich=p=>{try{return p.getDynamicProperty(BAG_STYLE_PREF)===true}catch{return false}};
 export const setBagRich=(p,on)=>{try{if(typeof on!=='boolean')return false;p.setDynamicProperty(BAG_STYLE_PREF,on);return p.getDynamicProperty(BAG_STYLE_PREF)===on}catch{return false}};
 export const bagHeading=(title,rich)=>rich&&['旅のバッグ','装備'].includes(title)?title+' [M]':title;
+export const bagCategoryLabel=(label,count)=>label+'  '+(count?count:'（なし）');
 // Exact native equipment types. No arbitrary item ids that merely contain a
 // word like "boots", and no offhand/mainhand aliases that can dupe a held item.
 export function armorKind(id){

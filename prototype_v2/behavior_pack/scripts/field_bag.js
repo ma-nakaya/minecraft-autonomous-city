@@ -4,7 +4,7 @@ import { mapGrant } from './traveler_map_rules.js';
 import { ReadableForm,sendReadable } from './display_ja.js';
 import { BAG_LABELS,BAG_ICONS } from './bag_labels.js';
 import { BAG_ITEM,bagCategory,bagSignature,bagSwap } from './bag_rules.js';
-import {BAG_ICONS_UI,bagRich,setBagRich,bagHeading,armorKind,gearCandidates} from './bag_ui_rules.js';
+import {BAG_ICONS_UI,bagRich,setBagRich,bagHeading,bagCategoryLabel,armorKind,gearCandidates} from './bag_ui_rules.js';
 const N='lanternmap:', INIT=N+'initialized_v2';
 const allowed=p=>{try{return world.getDynamicProperty(INIT)===true&&p.isValid&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent('minecraft:health')?.currentValue??0)>0}catch{return false}};
 const inv=p=>p.getComponent('minecraft:inventory')?.container;
@@ -27,15 +27,15 @@ export function prepareBagGear(p,kind,from,to,source,target){
 export function installFieldBag({openForms,blocked=()=>false}){
  const requests=new Map();
  function grant(p){if(!allowed(p))return;const result=mapGrant(p,id=>new ItemStack(id,1),BAG_ITEM);if(result==='granted')sendReadable(p,'旅のバッグを手に入れた。バッグを持って開くと、持ち物と装備を確認できる。')}
- async function open(p){const k='player:'+p.name;if(!allowed(p)||blocked(p)||openForms.has(k))return;openForms.add(k);
+ async function open(p){const k='player:'+p.name;if(!allowed(p)||blocked(p)||openForms.has(k))return;openForms.add(k);let shown=false;
  try{for(let count=0;count<16&&allowed(p)&&!blocked(p);count++){
   const c=inv(p),rows=read(p),eq=p.getComponent('minecraft:equippable');if(!c||!eq)break;
   const hp=p.getComponent('minecraft:health'),hunger=p.getComponent('minecraft:player.hunger');
   const f=new ReadableForm(ActionFormData).title(bagHeading('旅のバッグ',bagRich(p))).body('HP '+Math.ceil(hp?.currentValue??0)+'/'+Math.ceil(hp?.effectiveMax??20)+'   食料 '+Math.ceil(hunger?.currentValue??0)+'/20   防御 '+(eq.totalArmor??0)+'\n持ち物 '+rows.filter(r=>r.item).length+'/'+c.size+'   手持ち：'+name(eq.getEquipment(EquipmentSlot.Mainhand)));
 
-  for(const cat of keys)f.button(labels[cat]+'  '+rows.filter(r=>r.item&&bagCategory(r.item.typeId)===cat).length,BAG_ICONS_UI[cat]);
+  for(const cat of keys){const n=rows.filter(r=>r.item&&bagCategory(r.item.typeId)===cat).length;f.button(bagCategoryLabel(labels[cat],n),BAG_ICONS_UI[cat])}
   f.button('装備を確認・準備',BAG_ICONS_UI.equipment).button('画面設定',BAG_ICONS_UI.settings).button('閉じる',BAG_ICONS_UI.close);
-  const pick=await f.show(p);if(pick.canceled||pick.selection===7||!allowed(p)||blocked(p))break;
+  const pick=await f.show(p);shown=true;if(pick.canceled||pick.selection===7||!allowed(p)||blocked(p))break;
   if(pick.selection===6){
    const h=new ReadableForm(ActionFormData).title('画面設定').body('戦闘HUD：常時リッチ表示\nバッグ：'+(bagRich(p)?'専用ヘッダー':'標準')+'\n見づらい場合は標準に戻そう。').button('専用バッグ表示（試作）').button('標準バッグ表示').button('戻る');
    const v=await h.show(p);if(!v.canceled&&allowed(p)&&!blocked(p)){if(v.selection===0||v.selection===1){if(setBagRich(p,v.selection===0))sendReadable(p,'バッグの表示設定を変更した。')}}continue
@@ -68,7 +68,7 @@ export function installFieldBag({openForms,blocked=()=>false}){
   const h=new ReadableForm(ActionFormData).title('手元に移す').body(desc(r.item)+'\n入れ替えるマスを選ぼう。');for(const t of targets)add(h,(t.slot+1)+'：'+desc(t.item),t.item);h.button('戻る');
   const t=await h.show(p),target=!t.canceled?targets[t.selection]:null;if(!target||!allowed(p)||blocked(p))continue;
   const result=moveBagToHotbar(p,r.slot,target.slot,expected,bagSignature(target.item));if(result==='ok'){sendReadable(p,name(r.item)+'を手元に移した。');return}sendReadable(p,'持ち物が変わったため、もう一度選んでね。');
- }}catch{}finally{openForms.delete(k)}}
+ }}catch{if(!shown)try{sendReadable(p,'バッグを開けませんでした。ほかの画面を閉じて、もう一度使ってください。')}catch{}}finally{openForms.delete(k)}}
  function request(p){if(!allowed(p)||blocked(p)||openForms.has('player:'+p.name)||(requests.get(p.id)??0)>system.currentTick)return false;requests.set(p.id,system.currentTick+10);system.run(()=>open(p));return true}
  system.beforeEvents.startup.subscribe(e=>e.itemComponentRegistry.registerCustomComponent(N+'open_field_bag',{onUse:e=>request(e.source),onUseOn:e=>request(e.source)}));
  world.afterEvents.itemUse.subscribe(e=>{if(e.itemStack?.typeId===BAG_ITEM)request(e.source)});
