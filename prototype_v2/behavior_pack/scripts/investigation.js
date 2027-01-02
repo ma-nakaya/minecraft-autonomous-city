@@ -19,7 +19,7 @@ export function visibleBlock(player,pos,centerY=.35,max=4.5){
   const a={...player.location,y:player.location.y+1.45},b={x:pos.x+.5,y:pos.y+centerY,z:pos.z+.5},n=Math.ceil(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)*4);
   if(!near(a,b,max))return false;
   for(let i=1;i<n;i++){const t=i/n,q={x:Math.floor(a.x+(b.x-a.x)*t),y:Math.floor(a.y+(b.y-a.y)*t),z:Math.floor(a.z+(b.z-a.z)*t)};
-   if(!exact(q,pos)&&!AIR.has(typeAt(player.dimension,q)))return false
+   if(!exact(q,pos)){const t=typeAt(player.dimension,q);if(!AIR.has(t)&&t!=='lanternmap:wire_walkover')return false}
   }
   return true;
  }catch{return false}

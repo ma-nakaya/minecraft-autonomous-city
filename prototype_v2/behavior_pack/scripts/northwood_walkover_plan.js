@@ -1,0 +1,1 @@
+export const NORTHWOOD_WALKOVER={"id":"northwood_archive_walkover_v1","edits":[[273,-53,-323,"lanternmap:wire_case","lanternmap:wire_walkover"]],"guards":[[273,-54,-323,"minecraft:redstone_wire"],[273,-55,-323,"minecraft:stone_bricks"]],"route":[[273,-54,-323]],"digest":"7496dea39cc22d5cccf3756e4366af0d41a294ec3bfb398833a74d67b05e6795"};

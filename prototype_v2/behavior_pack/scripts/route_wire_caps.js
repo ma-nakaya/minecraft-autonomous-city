@@ -5,6 +5,7 @@ import {ridgeKeeperStatus} from './ridge_keeper.js';
 import {archiveStatus} from './northwood_archive.js';
 import {kayeriStatus} from './kayeri.js';
 import {typeAt} from './navigation.js';
+import {walkoverExpected,WALKOVER_KEY,CAPS_KEY} from './northwood_walkover_rules.js';
 const N='lanternmap:',pos=a=>({x:a[0],y:a[1],z:a[2]}),key=a=>a.slice(0,3).join(','),cells=new Set(P.edits.map(key)),dynamic=new Set(P.dynamicSources.map(key)),d=()=>world.getDimension('overworld');
 function occupied(dim){
  if(world.getAllPlayers().length)return true;
@@ -23,4 +24,4 @@ function compatible(){try{const p=physical();return p.ridge?.ready&&power(p.ridg
 const site=exactSite(P,{key:N+'route.wire.caps.v1',label:'route wire caps',prerequisite:()=>ridgeKeeperStatus().install?.phase==='complete'&&archiveStatus().install?.phase==='complete'&&kayeriStatus().ready,occupied,validate:compatible,batch:16,acceptGuard:(q,t)=>dynamic.has(key(q))&&['minecraft:stone_bricks','minecraft:redstone_block'].includes(t)});
 export function routeWireCapsInstall(){return compatible()&&site.install()}
 export const routeWireCapsProtected=(q,dim)=>!!q&&['overworld','minecraft:overworld'].includes(dim?.id)&&(site.ready()||site.read()?.phase==='installing')&&cells.has([q.x,q.y,q.z].join(','));
-export function routeWireCapsStatus(){const dim=d();return {...site.status(),covers:P.edits.map(a=>({p:a.slice(0,3),expected:a[4],actual:typeAt(dim,pos(a))})),compatible:compatible(),circuits:physical()}}
+export function routeWireCapsStatus(){const dim=d();return {...site.status(),covers:P.edits.map(a=>({p:a.slice(0,3),expected:walkoverExpected(world.getDynamicProperty(CAPS_KEY),world.getDynamicProperty(WALKOVER_KEY),a),actual:typeAt(dim,pos(a))})),compatible:compatible(),circuits:physical()}}

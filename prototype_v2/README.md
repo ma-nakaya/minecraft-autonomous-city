@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.158.0 更新: 北の測量所の配線を隠したまま、解錠後の通路を通れるように修正。詳細 [NORTHWOOD_WALKOVER_V1580.md](docs/NORTHWOOD_WALKOVER_V1580.md)。
 > v0.157.0 更新: 水車工房の外周から草原・北の森につながる旧作業道。詳細 [WATERWORKS_TRACK_V1570.md](docs/WATERWORKS_TRACK_V1570.md)。
 > v0.156.0 開発: メニューと小さなUI修正（戻る統一・通貨表記・バッグ表示）。詳細 [MENU_UI_V1560.md](MENU_UI_V1560.md)。
 > v0.155.0 更新: 地上港の見張り台への古い桟橋と冒険導線。詳細 [SIGNAL_JETTY_V1540.md](docs/SIGNAL_JETTY_V1540.md)。 [ミニマップ統合検証](docs/INTEGRATION_V1550.md)。
