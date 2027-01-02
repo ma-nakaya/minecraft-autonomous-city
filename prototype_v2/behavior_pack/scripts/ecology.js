@@ -1,3 +1,4 @@
+import {valleyPredator,VALLEY_RISK} from './valley_combat_rules.js';
 import {towaSanctuary,towaSanctuaryFootprint,towaPredator,TOWA_FIELD_RISK,combatPulse} from './towa_combat_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targets.js";
@@ -115,7 +116,7 @@ export const predatorDangerAt=p=>predatorTerritory(p);
 export function predatorRisk(slot,p){
  if(!predatorTerritory(p,slot))return RISK_PROFILES.safe;
  const a=PREDATOR_TERRITORIES[slot.zone],u=(p.z-a.minZ)/(a.maxZ-a.minZ),depth=a.outward===1?u:1-u;
- const profiles=towaPredator(slot)?TOWA_FIELD_RISK:RISK_PROFILES;
+ const profiles=towaPredator(slot)?TOWA_FIELD_RISK:valleyPredator(slot)?VALLEY_RISK:RISK_PROFILES;
  return depth<.34?profiles.boundary:depth<.70?profiles.fringe:profiles.outer;
 }
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

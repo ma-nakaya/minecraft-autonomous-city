@@ -1,3 +1,4 @@
+import {oldSettlementWitness,OLD_SETTLEMENT_WITNESS_KEY} from './old_settlement_rules.js';
 import {WATERWORK_WITNESS_KEY,waterworkWitness} from './towa_waterwork_rules.js';
 import {inquiryFacts} from './family_inquiry_rules.js';
 import {familyFact} from './family_clue_rules.js';
@@ -269,7 +270,8 @@ export function storyFactsFor(world,e){
    if(id==='nagi')out.push({id:'story2-nagi-memory',site:'home',text:'ナギ本人は、突然姿を消した父を探している。周囲の人から「そんな人はいなかった」と言われ、自分も父の顔を忘れ始めている。父の行方と異変の原因は未確認。祖母への手紙は別の出来事。'});
   if(id==='nagi'&&waterworkWitness(world.getDynamicProperty(WATERWORK_WITNESS_KEY)))out.push({id:'towa-waterwork-witness',site:'home',text:'地下水路で実際に装置を止めた旅人から、誰かが名前を消す装置へ力を送っていた記録を受け取った。父の消失も事故ではないかもしれないと考えるが、犯人も父の行方も未確認。'});
    if(id==='nagi'&&stationReported(world))out.push({id:'story2-faded-tag',site:'arrival',text:'旅人が配達台の灯をつけ、かすれた荷札の裏に残ったナギの名前を報告した。ナギは父の印だと気づいたが、父の行方と犯人はまだ確認できていない。'});
-  if(id==='yuno')out.push({id:'story2-yuno-memory',site:'oldSettlement',text:'ユノ本人は、旧道を地図から外したことと、今の不可解な記憶の消失は別の出来事だと考えている。記憶消失の原因・犯人は知らない。'});
+  if(id==='yuno'&&oldSettlementWitness(world.getDynamicProperty(OLD_SETTLEMENT_WITNESS_KEY)))out.push({id:'old-settlement-duty-book',site:'oldSettlement',text:'旅人から、旧宿場の家に残った名前の消えた作業日誌を見せてもらった。印は谷の集水場の作業員のものと認めた。最後の仕事は集水場だが、本人の行方・消失の原因は未確認。'});
+   if(id==='yuno')out.push({id:'story2-yuno-memory',site:'oldSettlement',text:'ユノ本人は、旧道を地図から外したことと、今の不可解な記憶の消失は別の出来事だと考えている。記憶消失の原因・犯人は知らない。'});
   if(s.label&&s.knownLabel.includes(id))out.push({id:"story1-label",site:"dispatch",text:`旅人が第${s.label.day}日付の旧宿場の荷札を調べて話を聞いた。荷物が実際に配送されたとは確認していない。`});
   if(s.knownReport.includes(id))out.push({id:"story1-report",site:"oldSettlement",text:"旅人が旧宿場の灯塔とユノの証言を確かめ、旧宿場には住民が暮らすこと、道の拡張と事故を経て地図から外したことを報告した。"});
   if(id==="mitsu"&&s.project){out.push({id:"story1-proposal",site:"workshopYard",text:"ミツは少量輸送のための荷さばき台を提案した。街道の全面公開はまだ行わない。"});

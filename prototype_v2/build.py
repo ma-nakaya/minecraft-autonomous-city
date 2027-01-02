@@ -78,6 +78,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_mirror_lake_plan.py")],c
 subprocess.run([sys.executable,str(here/"tools/generate_mirror_lake_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/localize_display.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_map_raster.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_valley_boots.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_field_bag.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)

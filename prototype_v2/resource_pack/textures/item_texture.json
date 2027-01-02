@@ -88,6 +88,9 @@
     },
     "lanternmap_field_bag": {
       "textures": "textures/items/field_bag"
+    },
+    "lanternmap_valley_boots": {
+      "textures": "textures/items/valley_boots"
     }
   }
 }
