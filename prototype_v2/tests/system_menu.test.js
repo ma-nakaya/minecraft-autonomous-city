@@ -156,3 +156,11 @@ test('summon children return to summon, trade context keeps a single close row',
  const g=fixture();g.formSteps.push(undefined);g.c.open(g.p,'trade');await finish(g);
  assert.equal(g.seen[0].t,'交換');assert.equal(g.seen[0].rows.filter(r=>r==='閉じる').length,1);assert.ok(!g.seen[0].rows.some(r=>r.includes('メインメニュー')));
 });
+
+test('back follows the actual visit trail from shared journal pages',async()=>{
+ const f=fixture(),last=form=>({canceled:false,selection:form.rows.length-1});
+ // Story -> field (also reachable from explore) -> actual Story, not Explore.
+ f.formSteps.push(0,0,last,last,2,2,last,undefined);f.c.open(f.p);await finish(f);
+ assert.deepEqual(f.seen.map(v=>v.t),['旅の手帳','本編の目的','素材とクラフト','本編の目的','旅の手帳','世界・仲間・記録','探索と宝箱','世界・仲間・記録']);
+ assert.equal(f.commands.length,0);
+});

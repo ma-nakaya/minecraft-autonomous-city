@@ -20,7 +20,7 @@ export class SpeechBubbles{
   if(!id||!e?.isValid||typeof base!=='string'||!base||!Number.isSafeInteger(tick))return false;
   const existing=this.rows.get(id);if(existing&&!existing.waiting)return false;
   this.clear(id);const tag=base+'\n…';
-  try{e.nameTag=tag;if(e.nameTag!==tag){this.stats.failed++;return false}this.rows.set(id,{e,entityId:e.id,listenerId:null,listenerEntityId:null,base,tag,session:null,waiting:true,until:tick+WAITING_TTL});this.stats.waiting++;return true}catch{this.stats.failed++;return false}
+  try{if(e.nameTag!==base&&e.nameTag!==tag)return false;e.nameTag=tag;if(e.nameTag!==tag){this.stats.failed++;return false}this.rows.set(id,{e,entityId:e.id,listenerId:null,listenerEntityId:null,base,tag,session:null,waiting:true,until:tick+WAITING_TTL});this.stats.waiting++;return true}catch{this.stats.failed++;return false}
  }
  reconcile(actors,profiles,sessions,tick){
   for(const [id,r] of this.rows){const e=actors.get(id);
@@ -28,7 +28,7 @@ export class SpeechBubbles{
    const target=actors.get(r.listenerId),lease=sessions.get(id);
    if(tick>=r.until||!e||!target||e.id!==r.entityId||target.id!==r.listenerEntityId||!lease||lease.human||lease.id!==r.session||!near(e,target,4.5)){if(tick>=r.until)this.stats.expired++;this.clear(id)}
   }
-  for(const [id,e] of actors){const base=profiles[id]?.name;if(!base||this.rows.has(id))continue;try{if(e.nameTag.startsWith(base+BUBBLE_PREFIX)){e.nameTag=base;if(e.nameTag===base)this.stats.recovered++;else this.stats.failed++}}catch{}}
+  for(const [id,e] of actors){const base=profiles[id]?.name;if(!base||this.rows.has(id))continue;try{if(e.nameTag===base+'\n…'||e.nameTag.startsWith(base+BUBBLE_PREFIX)){e.nameTag=base;if(e.nameTag===base)this.stats.recovered++;else this.stats.failed++}}catch{}}
   for(const [key,until] of this.seen)if(until<=tick)this.seen.delete(key)
  }
  status(){return {active:this.rows.size,stats:{...this.stats},rows:[...this.rows].map(([id,r])=>({id,listener:r.listenerId,until:r.until,waiting:!!r.waiting,verified:r.e.isValid&&r.e.nameTag===r.tag}))}}

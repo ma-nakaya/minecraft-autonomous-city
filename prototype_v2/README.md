@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.160.0 更新: 手帳の戻る操作、住民の待機表示、ミニマップの読み取り位置を修正。詳細 [MUSE_UI_REVIEW_V1600.md](docs/MUSE_UI_REVIEW_V1600.md)。
 > v0.159.0 更新: 古い荷車工房の宝箱から道守りのやりを1回だけ入手できる。詳細 [PHYSICAL_TREASURE_V1590.md](docs/PHYSICAL_TREASURE_V1590.md)。
 > v0.158.0 更新: 北の測量所の配線を隠したまま、解錠後の通路を通れるように修正。詳細 [NORTHWOOD_WALKOVER_V1580.md](docs/NORTHWOOD_WALKOVER_V1580.md)。
 > v0.157.0 更新: 水車工房の外周から草原・北の森につながる旧作業道。詳細 [WATERWORKS_TRACK_V1570.md](docs/WATERWORKS_TRACK_V1570.md)。
