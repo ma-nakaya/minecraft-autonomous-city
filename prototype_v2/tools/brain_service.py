@@ -53,6 +53,16 @@ GUIDE_PROMPT = """あなたは『灯のない地図』という架空世界の�
 出力はJSONオブジェクト1件のみ。例: {"accept":true,"reason":"設備の調査を手伝いたい","text":""}
 断る例: {"accept":false,"reason":"今は休息が必要","text":"今は疲れていて、あとでなら手伝えそうだ。"}
 以下は判断材料です。"""
+DIRECTOR_PROMPT = """You are the local world director for an original fantasy exploration game. The supplied structured facts describe an actual existing orchard, visitor demand and one surveyed construction job. Choose whether to propose this job now or defer it, based only on these facts. The resident will decide when to perform the job and a separate physical supervisor validates all changes. Do not invent a site, resources, story event, command, coordinate, character or text to say to a player. Return exactly one JSON object: {"choice":"build"} or {"choice":"defer"}. No tools."""
+def director_request(snapshot):
+    if not isinstance(snapshot,dict) or "director" not in snapshot:return None
+    d=snapshot["director"]
+    keys={"v","mode","candidate","region","worker","factId","observedTick","stock","harvested","visitor","day","clear","supplies"}
+    if set(snapshot)!={"director","world"} or snapshot["world"]!={} or not isinstance(d,dict) or set(d)!=keys:raise ValueError("bad director snapshot")
+    if type(d["v"]) is not int or d["v"]!=1 or (d["mode"],d["candidate"],d["region"],d["worker"])!=("builder","orchard-rest-stand","springwood","haru"):raise ValueError("unknown director candidate")
+    if any(type(d[k]) is not int or not 0<=d[k]<=9007199254740991 for k in ("observedTick","stock","harvested")) or d["stock"]<4 or d["harvested"]<4:raise ValueError("bad director counts")
+    if any(d[k] is not True for k in ("visitor","day","clear","supplies")) or d["factId"]!="orchard-demand:"+str(d["observedTick"]):raise ValueError("bad director facts")
+    return d
 def guide_request(snapshot):
     w=snapshot.get("world",{});r=snapshot.get("resident",{});g=w.get("guideRequest")
     if not isinstance(g,dict):return None
@@ -69,6 +79,9 @@ def extract_json(text):
     if not isinstance(parsed,dict): raise ValueError("decision must be object")
     return parsed
 def validate(raw,snapshot):
+    if director_request(snapshot) is not None:
+        if not isinstance(raw,dict) or set(raw)!={"choice"} or raw["choice"] not in ("build","defer"):raise ValueError("invalid director decision")
+        return {"choice":raw["choice"]}
     g=guide_request(snapshot)
     if g is not None:
         accept=raw.get("accept");reason=raw.get("reason");text=raw.get("text","")
@@ -99,6 +112,7 @@ def validate(raw,snapshot):
     elif action=="eat" and r["inventory"].get("meal",0)<=0:raise ValueError("meal unavailable")
     return {"action":action,"target":target if action in {"move","inspect","restock","reply","approach_talk","offer_letter"} else None,"reason":reason,"text":text if action in {"reply","approach_talk","offer_letter"} else ""}
 def fixture(s,timeout=None):
+    if director_request(s) is not None:return {"choice":"build"}
     if guide_request(s) is not None:return {"accept":True,"reason":"固定テスト: 依頼された場所へ案内を引き受ける","text":""}
     r=s["resident"]; actors=s["world"]["visibleActors"]
     for msg in reversed(r["messages"]):
@@ -131,7 +145,9 @@ class BrainError(RuntimeError):
         super().__init__(code)
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):return None
-def decision_format(model,explicit):
+def decision_format(model,explicit,director=False):
+    if director and model.startswith("gpt-4.1"):
+        return {"type":"json_schema","json_schema":{"name":"world_director_choice","strict":True,"schema":{"type":"object","properties":{"choice":{"type":"string","enum":["build","defer"]}},"required":["choice"],"additionalProperties":False}}}
     # GPT-4.1 supports Chat Completions Structured Outputs. Keep the existing
     # JSON-object workflow for ordinary NPC decisions / other compatible models.
     if explicit and model.startswith("gpt-4.1"):
@@ -148,8 +164,10 @@ def run_model(snapshot,openai=False,timeout=18):
     if u.hostname not in {"127.0.0.1","localhost","::1"} and not key:raise RuntimeError("remote model token not configured")
     headers={"Content-Type":"application/json"}
     if key:headers["Authorization"]="Bearer "+key
-    body={"model":model,"messages":[{"role":"system","content":GUIDE_PROMPT if guide_request(snapshot) is not None else PROMPT},{"role":"user","content":json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))}],"max_completion_tokens":300}
-    if openai:body.update(store=False,service_tier="default",response_format=decision_format(model,guide_request(snapshot) is not None))
+    director=director_request(snapshot) is not None
+    explicit=not director and guide_request(snapshot) is not None
+    body={"model":model,"messages":[{"role":"system","content":DIRECTOR_PROMPT if director else GUIDE_PROMPT if explicit else PROMPT},{"role":"user","content":json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))}],"max_completion_tokens":80 if director else 300}
+    if openai:body.update(store=False,service_tier="default",response_format=decision_format(model,explicit,director))
     # No tools/function definitions, no command execution, no file context; exactly one decision.
     request=Request(endpoint,data=json.dumps(body,ensure_ascii=False).encode("utf-8"),headers=headers)
     try:
@@ -163,6 +181,7 @@ def run_model(snapshot,openai=False,timeout=18):
     return extract_json(data["choices"][0]["message"]["content"])
 def openai_model(snapshot,timeout=18):return run_model(snapshot,openai=True,timeout=timeout)
 def codex_smoke(snapshot,timeout=100):
+    if director_request(snapshot) is not None:raise RuntimeError("director requires model-only endpoint")
     r=snapshot["resident"]; w=snapshot["world"]
     if any(x.get("type")=="player" for x in w.get("visibleActors",[])) or any(x.get("from","").startswith("player:") for x in r.get("messages",[])):
         raise RuntimeError("CLI smoke cannot process player input; use model-only endpoint")
@@ -192,7 +211,10 @@ class Service:
         for t in self.threads:t.start()
     def submit(self,id,snapshot,deadline_ms=None):
         if not isinstance(id,str) or not ID.fullmatch(id):return 400,{"error":"bad id"}
-        if not isinstance(snapshot,dict) or not isinstance(snapshot.get("resident"),dict) or not isinstance(snapshot.get("world"),dict):return 400,{"error":"bad snapshot"}
+        if not isinstance(snapshot,dict):return 400,{"error":"bad snapshot"}
+        try:director=director_request(snapshot) is not None
+        except ValueError:return 400,{"error":"bad director snapshot"}
+        if not director and (not isinstance(snapshot.get("resident"),dict) or not isinstance(snapshot.get("world"),dict)):return 400,{"error":"bad snapshot"}
         if deadline_ms is not None and (isinstance(deadline_ms,bool) or not isinstance(deadline_ms,int) or deadline_ms<0):return 400,{"error":"bad deadline"}
         with self.lock:
             now=time.monotonic();remaining=26 if deadline_ms is None else max(0,min(26,deadline_ms/1000-time.time()))
@@ -204,13 +226,13 @@ class Service:
                 return 202,{"status":self.jobs[id]["status"],"id":id}
             if len(self.jobs)>=128 or self.q.full():return 503,{"error":"decision queue full"}
             self.jobs[id]={"status":"working","created":now,"snapshot":snapshot,"deadline_ms":deadline_ms,"deadline":now+remaining}
-            self.seq+=1;self.q.put_nowait((0 if str(snapshot["world"].get("replyTarget","")).startswith("player:") else 1,self.seq,id))
+            self.seq+=1;self.q.put_nowait((2 if director else 0 if str(snapshot["world"].get("replyTarget","")).startswith("player:") else 1,self.seq,id))
         return 202,{"status":"accepted","id":id}
     def status(self,id):
         with self.lock:
             job=self.jobs.get(id)
             if job is None:return 200,{"status":"unknown"}
-            return 200,{k:v for k,v in job.items() if k in {"status","decision","error","code"}}
+            return 200,{k:v for k,v in job.items() if k in {"status","decision","error","code","source"}}
     def health(self):
         with self.lock:return {"ok":True,"service":"lanternmap-brain","mode":self.processor.__name__,"pending":sum(v["status"]=="working" for v in self.jobs.values()),"queued":self.q.qsize(),"expired":self.expired,"started":self.started,"last_ms":self.last_ms,"blocked_reason":self.block_code if time.monotonic()<self.block_until else None}
     def worker(self):
@@ -234,6 +256,7 @@ class Service:
                     self.last_ms=round((time.monotonic()-t0)*1000)
                     if time.monotonic()>=deadline:raise BrainError("deadline_expired")
                     job.update(status="ready",decision=result)
+                    if director_request(snapshot) is not None:job["source"]="model" if self.processor.__name__ in ("openai_model","run_model") else "fixture"
             except Exception as exc:
                 code=exc.code if isinstance(exc,BrainError) else "deadline_expired" if time.monotonic()>=deadline-.5 else "request_timeout" if isinstance(exc,(TimeoutError,subprocess.TimeoutExpired)) else "invalid_decision"
                 with self.lock:
