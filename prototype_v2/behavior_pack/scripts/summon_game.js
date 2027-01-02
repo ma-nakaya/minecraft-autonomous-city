@@ -76,11 +76,18 @@ function recallLoaded(p,id,world=null){let ok=true,visual=null;const d=p.dimensi
 // A same-range, same-target server-validated fallback for a physical melee interaction.
 // Uses no player level and never targets residents, players, owned summons or grazers.
 export const combatChatCommand=raw=>typeof raw==='string'&&/^戦闘\s*[：:]\s*攻撃$/.test(raw.trim());
+let attackLogAt=0;
 export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=false){
  if(!validSummonPlayer(p))return {ok:false,reason:'mode'};
  try{
-  const d=p.dimension,s=readEcology(world,now),eligible=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&near(p,v.e,PLAYER_ATTACK_REACH)&&ecologyClear(d,v.slot,v.e.location)&&s.slots[v.slot.id].gen===v.gen&&s.slots[v.slot.id].state==='alive'&&isCapturedWild(world,v.wildId)===false);
-  eligible.push(...eastHostiles(d).filter(v=>near(p,v.e,PLAYER_ATTACK_REACH)));
+  const d=p.dimension,eligible=[];
+  // A validated regional encounter is independent of the old sky ecology.
+  // Never let an unavailable old record prevent an attack on a real boss.
+  try{eligible.push(...eastHostiles(d).filter(v=>near(p,v.e,PLAYER_ATTACK_REACH)))}catch{}
+  if(!target||!eligible.some(v=>v.e.id===target.id))try{
+   const s=readEcology(world,now);
+   if(s?.slots)eligible.push(...loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&near(p,v.e,PLAYER_ATTACK_REACH)&&ecologyClear(d,v.slot,v.e.location)&&s.slots[v.slot.id]?.gen===v.gen&&s.slots[v.slot.id]?.state==='alive'&&isCapturedWild(world,v.wildId)===false));
+  }catch{}
   const selected=target?eligible.find(v=>v.e.id===target.id):eligible.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location))[0];
   if(!selected)return {ok:false,reason:'not_in_range'};
   const key=principal(p);if((playerAttackAt.get(key)||0)>now)return {ok:false,reason:'cooldown'};
@@ -93,7 +100,7 @@ export function playerAttack(world,p,target=null,now=Date.now(),requireStaff=fal
   if(staff){try{if(durability.damage+1>=durability.maxDurability)inv.setItem(slot,undefined);else{durability.damage+=1;inv.setItem(slot,held)}}catch{say(p,'装備耐久の反映を確認できませんでした。')}}
   try{readableActionBar(p,'敵対個体への攻撃 '+damage)}catch{}
   return {ok:true,damage};
- }catch{return {ok:false,reason:'attack_uncertain'}}
+ }catch(e){if(now>=attackLogAt){attackLogAt=now+15000;console.warn('[lanternmap] player attack unavailable '+String(e).slice(0,130))}return {ok:false,reason:'attack_uncertain'}}
 }
 export function handleCombatChat(world,p,raw){
  if(!combatChatCommand(raw))return false;const r=playerAttack(world,p);

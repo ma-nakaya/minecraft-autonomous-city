@@ -1,3 +1,4 @@
+import {GROUND_HOLLOW as H} from './ground_hollow_plan.js';
 import {GROUND_KAYERI as K} from './ground_kayeri_plan.js';
 import {GROUND_WINDRIDGE as W} from './ground_windridge_plan.js';
 // Actual personal discovery only; no coordinates for untouched landmarks.
@@ -8,7 +9,7 @@ import {GROUND_NORTHWOOD as N} from './ground_northwood_plan.js';
 import {GROUND_REED_BASIN as R} from './ground_reed_basin_plan.js';
 import {GROUND_EASTWAY as E} from './ground_eastway_plan.js';
 import {GROUND_SPRINGWOOD as S} from './ground_springwood_plan.js';
-const rows=[[K,"kayeri_record","カエリの里"],[K,"kayeri_overlook_record","北の見晴らし台",K.sideMarker],[M,'meadow_record','風の草原・休憩所'],[V,'windgrain_record','風麦の村・宿'],[N,'northwood_record','北の森・測量所'],[R,'reed_basin_record','ヨシの沼・水見小屋'],[E,'eastway_record','赤土の古街道・休憩所'],[S,'springwood_record','泉の森・水くみ小屋'],[S,'spring_overlook_record','泉の森・岩屋',S.sideMarker],[W,'windridge_record','風切りの丘・見張り台']];
+const rows=[[H,"hollow_record","忘れられた研究所"],[K,"kayeri_record","カエリの里"],[K,"kayeri_overlook_record","北の見晴らし台",K.sideMarker],[M,'meadow_record','風の草原・休憩所'],[V,'windgrain_record','風麦の村・宿'],[N,'northwood_record','北の森・測量所'],[R,'reed_basin_record','ヨシの沼・水見小屋'],[E,'eastway_record','赤土の古街道・休憩所'],[S,'springwood_record','泉の森・水くみ小屋'],[S,'spring_overlook_record','泉の森・岩屋',S.sideMarker],[W,'windridge_record','風切りの丘・見張り台']];
 export function groundDiscoveryMarks(name,cells,ready,read){
  const who=principal(name);if(!who||!Array.isArray(cells))return [];
  const seen=new Set(cells),marks=[];

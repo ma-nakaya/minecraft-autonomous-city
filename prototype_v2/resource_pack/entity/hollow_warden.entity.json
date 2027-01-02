@@ -1,0 +1,48 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:hollow_warden",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/hollow_warden"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.hollow_warden"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.hollow_warden.walk",
+        "idle": "animation.lanternmap.hollow_warden.idle",
+        "work": "animation.lanternmap.hollow_warden.work",
+        "rest": "animation.lanternmap.hollow_warden.rest",
+        "strike": "animation.lanternmap.hollow_warden.strike",
+        "awake": "animation.lanternmap.hollow_warden.awake"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "work": "query.property('lanternmap:warning')"
+          },
+          {
+            "rest": "query.property('lanternmap:retreating')"
+          },
+          {
+            "strike": "query.property('lanternmap:striking')"
+          },
+          {
+            "awake": "query.property('lanternmap:awakening')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.hollow_warden"
+      ]
+    }
+  }
+}

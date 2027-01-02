@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:hollow_memory_beast",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/hollow_memory_beast"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.hollow_memory_beast"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.hollow_memory_beast.idle"
+      },
+      "scripts": {
+        "animate": [
+          "idle"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.hollow_memory_beast"
+      ]
+    }
+  }
+}
