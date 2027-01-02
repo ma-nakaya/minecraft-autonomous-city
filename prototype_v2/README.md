@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.141.0 開発: トワの広場・水路・天空装置の物理的配線カバー。詳細 [TOWA_WIRE_CAPS_V1410.md](TOWA_WIRE_CAPS_V1410.md)。
 > v0.140.0 開発: 物語演出と戦闘HUD・ミニマップ表示の優先制御。詳細 [TITLE_PRIORITY_V1400.md](TITLE_PRIORITY_V1400.md)。
 > v0.139.0 開発: バッグの専用アイコン、部位別装備候補、手元準備、任意の専用ヘッダー。詳細 [BAG_UI_V1390.md](BAG_UI_V1390.md)。
 > v0.138.0 開発: 既存配線の実測・天空作業小屋と風止めの機器カバー。詳細 [SKY_WIRE_CASING_V1380.md](SKY_WIRE_CASING_V1380.md)。

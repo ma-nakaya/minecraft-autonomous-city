@@ -97,3 +97,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - title_priority_rules.js／story_title.js は明示的な物語表示期間と readableTitle の地図観測フックを使う。battle_display.js は物語表示中にタイトルの描画/消去を控える。世界記録は追加しない。
 - 中盤と終章は実際のイベントから物語タイトルを要求する。既存の ScreenDisplay.setTitle('') が消去API。HP/タイトル/地図のBDS実動作はクライアント表示そのものとは別。
 - 詳細 [TITLE_PRIORITY_V1400.md](../TITLE_PRIORITY_V1400.md)。tests/bds_finale_hud_fixture.js と tests/bds_hollow_hud_fixture.js は隔離専用。
+
+### v0.141.0 物理カバーで配線遮蔽
+- towa_wire_caps.js／towa_wire_caps_plan.js は既存の実配線4箇所の直上に別工事で設置。旧施工予定の空気だった3セルは verifiedOldAir として明示し、先に元設備が完成した条件でのみ変更する。
+- tools/generate_wire_case.py は同じX/Zセルで上下に延びる独自不透明機器ケース。既存の真のレッドストーンの見た目だけを置き換えるのではなく、上の実ブロックとそのモデルを加える。tools/generate_towa_wire_caps.py は実測データから施工計画を再現する。
+- 詳細 [TOWA_WIRE_CAPS_V1410.md](../TOWA_WIRE_CAPS_V1410.md)。実弓矢・重り・灯・物語実体・再起動の検証とiOS描画の確認を分ける。
