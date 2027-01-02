@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.151.0 開発: 戦闘HUDのリッチ表示を常時表示化し、対象1体のゲージに変更。詳細 [RICH_HUD_ALWAYS_V1510.md](RICH_HUD_ALWAYS_V1510.md)。
 > v0.150.0 更新: 野生生物の周期処理の重複アクセスを減らす。詳細 [ECOLOGY_PERF_V1500.md](docs/ECOLOGY_PERF_V1500.md)。
 > v0.149.0 開発: 旧宿場・帰還の直接会話と相棒の長距離追従。詳細 [FIRST_VALLEY_STORY_V1490.md](FIRST_VALLEY_STORY_V1490.md)。
 > v0.148.0 開発: 地下水路の実重さ板を相棒が保持、弓矢と共闘で突破。詳細 [TOWA_PARTNER_PUZZLE_V1480.md](TOWA_PARTNER_PUZZLE_V1480.md)。

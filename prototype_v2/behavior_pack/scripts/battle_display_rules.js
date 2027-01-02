@@ -26,6 +26,8 @@ export function advanceDisplay(previous,frames){
  const frame=chooseFrame(frames,previous);
  if(!frame)return {state:null,clear:!!previous,start:false,line:null};
  const state={kind:frame.kind,key:frame.key};
- const hp=frame.enemies.reduce((a,e)=>a+e.hp,0),max=frame.enemies.reduce((a,e)=>a+e.max,0),name=frame.kind==='outer'?'追跡中 '+frame.enemies.length+'体':frame.kind==='camp'?'ヨルガラ '+frame.enemies.length+'体':PRESENTATIONS[frame.kind].title;
- return {state,clear:false,start:previous?.key!==frame.key,line:frameLine(frame),title:PRESENTATIONS[frame.kind],hud:{hp,max,heading:name+'  '+Math.ceil(hp)+'/'+Math.ceil(max),warning:frame.warning}};
+ // Rich HUD gauge tracks one target (the frame's first enemy), never a summed
+ // pool; group frames already carry their count in the heading name.
+ const target=frame.enemies[0],name=frame.kind==='outer'?'追跡中 '+frame.enemies.length+'体':frame.kind==='camp'?'ヨルガラ '+frame.enemies.length+'体':PRESENTATIONS[frame.kind].title;
+ return {state,clear:false,start:previous?.key!==frame.key,line:frameLine(frame),title:PRESENTATIONS[frame.kind],hud:{hp:target.hp,max:target.max,target:target.id,others:frame.enemies.length-1,heading:name+'  '+Math.ceil(target.hp)+'/'+Math.ceil(target.max),warning:frame.warning}};
 }
