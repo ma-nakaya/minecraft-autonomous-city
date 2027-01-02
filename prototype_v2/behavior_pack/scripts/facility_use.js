@@ -20,6 +20,7 @@ function recordRest(w,p,now){const entries=Object.fromEntries(Object.entries(res
 const say=(p,s)=>{try{sendReadable(p,s)}catch{}};
 export function createInnRest({world,system,ready=()=>true,now=()=>Date.now(),visible=visibleBlock,at=typeAt}){
  const pending=new Map();
+ const restName=seat=>same(seat,{x:526,y:-56,z:121})?'森の休憩所':'旅人宿';
  const snapshot=(p,seat=restPos)=>{try{
   if(!ready()||!p||p.isValid===false||!['overworld','minecraft:overworld'].includes(p.dimension.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return null;
   const c=p.getComponent('minecraft:health'),hp=c?.currentValue,max=c?.effectiveMax??c?.defaultValue;
@@ -28,12 +29,12 @@ export function createInnRest({world,system,ready=()=>true,now=()=>Date.now(),vi
  }catch{return null}};
  function request(p,b){
   if(!restSeat(b))return false;
-  const seat={...b.location},s=snapshot(p,seat);if(!s){say(p,'旅人宿の休憩席に近づいてください。');return true}
+  const seat={...b.location},s=snapshot(p,seat);if(!s){say(p,restName(seat)+'の休憩席に近づいてください。');return true}
   let key;try{key=restPrincipal(p)}catch{return true}if(pending.has(key))return true;
   try{const next=restCooldown(world,p),t=now();if(next===undefined||next>t){say(p,'休憩はしばらくしてから再利用できます。');return true}}catch{return true}
   if(s.hp>=s.max&&emergencyHunger(s.hunger)===null){say(p,'体力は十分です。休憩の必要はありません。');return true}
   pending.set(key,{p,id:p.id,hp:s.hp,pos:s.pos,seat,until:system.currentTick+REST_TICKS});
-  say(p,'[旅人宿] 5秒間、席のそばで動かず休憩してください。');return true;
+  say(p,'['+restName(seat)+'] 5秒間、席のそばで動かず休憩してください。');return true;
  }
  function tick(){
   if(!pending.size)return;
@@ -43,8 +44,8 @@ export function createInnRest({world,system,ready=()=>true,now=()=>Date.now(),vi
    if(system.currentTick<r.until)continue;pending.delete(id);
    if(s.hp>=s.max&&emergencyHunger(s.hunger)===null){say(p,'体力は十分です。');continue}
    try{const t=now(),old=restCooldown(world,p);if(old===undefined||old>t||!recordRest(world,p,t))continue;
-    const target=Math.min(s.max,s.hp+4);if(s.hp<target)s.c.setCurrentValue(target);const food=emergencyHunger(s.hunger);if(food!==null&&writeHunger(s.hunger,food))say(p,'[旅人宿] 軽食で空腹が少し回復した。もっと食べるには共同商店へ。');
-    if(s.hp<target&&s.c.currentValue>=target)say(p,'[旅人宿] 休憩で体力を回復しました。');
+    const target=Math.min(s.max,s.hp+4);if(s.hp<target)s.c.setCurrentValue(target);const food=emergencyHunger(s.hunger);if(food!==null&&writeHunger(s.hunger,food))say(p,'['+restName(r.seat)+'] 軽食で空腹が少し回復した。もっと食べるには共同商店へ。');
+    if(s.hp<target&&s.c.currentValue>=target)say(p,'['+restName(r.seat)+'] 休憩で体力を回復しました。');
    }catch{say(p,'休憩の結果を確認できませんでした。')}
   }
  }

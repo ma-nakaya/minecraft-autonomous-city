@@ -1,0 +1,16 @@
+# World director / living construction (#151)
+
+## Role boundary
+The director proposes a small job; a local resident chooses whether to do it. It never writes world blocks, controls an unrelated creature, decides a player's quest completion, or accepts model-generated coordinates. The supervisor resolves a proposal to an authored, surveyed worksite and checks exact before/after blocks, the actor's identity and location, physical resources and safe access. Existing story, player-built blocks, private progress and discovered structures are immutable to the director. Shared construction is shared world state; reward/quest records remain personal.
+
+## First playable vertical slice: orchard dry-supply station
+Candidate near Haru's existing orchard (exact site not yet surveyed). A local need is observed when a visitor uses the orchard and the supply station is absent, not by a synthetic clock or model assertion. A valid small project offers a covered supply stand / rest point. Existing fruit harvest/delivery and personal gift claims take precedence; Haru can choose the work only in daytime and when not talking or carrying fruit. At night or on obstruction, stop and retain the pending work. Do not change existing orchard guards or fixtures. No claim of live AI inference for the initial deterministic adapter.
+
+- Author and survey a small protected footprint with short traversable access, a physical finite stack of salvaged construction material, and a structure split into individually checked placement jobs.
+- Each unit is one actual material block: read source, save reservation, remove and read back, show cargo while resident moves naturally, stand at site, re-read target and occupancy, reserve placement, write one block, verify, commit. Source + cargo + installed units is conserved; no invisible stock refill.
+- Restore a pending operation only from exact before/after evidence. Unknown/mismatched state freezes the specific project, without overwriting a foreign block or manufacturing cargo.
+- Player-facing progress should be visible through material piles, carrying and work animations, and natural dialogue. Once finished the stand should be usable; not a quest marker pretending to be a building.
+- Two-player isolated test must observe actual harvest still occurring, actual worker movement, one source removal and corresponding build placement, a blocked site delay, a restart in the middle and no duplicate material or new resident. Before any production edit, compare against the latest world.
+
+## Future cycle
+Separate event proposals (narrator), resident project proposals (builder), and habitat requests (ecology): a fallen branch or seed spread must result from actual habitat state and a local actor, not an arbitrary spawn or edit. Resources should regenerate only from an observed natural process or a verified trade/harvest. Construction sites cannot appear on explored or player-modified land by AI alone. Use a deterministic fallback. Model input is a bounded fact snapshot; output is a proposal ID, not instructions or commands. No new API cost or Brain service changes in the first slice. Measure job frequency, stale proposals, denied edits and time spent.
