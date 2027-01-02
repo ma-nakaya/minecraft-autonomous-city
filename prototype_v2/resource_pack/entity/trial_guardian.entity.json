@@ -16,18 +16,30 @@
         "idle": "animation.lanternmap.rekkyu.idle",
         "move": "animation.lanternmap.rekkyu.move",
         "alert": "animation.lanternmap.rekkyu.alert",
-        "emerge": "animation.lanternmap.trial_guardian.emerge"
+        "emerge": "animation.lanternmap.trial_guardian.emerge",
+        "wave": "animation.lanternmap.trial_guardian.wave",
+        "impact": "animation.lanternmap.trial_guardian.impact",
+        "bite_impact": "animation.lanternmap.trial_guardian.bite_impact"
       },
       "scripts": {
         "animate": [
           {
-            "idle": "!query.property('lanternmap:emerging')"
+            "idle": "!query.property('lanternmap:emerging') && !query.property('lanternmap:shockwave') && !query.property('lanternmap:impact')"
           },
           {
-            "move": "!query.property('lanternmap:emerging') && query.modified_move_speed > 0.02"
+            "move": "!query.property('lanternmap:emerging') && !query.property('lanternmap:shockwave') && !query.property('lanternmap:impact') && query.modified_move_speed > 0.02"
           },
           {
-            "alert": "!query.property('lanternmap:emerging') && query.property('lanternmap:alert')"
+            "alert": "!query.property('lanternmap:emerging') && !query.property('lanternmap:shockwave') && !query.property('lanternmap:impact') && query.property('lanternmap:alert')"
+          },
+          {
+            "wave": "!query.property('lanternmap:emerging') && query.property('lanternmap:shockwave') && !query.property('lanternmap:impact')"
+          },
+          {
+            "impact": "!query.property('lanternmap:emerging') && query.property('lanternmap:impact') && query.property('lanternmap:shockwave')"
+          },
+          {
+            "bite_impact": "!query.property('lanternmap:emerging') && query.property('lanternmap:impact') && !query.property('lanternmap:shockwave')"
           },
           {
             "emerge": "query.property('lanternmap:emerging')"

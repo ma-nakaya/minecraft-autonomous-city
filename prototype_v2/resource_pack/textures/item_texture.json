@@ -91,6 +91,9 @@
     },
     "lanternmap_valley_boots": {
       "textures": "textures/items/valley_boots"
+    },
+    "lanternmap_tide_hood": {
+      "textures": "textures/items/tide_hood"
     }
   }
 }

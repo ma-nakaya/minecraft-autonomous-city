@@ -1,0 +1,6 @@
+from pathlib import Path
+import json,hashlib
+R=Path(__file__).resolve().parents[1];j=json.loads((R/'docs/shrine_measured_v1290.json').read_text(encoding='utf8'));assert j['n']==4500 and j['unloaded']==0 and not j['entities'];B={(x,y,z):t for x,z,c in j['rows'] for y,t in enumerate(c,55)}
+q=(5,57,17);assert B[q]=='minecraft:air' and B[5,56,17]=='lanternmap:trial_shrine_tile';assert B[5,58,17]=='minecraft:air';assert all(B[x,y,z]=='minecraft:air' for x,z in [(6,17),(6,16),(7,16),(8,16),(11,16),(15,16),(19,16),(23,16)] for y in [57,58]);assert B[5,57,18]=='lanternmap:trial_shrine_wall';guard={(5,56,17),(5,58,17),(5,57,18)}|{(x,y,z) for x,z in [(6,17),(6,16),(7,16),(8,16),(11,16),(15,16),(19,16),(23,16)] for y in [56,57,58]}
+p={'id':'guardian_reward_cache_v1','edits':[[*q,B[q],'lanternmap:cache']],'guards':[[*a,B[a]] for a in sorted(guard)],'cache':q,'proof':{'surveyCells':4500,'entries':4,'originalRouteCells':8}}
+p['digest']=hashlib.sha256(json.dumps(p,sort_keys=True,separators=(',',':')).encode()).hexdigest();(R/'behavior_pack/scripts/guardian_reward_plan.js').write_text('export const GUARDIAN_REWARD_PLAN='+json.dumps(p,separators=(',',':'))+';\n',encoding='utf8');print(p['digest'],len(p['guards']))
