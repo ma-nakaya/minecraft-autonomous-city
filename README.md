@@ -6,6 +6,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 最新の実装記録: [v0.152.0 北の浜の岩礁探索と相棒の階段追従](prototype_v2/docs/REEF_ROUTE_V1520.md)。
 最新の実装記録: [v0.155.0 地上港の古い桟橋と霞野への冒険導線](prototype_v2/docs/SIGNAL_JETTY_V1540.md)。
+最新の実装記録: [v0.171.0 読みやすい日本語](prototype_v2/docs/READABLE_V1710.md)。
 最新の実装記録: [v0.170.0 草原の生態と食料](prototype_v2/docs/MEADOW_LIFE_V1700.md)。
 最新の実装記録: [v0.169.0 ヨルガラの装備ドロップ](prototype_v2/docs/CAMP_LOOT_V1690.md)。
 最新の実装記録: [v0.168.0 バッグ・装備候補](prototype_v2/docs/BAG_GEAR_V1680.md)。

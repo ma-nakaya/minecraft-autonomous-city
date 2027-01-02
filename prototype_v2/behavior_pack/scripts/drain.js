@@ -155,18 +155,18 @@ export function migrateDrainDiscovery(world,p){
 export function drainTarget(b){return plan.sites.find(s=>b?.typeId===s.type&&eq(b.location??{},s.p))??null}
 function overworld(d){return ["overworld","minecraft:overworld"].includes(d?.id)}
 export function drainTransition(state,id){
- if(id==="entry")return {state,message:"西街の地下水路。貯水槽側の弁から順に水の流れをたどろう。階段は倉庫にもつながっている。"};
+ if(id==="entry")return {state,message:"西街の地下水路。水タンク側の弁から順に水の流れをたどろう。階段は倉庫にもつながっている。"};
  if(id==="intake"){
-  if(state.intake)return {state,message:"取水弁は確認済み。青い導水路をたどって排水弁へ。"};
-  return {state:{...state,intake:true},message:"取水弁を確認。水は青い樋から奥の排水弁へ送られる。"};
+  if(state.intake)return {state,message:"水を入れるバルブは確認済み。青い導水路をたどって水を出すバルブへ。"};
+  return {state:{...state,intake:true},message:"水を入れるバルブを確認。水は青い樋から奥の水を出すバルブへ送られる。"};
  }
  if(id==="outlet"){
-  if(!state.intake)return {state,message:"排水側だ。先に貯水槽そばの取水弁で流れを確認しよう。"};
-  if(state.outlet)return {state,message:"排水弁は確認済み。これで奥の記録箱を調べられる。"};
-  return {state:{...state,outlet:true},message:"排水弁を確認。記録箱の封印を解く順番がわかった。"};
+  if(!state.intake)return {state,message:"排水側だ。先に水タンクそばの水を入れるバルブで流れを確認しよう。"};
+  if(state.outlet)return {state,message:"水を出すバルブは確認済み。これで奥の記録箱を調べられる。"};
+  return {state:{...state,outlet:true},message:"水を出すバルブを確認。記録箱の封印を解く順番がわかった。"};
  }
  if(id==="cabinet"){
-  if(!state.outlet)return {state,message:"封印された記録箱。取水弁、排水弁の順に調査すると開けられる。"};
+  if(!state.outlet)return {state,message:"封印された記録箱。水を入れるバルブ、水を出すバルブの順に調査すると開けられる。"};
   if(state.cabinet)return {state,message:"調査済み。整備記録には、旧宿場の灯塔が目印として描かれている。"};
   return {state:{...state,cabinet:true},message:"調査手帳に「旧水路の整備記録」を追加。橋の事故以前の搬送先として、旧宿場の灯塔が描かれている。谷を越えたら灯塔の青い調査札を探そう。（持ち物の追加ではありません）"};
  }
@@ -193,7 +193,7 @@ export function drainCue(world,p){
    if(s.id!=="entry"&&state[s.id])continue;
    if(s.id==="entry"&&state.cabinet)continue;
    if(Math.hypot(p.location.x-s.p.x,p.location.y-s.p.y,p.location.z-s.p.z)>4.5||typeAt(p.dimension,s.p)!==s.type||!visibleBlock(p,s.p,.55,3.8))continue;
-   return ({entry:"地下水路の入口",intake:"取水弁",outlet:"排水弁",cabinet:"封印された記録箱"})[s.id]+"：タップして調べる";
+   return ({entry:"地下水路の入口",intake:"水を入れるバルブ",outlet:"水を出すバルブ",cabinet:"封印された記録箱"})[s.id]+"：タップして調べる";
   }
  }catch{}
  return null;

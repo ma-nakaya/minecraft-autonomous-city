@@ -19,7 +19,7 @@ const highNode=(id,x,y,z,kind,label)=>({id,pos:{x,y,z},block:N+"gather_"+kind,it
 export const HIGHLAND_NODES=Object.freeze([
  highNode("high_wood",151,62,-21,"wood","落ち枝"),
  highNode("high_resin",169,63,25,"resin","樹脂"),
- highNode("high_crystal",213,55,7,"crystal","光晶")
+ highNode("high_crystal",213,55,7,"crystal","光る石")
 ]);
 // Natural side spots surveyed in the live-equivalent outpost: existing ground,
  // air at feet/head, four walkable adjacent approaches; no authored block replacement.

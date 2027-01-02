@@ -66,7 +66,7 @@ function reward(p){const r=receipt(p);if(!r)return false;if(r.phase==='done'){se
  const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return false;let s=r;const fresh=s.phase==='proved';
  if(fresh){const candidate=Array.from({length:inv.size},(_,i)=>i).find(i=>!inv.getItem(i));if(candidate===undefined){sendReadable(p,'バッグに空きを作ろう。');return true}const gear=makePrize();if(!gear)return false;s={v:1,who:who(p),phase:'pending',slot:candidate};if(!save(pk(p),s)||inv.getItem(candidate))return false;inv.setItem(candidate,gear)}
  const held=inv.getItem(s.slot);if(!isPrize(held)){sendReadable(p,'受け取り記録を確認中。二重受領はしない。');return true}
- if(!save(pk(p),{v:1,who:who(p),phase:'done'}))return false;stats.reward++;sendReadable(p,'谷渡りの靴を手に入れた！ 落下ダメージを軽減する防具。');return true
+ if(!save(pk(p),{v:1,who:who(p),phase:'done'}))return false;stats.reward++;sendReadable(p,'谷わたりのくつを手に入れた！ 落下ダメージを軽減する防具。');return true
 }
 export function valleyWindBlock(b){return site.ready()&&over(b?.dimension)&&(same(b,P.cache)&&b.typeId===N+'cache'||same(b,P.hint)&&b.typeId===N+'survey_tag')}
 export function valleyWindTap(p,b){try{if(!eligible(p)||!valleyWindBlock(b)||!visibleBlock(p,b.location,.35,3.4))return false;if(same(b,P.hint)){sendReadable(p,'古い風止め：二つの石のシャッターが交互に動く。すき間を見て、北から通り抜けよう。挟まれると入口に戻る。');return true}return reward(p)}catch{return false}}

@@ -36,7 +36,7 @@ export function cisternHealth(v){const id='reed_cistern';if(!v)return missing(id
  if(p==='opening'||p==='armed'||p==='resetting')return entry(id,'active',p,'水門の操作・復旧を確認中','期限後に弁から再挑戦');
  if(p==='open'&&(!water(v.target)||!all(v.gate,A)||!(v.dam===A||water(v.dam))))return conflict(id,p,'開通記録と水・門が一致しない');
  if(p==='idle'&&(!all(v.gate,M)||v.dam!==M))return conflict(id,p,'閉じた水門の実配置が異なる');
- return entry(id,p==='open'?'complete':'ready',p,'実水流と扉を照合','現地の取水弁と排水弁');
+ return entry(id,p==='open'?'complete':'ready',p,'実水流と扉を照合','現地の水を入れるバルブと水を出すバルブ');
 }
 export function pumpHealth(v){const id='spring_pump';if(!v)return missing(id);const i=install(id,v.install);if(i)return i;if(!v.state)return corrupt(id,'state');const p=v.state.phase;
  if(p==='blocked')return entry(id,'blocked',p,'送水機の操作が止まった','足場から離れ、実物の状態を確認');

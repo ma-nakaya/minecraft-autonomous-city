@@ -42,7 +42,7 @@ export function installFieldBag({openForms,blocked=()=>false}){
   }
   if(pick.selection===5){
    const equipment=equipSlots.slice(0,4);
-   const g=new ReadableForm(ActionFormData).title(bagHeading('装備',bagRich(p))).body('防御 '+(eq.totalArmor??'--')+'  防具強度 '+(eq.totalToughness??'--')+'\n右手：'+desc(eq.getEquipment(EquipmentSlot.Mainhand))+'\n左手：'+desc(eq.getEquipment(EquipmentSlot.Offhand))+'\n部位を選ぶとバッグの装備候補を表示する。');
+   const g=new ReadableForm(ActionFormData).title(bagHeading('装備',bagRich(p))).body('防御 '+(eq.totalArmor??'--')+'  防具のかたさ '+(eq.totalToughness??'--')+'\n右手：'+desc(eq.getEquipment(EquipmentSlot.Mainhand))+'\n左手：'+desc(eq.getEquipment(EquipmentSlot.Offhand))+'\n部位を選ぶとバッグの装備候補を表示する。');
    for(const [slot,label] of equipment){const it=eq.getEquipment(slot);add(g,label+'：'+desc(it),it)}g.button('戻る',BAG_ICONS_UI.close);
    const choice=await g.show(p);if(choice.canceled||!allowed(p)||blocked(p)||!equipment[choice.selection])continue;
    const [kind,label]=equipment[choice.selection],matches=gearCandidates(read(p),kind);

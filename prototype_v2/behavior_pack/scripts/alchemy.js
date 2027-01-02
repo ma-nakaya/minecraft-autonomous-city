@@ -34,7 +34,7 @@ function openGate(p){const d=p.dimension;let raw=world.getDynamicProperty(ALCHEM
  if(!save(ALCHEMY_GATE_KEY,'open'))return true;say(p,'薄明の光に反応し、封じられた書庫の扉が開いた。');return true;
 }
 export function alchemyTap(p,b){try{if(!alchemyBlock(b)||!survival(p)||world.getDynamicProperty(init)!==true)return false;
- if(alchemyBench(b)){if(!inSight(p,ALCHEMY_BENCH))return false;say(p,'薬草作業台。朝焼けの薬：木の樹液1＋光る石1。水の息の薬：カラのかけら1＋カスミ花の花弁1、または湖の真珠貝2＋スズ草の花1（45秒間、水中で息ができる）。作業台を使って調合しよう。カラは地下の虫、花は地上のカスミ野。');return true}
+ if(alchemyBench(b)){if(!inSight(p,ALCHEMY_BENCH))return false;say(p,'薬草作業台。朝焼けの薬：木の樹液1＋光る石1。水の息の薬：カラのかけら1＋カスミ花のはなびら1、または湖のしんじゅ貝2＋スズ草の花1（45秒間、水中で息ができる）。作業台を使って調合しよう。カラは地下の虫、花は地上のカスミ野。');return true}
  if(!alchemyReady(world))return false;
  if(exact(b.location,ALCHEMY_RUNESTONE)&&inSight(p,ALCHEMY_RUNESTONE))return openGate(p);
  if(exact(b.location,ALCHEMY_ARCHIVE)&&inSight(p,ALCHEMY_ARCHIVE)){

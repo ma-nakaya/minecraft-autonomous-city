@@ -93,17 +93,17 @@ function claim(p){
  if(s?.phase!=='open'||!gatePhysical(s,now.g,now.lens)){sendReadable(p,gatePhysical(s,now.g,now.lens)&&intact(now)?hint(p,s,now):archiveHintText.uncertain);return true}
  if(!chapterArchive(p)){sendReadable(p,'航路の記録を確認できないよ。');return true}
  const who=owner(p),k=RECEIPT+encodeURIComponent(who),r=chartRecord(world.getDynamicProperty(k),who);
- if(!r){sendReadable(p,'航路図の記録を確認できないよ。');return true}
- if(r.phase==='done'){sendReadable(p,'【北方の航路図】北の湖から森を越えた街道が描かれている。地図にない集落の記録だ。');return true}
+ if(!r){sendReadable(p,'ルート地図の記録を確認できないよ。');return true}
+ if(r.phase==='done'){sendReadable(p,'【北のルート地図】北の湖から森を越えた街道が描かれている。地図にない集落の記録だ。');return true}
  const inv=inventory(p);if(!inv)return true;
  let q=r;const newClaim=r.phase==='new';
  if(r.phase==='new'){const slot=Array.from({length:inv.size},(_,i)=>i).find(i=>sig(inv,i)===null);if(slot===undefined){sendReadable(p,'持ち物に空きを作ってね。');return true}
   q={...r,phase:'pending',slot};if(!save(k,q))return true}
- const item=sig(inv,q.slot);if(item!==null&&(item.type!==chart||item.amount!==1)){sendReadable(p,'航路図の受取りを確認できないため保留したよ。');return true}
- if(item===null&&!newClaim){sendReadable(p,'受取記録を確認中。航路図の内容は手帳から確認できる。');return true}
+ const item=sig(inv,q.slot);if(item!==null&&(item.type!==chart||item.amount!==1)){sendReadable(p,'ルート地図の受取りを確認できないため保留したよ。');return true}
+ if(item===null&&!newClaim){sendReadable(p,'受取記録を確認中。ルート地図の内容は手帳から確認できる。');return true}
  if(item===null&&!editSlot(inv,{slot:q.slot,item:{type:chart,amount:1}}))return true;
  const v=sig(inv,q.slot);if(v?.type!==chart||v.amount!==1||!save(k,{v:1,who,phase:'done'}))return true;
- sendReadable(p,'【発見】北方の航路図。森を越えた先に、地図から消えた集落の記録が残っていた。');return true
+ sendReadable(p,'【発見】北のルート地図。森を越えた先に、地図から消えた集落の記録が残っていた。');return true
 }
 export function archiveBlock(b){return ready()&&((same(b,P.plate)&&validPlate(b.typeId))||(same(b,P.lens)&&[DARK,LIT].includes(b.typeId))||([P.clue,P.archive].some(q=>same(b,q))&&b.typeId===N+'survey_tag'))}
 export function archiveTap(p,b){if(!eligible(p)||!archiveBlock(b)||!visibleBlock(p,b.location,.35,4))return false;
@@ -119,6 +119,6 @@ export function archiveTap(p,b){if(!eligible(p)||!archiveBlock(b)||!visibleBlock
   if(save(GATE,next)&&finishGate(d,next)){sendReadable(p,'灯がともり、測量所の記録室が開いた。');return true}return true
  }return false
 }
-export function archiveCue(p){if(!eligible(p))return null;for(const [q,label] of [[P.clue,'測量所の記録'],[P.plate,'重さ板'],[P.lens,'古い灯のレンズ'],[P.archive,'北方の航路図']])if(dist(p.location,center(q))<4&&archiveBlock(p.dimension.getBlock(pos(q)))&&visibleBlock(p,pos(q),.35,4)){if(same({location:pos(q)},P.lens)){const phase=gate()?.phase;if(phase==='open')return '灯のレンズ：門は開いた';if(phase==='locked'){const held=inventory(p)?.getItem(p.selectedSlotIndex)?.typeId;return held!==N+'scent_lantern'?'灯のレンズ：香りランプを持つ':block(p.dimension,P.source)!=='minecraft:redstone_block'?'灯のレンズ：重さ板を押す':'灯のレンズ：タップ'}}return label+'：タップ'}return null}
-export function archiveSummary(p){try{if(!ready())return '';const r=chartRecord(world.getDynamicProperty(RECEIPT+encodeURIComponent(owner(p))),owner(p));return ['done','pending'].includes(r?.phase)?'\n北の測量所：北方の航路図を発見済み。森の先の集落を探そう。':'\n北の森：古い測量所には、地図にない道の記録が残っている。'}catch{return ''}}
+export function archiveCue(p){if(!eligible(p))return null;for(const [q,label] of [[P.clue,'測量所の記録'],[P.plate,'重さ板'],[P.lens,'古い灯のレンズ'],[P.archive,'北のルート地図']])if(dist(p.location,center(q))<4&&archiveBlock(p.dimension.getBlock(pos(q)))&&visibleBlock(p,pos(q),.35,4)){if(same({location:pos(q)},P.lens)){const phase=gate()?.phase;if(phase==='open')return '灯のレンズ：門は開いた';if(phase==='locked'){const held=inventory(p)?.getItem(p.selectedSlotIndex)?.typeId;return held!==N+'scent_lantern'?'灯のレンズ：香りランプを持つ':block(p.dimension,P.source)!=='minecraft:redstone_block'?'灯のレンズ：重さ板を押す':'灯のレンズ：タップ'}}return label+'：タップ'}return null}
+export function archiveSummary(p){try{if(!ready())return '';const r=chartRecord(world.getDynamicProperty(RECEIPT+encodeURIComponent(owner(p))),owner(p));return ['done','pending'].includes(r?.phase)?'\n北の測量所：北のルート地図を発見済み。森の先の集落を探そう。':'\n北の森：古い測量所には、地図にない道の記録が残っている。'}catch{return ''}}
 export function archiveStatus(){return {install:read()===undefined?'corrupt':read(),health,writes,maxMs,digest:SHA,gate:gate(),gateHealth:ghealth,physical:current(dim()),signal:seenPower,wirePower:P.wire.map(q=>redstonePower(dim(),q))}}
