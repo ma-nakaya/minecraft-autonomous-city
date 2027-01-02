@@ -279,6 +279,9 @@
     },
     "lanternmap_lake_relic": {
       "textures": "textures/blocks/lake_relic"
+    },
+    "lanternmap_wire_case": {
+      "textures": "textures/blocks/wire_case"
     }
   }
 }
