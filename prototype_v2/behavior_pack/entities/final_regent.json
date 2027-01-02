@@ -26,6 +26,11 @@
           "default": false,
           "client_sync": true
         },
+        "lanternmap:phase_shift": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
         "lanternmap:attack_request": {
           "type": "bool",
           "default": false,
