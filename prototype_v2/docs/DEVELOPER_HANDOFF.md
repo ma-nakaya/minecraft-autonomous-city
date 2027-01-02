@@ -82,3 +82,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - tools/generate_orchard_assets.py は青い荷物を支える果樹園専用の運搬骨格と運搬アニメーションを生成。共通住民モデルは従来通り。
 - battle_display.js と battle_hud_rules.js は実HPの集約・表示マーカー、任意の個人設定と標準への切替。tools/generate_memoria_battle_hud.py は独自のテクスチャとJSON UIを再生成。BDSで表示APIとデータ結合を検証し、iOS実レンダリングは別確認。
 - 詳細 [WIND_HARU_HUD_V1370.md](../WIND_HARU_HUD_V1370.md)。試験専用feedは既存の空feedとの競合を隔離すること。製品には試験用コードを入れない。
+
+### v0.138.0 実配線の物理遮蔽
+- sky_wire_casing.js／sky_wire_casing_plan.js と tools/generate_sky_wire_casing.py は測定済みの旧空気セル14件にだけ機械カバーを設置。独立の exactSite 記録・ガード・既存装置実信号・占有を検証する。サーバーコンソール sky_wire_casing_install / sky_wire_casing_status は隔離移行で使用。
+- 既存の試練・物語・所有・装備・保存記録は変更しない。全回路遮蔽は一括置換せず、装置単位に本物の信号・歩行・報酬まで再試験。
+- 詳細 [SKY_WIRE_CASING_V1380.md](../SKY_WIRE_CASING_V1380.md)。残りの配線は Issue #176。

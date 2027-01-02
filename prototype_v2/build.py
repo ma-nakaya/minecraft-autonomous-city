@@ -67,6 +67,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_mine_assets.py")],cwd=he
 subprocess.run([sys.executable,str(here/"tools/generate_mine.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_sky_basin.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_basin_annex.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_sky_wire_casing.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_springwood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_orchard_work_plan.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_spring_life_assets.py")],cwd=here,check=True)
