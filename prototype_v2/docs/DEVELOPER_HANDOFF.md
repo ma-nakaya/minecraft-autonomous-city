@@ -87,3 +87,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - sky_wire_casing.js／sky_wire_casing_plan.js と tools/generate_sky_wire_casing.py は測定済みの旧空気セル14件にだけ機械カバーを設置。独立の exactSite 記録・ガード・既存装置実信号・占有を検証する。サーバーコンソール sky_wire_casing_install / sky_wire_casing_status は隔離移行で使用。
 - 既存の試練・物語・所有・装備・保存記録は変更しない。全回路遮蔽は一括置換せず、装置単位に本物の信号・歩行・報酬まで再試験。
 - 詳細 [SKY_WIRE_CASING_V1380.md](../SKY_WIRE_CASING_V1380.md)。残りの配線は Issue #176。
+
+### v0.139.0 バッグと装備UI
+- field_bag.js／bag_ui_rules.js は所持品の部位別候補、実アイテム署名、既存のswap、選択枠の準備を扱う。ネイティブ使用による装備が正本。新たな装備の生成と強化効果の変更なし。
+- tools/generate_memoria_bag_ui.py は独自カテゴリアイコンと任意の装飾ヘッダー。標準フォームの送信・ボタン・退出機構を維持し、本人の切替でのみ識別タイトルを使う。iOSレンダラーはBDS試験と混同しない。
+- 詳細 [BAG_UI_V1390.md](../BAG_UI_V1390.md)。tests/bds_bag_ui_fixture.js は隔離専用。
