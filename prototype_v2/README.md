@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.143.0 開発: 北の森・街道・カエリの配線と動的電源カバー、相棒の曲がり角修正。詳細 [ROUTE_WIRE_CAPS_V1430.md](ROUTE_WIRE_CAPS_V1430.md)。
 > v0.142.0 開発: 地上4装置の実配線・電源を隠す物理カバー。詳細 [GROUND_WIRE_CAPS_V1420.md](GROUND_WIRE_CAPS_V1420.md)。
 > v0.141.0 開発: トワの広場・水路・天空装置の物理的配線カバー。詳細 [TOWA_WIRE_CAPS_V1410.md](TOWA_WIRE_CAPS_V1410.md)。
 > v0.140.0 開発: 物語演出と戦闘HUD・ミニマップ表示の優先制御。詳細 [TITLE_PRIORITY_V1400.md](TITLE_PRIORITY_V1400.md)。

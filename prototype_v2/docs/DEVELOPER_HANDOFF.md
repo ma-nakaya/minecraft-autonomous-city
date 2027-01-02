@@ -106,3 +106,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 ### v0.142.0 地上の実配線カバー
 - ground_wire_caps.js と ground_wire_caps_plan.js は地上4装置の測定された12配線の上と春のポンプ電源の側面に13実ブロックを二次施工する。西の荷車電源は既存の全周囲が塞がっているため再施工しない。旧施工の空気4セルを明示し、旧台帳・信号や流体・動作状態を保持。
 - tools/generate_ground_wire_caps.py は実測データから再生成する。詳細 [GROUND_WIRE_CAPS_V1420.md](../GROUND_WIRE_CAPS_V1420.md)。tests/bds_ground_wire_caps_fixture.js は隔離用。
+
+### v0.143.0 北の森と街道の機器カバー・相棒の移動
+- route_wire_caps.js と生成プランは9配線と1動的電源の実空気セルを二次施工する。source_case は元のフルサイズの電源ブロックの表面を同じ独自金属で覆う。
+- secondary_guard_rules.js は元の書庫の空気ガードを厳密に移行する。旧プラン・座標・元の型・完了した新台帳と実置換の一致が必要。
+- companion_hold_rules.js は相棒が通路の角を早めに曲がって壁に詰まることを防ぐ。詳細 [ROUTE_WIRE_CAPS_V1430.md](../ROUTE_WIRE_CAPS_V1430.md)。

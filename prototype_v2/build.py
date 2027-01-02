@@ -102,6 +102,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_memoria_bag_ui.py")],cwd
 subprocess.run([sys.executable,str(here/"tools/generate_wire_case.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_towa_wire_caps.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_wire_caps.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_source_case.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_route_wire_caps.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"
