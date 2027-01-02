@@ -1,0 +1,43 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:kayeri_resident",
+      "materials": {
+        "default": "entity"
+      },
+      "textures": {
+        "skin0": "textures/entity/kayeri_0",
+        "skin1": "textures/entity/kayeri_1"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.resident",
+        "form0": "geometry.lanternmap.resident_0",
+        "form1": "geometry.lanternmap.resident_1",
+        "sleep0": "geometry.lanternmap.resident_sleep_0",
+        "sleep1": "geometry.lanternmap.resident_sleep_1"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.resident.walk",
+        "idle": "animation.lanternmap.resident.idle",
+        "lie": "animation.lanternmap.resident.lie",
+        "talk": "animation.lanternmap.resident.talk",
+        "carry": "animation.lanternmap.resident.carry",
+        "carrywalk": "animation.lanternmap.resident.carrywalk",
+        "work0": "animation.lanternmap.resident.work0",
+        "work1": "animation.lanternmap.resident.work1",
+        "work2": "animation.lanternmap.resident.work2",
+        "work3": "animation.lanternmap.resident.work3",
+        "behavior": "controller.animation.lanternmap.resident"
+      },
+      "scripts": {
+        "animate": [
+          "behavior"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.village_resident"
+      ]
+    }
+  }
+}
