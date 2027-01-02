@@ -15,7 +15,7 @@ export function terrainTile(color,shade=1,marker=null,yaw=0){
 }
 export const CARDINALS=Object.freeze(['N','E','S','W']);
 export function cardinalTile(dir){const i=CARDINALS.indexOf(dir);return i<0?glyph(46):glyph(42+i)}
-export function heightShade(height,reference){return !Number.isFinite(height)||!Number.isFinite(reference)?1:height>reference+1?1:0;}
+export function heightShade(height,reference){return !Number.isFinite(height)||!Number.isFinite(reference)?1:height<reference-1?0:1;}
 export function renderMiniRaster(c,cells,terrain,yaw,marks=[],pins=[],others=[],opts={}){
  const radius=opts.radius??MAP_RADIUS,circular=!!opts.circular,m=new Set(marks),p=new Set(pins),o=new Set(others),rows=[];let row='';
  for(const q of cells){const dist=Math.hypot(q.dx,q.dz);
