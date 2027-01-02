@@ -41,6 +41,7 @@
           14
         ]
       },
+      "lanternmap:field_interact": {},
       "minecraft:crafting_table": {
         "crafting_tags": [
           "lanternmap_field",

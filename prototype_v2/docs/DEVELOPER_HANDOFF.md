@@ -14,7 +14,7 @@
 | シナリオ・目的・手帳 | story_chapter.js, journey.js, system_menu.js, investigation.js, display_ja.js |
 | 契約、共闘、回復、交換 | summon_game.js, summon_ledger.js, summon_manifestation.js, whistle_rules.js, trial_rules.js, combat_targets.js |
 | 生態・巨大海獣・外縁 | ecology.js, east_wildlife.js, scenic.js, abyss.js, ocean_rules.js, outer_guard.js |
-| 施設・物理経済 | economy.js, economy_rules.js, development.js, merchant.js, facility_use.js |
+| 施設・物理経済 | economy.js, economy_rules.js, development.js, merchant.js, facility_use.js, quick_bench.js, quick_bench_rules.js |
 | 世界地形 | layout.js, 地域別の *_plan.js, tools/generate_*.py, MAP.md |
 | 絵、モデル、音声、レシピ、翻訳 | resource_pack/, tools/generate_*.py, tools/readable_ja.json |
 | テスト | tests/*.test.js, tests/*.test.cjs, Python tests, tests/bds_*_fixture.js は隔離BDSのみ |
@@ -126,3 +126,7 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - boss_entrance_rules.js / boss_entrance.js：新規実体・世代に40/44tickの登場期間、実クライアント同期emergingプロパティ、パーティクル・音、既存戦闘欄の案内。復旧時に古いプロパティを消すが再生しない。
 - hollow_encounter.js / final_encounter.js の既存reservedからactiveへの移行までの演出。プレイヤーのカメラ・操作を強制せず、reserved中の実ダメージを拒否。既存個人/戦闘記録を変更しない。
 - tools/generate_boss_entrance.py は独自キーフレームと既存モーションの抑制を再生成。詳細 [BOSS_ENTRANCE_V1460.md](../BOSS_ENTRANCE_V1460.md)。
+
+### v0.147.0 作業台の簡単クラフト
+- [QUICK_BENCH_V1470.md](../QUICK_BENCH_V1470.md)。quick_bench_rules.js は純粋な材料差分、quick_bench.js は実作業台・表示・読み戻し・個人の作業中記録。
+- tests/quick_bench_rules.test.js と tests/bds_first_quickcraft_fixture.js。隔離BDSに限りGameTest依存を追加して実行し、選択アダプターを実クライアントのフォーム操作と区別。実物の材料と実ブロックを検証する。iOSの視覚確認は未済。
