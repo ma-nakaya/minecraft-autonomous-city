@@ -3,6 +3,14 @@
   "render_controllers": {
     "controller.render.lanternmap.camp_watcher": {
       "geometry": "Geometry.default",
+      "part_visibility": [
+        {
+          "club": "query.property('lanternmap:camp_role') == 0"
+        },
+        {
+          "seed_pouch": "query.property('lanternmap:camp_role') == 1"
+        }
+      ],
       "materials": [
         {
           "*": "Material.default"
