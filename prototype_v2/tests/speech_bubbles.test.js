@@ -14,3 +14,10 @@ test('waiting marker: name + ellipsis only, replaced by reply speech, expiry bac
 test('waiting marker yields to active speech and validates input',()=>{const f=fixture(),b=new SpeechBubbles();
  assert.equal(b.show(f.ctx),true);assert.equal(b.showWaiting({id:'a',e:f.e,base:'A',tick:5}),false);assert.equal(f.e.nameTag,bubbleText('A','こんにちは。'));
  assert.equal(b.showWaiting({id:'a',e:f.e,base:'',tick:5}),false);assert.equal(b.showWaiting({id:'a',e:null,base:'A',tick:5}),false);assert.equal(b.showWaiting({id:'a',e:f.e,base:'A',tick:1.5}),false)});
+
+test('orphan waiting ellipsis is restored after restart and unrelated name changes are not clobbered',()=>{
+ const f=fixture();const live=new SpeechBubbles();assert.equal(live.showWaiting({id:'a',e:f.e,base:'A',tick:3}),true);
+ const rebooted=new SpeechBubbles();rebooted.reconcile(f.actors,f.profiles,f.sessions,0);assert.equal(f.e.nameTag,'A');assert.equal(rebooted.status().stats.recovered,1);
+ f.e.nameTag='Renamed';assert.equal(rebooted.showWaiting({id:'a',e:f.e,base:'A',tick:4}),false);assert.equal(f.e.nameTag,'Renamed');
+ f.e.nameTag='A\n… other';rebooted.reconcile(f.actors,f.profiles,f.sessions,1);assert.equal(f.e.nameTag,'A\n… other');
+});

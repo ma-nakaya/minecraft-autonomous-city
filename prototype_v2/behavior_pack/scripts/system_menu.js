@@ -86,9 +86,8 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  };
  const run=(p,command)=>{if(ready(p))dispatch(p,command)};
  const confirm=async(p,title,body)=>!!(await pick(p,title,body,[{label:'確定する',yes:true},{label:'やめる'}]))?.yes;
- const PARENTS=Object.freeze({trial:'main',explore:'main',other:'main',story:'main',guide:'main',summon:'other',creatures:'summon',capture:'summon',partners:'trade',trade:'summon',summon_controls:'main',story_hint:'story',story_coords:'story_hint',story_all:'story',witness:'story',shop:'other',music:'other',facility:'other',combat:'other',help:'other',field:'explore',region:'explore',treasure:'explore'});
- const PARENT_LABELS=Object.freeze({main:'メインメニュー',other:'世界・仲間・記録',explore:'近くを探索',summon:'召喚獣',trade:'交換',story:'本編の目的',story_hint:'詳しい道案内'});
- const basic=(title,body,rows,parent='main')=>({title,body,rows:[...rows,{label:'← '+(PARENT_LABELS[parent]??'メインメニュー'),page:parent}]});
+ const PARENT_LABELS=Object.freeze({main:'メインメニュー',other:'世界・仲間・記録',explore:'近くを探索',summon:'召喚獣',trade:'交換',story:'本編の目的',story_hint:'詳しい道案内',summon_controls:'召喚操作',trial:'試練の記録'});
+ const basic=(title,body,rows,parent='main')=>({title,body,rows:[...rows,{label:'← '+(PARENT_LABELS[parent]??'メインメニュー'),page:parent,back:true}]});
  const R=(label,command)=>({label,command});
  const page=(label,page)=>({label,page});
  const main=p=>({title:'旅の手帳',body:journey?journey(p).text:trialSummary?trialSummary(p):openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'メモリア — 次の目的や近くの発見を確認できます。',rows:[
@@ -124,7 +123,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   facility:p=>{const d=interiorDiscoveries(p),homes=homeInteriorDiscoveries(p);return basic('街と施設','市場の北西の倉庫には自動扉、二階書庫、地下の配管点検室があります。\n発見：'+(d?(d.archive?'書庫 ✓　':'書庫 未発見　')+(d.valve?'点検室 ✓':'点検室 未発見'):'記録を確認できません')+(homes?'\n住居・仕事場の家具：'+homes.seen+'/'+homes.total+'\n近くの家具をタップして調べよう。北西の宿は寝台の看板と食卓脇の腰掛けで休憩、北東の工房は金床の看板と奥の工作台でクラフト。装置は現地の操作盤をタップして動かす。':'')+civicWorkSummary()+'\n'+clockSummary(),[
    // 現地の操作盤が操作入口。手帳は参照専用。
   ],'other')},
-  treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。持ち物欄には入りません。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body+'\n開封済みの現地の箱をしゃがんで調べると手掛かりを購入できます。',[R('探索手帳の詳細を表示','探索手帳')],'explore')},
+  treasure:p=>{let body='隠し箱の収集品・探索片・鍵は、自分の旅の手帳に記録します。一部の宝箱では装備などの実物も手に入ります。';try{const t=readTreasureLedger(world,p);body+='\n発見 '+Object.keys(t.opened).length+'/'+CHESTS.length+'　探索片 '+t.shards+'\n古銅の鍵 '+t.keys.bronze+'　銀縁の鍵 '+t.keys.silver}catch{}return basic('探索と宝箱',body+'\n開封済みの現地の箱をしゃがんで調べると手掛かりを購入できます。',[R('探索手帳の詳細を表示','探索手帳')],'explore')},
   combat:()=>basic('戦闘と道具','戦闘では召喚獣との共闘が基本。プレイヤーはレベルを持たず、装備で補助します。\n小枝の杖：落ち枝3本で耐久24。まもりの杖：建材3個で耐久96。L字に置いて作る。管殻虫・裂穹・燈尾虫の近くで杖を持って攻撃できます。',[
    
   ],'other'),
@@ -162,14 +161,18 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
   }
  }
  async function launch(p,entry='main'){
-  let name=entry;const context=entry==='trade'?'trade':entry==='summon_controls'?'whistle':'journal';
+  let name=entry;const history=[entry];const context=entry==='trade'?'trade':entry==='summon_controls'?'whistle':'journal';
   for(let i=0;i<24;i++){
    if(context==='trade'&&!tradeAccess(p)){message(p,'共同商店の交換受付に戻ってください。');return}
    const view=pages[name]?.(p);if(!view)return;
-   const rows=context==='journal'?view.rows:view.rows.map(r=>r.page==='main'?{label:'閉じる'}:context==='whistle'&&r.page==='summon'?{label:'← 相棒操作',page:'summon_controls'}:context==='trade'&&r.page==='summon'?{label:'閉じる'}:r);
+   const rows=view.rows.map(r=>{
+    if(!r.back)return r;
+    const parent=history.length>1?history[history.length-2]:null;
+    return parent?{label:'← '+(PARENT_LABELS[parent]??'前の画面'),page:parent,back:true}:{label:'閉じる',icon:'textures/ui/memoria/bag/close'};
+   });
    const selected=await pick(p,view.title,view.body,rows);if(!selected)return;
    if(context==='trade'&&!tradeAccess(p)){message(p,'共同商店の交換受付に戻ってください。');return}
-   if(selected.page){name=selected.page;continue}
+   if(selected.page){if(selected.back)history.pop();else history.push(selected.page);name=history.at(-1);continue}
    if(selected.command){
     // Clearing/capture/report remain server-validated; no accidental treasure spend.
     if(selected.command==='箱:手掛かり'&&!await confirm(p,'手掛かりを購入','探索片を消費して手掛かりを購入しますか？'))return;

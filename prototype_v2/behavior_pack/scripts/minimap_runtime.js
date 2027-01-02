@@ -15,7 +15,7 @@ const prefKey=p=>{const who=principal(p.name);return who?MINI_KEY+'.'+encodeURIC
 export function minimapEnabled(p){try{const k=prefKey(p);return !!k&&miniPreference(world.getDynamicProperty(k))}catch{return false}}
 export function setMinimapEnabled(p,on){try{const k=prefKey(p);if(typeof on!=='boolean'||!k)return false;world.setDynamicProperty(k,on);if(world.getDynamicProperty(k)!==on)return false;if(!on)forget(p);return true}catch{return false}}
 const valid=p=>{try{return p.isValid&&['overworld','minecraft:overworld'].includes(p.dimension.id)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent('minecraft:health')?.currentValue??0)>0}catch{return false}}
-function sample(d,q,step,layer){const v=sampleMapCell(d,q,step,layer);if(layer==='under')stats.reads+=3;else{stats.reads++;stats.rays+=v?.n??5}return v?{color:v.color,height:v.height}:{color:'unknown',height:null};}
+function sample(d,q,step,layer){const v=sampleMapCell(d,q,step,layer,stats);return v?{color:v.color,height:v.height}:{color:'unknown',height:null};}
 function update(s,p,snapshot,now){const c=miniCenter(p.location,layer(p));if(!c)return false;const key=c.layer+':'+c.x+','+c.z+':'+Math.floor(c.y/2);
  if(s.key!==key||now>=s.snapshotAt+40){const v=snapshot(p,c.layer);if(v.error||!v.current||!v.cells?.includes(v.current))return false;
   s.key=key;s.c=c;s.snapshotAt=now;s.cells=miniCells(c,new Set(v.cells));s.marks=v.marks.map(m=>m.cell);s.pins=v.pins.map(m=>m.cell);

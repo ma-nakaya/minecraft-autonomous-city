@@ -16,3 +16,22 @@ test('cell sampling takes majority, keeps paths by ratio, median height, single 
  assert.deepEqual(sampleMapCell(stub((x,z)=>(x===0.5&&z===0.5)||(x===0&&z===0)||(x===1&&z===0)?V:S),q,2,'sky'),{color:'vegetation',height:75,n:5});
  assert.deepEqual(sampleMapCell(stub(()=>S),{x:0.5,y:57,z:0.5},1,'under'),{color:'cavefloor',height:56,n:1});
 });
+
+test('cell and all five ray samples stay inside its exact block footprint at positive and negative coordinates',()=>{
+ for(const x of [-3,0,7])for(const z of [-4,0,8])for(const layer of ['sky','ground']){
+  const c=miniCenter({x:x*2+.2,y:layer==='sky'?71:-52,z:z*2+.2},layer),q=miniCells(c,new Set()).find(v=>v.dx===0&&v.dz===0);
+  assert.equal(q.point.x,x*2+1);assert.equal(q.point.z,z*2+1);
+  const rays=[],d={getBlock:()=>({typeId:'minecraft:air'}),getBlockFromRay:p=>{rays.push(p);return {block:{typeId:'lanternmap:path',location:{y:q.point.y-1}}}}};
+  assert.equal(sampleMapCell(d,q.point,c.step,layer).color,'path');assert.equal(rays.length,5);
+  assert.ok(rays.every(v=>v.x>=x*2&&v.x<(x+1)*2&&v.z>=z*2&&v.z<(z+1)*2));
+ }
+ const c=miniCenter({x:-.1,y:-24,z:-.1},'under'),q=miniCells(c,new Set()).find(v=>v.dx===0&&v.dz===0);assert.equal(q.point.x,-.5);assert.equal(q.point.z,-.5);
+});
+
+test('diagnostic counters reflect actual attempted block reads and ray calls, including unloaded cells',()=>{
+ const q={x:1,y:71,z:1},stats={reads:0,rays:0};
+ const good={getBlock:()=>({typeId:'minecraft:air'}),getBlockFromRay:()=>({block:{typeId:'lanternmap:path',location:{y:70}}})};
+ assert.equal(sampleMapCell(good,q,2,'sky',stats).color,'path');assert.deepEqual(stats,{reads:5,rays:5});
+ const unavailable={getBlock:()=>undefined,getBlockFromRay:()=>{throw Error('must not call ray for unloaded cell')}};
+ assert.equal(sampleMapCell(unavailable,q,2,'sky',stats),null);assert.deepEqual(stats,{reads:10,rays:5});
+});
