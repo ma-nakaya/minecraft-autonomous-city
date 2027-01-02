@@ -83,6 +83,86 @@
           ]
         }
       }
+    },
+    "animation.lanternmap.camp_watcher.sleep": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            -4,
+            0
+          ]
+        },
+        "legl": {
+          "rotation": [
+            -82,
+            0,
+            0
+          ]
+        },
+        "legr": {
+          "rotation": [
+            -82,
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            15,
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            32,
+            0,
+            0
+          ]
+        },
+        "arml": {
+          "rotation": [
+            20,
+            0,
+            -12
+          ]
+        },
+        "armr": {
+          "rotation": [
+            28,
+            0,
+            12
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.camp_watcher.watch": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            -6,
+            0,
+            0
+          ]
+        },
+        "arml": {
+          "rotation": [
+            0,
+            0,
+            -7
+          ]
+        },
+        "armr": {
+          "rotation": [
+            0,
+            0,
+            7
+          ]
+        }
+      }
     }
   }
 }

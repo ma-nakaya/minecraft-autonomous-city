@@ -109,3 +109,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [ヨルガラの視界・拠点外追跡と帰営 v0.120.0](docs/YORGALA_VISION_V1200.md) / [行動の参照と検証マトリクス](docs/YORGALA_BEHAVIOR_RESEARCH.md)。既定の接続ポート19132。
 
 - [ヨルガラの隠密・足音と調査 v0.121.0](docs/YORGALA_SENSORY_DESIGN.md)：しゃがみと実移動、遮蔽の影響、音源の捜索。
+
+- v0.122.0: [ヨルガラの夜間交代・見張り](docs/YORGALA_NIGHT_ROUTINE_DESIGN.md)。実際のテント下へ移動し、夜間に交代。警報で起床、危険が去ると持ち場へ。BDSで2人・再起動・既存戦闘回帰試験に合格、iOS表示未確認。
