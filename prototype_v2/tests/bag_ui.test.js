@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {armorKind,gearCandidates,BAG_STYLE_PREF,bagRich,setBagRich,bagHeading,bagCategoryLabel,BAG_ICONS_UI} from '../behavior_pack/scripts/bag_ui_rules.js';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync,readdirSync} from 'node:fs';
 test('only known wearable identifiers and unlocked individual stacks are equipment candidates',()=>{
  assert.equal(armorKind('lanternmap:valley_boots'),'Feet');
  assert.equal(armorKind('minecraft:diamond_helmet'),'Head');
@@ -29,4 +29,14 @@ test('original category icons and narrowly scoped header exist; native form butt
 test('bag category label marks empty categories explicitly',()=>{
  assert.equal(bagCategoryLabel('武器・道具',0),'武器・道具  （なし）');
  assert.equal(bagCategoryLabel('素材・ブロック',3),'素材・ブロック  3');
+});
+
+// Inventory equipment candidates must not silently omit newer custom armor.
+test('all real custom wearable armor definitions are in exact bag slot index',()=>{
+ const dir=new URL('../behavior_pack/items/',import.meta.url);
+ const slots={'slot.armor.head':'Head','slot.armor.chest':'Chest','slot.armor.legs':'Legs','slot.armor.feet':'Feet'};
+ const found=[];for(const f of readdirSync(dir).filter(n=>n.endsWith('.json'))){
+  const j=JSON.parse(readFileSync(new URL(f,dir)))['minecraft:item'];const s=slots[j.components?.['minecraft:wearable']?.slot];if(!s)continue;
+  const id=j.description.identifier;found.push(id);assert.equal(armorKind(id),s,id);assert.deepEqual(gearCandidates([{slot:12,item:{typeId:id,amount:1}}],s).map(r=>r.slot),[12],id);
+ }assert.ok(found.length>=3);
 });

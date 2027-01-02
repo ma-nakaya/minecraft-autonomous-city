@@ -6,6 +6,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 最新の実装記録: [v0.152.0 北の浜の岩礁探索と相棒の階段追従](prototype_v2/docs/REEF_ROUTE_V1520.md)。
 最新の実装記録: [v0.155.0 地上港の古い桟橋と霞野への冒険導線](prototype_v2/docs/SIGNAL_JETTY_V1540.md)。
+最新の実装記録: [v0.168.0 バッグ・装備候補](prototype_v2/docs/BAG_GEAR_V1680.md)。
 最新の実装記録: [v0.167.0 本編のエンディングまでの実動作検証と致死判定修正](prototype_v2/docs/MAIN_STORY_END_TO_END_V1670.md)。
 最新の実装記録: [v0.166.0 最終戦の盾の切り替え演出](prototype_v2/docs/FINAL_PHASE_SHIFT_V1660.md)。
 最新の実装記録: [v0.165.0 最終戦の相棒の入場](prototype_v2/docs/FINAL_COMPANION_ENTRY_V1650.md)。

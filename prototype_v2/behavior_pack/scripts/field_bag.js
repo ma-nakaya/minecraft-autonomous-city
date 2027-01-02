@@ -11,7 +11,7 @@ const inv=p=>p.getComponent('minecraft:inventory')?.container;
 const read=p=>{const c=inv(p);return c?Array.from({length:c.size},(_,slot)=>({slot,item:c.getItem(slot)})):[]};
 const name=it=>it?.nameTag||BAG_LABELS[it?.typeId]||it?.typeId?.split(':').at(-1)?.replaceAll('_',' ')||'--';
 const desc=it=>it?name(it)+' x'+it.amount+(it.getComponent('minecraft:durability')?'  '+(it.getComponent('minecraft:durability').maxDurability-it.getComponent('minecraft:durability').damage)+'/'+it.getComponent('minecraft:durability').maxDurability:''):'--';
-const keys=['combat','food','material','quest','other'], labels={combat:'武器・道具',food:'食べ物・薬',material:'素材・ブロック',quest:'大切なもの',other:'その他'};
+const keys=['combat','food','material','quest','other'], labels={combat:'武器・装備・道具',food:'食べ物・薬',material:'素材・ブロック',quest:'大切なもの',other:'その他'};
 const add=(f,label,it)=>{const icon=BAG_ICONS[it?.typeId];if(icon)f.button(label,icon);else f.button(label)};
 const equipSlots=[[EquipmentSlot.Head,'頭'],[EquipmentSlot.Chest,'体'],[EquipmentSlot.Legs,'足'],[EquipmentSlot.Feet,'くつ'],[EquipmentSlot.Mainhand,'右手'],[EquipmentSlot.Offhand,'左手']];
 export function fieldBagSnapshot(p){const c=inv(p),eq=p.getComponent('minecraft:equippable');if(!c||!eq)return null;return {size:c.size,used:read(p).filter(r=>r.item).length,selected:p.selectedSlotIndex,armor:eq.totalArmor??null,equipment:equipSlots.map(([k,n])=>({slot:k,label:n,item:bagSignature(eq.getEquipment(k))})),slots:read(p).map(r=>({slot:r.slot,item:bagSignature(r.item),category:r.item?bagCategory(r.item.typeId):null}))}}
