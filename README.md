@@ -5,6 +5,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 **現行の実装は [prototype_v2/](prototype_v2/) のみ。** 旧試作「七つの柱と乾く井戸」のコード・成果物・旧シナリオを現行ツリーから整理し、必要なゲーム設計だけ [継承アイデア](prototype_v2/docs/INHERITED_IDEAS.md) に取り込んだ。
 
 最新の実装記録: [v0.152.0 北の浜の岩礁探索と相棒の階段追従](prototype_v2/docs/REEF_ROUTE_V1520.md)。
+最新の実装記録: [v0.155.0 地上港の古い桟橋と霞野への冒険導線](prototype_v2/docs/SIGNAL_JETTY_V1540.md)。
 最新の実装検証: [v0.154.0 ミニマップ刷新第1弾](prototype_v2/MINIMAP_REFRESH_V1540.md)。
 
 ## 開発の入口
