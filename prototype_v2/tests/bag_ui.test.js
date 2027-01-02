@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {armorKind,gearCandidates,BAG_STYLE_PREF,bagRich,setBagRich,bagHeading,BAG_ICONS_UI} from '../behavior_pack/scripts/bag_ui_rules.js';
+import {armorKind,gearCandidates,BAG_STYLE_PREF,bagRich,setBagRich,bagHeading,bagCategoryLabel,BAG_ICONS_UI} from '../behavior_pack/scripts/bag_ui_rules.js';
 import {readFileSync,existsSync} from 'node:fs';
 test('only known wearable identifiers and unlocked individual stacks are equipment candidates',()=>{
  assert.equal(armorKind('lanternmap:valley_boots'),'Feet');
@@ -24,4 +24,9 @@ test('original category icons and narrowly scoped header exist; native form butt
  const m=j.long_form_scrolling_content.modifications;assert.equal(m.length,1);assert.equal(m[0].operation,'insert_front');
  assert.ok(j.memoria_optional_bag_header.bindings[1].source_property_name.includes('旅のバッグ [M]'));
  assert.ok(j.memoria_optional_bag_header.bindings[1].source_property_name.includes('装備 [M]'));
+});
+
+test('bag category label marks empty categories explicitly',()=>{
+ assert.equal(bagCategoryLabel('武器・道具',0),'武器・道具  （なし）');
+ assert.equal(bagCategoryLabel('素材・ブロック',3),'素材・ブロック  3');
 });

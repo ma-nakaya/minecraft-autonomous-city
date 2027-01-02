@@ -216,7 +216,7 @@ function openShop(p,z){
  const run=async()=>{try{
   const s=read(z);if(!s){sendReadable(p,"店の記録を確認できません。");return}
   const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
-  const branch=Math.hypot(p.location.x-O.objects.trade_desk[0],p.location.z-O.objects.trade_desk[2])<6;const form=new ReadableForm(ActionFormData).title(branch?"共同商店の出張所":"灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
+  const branch=Math.hypot(p.location.x-O.objects.trade_desk[0],p.location.z-O.objects.trade_desk[2])<6;const form=new ReadableForm(ActionFormData).title(branch?"共同商店の出張所":"灯里の共同商店").body("所持金："+money+" 灯貨\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
   for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
   if(tradeEntrance)form.button("召喚獣の契約交換");
   const answer=await form.button("閉じる").show(p);
