@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
  SUMMON_KEY,SPECIES,MAX_LEVEL,MAX_LEDGER_BYTES,TRADE_TTL_MS,
  readSummonLedger,captureSummon,recordSummonActivity,setActiveSummon,
- offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,getActiveSummon
+ offerSummon,acceptSummonOffer,cancelSummonOffer,isCapturedWild,capturedWildIds,getActiveSummon
 } from "../behavior_pack/scripts/summon_ledger.js";
 class World{
  constructor(raw){this.data=new Map();if(raw!==undefined)this.data.set(SUMMON_KEY,raw);this.writes=[];this.fault=null;}
@@ -269,3 +269,13 @@ import {recordDefeatProof,claimDefeatContract,retireInitialDuplicates} from '../
 test('defeat proof is not a summon; explicit claim consumes a finite proof set and rejects repeats/others',()=>{const w=new World(),a={species:'rekkyu',wildId:'wild:boss',evidenceId:'proof:boss'};assert.ok(recordDefeatProof(w,A,a,now).ok);assert.equal(readSummonLedger(w,A,now).creatures.length,0);assert.equal(recordDefeatProof(w,B,a,now).reason,'evidence_used');assert.equal(claimDefeatContract(w,B,'rekkyu',now).reason,'proof_required');assert.equal(recordDefeatProof(w,A,{...a,wildId:'wild:extra',evidenceId:'proof:extra'},now).reason,'proof_ready');const r=claimDefeatContract(w.reopen(),A,'rekkyu',now);assert.ok(r.ok);const t=w.reopen();assert.ok(claimDefeatContract(t,A,'rekkyu',now).ok);assert.equal(claimDefeatContract(t,A,'rekkyu',now).reason,'already_owned');assert.equal(recordDefeatProof(t,A,{...a,wildId:'wild:extra',evidenceId:'proof:extra'},now).reason,'already_owned');assert.equal(readSummonLedger(t,A,now).creatures.length,1);assert.ok(isCapturedWild(t,a.wildId))});
 test('cinderling needs two distinct actual proof IDs and both are consumed',()=>{const w=new World();const proof=i=>({species:'cinderling',wildId:'wild:c'+i,evidenceId:'proof:c'+i});assert.ok(recordDefeatProof(w,A,proof(1),now).ok);assert.equal(claimDefeatContract(w,A,'cinderling',now).reason,'proof_required');assert.ok(recordDefeatProof(w,A,proof(2),now).ok);const t=w.reopen();assert.ok(claimDefeatContract(t,A,'cinderling',now).ok);assert.equal(JSON.parse(t.raw()).defeatProofs.filter(p=>p.claimed).length,2);assert.equal(recordDefeatProof(t,B,proof(1),now).reason,'evidence_used')});
 test('retire initial duplicates retains evidence and rejects last, active, traded, XP or protected IDs',()=>{const w=new World();const a=add(w,A,'mete','a');const b=add(w,A,'mete','b');const c=add(w,A,'mete','c');const d=add(w,B,'mete','d');const ids=readSummonLedger(w,A,now).creatures.map(x=>x.id);assert.ok(setActiveSummon(w,A,ids[1],now).ok);assert.ok(recordSummonActivity(w,A,{creatureId:ids[1],kind:'explore',evidenceId:'xp:one'},now).ok);assert.equal(retireInitialDuplicates(w,A,[ids[1]],[],now).reason,'protected_creature');assert.equal(retireInitialDuplicates(w,A,[ids[0]],[ids[0]],now).reason,'protected_creature');assert.ok(retireInitialDuplicates(w,A,[ids[0],ids[2]],[],now).ok);const t=w.reopen();assert.equal(readSummonLedger(t,A,now).creatures.length,1);assert.equal(readSummonLedger(t,B,now).creatures.length,1);assert.ok(isCapturedWild(t,'wild:a'));assert.equal(setActiveSummon(t,A,ids[0],now).reason,'not_owned');assert.equal(retireInitialDuplicates(t,B,[readSummonLedger(t,B,now).creatures[0].id],[],now).reason,'last_species')});
+
+test('wild entitlement snapshot is validated, independent and does not reveal ownership',()=>{
+ const w=new World();assert.deepEqual([...capturedWildIds(w)],[]);
+ add(w,A,'mete','snap01');const snap=capturedWildIds(w);
+ assert.deepEqual([...snap],['wild:snap01']);
+ add(w,B,'mete','snap02');assert.equal(snap.has('wild:snap02'),false);
+ assert.equal(capturedWildIds(w).has('wild:snap02'),true);
+ snap.clear();assert.equal(isCapturedWild(w,'wild:snap01'),true);
+ assert.equal(capturedWildIds(new World('corrupt')),null);
+});

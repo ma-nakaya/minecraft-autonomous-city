@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {ECO_SLOTS,ECO_KEY,readEcology,ecologyClear,chooseWildIntent,evolveEcology,canRegrow,retireSlot,tickEcology,tickEcologyMotion,loadedWild,retireCaptured,predatorTerritory,predatorRisk,predatorDangerAt,PREDATOR_TERRITORIES,RISK_PROFILES,onEcologyDeath} from '../behavior_pack/scripts/ecology.js';
-import {captureSummon,isCapturedWild} from '../behavior_pack/scripts/summon_ledger.js';
+import {captureSummon,isCapturedWild,SUMMON_KEY} from '../behavior_pack/scripts/summon_ledger.js';
 import {parseSummonChat,companionClear,summonAttack,playerAttack} from '../behavior_pack/scripts/summon_game.js';
 const root=new URL('../behavior_pack/functions/',import.meta.url);
 function lines(name){return fs.readFileSync(new URL(name+'.mcfunction',root),'utf8').split(/\r?\n/).flatMap(l=>l.startsWith('function ')?lines(l.slice(9)):[l]);}
@@ -245,4 +245,24 @@ test('an existing predator on a formerly dangerous exit pad evacuates as the sam
  for(let i=1;i<=7;i++){boss.e.location={x:boss.e.location.x+v.x*2.4,y:71,z:boss.e.location.z+v.z*2.4};tickEcologyMotion(d,1200+i*180)}
  assert.equal(hits,0);assert.equal(loadedWild(d).find(x=>x.slot.id==='r3').e.id,id);assert.equal(loadedWild(d).find(x=>x.slot.id==='r3').wildId,proof);assert.equal(mobs.length,n);
  assert.equal(readEcology(w).slots.r3.gen,boss.gen);
+});
+
+test('one ecology decision uses one validated entitlement read and one mode/position sample per observer',()=>{
+ const {w,d,p,mobs}=mock();
+ let reads=0,mode=0,locationReads=0;const read=w.getDynamicProperty;
+ w.getDynamicProperty=k=>{if(k===SUMMON_KEY)reads++;return read(k)};
+ const original=p.location;Object.defineProperty(p,'location',{get(){locationReads++;return original}});
+ p.getGameMode=()=>{mode++;return 'Adventure'};
+ tickEcology(w,d,[p],1000);assert.ok(mobs.length>=5);assert.equal(reads,1);assert.equal(mode,1);assert.equal(locationReads,1);
+ // Invalid capture ledger cannot authorize a new spawn or remove an existing one.
+ w.setDynamicProperty(SUMMON_KEY,'corrupt');const n=mobs.length;
+ reads=0;tickEcology(w,d,[p],125000);assert.equal(reads,1);assert.equal(mobs.length,n);
+ assert.equal(mobs.filter(e=>e.removed).length,0);
+});
+test('observation snapshot does not persist, and non-survival or other dimension does not observe habitat',()=>{
+ const {w,d,p,mobs}=mock();p.getGameMode=()=> 'Creative';
+ tickEcology(w,d,[p],1000);assert.equal(mobs.length,0);
+ p.getGameMode=()=> 'Survival';p.dimension={id:'minecraft:nether'};
+ tickEcology(w,d,[p],2000);assert.equal(mobs.length,0);
+ p.dimension=d;tickEcology(w,d,[p],3000);assert.ok(mobs.length>=5);
 });

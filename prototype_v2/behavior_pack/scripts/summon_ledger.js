@@ -276,6 +276,10 @@ export function cancelSummonOffer(world,player,offerId,now=Date.now()){
 
 // Server-side reconciliation query only. It never discloses ownership/principal.
 // null means unreadable/invalid: do not spawn, capture, remove, or refund in that case.
+// Tick-local reconciliation view: validated once, contains only entitlement IDs.
+export function capturedWildIds(world){
+ try{return new Set(load(world).creatures.map(c=>c.wildId))}catch{return null}
+}
 export function isCapturedWild(world,wildId){
  if(!token(wildId))return null;
  try{return load(world).creatures.some(c=>c.wildId===wildId)}catch{return null}

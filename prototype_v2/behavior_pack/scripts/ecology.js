@@ -6,7 +6,7 @@ import {combatants,currentCombatant,hitCombatant,combatTell} from "./combat_targ
 // This module does not place blocks or use an AI API.
 import {typeAt,canSee} from './navigation.js';
 import {lifeFor,validateLife,evolveLife,verifiedMeal,preyBehavior} from './wildlife_mind.js';
-import {isCapturedWild,recordDefeatProof,recordSummonActivity,getActiveSummon} from './summon_ledger.js';
+import {isCapturedWild,capturedWildIds,recordDefeatProof,recordSummonActivity,getActiveSummon} from './summon_ledger.js';
 export const ECO_KEY='lanternmap:ecology.v1';
 export const ECO_SLOTS=Object.freeze([
  {id:'m1',species:'mete',zone:'meadow',x:64.5,y:71,z:29.5},
@@ -126,7 +126,7 @@ const homePoint=slot=>({x:slot.x,y:slot.y,z:slot.z});
 export function ecologyClear(d,slot,p,cache=new Map(),egress=false){
  if(slot.species==='rekkyu'?!predatorBodyIn(slot,p)||!egress&&towaPredator(slot)&&towaSanctuaryFootprint(p):!preyWithin(slot,p))return false;
  const r=slot.species==='rekkyu'?.68:.34, h=slot.species==='rekkyu'?3:2,seen=new Set();
- // Deduplicate reads in this movement check only; no stale map data across ticks.
+ // Deduplicate within one synchronous decision or motion pass; no stale map data across ticks.
  const cached=(x,y,z)=>{const k=x+','+y+','+z;if(!cache.has(k))cache.set(k,typeAt(d,{x,y,z}));return cache.get(k)};
  for(const dx of [-r,r])for(const dz of [-r,r]){
   const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);
@@ -216,7 +216,12 @@ function moveWild(d,e,slot,wanted,cache=new Map()){
 }
 const attackAt=new Map(),playerHitAt=new Map(),lastObserved=new Set(),predatorTracks=new Map(),predatorMotions=new Map(),windups=new Map();
 function survival(p){try{return ['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
-function makeSeen(d,players,p){return players.filter(q=>q.dimension.id===d.id&&survival(q)&&dist(q.location,p)<=48)}
+// One synchronous decision pass, never cache player positions across ticks.
+function observationPlayers(d,players){
+ const seen=[];for(const p of players)try{if(p.dimension.id===d.id&&survival(p))seen.push({p,id:p.id,pos:p.location})}catch{}
+ return seen;
+}
+const playersNear=(players,pos)=>players.filter(q=>dist(q.pos,pos)<=48);
 const notify=(player,text)=>{try{readableActionBar(player,text)}catch{}};
 function clearPredator(id){
  predatorTracks.delete(id);predatorMotions.delete(id);windups.delete(id);attackAt.delete(id);
@@ -303,26 +308,51 @@ export function tickEcology(world,d,players,now=Date.now()){
  let s;
  try{s=readEcology(world,now)}catch{if(!reported){console.warn('[lanternmap] ecology ledger invalid; paused');reported=true}return}
  const ready=highlandReady(world),activeSlots=ECO_SLOTS.filter(q=>!highland(q)||ready);
- const wild=loadedWild(d),observed=activeSlots.some(q=>!highland(q)&&makeSeen(d,players,q).length>0);
+ const wild=loadedWild(d),observing=observationPlayers(d,players);
+ const observedSlots=new Set(activeSlots.filter(q=>playersNear(observing,q).length).map(q=>q.id));
+ const observedZones=new Set(activeSlots.filter(q=>observedSlots.has(q.id)).map(q=>q.zone));
+ const observed=activeSlots.some(q=>!highland(q)&&observedSlots.has(q.id));
+ const bySlot=new Map(),byZone=new Map(),predators=new Set(),removed=new Set(),clearCache=new Map();
+ for(const v of wild){
+  const a=bySlot.get(v.slot.id)??[];a.push(v);bySlot.set(v.slot.id,a);
+  const b=byZone.get(v.slot.zone)??[];b.push(v);byZone.set(v.slot.zone,b);
+  if(v.slot.species==='rekkyu')predators.add(v.e.id);
+ }
+ // Lazy snapshots are scoped to this invocation: no persistence or event can
+ // turn a past observation into permission to spawn/remove a creature.
+ let captures,targets;
+ const captured=id=>{if(captures===undefined)captures=capturedWildIds(world);return captures===null?null:captures.has(id)};
+ const remove=v=>{removed.add(v.id);safeRemove(v)};
+ const zones=new Map();
+ const neighbors=(zone,id)=>{
+  if(!zones.has(zone)){const rows=[];for(const v of byZone.get(zone)??[])if(!removed.has(v.e.id))try{rows.push({id:v.e.id,species:v.slot.species,zone:v.slot.zone,pos:v.e.location,e:v.e})}catch{}zones.set(zone,rows)}
+  return zones.get(zone).filter(v=>v.id!==id&&!removed.has(v.id));
+ };
+ const nearbyCombatants=pos=>{
+  const owners=new Set(playersNear(observing,pos).map(v=>v.id));
+  if(!owners.size)return [];
+  if(targets===undefined)targets=combatants(d,observing.map(v=>v.p));
+  return targets.filter(t=>owners.has(t.owner.id));
+ };
  for(const [id,until] of playerHitAt)if(now>=until)playerHitAt.delete(id);
  let dirty=evolveEcology(s,now,{observed,grazing:wild.filter(x=>x.slot.species==='mete'&&x.slot.zone==='meadow').length})||s._upgraded===true||s._forageUpgraded===true;
- for(const zone of Object.keys(areas)){const f=s.forage[zone];if(!activeSlots.some(q=>q.zone===zone&&makeSeen(d,players,q).length>0))continue;if(now-f.at>=10000){f.at=now;f.units=Math.min(80,f.units+2);dirty=true}}
- for(const id of predatorMotions.keys())if(!wild.some(v=>v.e.id===id&&v.slot.species==='rekkyu'))clearPredator(id);
+ for(const zone of Object.keys(areas)){const f=s.forage[zone];if(!observedZones.has(zone))continue;if(now-f.at>=10000){f.at=now;f.units=Math.min(80,f.units+2);dirty=true}}
+ for(const id of predatorMotions.keys())if(!predators.has(id))clearPredator(id);
  // Nothing is spawned or moved outside observed, loaded habitat.
- for(const stale of wild){const r=s.slots[stale.slot.id];if(stale.gen!==r.gen&&isCapturedWild(world,stale.wildId)===true)safeRemove(stale.e)}
+ for(const stale of wild){const r=s.slots[stale.slot.id];if(stale.gen!==r.gen&&captured(stale.wildId)===true)remove(stale.e)}
  for(const slot of activeSlots){
-  const r=s.slots[slot.id],matches=wild.filter(v=>v.slot.id===slot.id&&v.gen===r.gen),e=matches[0]?.e;
+  const r=s.slots[slot.id],matches=(bySlot.get(slot.id)??[]).filter(v=>v.gen===r.gen&&!removed.has(v.e.id)),e=matches[0]?.e;
   if(matches.length>1){for(const v of matches){stop(v.e);clearPredator(v.e.id)}continue}
-  if(!makeSeen(d,players,slot).length){if(e&&lastObserved.has(slot.id))stop(e);if(e)clearPredator(e.id);lastObserved.delete(slot.id);continue}
+  if(!observedSlots.has(slot.id)){if(e&&lastObserved.has(slot.id))stop(e);if(e)clearPredator(e.id);lastObserved.delete(slot.id);continue}
   lastObserved.add(slot.id);
-  const capture=isCapturedWild(world,tag(slot,r));if(capture===null)continue;
-  if(capture&&r.state!=='cooldown'){if(e)safeRemove(e);if(r.state==='alive'||r.state==='pending'){r.state='alive';retireSlot(s,slot.id,now,slot.species);dirty=true}continue}
-  if(capture&&e){safeRemove(e);continue}
+  const capture=captured(tag(slot,r));if(capture===null)continue;
+  if(capture&&r.state!=='cooldown'){if(e)remove(e);if(r.state==='alive'||r.state==='pending'){r.state='alive';retireSlot(s,slot.id,now,slot.species);dirty=true}continue}
+  if(capture&&e){remove(e);continue}
   if(r.state==='pending'&&e){r.state='alive';dirty=true;continue}
   if(r.state==='pending'&&!e)continue; // state uncertainty does not mint duplicates
   if(r.state==='alive'&&!e)continue; // may be unloaded, never treat as a death
   if(canRegrow(s,slot,now)&&!e){
-   if(!ecologyClear(d,slot,slot)||d.getEntities({location:slot,maxDistance:1.6}).length)continue;
+   if(!ecologyClear(d,slot,slot,clearCache)||d.getEntities({location:slot,maxDistance:1.6}).length)continue;
    if(r.state==='cooldown'){r.gen++;delete r.life;}
    r.state='pending';r.next=0;save(world,s);dirty=false;
    let spawned=null;try{spawned=d.spawnEntity(speciesType[slot.species],{x:slot.x,y:slot.y,z:slot.z});spawned.addTag(tag(slot,r));if(wildTag(spawned)!==tag(slot,r))throw Error('tag unconfirmed');r.state='alive';save(world,s)}catch{if(spawned&&!wildTag(spawned))safeRemove(spawned);console.warn('[lanternmap] ecology spawn uncertain; slot paused')}
@@ -330,11 +360,11 @@ export function tickEcology(world,d,players,now=Date.now()){
   }
   if(!e||r.state!=='alive')continue;
   const hadLife=!!r.life,life=lifeFor(r,slot.species,now);if(!hadLife)dirty=true;
-  const others=wild.filter(v=>v.e.id!==e.id).map(v=>({species:v.slot.species,zone:v.slot.zone,pos:v.e.location,e:v.e}));
+  const others=neighbors(slot.zone,e.id);
   if(slot.species==='rekkyu'){
 
    const pos=e.location,prior=predatorTracks.get(e.id),ps=[];
-   for(const p of combatants(d,makeSeen(d,players,pos))){const q=p.pos,risk=predatorRisk(slot,q),distance=dist(pos,q);
+   for(const p of nearbyCombatants(pos)){const q=p.pos,risk=predatorRisk(slot,q),distance=dist(pos,q);
     if(risk.level>0)ps.push({...p,visible:distance<=risk.retain&&canSee(d,pos,q),heard:distance<=risk.hear});
    }
    const decision=towaPredator(slot)&&towaSanctuaryFootprint(pos)?{kind:'return',goal:homePoint(slot),alert:false,track:null}:chooseWildIntent(slot,pos,others,s.hunger,now,ps,prior,life);
@@ -350,10 +380,10 @@ export function tickEcology(world,d,players,now=Date.now()){
   }else{
    const decision=chooseWildIntent(slot,e.location,others,s.hunger,now,[],null,life);
    // A meal is counted only when the individual is physically in its grazing habitat on moss/ground.
-   const floor=typeAt(d,{...e.location,y:slot.y-1}),forage=s.forage[slot.zone],grazed=decision.kind==="graze"&&forage.units>0&&["lanternmap:moss","lanternmap:ground"].includes(floor)&&ecologyClear(d,slot,e.location);
+   const floor=typeAt(d,{...e.location,y:slot.y-1}),forage=s.forage[slot.zone],grazed=decision.kind==="graze"&&forage.units>0&&["lanternmap:moss","lanternmap:ground"].includes(floor)&&ecologyClear(d,slot,e.location,clearCache);
    if(evolveLife(life,slot.species,now,{kind:decision.kind,grazed,threat:decision.kind==="flee"})){if(grazed)forage.units--;dirty=true;}
    try{if(e.getProperty('lanternmap:alert')!==decision.alert)e.setProperty('lanternmap:alert',decision.alert)}catch{}
-   moveWild(d,e,slot,decision);
+   moveWild(d,e,slot,decision,clearCache);
   }
  }
  if(dirty)save(world,s);
