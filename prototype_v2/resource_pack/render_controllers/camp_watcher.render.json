@@ -9,6 +9,9 @@
         },
         {
           "seed_pouch": "query.property('lanternmap:camp_role') == 1"
+        },
+        {
+          "camp_food": "query.property('lanternmap:camp_food') > 0"
         }
       ],
       "materials": [

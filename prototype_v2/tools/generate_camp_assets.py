@@ -17,8 +17,9 @@ for side,sg in [('l',1),('r',-1)]:
  x=4*sg;bs.append(bone('arm'+side,[x,13,0],[C([x if sg>0 else x-3,6,-2],[3,8,4],(24,24)),C([x if sg>0 else x-3,3,-2],[3,3,4],(48,48))],'body'))
  x=2*sg;bs.append(bone('leg'+side,[x,6,0],[C([x if sg>0 else x-2,0,-2],[3,7,4])],'root'))
 bs.extend([bone('club',[-5,5,-1],[C([-6,0,-2],[2,7,2]),C([-7,-4,-3],[4,5,4],(24,24))],'armr'),bone('seed_pouch',[3,8,2],[C([3,6,1],[4,5,4],(24,24)),C([4,10,2],[2,2,2],(48,48))],'body')])
+bs.append(bone('camp_food',[5,5,-2],[C([4,3,-5],[4,3,4],(72,72)),C([5,3,-6],[2,2,1],(48,48))],'arml'))
 emit(RP/'models/entity'/('camp_watcher.geo.json'),geometry(name,bs,96,96,2.5,2.7,[0,.9,0]))
-a=Art(96,96);a.noise(0,0,96,96,(87,79,67),random.Random(name),10);a.noise(24,24,48,48,(173,119,70),random.Random(name+'rag'),9);a.noise(48,48,24,24,(241,191,75),random.Random(name+'eye'),5);a.save(RP/'textures/entity'/(name+'.png'))
+a=Art(96,96);a.noise(0,0,96,96,(87,79,67),random.Random(name),10);a.noise(24,24,48,48,(173,119,70),random.Random(name+'rag'),9);a.noise(48,48,24,24,(241,191,75),random.Random(name+'eye'),5);a.noise(72,72,24,24,(153,58,47),random.Random(name+'food'),10);a.save(RP/'textures/entity'/(name+'.png'))
 desc={'identifier':N+name,'is_spawnable':False,'is_summonable':True,'properties':{N+'warning':{'type':'bool','default':False,'client_sync':True},N+'camp_role':{'type':'int','range':[0,1],'default':0,'client_sync':True}}}
 components={'minecraft:type_family':{'family':['lanternmap_northwood',name]},'minecraft:health':{'value':14,'max':14},'minecraft:collision_box':{'width':.7,'height':1.4},'minecraft:physics':{'has_gravity':True,'has_collision':True},'minecraft:movement':{'value':.23},'minecraft:movement.basic':{},'minecraft:persistent':{},'minecraft:knockback_resistance':{'value':1},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:interact':{'interactions':[{'cooldown':0.0,'use_item':False,'swing':True,'interact_text':'action.interact.lanternmap.staff_attack','on_interact':{'filters':{'test':'is_family','subject':'other','value':'player'},'event':N+'attack_request','target':'self'}}]}}
 emit(BP/'entities'/(name+'.json'),{'format_version':'1.21.0','minecraft:entity':{'description':desc,'components':components,'events':{N+'attack_request':{}}}})
@@ -30,14 +31,21 @@ emit(RP/'render_controllers'/(name+'.render.json'),{'format_version':'1.10.0','r
 path=BP/'entities'/'camp_watcher.json'
 obj=json.loads(path.read_text(encoding='utf8'))
 obj['minecraft:entity']['description']['properties'][N+'camp_activity']={'type':'int','range':[0,2],'default':0,'client_sync':True}
+obj['minecraft:entity']['description']['properties'][N+'camp_food']={'type':'int','range':[0,2],'default':0,'client_sync':True}
 emit(path,obj)
 path=RP/'animations'/'camp_watcher.animation.json';obj=json.loads(path.read_text(encoding='utf8'))
 obj['animations'][p+'.sleep']={'loop':True,'bones':{'root':{'position':[0,-4,0]},'legl':{'rotation':[-82,0,0]},'legr':{'rotation':[-82,0,0]},'body':{'rotation':[15,0,0]},'head':{'rotation':[32,0,0]},'arml':{'rotation':[20,0,-12]},'armr':{'rotation':[28,0,12]}}}
 obj['animations'][p+'.watch']={'loop':True,'bones':{'head':{'rotation':[-6,0,0]},'arml':{'rotation':[0,0,-7]},'armr':{'rotation':[0,0,7]}}}
+obj['animations'][p+'.carry_food']={'loop':True,'bones':{'arml':{'rotation':[-75,0,-8]}}}
+obj['animations'][p+'.cook_food']={'loop':True,'bones':{'arml':{'rotation':['-80+math.sin(query.anim_time*180)*12',0,-8]},'head':{'rotation':[12,0,0]}}}
 emit(path,obj)
 path=RP/'entity'/'camp_watcher.entity.json';obj=json.loads(path.read_text(encoding='utf8'));desc=obj['minecraft:client_entity']['description']
-desc['animations'].update({k:p+'.'+k for k in ('sleep','watch')})
+desc['animations'].update({k:p+'.'+k for k in ('sleep','watch','carry_food','cook_food')})
 desc['scripts']['animate']=[{'idle':"query.property('lanternmap:camp_activity') == 0"},{'walk':"query.modified_move_speed > 0.02 && query.property('lanternmap:camp_activity') == 0"},{'sleep':"query.property('lanternmap:camp_activity') == 1"},{'watch':"query.property('lanternmap:camp_activity') == 2"},{'warning':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 0"},{'throw_tell':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 1"}]
+desc['scripts']['animate'].extend([{'carry_food':"query.property('lanternmap:camp_food') == 1"},{'cook_food':"query.property('lanternmap:camp_food') == 2"}])
+emit(path,obj)
+path=RP/'render_controllers'/'camp_watcher.render.json';obj=json.loads(path.read_text(encoding='utf8'))
+obj['render_controllers']['controller.render.lanternmap.camp_watcher']['part_visibility'].append({'camp_food':"query.property('lanternmap:camp_food') > 0"})
 emit(path,obj)
 for lang,jp,canvas in [('ja_JP','ヨルガラ','古い天幕'),('en_US','Dusk scavenger','Weathered canvas')]:
  p=RP/'texts'/(lang+'.lang');labels={'entity.'+N+name+'.name':jp,'tile.lanternmap:camp_canvas.name':canvas};lines=[l for l in p.read_text(encoding='utf8').splitlines() if l.split('=',1)[0] not in labels];p.write_text('\n'.join(lines+[k+'='+v for k,v in labels.items()])+'\n',encoding='utf8')

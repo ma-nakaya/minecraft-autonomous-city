@@ -163,6 +163,37 @@
           ]
         }
       }
+    },
+    "animation.lanternmap.camp_watcher.carry_food": {
+      "loop": true,
+      "bones": {
+        "arml": {
+          "rotation": [
+            -75,
+            0,
+            -8
+          ]
+        }
+      }
+    },
+    "animation.lanternmap.camp_watcher.cook_food": {
+      "loop": true,
+      "bones": {
+        "arml": {
+          "rotation": [
+            "-80+math.sin(query.anim_time*180)*12",
+            0,
+            -8
+          ]
+        },
+        "head": {
+          "rotation": [
+            12,
+            0,
+            0
+          ]
+        }
+      }
     }
   }
 }

@@ -18,7 +18,9 @@
         "warning": "animation.lanternmap.camp_watcher.warning",
         "throw_tell": "animation.lanternmap.camp_watcher.throw_tell",
         "sleep": "animation.lanternmap.camp_watcher.sleep",
-        "watch": "animation.lanternmap.camp_watcher.watch"
+        "watch": "animation.lanternmap.camp_watcher.watch",
+        "carry_food": "animation.lanternmap.camp_watcher.carry_food",
+        "cook_food": "animation.lanternmap.camp_watcher.cook_food"
       },
       "scripts": {
         "animate": [
@@ -39,6 +41,12 @@
           },
           {
             "throw_tell": "query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 1"
+          },
+          {
+            "carry_food": "query.property('lanternmap:camp_food') == 1"
+          },
+          {
+            "cook_food": "query.property('lanternmap:camp_food') == 2"
           }
         ]
       },
