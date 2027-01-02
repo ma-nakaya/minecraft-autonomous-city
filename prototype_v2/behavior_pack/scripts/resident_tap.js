@@ -32,11 +32,16 @@ export function residentTapController({world,system,ready,resolve,open,log=()=>{
   }catch{return false}
  }
  function hit(ev){try{return queue(ev.damagingEntity,ev.hitEntity)}catch{return false}}
+ // Native mobile taps can be swings even when no entity-hit event follows.
+ // Use the actual player's nearest view-ray entity, never a nearby guess.
+ function swing(p){try{if(!ready()||!player(p))return false;const hit=(p.getEntitiesFromViewDirection({maxDistance:3.8})??[]).filter(v=>Number.isFinite(v.distance)).sort((a,b)=>a.distance-b.distance)[0];return !!hit&&queue(p,hit.entity)}catch{return false}}
+
  function prune(){try{const online=new Set(world.getAllPlayers().map(p=>p.id));for(const key of last.keys())if(!online.has(key))last.delete(key)}catch{}}
- return {queue,hurt,hit,prune};
+ return {queue,hurt,hit,swing,prune};
 }
 export function installResidentTap(opts){
  const c=residentTapController(opts),{world,system,log=()=>{}}=opts;
+ try{world.beforeEvents.playerInteractWithEntity.subscribe(ev=>c.queue(ev.player,ev.target));log('resident native before-interact route registered')}catch{log('resident native before-interact unavailable')}
  try{world.beforeEvents.entityHurt.subscribe(c.hurt);log('resident melee protection registered')}catch{log('resident melee protection unavailable')}
  try{world.afterEvents.entityHitEntity.subscribe(c.hit);log('resident melee tap route registered')}catch{log('resident melee tap route unavailable')}
  system.runInterval(c.prune,200);

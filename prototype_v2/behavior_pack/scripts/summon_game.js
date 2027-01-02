@@ -1,3 +1,4 @@
+import {starterMeteCaptureAllowed} from './summon_catalog.js';
 import {inOutpost,outpostCrossing,outpostTrail,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
 import {GROUND_GUARD_OUTPOST as O,GROUND_GUARD_OUTPOST_SHA as OSHA} from './ground_guard_outpost_plan.js';
 import {journal as tileJournal} from './coast_rules.js';
@@ -122,7 +123,8 @@ export function parseSummonChat(raw){
 export const summonChatCommand=raw=>parseSummonChat(raw)!==null;
 // A direct target is never substituted with a different nearby wild creature.
 function captureMete(world,p,target=null){
-   if(!hasWhistle(p)){say(p,'結び笛が必要。建材2個を縦に並べてクラフトしてください。');return true}
+   if(!hasWhistle(p)){say(p,'召喚の笛が必要。建材2個を縦に並べてクラフトしてください。');return true}
+   const ledger=readSummonLedger(world,p);if(!ledger.ok){tellFailure(p,ledger);return true}if(!starterMeteCaptureAllowed(ledger)){say(p,'メテはもう仲間にいるよ。広い場所で笛を空振りして呼ぼう。');return true}
    const eco=readEcology(world),wild=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&near(p,v.e,3)&&ecologyClear(p.dimension,v.slot,v.e.location)&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen);
    wild.sort((a,b)=>gap(a.e.location,p.location)-gap(b.e.location,p.location));
    const t=target?wild.find(v=>v.e.id===target.id):wild[0];if(!t){say(p,'安全な草地にいる芽蹄へ見える位置から3m以内に近づこう。');return true}
@@ -142,13 +144,13 @@ const heldType=p=>{try{return p.getComponent('minecraft:inventory')?.container?.
 const catchable=e=>{try{return !!e&&['lanternmap:mete','lanternmap:veilback'].includes(e.typeId)&&!bondTag(e)&&e.isValid}catch{return false}};
 export function captureLookTarget(p){try{const hit=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;return catchable(hit)?hit:null}catch{return null}}
 export function directCaptureTarget(world,p,e){if(!validSummonPlayer(p)||!catchable(e))return false;try{
- if(e.typeId==='lanternmap:mete'){if(!isWhistle(heldType(p))){say(p,'芽蹄：結び笛を手に持って「捕獲」を選ぼう。建材2個を縦に並べて作れる。');return true}return captureMete(world,p,e)}
+ if(e.typeId==='lanternmap:mete'){if(!isWhistle(heldType(p))){say(p,'メテ：召喚の笛を手に持って直接タップ。建材2個を縦に並べて作れる。');return true}return captureMete(world,p,e)}
  if(e.typeId==='lanternmap:veilback'&&(isWhistle(heldType(p))||heldType(p)==='lanternmap:scent_lantern'))return eastCaptureVeilback(p,e);
  return false
  }catch{say(p,'対象の状態が確かめられなかった。');return true}}
 export function summonNearbyHint(world,p){
  try{if(!validSummonPlayer(p))return null;
- const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return isWhistle(heldType(p))?'芽蹄：笛を持って個体をタップ・捕獲':'芽蹄：結び笛が必要（建材2個）';
+ const e=captureLookTarget(p);if(e?.typeId==='lanternmap:mete')return isWhistle(heldType(p))?'芽蹄：笛を持って個体をタップ・捕獲':'メテ：召喚の笛が必要（建材2個）';
  if(e?.typeId==='lanternmap:veilback')return '霞背獣：調査と香灯で契約';
  if(isWhistle(heldType(p)))return '結び笛：振る＝召喚/帰還｜使う＝仲間を選ぶ';
  if(Math.hypot(p.location.x+11,p.location.z-27.5)>9)return null;

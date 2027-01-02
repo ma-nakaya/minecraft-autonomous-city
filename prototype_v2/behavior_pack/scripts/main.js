@@ -45,7 +45,7 @@ import {rareHostiles,rareStatus,rareSummary} from './rare_encounter.js';
 import {hasTrace,reportTrace,familySummary,familyCue} from './family_clue.js';
 import {erasureInstall,erasureStatus,erasureBlock,erasureTap,erasureProtected,erasurePlaceProtected,erasureSummary,erasureCue} from './erasure_scene.js';
 import {noviceGuideGoal,noviceGuideCue,observeNoviceCompanion} from './novice_companion.js';
-import {stationInstall,stationStatus,stationBlock,stationTap,stationPlaceProtected,stationProtected,stationCue} from './opening_station.js';
+import {stationInstall,stationStatus,stationBlock,stationTap,stationPlaceProtected,stationProtected,stationCue,stationPlayer} from './opening_station.js';
 import {installTravelerMap,travelerMapSnapshot,travelerMapMetrics} from './traveler_map.js';
 import {preparePersonalReset,personalResetStatus,applyPersonalReset} from './personal_reset.js';
 import {beginIntro,recoverIntro,introStatus,introActive,skipIntro,replayIntro} from './intro.js';
@@ -937,7 +937,7 @@ function acceptPlayerSpeech(player,id,msg){
  queueDecision(id,e,s,actors)
 }
 // One concise initial orientation per join; no reward or progression mutation.
-try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【メモリア】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
+try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【メモリア】'+(g.id==='label'?'この世界では、人や土地の記憶が消え始めている。原因を探そう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
 configureTitleObserver(dropMinimapOwnership);
 const fieldBag=installFieldBag({openForms,blocked:p=>introActive(p)||hasBattleDisplay(p)});
 const travelerMap=installTravelerMap({openForms,blocked:introActive,minimap:{enabled:minimapEnabled,set:setMinimapEnabled}});
@@ -1002,6 +1002,9 @@ function onPlayerInput(player,entity,id,source="interact"){
   form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
  }
  if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
+ // An explicit delivery objective is the primary action of tapping Nagi.
+ // The story service rechecks the actual awake nearby resident and stored physical inspection.
+ if(id==="nagi"&&stationPlayer(player)?.phase==="found"){handleStoryChat(world,player,"物語:ナギ");return}
  if(inquiryOption(player,id)&&player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex)?.typeId===NS+"erased_trace"&&inquiryTalk(player,entity,id))return;
  if(id==="nagi"&&hasTrace(player,true)&&reportTrace(player,entity))return;
  const wasWorking=s.action?.kind==="work"&&s.action.phase==="acting",wasCommitted=!!(s.action?.phase==="acting"&&["work","inspect","restock","eat"].includes(s.action.kind))||!!(carriedMaterial(id)||economyCargo(id)),prior=sessions.get(id),req=pending.get(id);
@@ -1140,6 +1143,7 @@ const residentTap=installResidentTap({world,system,ready:()=>world.getDynamicPro
  resolve:e=>{if(e.typeId!==NS+"resident")return null;const id=residentId(e);return PROFILE_BY_ID[id]?id:null},
  open:(p,e,id)=>onPlayerInput(p,e,id,"tap"),log});
 
+
 const directItemAt=new Map();
 function directCombatItem(p,type,mode="toggle",target=null){
  try{
@@ -1152,7 +1156,7 @@ function directCombatItem(p,type,mode="toggle",target=null){
 try{system.beforeEvents.startup.subscribe(ev=>{ev.itemComponentRegistry.registerCustomComponent(NS+"use_whistle",{onUse:e=>{const t=e.source.getComponent('minecraft:inventory')?.container?.getItem(e.source.selectedSlotIndex)?.typeId;if(isWhistle(t))directCombatItem(e.source,t)}});ev.itemComponentRegistry.registerCustomComponent(NS+"use_staff",{onUse:e=>{const t=e.source.getComponent("minecraft:inventory")?.container?.getItem(e.source.selectedSlotIndex)?.typeId;if(isStaff(t))directCombatItem(e.source,t)}})});log("direct combat items registered")}catch{log("direct combat items unavailable")}
 try{world.afterEvents.itemUse.subscribe(ev=>{if((isWhistle(ev.itemStack?.typeId)||isStaff(ev.itemStack?.typeId)))directCombatItem(ev.source,ev.itemStack.typeId)})}catch{}
 // The attack swing is distinct from the normal Use interaction. Keep the same dedup window.
-try{world.afterEvents.playerSwingStart.subscribe(ev=>{const t=ev.heldItemStack?.typeId;if(isWhistle(t)&&["Attack","Mine","None"].includes(String(ev.swingSource)))directCombatItem(ev.player,t,"swing")});log("whistle swing route registered")}catch{log("whistle swing route unavailable")}
+try{world.afterEvents.playerSwingStart.subscribe(ev=>{const t=ev.heldItemStack?.typeId;if(!["Attack","Mine","None"].includes(String(ev.swingSource)))return;const p=ev.player;if(residentTap.swing(p))return;if(isWhistle(t))directCombatItem(p,t,"swing")});log("whistle swing route registered")}catch{log("whistle swing route unavailable")}
 
 setEastCompanionOwner(companionOwnerFor);
 const hostileProviders=[eastHostiles,tutorialHostiles,mineHostiles,northwoodHostiles,rareHostiles,springDispatchHostiles,hollowHostiles,outpostHostiles,finalHostiles,ridgeRamHostiles],hostileFailures=new Set();

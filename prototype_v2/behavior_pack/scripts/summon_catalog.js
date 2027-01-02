@@ -20,3 +20,7 @@ export const lifeSummonSpecies=Object.freeze(rows.filter(([,c])=>c.life).map(([i
 export const sluiceSummonTypes=Object.freeze(rows.filter(([,c])=>c.sluice).map(([,c])=>c.manifest));
 
 export function catalogDescription(species){const c=Object.hasOwn(SUMMON_CATALOG,species)?SUMMON_CATALOG[species]:null;return c?'生息地：'+c.habitat+' / 習性：'+c.disposition+'\n得意：'+c.work:''}
+
+// Starter wild capture must not inflate the roster from repeated incidental taps.
+// Explicit ledgers, prior owned duplicates, and trades retain their original identity.
+export const starterMeteCaptureAllowed=ledger=>ledger?.ok===true&&Array.isArray(ledger.creatures)&&!ledger.creatures.some(c=>c.species==='mete');

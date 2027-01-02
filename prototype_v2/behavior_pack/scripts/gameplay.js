@@ -52,9 +52,9 @@ function starter(p){
  if(p.getDynamicProperty(NS+"kit")!==undefined)return;
  try{const inv=p.getComponent("minecraft:inventory")?.container;if(!inv)return;
   // Persist a delivery reservation before giving the physical item. Uncertain delivery is not automatically repeated.
-  p.setDynamicProperty(NS+"kit","pending");const rest=inv.addItem(new ItemStack(NS+"beam",24));p.setDynamicProperty(NS+"kit","issued");
-  sendReadable(p,"近くの住民とは通常のチャットで会話できます（例: ナギ：こんにちは）。NPC宛ての発言は会話AIが処理します。");
-  sendReadable(p,rest?"建材は持ち物の空きに入る分だけ受け取りました。":"旅のための建材を受け取りました。旧橋を直すか、別の道を探してみましょう。")
+  p.setDynamicProperty(NS+"kit","pending");if(p.getDynamicProperty(NS+"kit")!=="pending")return;const rest=inv.addItem(new ItemStack(NS+"beam",24));p.setDynamicProperty(NS+"kit","issued");if(p.getDynamicProperty(NS+"kit")!=="issued")return;
+  sendReadable(p,"住民には近づいてタップすると話しかけられるよ。");
+  if(rest)sendReadable(p,"持ち物の空きに入る分だけ建材を受け取った。")
  }catch(e){console.log("[lanternmap] starter kit unverified: "+e)}
 }
 try{world.afterEvents.playerSpawn.subscribe(ev=>{if(ev.initialSpawn&&active())system.run(()=>starter(ev.player))})}catch(e){console.log("[lanternmap] starter event unavailable")}
