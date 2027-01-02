@@ -22,3 +22,14 @@ test("acquire, retain, remember and abandon are distinct; nearest unrelated acto
  visible=false;q.pos=pos(10);p.pos=pos(5);v=selectCombatant([p,q],pos(0),v.lock,2500,opts);assert.equal(v.target,null);assert.deepEqual(v.goal,pos(9));
  v=selectCombatant([p,q],pos(0),v.lock,7000,opts);assert.equal(v.goal,null);
 });
+
+test('only observed actual zero health calls the lethal callback for a canonical summon',()=>{
+ const p=entity('p2',0,'minecraft:player'),e=entity('e2',1),boss=entity('boss2',2,'lanternmap:abyss_glider');let death=0;let valid=true;
+ configureCombatTargets({list:()=>[{e,p,c:{id:'s1'}}],confirm:()=>valid,onLethal:t=>{assert.equal(t.e,e);death++}});
+ const t=combatants(d,[p]).find(x=>x.kind==='summon'),opts={reach:4,inside:()=>true,sight:()=>true};
+ assert.equal(hitCombatant('lethal',d,boss,t,5,opts),true);assert.equal(death,0);
+ valid=false;assert.equal(hitCombatant('lethal',d,boss,t,12,opts),false);assert.equal(death,0);
+ valid=true;assert.equal(hitCombatant('lethal',d,boss,t,7,opts),true);assert.equal(e.hp,0);assert.equal(death,1);
+ assert.equal(hitCombatant('lethal',d,boss,t,7,opts),false);assert.equal(death,1);
+ configureCombatTargets({list:()=>[],confirm:()=>false});
+});

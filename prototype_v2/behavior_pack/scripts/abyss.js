@@ -1,3 +1,4 @@
+import {combatants,currentCombatant,hitCombatant,combatMetrics} from './combat_targets.js';
 import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
 import {publishBattle} from "./battle_display.js";
@@ -9,6 +10,7 @@ import {HOME,ENTITY,TAG,RISK,distance,huntArea,pursuitArea,sightSamples,beastAre
 const KEY='lanternmap:ocean.abyss.v1',dim=()=>world.getDimension('overworld');
 const read=()=>spawnRecord(world.getDynamicProperty(KEY));
 const save=s=>{const raw=JSON.stringify(s);world.setDynamicProperty(KEY,raw);return world.getDynamicProperty(KEY)===raw};
+let targetKind=null;
 let beast=null,target=null,wind=null,cool=0,health='idle',scanned=-100,lastWarn=-100,lastAttack=null,flash=null,lastSeen=null,detour=null,lastMotion=null;
 const steering={direct:0,detours:0,blocked:0,recovery:0,headingSamples:0,headingMin:1,headingTotal:0,retainedOcclusion:0,maxTickMs:0,ticks:0,over10:0};
 const hits=new Map(),sightCache=new Map(),vision={calls:0,rays:0,checks:0,cacheHits:0,maxMs:0},over=d=>['overworld','minecraft:overworld'].includes(d?.id);
@@ -42,6 +44,9 @@ function sensed(d,e,a,p,now){
 }
 function canPursue(d,p){return play(p)&&pursuitArea(p.location)&&oceanWaterSafe(p)&&WATER.has(typeAt(d,p.location))}
 function eligible(d,p){return play(p)&&huntArea(p.location)&&oceanWaterSafe(p)&&WATER.has(typeAt(d,p.location))&&[[0,0],[-1,0],[1,0],[0,-1],[0,1]].every(([x,z])=>WATER.has(typeAt(d,{x:p.location.x+x,y:-32,z:p.location.z+z})))}
+function wetCombatant(d,t){try{return currentCombatant(t,d)&&pursuitArea(t.e.location)&&WATER.has(typeAt(d,t.e.location))&&(t.kind==='player'?canPursue(d,t.e):true)}catch{return false}}
+function attackableCombatant(d,t){if(!wetCombatant(d,t))return false;const q=t.e.location;if(t.kind==='player')return eligible(d,t.e);return huntArea(q)&&[[0,0],[-1,0],[1,0],[0,-1],[0,1]].every(([x,z])=>WATER.has(typeAt(d,{x:q.x+x,y:-32,z:q.z+z})))}
+
 function brake(e){try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:-v.y,z:-v.z})}catch{}}
 function flags(e,a,w,phase=0){try{if(e.getProperty('lanternmap:alert')!==a)e.setProperty('lanternmap:alert',a);if(e.getProperty('lanternmap:windup')!==w)e.setProperty('lanternmap:windup',w);if(e.getProperty('lanternmap:attack_phase')!==phase)e.setProperty('lanternmap:attack_phase',phase)}catch{}}
 function orient(e,yaw){try{e.setRotation({x:0,y:yaw})}catch{}}
@@ -94,19 +99,20 @@ function scan(d,players,now){
  let e;try{e=d.spawnEntity(ENTITY,HOME);e.addTag(tagOf(pending));if(!has(e,tagOf(pending))||!save({...pending,phase:'alive'}))throw Error('spawn readback');beast=e;report('alive')}catch{report('spawn_uncertain');if(e&&!has(e,tagOf(pending)))try{e.remove()}catch{}}
 }
 function tick(){
- publishBattle("abyss",[]);if(!oceanReady())return;const now=system.currentTick,d=dim();if(now%20===0)for(const [k,v] of hits)if(v<=now)hits.delete(k);let ps=world.getAllPlayers().filter(p=>canPursue(d,p));
- if(!ps.length){if(beast){brake(beast);flags(beast,false,false)}target=null;wind=null;flash=null;lastAttack=null;lastSeen=null;detour=null;lastMotion=null;sightCache.clear();beast=null;return}
- if(now-scanned>=20||!point(beast)){if(now-scanned<15)return;scanned=now;scan(d,ps,now)}
+ publishBattle("abyss",[]);if(!oceanReady())return;const now=system.currentTick,d=dim();if(now%20===0)for(const [k,v] of hits)if(v<=now)hits.delete(k);const ps=world.getAllPlayers().filter(p=>play(p)&&(pursuitArea(p.location)||distance(p.location,HOME)<=RISK.retain+18));
+ const wet=combatants(d,ps).filter(t=>wetCombatant(d,t));
+ if(!wet.length){if(beast){brake(beast);flags(beast,false,false)}target=null;targetKind=null;wind=null;flash=null;lastAttack=null;lastSeen=null;detour=null;lastMotion=null;sightCache.clear();beast=null;return}
+ if(now-scanned>=20||!point(beast)){if(now-scanned<15)return;scanned=now;scan(d,wet.map(t=>t.e),now)}
  const e=beast,a=point(e);if(!a)return;observeHeading(e,a,now);if(!body(d,a)){wind=null;flash=null;flags(e,!!target,false);recoverBody(d,e,a);report('body_blocked');return}
- const pids=new Set(ps.map(p=>p.id));for(const id of sightCache.keys())if(!pids.has(id))sightCache.delete(id);
- const choices=ps.map(p=>({p,id:p.id,pos:p.location,eligible:canPursue(d,p),attackEligible:eligible(d,p),sensed:distance(a,p.location)<=RISK.retain&&(sensed(d,e,a,p,now)),retainable:p.id===target&&lastSeen?.id===p.id&&now-lastSeen.at<=60}));
+ const pids=new Set(wet.map(t=>t.id));for(const id of sightCache.keys())if(!pids.has(id))sightCache.delete(id);
+ const choices=wet.map(t=>({...t,p:t.owner,pos:t.e.location,eligible:wetCombatant(d,t),attackEligible:attackableCombatant(d,t),sensed:distance(a,t.e.location)<=RISK.retain&&(t.kind==='player'?sensed(d,e,a,t.e,now):distance(a,t.e.location)<=RISK.hear||visible(d,a,t.e.location)),retainable:t.id===target&&lastSeen?.id===t.id&&now-lastSeen.at<=60}));
  let t=chooseTarget({x:a.x,y:a.y+1.45,z:a.z},choices,target);
- if(!t){if(target)report('return');target=null;lastSeen=null;detour=null;wind=null;flash=null;lastAttack=null;flags(e,false,false);const angle=now/300,patrol={x:HOME.x+Math.sin(angle)*7,y:HOME.y+Math.sin(angle*.7),z:HOME.z+Math.cos(angle)*7};if(!move(d,e,patrol,RISK.cruise))move(d,e,HOME,RISK.cruise);return}
- if(target!==t.id){target=t.id;lastSeen=null;detour=null;wind=null;flash=null;lastAttack=null;report('pursuit');try{sendReadable(t.p,'遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
+ if(!t){if(target)report('return');target=null;targetKind=null;lastSeen=null;detour=null;wind=null;flash=null;lastAttack=null;flags(e,false,false);const angle=now/300,patrol={x:HOME.x+Math.sin(angle)*7,y:HOME.y+Math.sin(angle*.7),z:HOME.z+Math.cos(angle)*7};if(!move(d,e,patrol,RISK.cruise))move(d,e,HOME,RISK.cruise);return}
+ if(target!==t.id){target=t.id;targetKind=t.kind;lastSeen=null;detour=null;wind=null;flash=null;lastAttack=null;report('pursuit');try{sendReadable(t.p,t.kind==='summon'?'相棒が巨影に狙われている！ 笛で帰還させよう。':'遠くの水が震える。潮裂の巨影がこちらに気付いた。岩礁・浅瀬へ！')}catch{};playCue(t.p,'abyss_call',.75);lastWarn=now}
  if(health==='body_blocked')report('pursuit');
  if(t.sensed)lastSeen={id:t.id,at:now,pos:{...t.pos}};else steering.retainedOcclusion++;
  updateHealthTag(e,"遠潮の巨影");
- publishBattle("abyss",[{player:t.p,key:e.id,entities:[e],warning:wind?.id===t.id?"海面・浅瀬へ！":""}]);
+ publishBattle("abyss",[{player:t.p,key:e.id,entities:[e],warning:wind?.id===t.id?(t.kind==="summon"?"相棒を帰還させよう！":"海面・浅瀬へ！"):""}]);
  const los=visible(d,a,t.pos);
  if(flash){if(now<flash.until){brake(e);orient(e,flash.yaw);flags(e,true,false,phase(flash.kind,true));return}flash=null}
  if(wind){
@@ -115,8 +121,10 @@ function tick(){
   else{
    const strike=wind;wind=null;lastAttack=strike.kind;cool=now+RISK.cooldown;
    flash={...strike,until:now+6};flags(e,true,false,phase(strike.kind,true));orient(e,strike.yaw);brake(e);
-   if((hits.get(t.id)??0)<=now&&visible(d,a,t.p.location)&&eligible(d,t.p)&&strikeVolume(t.p.location,a,strike.yaw,strike.kind)){
-    hits.set(t.id,now+60);try{const dmg=damageForDifficulty(world.getDifficulty());if(dmg>0){const ok=t.p.applyDamage(dmg,{cause:'entityAttack',damagingEntity:e});if(ok)console.log('[lanternmap] abyss hit '+strike.kind+' raw '+dmg)}}catch{}
+   if((hits.get(t.id)??0)<=now&&attackableCombatant(d,t)&&strikeVolume(t.e.location,a,strike.yaw,strike.kind)){
+    // Revalidate canonical manifestation, world and living owner at strike time.
+    const dmg=damageForDifficulty(world.getDifficulty()),ok=hitCombatant('abyss',d,e,t,dmg,{reach:12,inside:()=>attackableCombatant(d,t),sight:(from,to)=>visible(d,from,to)&&strikeVolume(to,from,strike.yaw,strike.kind)});
+    if(ok){hits.set(t.id,now+60);console.log('[lanternmap] abyss hit '+strike.kind+' '+t.kind+' raw '+dmg)}
    }return
   }
  }
@@ -124,7 +132,7 @@ function tick(){
  const f=los&&t.attackEligible?attackChoice(a,t.pos,lastAttack):null;
  if(f&&now>=cool&&(hits.get(t.id)??0)<=now){
   brake(e);orient(e,f.yaw);wind={id:t.id,due:now+(f.kind==='tail'?RISK.tailWind:RISK.wind),...f};flags(e,true,true,phase(f.kind));
-  try{sendReadable(t.p,f.kind==='bite'?'巨影が大きな口を開いた！ 逃げろ！':'巨影の尾が迫る！ 逃げろ！')}catch{};playCue(t.p,'abyss_windup',.8);console.log('[lanternmap] abyss windup '+f.kind);return
+  try{sendReadable(t.p,t.kind==='summon'?'巨影が相棒を狙っている！ すぐに帰還させよう。':f.kind==='bite'?'巨影が大きな口を開いた！ 逃げろ！':'巨影の尾が迫る！ 逃げろ！')}catch{};playCue(t.p,'abyss_windup',.8);console.log('[lanternmap] abyss windup '+f.kind);return
  }
  if(f){brake(e);face(e,a,t.pos);return}
  const wanted=goal(t.sensed?t.pos:lastSeen?.pos??t.pos),speed=riskSpeed(t.pos);
@@ -132,6 +140,6 @@ function tick(){
  for(const [k,v] of hits)if(v<=now)hits.delete(k)
 }
 let faultAt=-1000;
-system.runInterval(()=>{const start=Date.now();try{tick()}catch(e){if(system.currentTick-faultAt>200){faultAt=system.currentTick;console.warn('[lanternmap] abyss tick paused '+String(e).slice(0,100))}beast=null;wind=null;target=null;lastSeen=null;detour=null;lastMotion=null}finally{const ms=Date.now()-start;steering.ticks++;steering.maxTickMs=Math.max(steering.maxTickMs,ms);if(ms>10)steering.over10++}},2);
-try{world.afterEvents.entityDie.subscribe(ev=>{try{const r=read(),e=ev.deadEntity;if(!r||!has(e,tagOf(r)))return;const s=markDeath(r,tagOf(r),Date.now());if(s&&save(s)){beast=null;target=null;wind=null;report('cooldown')}}catch{}})}catch{}
-export function abyssStatus(){const s=read(),a=point(beast);return {record:s,health,target:!!target,wind:!!wind,attack:wind?.kind??flash?.kind??null,vision:{...vision},steering:{...steering},phase:a?beast.getProperty('lanternmap:attack_phase'):null,entity:a?{pos:a,rotation:beast.getRotation(),velocity:beast.getVelocity(),hp:beast.getComponent('minecraft:health')?.currentValue,tag:s&&has(beast,tagOf(s))}:null}}
+system.runInterval(()=>{const start=Date.now();try{tick()}catch(e){if(system.currentTick-faultAt>200){faultAt=system.currentTick;console.warn('[lanternmap] abyss tick paused '+String(e).slice(0,100))}beast=null;wind=null;target=null;targetKind=null;lastSeen=null;detour=null;lastMotion=null}finally{const ms=Date.now()-start;steering.ticks++;steering.maxTickMs=Math.max(steering.maxTickMs,ms);if(ms>10)steering.over10++}},2);
+try{world.afterEvents.entityDie.subscribe(ev=>{try{const r=read(),e=ev.deadEntity;if(!r||!has(e,tagOf(r)))return;const s=markDeath(r,tagOf(r),Date.now());if(s&&save(s)){beast=null;target=null;targetKind=null;wind=null;report('cooldown')}}catch{}})}catch{}
+export function abyssStatus(){const s=read(),a=point(beast);return {record:s,health,target:!!target,targetKind:targetKind,combat:combatMetrics().abyss??null,wind:!!wind,attack:wind?.kind??flash?.kind??null,vision:{...vision},steering:{...steering},phase:a?beast.getProperty('lanternmap:attack_phase'):null,entity:a?{pos:a,rotation:beast.getRotation(),velocity:beast.getVelocity(),hp:beast.getComponent('minecraft:health')?.currentValue,tag:s&&has(beast,tagOf(s))}:null}}

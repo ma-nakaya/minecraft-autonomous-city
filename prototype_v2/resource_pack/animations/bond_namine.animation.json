@@ -1,0 +1,45 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lanternmap.bond_namine.swim": {
+      "loop": true,
+      "bones": {
+        "left_fin": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.anim_time * 180)*16"
+          ]
+        },
+        "right_fin": {
+          "rotation": [
+            0,
+            0,
+            "-math.sin(query.anim_time * 180)*16"
+          ]
+        },
+        "tail": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time * 300)*19",
+            0
+          ]
+        },
+        "tail_tip": {
+          "rotation": [
+            0,
+            "math.sin(query.anim_time * 300-45)*26",
+            0
+          ]
+        },
+        "body": {
+          "position": [
+            0,
+            "math.sin(query.anim_time * 100)*0.12",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

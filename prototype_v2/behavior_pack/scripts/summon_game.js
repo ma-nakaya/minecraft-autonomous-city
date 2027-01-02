@@ -13,6 +13,9 @@ import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep,companionEgressTarget} from './companion_stairs.js';
 import {arrivedHoldWaypoint} from './companion_hold_rules.js';
+import {resolveCompanionDeath} from './companion_death_identity.js';
+import {TIDAL_SPECIES,tidalClear,tidalSpawn,tidalFollowGoal,tidalNext,tidalDistance,tidalLine} from './tidal_companion_rules.js';
+import {ENTITY as ABYSS_ENTITY} from './ocean_rules.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
@@ -50,7 +53,11 @@ function entities(d){return Object.values(types).flatMap(type=>d.getEntities({ty
 const owners=new Map(),guards=new Set(),attackDue=new Map(),xpChecked=new Set(),routes=new Map(),trialRoutes=new Map(),offerLinks=new Map(),participation=new Map();
 const stairMotions=new Map();
 let clawJob=null,clawLast="idle";export function clawAbilityDiagnostic(){return clawLast}
-const civicWork=new Map(),playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();let hostiles=[],routeBudget=0,combatWorld=null;
+const civicWork=new Map(),playerAttackAt=new Map(),puzzleHolds=new Map(),forageLeads=new Map(),combatTargets=new Map(),routeJobs=new Map(),manifestations=new Map(),lastSummon=new Map(),senseDue=new Map();
+// The observed canonical identity survives a motion/scan removal until a real death event arrives.
+const deathIdentities=new Map();
+function observeManifest(id,v,now=Date.now()){manifestations.set(id,v);deathIdentities.set(v.entityId,{...v,id,expires:now+60000});}
+let hostiles=[],routeBudget=0,combatWorld=null;
 export const summonAttack=c=>Math.min(7,(SUMMON_ATTACK[c.species]??2)+Math.floor((Math.max(1,c.level)-1)/8));
 export function companionParticipated(p,id,wildId,now=Date.now()){const r=participation.get(wildId+"|"+p.id);return !!r&&r.owner===p.id&&r.id===id&&now-r.at<=30000}
 const lastKey=p=>'lanternmap:summon.last.v1.'+encodeURIComponent(principal(p));
@@ -65,12 +72,14 @@ const tellFailure=(p,r)=>say(p,r.reason==='recovering'?'戦闘不能からの回
 const detail=c=>c.id+' '+c.name+' Lv'+c.level+' ('+c.xp+' XP)'+(c.recoverUntil>Date.now()?' [回復中 '+Math.ceil((c.recoverUntil-Date.now())/1000)+'秒]':'');
 const hasWhistle=p=>inventoryWhistle(p);
 export function companionClear(d,species,p){
+ if(species===TIDAL_SPECIES)return tidalClear(q=>typeAt(d,q),p);
  const r=width[species],h=height[species];if(!r||!h)return false;const seen=new Set(),y=Math.floor(p.y+.06);
  for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z}))&&!(k===0&&typeAt(d,{x,y:y+k,z})==='minecraft:redstone_wire'))return false}return true;
 }
 function companionStep(d,species,from,to){return companionClear(d,species,to)&&stairSweep(q=>typeAt(d,q),from,to,width[species],height[species],FLOOR,AIR)}
 function spawnPoint(p,species){
  const a=p.location,d=p.dimension;
+ if(species===TIDAL_SPECIES)return tidalSpawn(q=>typeAt(d,q),a,q=>d.getEntities({location:q,maxDistance:1.2}).length>0);
  for(const [dx,dz] of [[2.5,0],[-2.5,0],[0,2.5],[0,-2.5],[3,3],[-3,-3],[3,-3],[-3,3]]){
   const q={x:Math.floor(a.x+dx)+.5,y:Math.floor(a.y+.06),z:Math.floor(a.z+dz)+.5};
   if(companionClear(d,species,q)&&d.getEntities({location:q,maxDistance:1.8}).length===0)return q;
@@ -231,12 +240,12 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
    if(state.active===c.id&&entities(p.dimension).some(e=>bondTag(e)===c.id&&e.typeId===types[c.species]&&matchesManifest(world,e,c.id)&&alive(e))){say(p,c.name+' はすでに召喚中。');return true}
     const profile=selectedWhistle(p)??(inventoryWhistle(p,true)?whistleProfile(BASIC_WHISTLE):null);if(!profile){say(p,'召喚の笛を手に持ってください。');return true}if(!allowsSummon(profile,c.species)){say(p,profile.name+'ではこの仲間を召喚できません。');return true}
     const charge=true,h=hungerSnapshot(p),cost=summonCost(h,profile.cost);if(cost===null){say(p,'おなかがすいていて仲間を呼べません。'+FOOD_GUIDE);return true}
-   const q=spawnPoint(p,c.species);if(!q){say(p,'ここは狭い。広く安全な場所で召喚してください。');return true}
+   const q=spawnPoint(p,c.species);if(!q){say(p,c.species===TIDAL_SPECIES?'ナミネは水の中で呼ぼう。広く深い水に入って結び笛を振ってね。':'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
    const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
    if(state.active&&state.active!==c.id){recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
-   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);manifestations.set(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);presentArrival(p,e);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
+   let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);observeManifest(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);presentArrival(p,e);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
    return true;
   }
@@ -296,12 +305,12 @@ export function companionDeath(world,e){
  // The dead entity may no longer expose tags. Match its cached, previously verified
  // runtime identity to the persisted generation; an old corpse cannot clear a new summon.
  let eid;try{eid=e.id}catch{return false}
- const id=bondTag(e)??[...manifestations].find(([,v])=>v.entityId===eid)?.[0],actual=id?manifestations.get(id):null,p=actual?.p;
+ const tagged=bondTag(e),cached=deathIdentities.get(eid),candidate=tagged??cached?.id,live=candidate?manifestations.get(candidate):null,resolved=resolveCompanionDeath(eid,tagged,live,cached,Date.now()),id=resolved?.id,actual=resolved?.actual,p=actual?.p;
  if(!actual||actual.entityId!==eid||!actual.ownerName||manifestGeneration(world,id)===undefined||manifestGeneration(world,id)!==actual.gen)return false;
  const owner={name:actual.ownerName};const r=getActiveSummon(world,owner);if(!r.ok||r.creature?.id!==id)return false;
  const death=recordSummonDeath(world,owner,id);if(!death.ok)return false;
  rememberSummon(world,owner,id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);stairMotions.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
- say(p,r.creature.name+" は戦闘不能。30秒後に再召喚できる。結び笛で別の仲間を選べる。");return true
+ deathIdentities.delete(eid);console.log('[lanternmap] companion death verified '+r.creature.species);say(p,r.creature.name+" は戦闘不能。30秒後に再召喚できる。結び笛で別の仲間を選べる。");return true
 }
 function confirmCombatCompanion(t){
  try{const actual=manifestations.get(t.cid),owner=actual?.p;
@@ -310,7 +319,7 @@ function confirmCombatCompanion(t){
   return r.ok&&r.creature?.id===t.cid&&t.e.typeId===types[r.creature.species]&&bondTag(t.e)===t.cid&&matchesManifest(combatWorld,t.e,t.cid)
  }catch{return false}
 }
-configureCombatTargets({list:()=>[...manifestations.values()],confirm:confirmCombatCompanion});
+configureCombatTargets({list:()=>[...manifestations.values()],confirm:confirmCombatCompanion,onLethal:t=>{if(combatWorld)companionDeath(combatWorld,t.e)}});
 export function companionOwnerFor(e){
  const id=bondTag(e),actual=id?manifestations.get(id):null;
  try{return actual&&confirmCombatCompanion({cid:id,e,owner:actual.p})&&actual.p.dimension.id===e.dimension.id?actual.p:null}catch{return null}
@@ -476,7 +485,7 @@ function companionSense(d,e,p,c,now){
 const exploreSites=['overlook','oldSettlement','ridgeTrail','oldCargoLine','lightView'];
 const followOnly=new Set();
 export function tickSummons(world,d,players,now=Date.now()){
- combatWorld=world;const all=entities(d);owners.clear();manifestations.clear();const active=new Map();
+ combatWorld=world;for(const [eid,v] of deathIdentities)if(v.expires<now)deathIdentities.delete(eid);const all=entities(d);owners.clear();manifestations.clear();const active=new Map();
  for(const p of players){if(!validSummonPlayer(p))continue;const r=getActiveSummon(world,p,now);if(!r.ok){for(const e of all)stopMotion(e);return}if(r.creature)active.set(r.creature.id,{p,c:r.creature})}
  const seen=new Set();
  for(const e of all){
@@ -486,7 +495,7 @@ export function tickSummons(world,d,players,now=Date.now()){
   const {p,c}=info;
   if(seen.has(id)||!matchesManifest(world,e,id)||!validSummonPlayer(p)||e.typeId!==types[c.species]){remove(e);continue}
   seen.add(id);
-  owners.set(id,p);if(!followOnly.has(id))guards.add(id);manifestations.set(id,{e,p,c,ownerName:p.name,entityId:e.id,gen:manifestGeneration(world,id)});updateHealthTag(e,c.name+' Lv'+c.level)
+  owners.set(id,p);if(!followOnly.has(id))guards.add(id);observeManifest(id,{e,p,c,ownerName:p.name,entityId:e.id,gen:manifestGeneration(world,id)},now);updateHealthTag(e,c.name+' Lv'+c.level)
   // Grounded discovery is checked separately from frequent motion.
   if(gap(e.location,p.location)<7){
    companionSense(d,e,p,c,now);
@@ -507,12 +516,32 @@ export function tickSummons(world,d,players,now=Date.now()){
  for(const [id,l] of participation)if(now-l.at>30000)participation.delete(id);
 }
 function alive(e){try{return e?.isValid&&e.getComponent('minecraft:health')?.currentValue>0}catch{return false}}
+const tidalBrake=e=>{try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:-v.y,z:-v.z})}catch{}};
+function tidalMotion(d,e,p,c,now){
+ const read=q=>typeAt(d,q),a=e.location,home=tidalFollowGoal(read,p.location,a);
+ if(!home||!tidalClear(read,a)){tidalBrake(e);return}
+ let target=home;
+ // A water companion can help against the natural sea master, but cannot
+ // attack through terrain, cross dry cells or leave its owner's leash.
+ if(guards.has(c.id)&&tidalDistance(a,p.location)<14){
+  const enemy=d.getEntities({type:ABYSS_ENTITY,location:a,maxDistance:12}).filter(e=>alive(e)&&tidalDistance(e.location,p.location)<14&&tidalClear(read,e.location)).sort((x,y)=>tidalDistance(a,x.location)-tidalDistance(a,y.location))[0];
+  if(enemy){const d0=tidalDistance(a,enemy.location);
+   if(d0<=4.8&&tidalLine(read,a,enemy.location)){tidalBrake(e);faceToward(e,enemy.location);if((attackDue.get(c.id)||0)<now){attackDue.set(c.id,now+1800);try{enemy.applyDamage(summonAttack(c),{cause:'entityAttack',damagingEntity:e})}catch{}}return}
+   if(tidalLine(read,a,enemy.location))target=enemy.location;
+  }
+ }
+ if(tidalDistance(a,target)<1.9){tidalBrake(e);return}
+ const q=tidalNext(read,a,target);if(!q){tidalBrake(e);return}
+ const len=tidalDistance(a,q),v=e.getVelocity(),speed=.38;
+ try{e.applyImpulse({x:(q.x-a.x)/len*speed-v.x,y:(q.y-a.y)/len*speed-v.y,z:(q.z-a.z)/len*speed-v.z});faceToward(e,q)}catch{tidalBrake(e)}
+}
 export function tickSummonMotion(world,d,now=Date.now()){
  routeBudget=1;
  for(const [id,{e,p,c}] of manifestations){
   try{
    if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
-   const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:towaFollowArea(e.location)&&towaFollowArea(p.location)?48:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+   if(c.species===TIDAL_SPECIES){if(gap(e.location,p.location)>28)tidalBrake(e);else tidalMotion(d,e,p,c,now);continue}
+     const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:towaFollowArea(e.location)&&towaFollowArea(p.location)?48:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
    if(stairMotion(d,e,c))continue;
    if(holdTick(d,e,p,c,now)){cancelClaw(id,e,p,null);continue}
    const trial=trialTarget(world,d,p,c);

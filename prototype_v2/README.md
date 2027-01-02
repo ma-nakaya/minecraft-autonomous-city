@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.145.0 開発: 水中の仲間ナミネ、沈船の個別契約、海のヌシとの共闘。詳細 [TIDAL_COMPANION_V1450.md](TIDAL_COMPANION_V1450.md)。
 > v0.144.0 開発: 研究所と最終施設の実配線・動的電源カバー。詳細 [ENGINE_WIRE_CAPS_V1440.md](ENGINE_WIRE_CAPS_V1440.md)。
 > v0.143.0 開発: 北の森・街道・カエリの配線と動的電源カバー、相棒の曲がり角修正。詳細 [ROUTE_WIRE_CAPS_V1430.md](ROUTE_WIRE_CAPS_V1430.md)。
 > v0.142.0 開発: 地上4装置の実配線・電源を隠す物理カバー。詳細 [GROUND_WIRE_CAPS_V1420.md](GROUND_WIRE_CAPS_V1420.md)。

@@ -1,3 +1,6 @@
+import {captureSummon,readSummonLedger} from './summon_ledger.js';
+import {readTreasureLedger} from './treasure.js';
+import {tidalMissionProof} from './tidal_companion_rules.js';
 import {sendReadable,ReadableForm} from './display_ja.js';
 import {world,system,BlockVolume} from '@minecraft/server';
 import {OCEAN_PLAN as P,OCEAN_SHA as SHA} from './ocean_plan.js';
@@ -86,8 +89,22 @@ function visible(p,m){
  for(let i=1;i<Math.ceil(n*4)-1;i++){const t=i/Math.ceil(n*4),type=typeAt(p.dimension,{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});if(type!==AIR&&!WATER.has(type)&&type!=='lanternmap:survey_tag')return false}
  return true
 }
-export function oceanTap(p,b){const m=marker(b);if(!m||!oceanReady()||!over(p.dimension)||!visible(p,m))return false;if(m.id==='gateway'){offerGroundGate(p,'up');return true}const r=record(p);if(!r){sendReadable(p,'航路記録を確認できない。');return true}if(!r.s.found.includes(m.id)){const raw=JSON.stringify({...r.s,found:[...r.s.found,m.id]});world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw)return false;console.log('[lanternmap] ocean discovered '+m.id)}sendReadable(p,'【'+names[m.id]+'】'+text[m.id]);return true}
-export function oceanCue(p){if(!oceanReady()||!over(p.dimension))return null;for(const m of P.markers){if(Math.hypot(p.location.x-m.x-.5,p.location.y-m.y,p.location.z-m.z-.5)<4.5&&visible(p,m))return names[m.id]+'：タップで調べる'}return null}
+export function oceanTap(p,b){const m=marker(b);if(!m||!oceanReady()||!over(p.dimension)||!visible(p,m))return false;if(m.id==='gateway'){offerGroundGate(p,'up');return true}const r=record(p);if(!r){sendReadable(p,'航路記録を確認できない。');return true}if(!r.s.found.includes(m.id)){const raw=JSON.stringify({...r.s,found:[...r.s.found,m.id]});world.setDynamicProperty(r.key,raw);if(world.getDynamicProperty(r.key)!==raw)return false;console.log('[lanternmap] ocean discovered '+m.id)}sendReadable(p,'【'+names[m.id]+'】'+text[m.id]);if(m.id==='signal')tidalContractAtSignal(p,r.s);return true}
+function tidalContractAtSignal(p,record){
+ try{
+ if(!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return;
+ const held=p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex)?.typeId;
+ if(held!=='lanternmap:binding_whistle'){sendReadable(p,'沈んだ船の中に残る古い羅針盤を見つけたら、結び笛を持ってここへ戻ろう。');return}
+ const owned=readSummonLedger(world,p);if(!owned.ok){sendReadable(p,'仲間の記録を確認できなかった。');return}
+ const has=owned.creatures.some(c=>c.species==='namine');if(has){sendReadable(p,'ナミネはすでに仲間だよ。水の中で結び笛を振ると呼べる。');return}
+ const found=record.found.includes('wreck'),chest=readTreasureLedger(world,p).opened.wreck_cabin;
+ const proof=tidalMissionProof(p.name,!!chest,found,held,has);
+ if(!proof){sendReadable(p,'沈んだ船の航路板と、船内に残る羅針盤をしらべよう。');return}
+ const result=captureSummon(world,p,proof);if(result.ok)sendReadable(p,'水の仲間ナミネと契約した！ 水中で結び笛を振って呼ぼう。');else sendReadable(p,'この船の記録から新しい契約はできなかった。');
+ }catch{sendReadable(p,'船の記録を確認できなかった。')}
+}
+
+export function oceanCue(p){if(!oceanReady()||!over(p.dimension))return null;for(const m of P.markers){if(Math.hypot(p.location.x-m.x-.5,p.location.y-m.y,p.location.z-m.z-.5)<4.5&&visible(p,m))return m.id==='signal'?'潮の碑：調べる／笛で契約':names[m.id]+'：タップで調べる'}return null}
 export function oceanSummary(p){if(!oceanReady())return '';const r=record(p);return '\n地上の遠潮海：天空の岩礁の風渡り台から地上の港へ。岩礁の見張り台と沈んだ荷船の痕跡。発見 '+(r?r.s.found.length+'/2':'確認不能')}
 
 const SKY_GATE={x:9,y:50,z:-81},GROUND_GATE=P.markers.find(m=>m.id==='gateway');

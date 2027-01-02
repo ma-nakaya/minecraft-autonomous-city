@@ -1,8 +1,8 @@
 // Shared physical combat targets. Only players and canonical active manifestations
 // are eligible. Cached candidates are cheap; actual damage rechecks current ownership.
 export const combatDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-let companions=()=>[],confirmCompanion=()=>false;
-export function configureCombatTargets({list,confirm}){companions=list;confirmCompanion=confirm}
+let companions=()=>[],confirmCompanion=()=>false,onCompanionLethal=()=>{};
+export function configureCombatTargets({list,confirm,onLethal=()=>{}}){companions=list;confirmCompanion=confirm;onCompanionLethal=onLethal}
 export function living(e){try{return !!e&&e.isValid!==false&&(e.getComponent("minecraft:health")?.currentValue??0)>0}catch{return false}}
 function playerLiving(p){try{return living(p)&&p.typeId==="minecraft:player"&&["survival","adventure"].includes(String(p.getGameMode()).toLowerCase())}catch{return false}}
 export function currentCombatant(t,d){try{
@@ -37,7 +37,7 @@ export function hitCombatant(source,d,attacker,t,damage,{reach,inside,sight}){
  const s=counter(source);
  try{
   if(!living(attacker)||!currentCombatant(t,d)||!inside(t.e.location)||combatDistance(attacker.location,t.e.location)>reach||!sight(attacker.location,t.e.location)||(t.kind==="summon"&&!confirmCompanion(t))){s.rejected++;return false}
-  if(damage>0&&t.e.applyDamage(damage,{cause:"entityAttack",damagingEntity:attacker})){s[t.kind==="summon"?"hitsSummon":"hitsPlayer"]++;return true}
+  if(damage>0&&t.e.applyDamage(damage,{cause:"entityAttack",damagingEntity:attacker})){s[t.kind==="summon"?"hitsSummon":"hitsPlayer"]++;if(t.kind==='summon'){try{const hp=t.e.getComponent('minecraft:health')?.currentValue;if(Number.isFinite(hp)&&hp<=0)onCompanionLethal(t)}catch{}}return true}
  }catch{}
  return false
 }

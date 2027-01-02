@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:bond_namine",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/bond_namine"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.bond_namine"
+      },
+      "animations": {
+        "swim": "animation.lanternmap.bond_namine.swim"
+      },
+      "scripts": {
+        "animate": [
+          "swim"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.bond_namine"
+      ]
+    }
+  }
+}
