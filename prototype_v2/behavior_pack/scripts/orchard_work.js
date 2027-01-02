@@ -3,6 +3,7 @@ import {ORCHARD_WORK as P,ORCHARD_WORK_SITE as SITE} from './orchard_work_plan.j
 import {groundTileReady} from './ground_tile.js';
 import {exactSite} from './exact_site.js';
 import {freshWork,validWork,physicalState,reserveWork,pendingEdit,confirmWork} from './world_director_rules.js';
+import {orchardDirectorChoice,orchardDirectorUsed,orchardDirectorStatus} from './director_gate.js';
 import {typeAt,bodyClear} from './navigation.js';
 const N='lanternmap:',K=N+'orchard_work.v1',dim=()=>world.getDimension('overworld'),pos=q=>({x:q[0],y:q[1],z:q[2]}),at=q=>({x:q[0]+.5,y:q[1],z:q[2]+.5}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const get=d=>q=>typeAt(d,pos(q)),all=[...SITE.edits,...SITE.guards].map(q=>q.slice(0,3)),floors=SITE.guards.filter(q=>q[1]===-57);
@@ -24,9 +25,10 @@ export function orchardWorkTask({worker,stock,visitor,day}){
  if(s===undefined){
   if(!visitor||stock.stock<4||stock.harvested<4||t<nextCheck)return null;nextCheck=t+40;
   const clear=floorOk(d)&&P.units.every(u=>get(d)(u.target)==='minecraft:air'),supplies=P.units.every(u=>get(d)(u.source)===u.type);
-  const facts={id:'orchard-demand:'+t,region:P.region,project:P.id,demand:true,siteClear:clear,stockVerified:supplies,localWorker:'haru',tick:t};
+  const facts={id:'orchard-demand:'+t,region:P.region,project:P.id,demand:true,siteClear:clear,stockVerified:supplies,localWorker:'haru',tick:t,day:true};
+  const choice=orchardDirectorChoice(facts,stock);if(!choice){mark(clear&&supplies?'waiting director':'proposal blocked');return null}
   s=freshWork(P,{kind:'construction',project:P.id,factId:facts.id},facts,t);if(!s||!save(s)){mark('proposal blocked');return null}
-  stats.proposals++;mark('accepted local proposal');
+  orchardDirectorUsed(choice);stats.proposals++;mark('accepted '+choice.source+' proposal');
  }
  if(s.cursor>=P.units.length)return null;
  // Do not interrupt fruit work unless a construction material is already in transit.
@@ -52,6 +54,6 @@ export function orchardWorkPerform(e,task){
  }catch{mark('unavailable');return false}finally{stats.maxMs=Math.max(stats.maxMs,Date.now()-now)}
 }
 export function orchardWorkRest(){const s=read();if(!s||s.cursor!==P.units.length||!site.ready())return [];try{return physicalState(s,P,get(dim()))==='complete'?[pos(P.units.at(-1).target)]:[]}catch{return []}}
-export function orchardWorkStatus(){const s=read();let physical='absent';try{if(s)physical=physicalState(s,P,get(dim()))}catch{physical='unavailable'}return {site:site.status(),state:s??null,physical,health,stats:{...stats},total:P.units.length}}
+export function orchardWorkStatus(){const s=read();let physical='absent';try{if(s)physical=physicalState(s,P,get(dim()))}catch{physical='unavailable'}return {site:site.status(),state:s??null,physical,health,stats:{...stats},total:P.units.length,director:orchardDirectorStatus()}}
 
 export function orchardWorkDialogue(){const s=read();if(!site.ready())return '';if(!s)return ' あとで南の資材を使って、旅人が休める場所を作りたいな。';return s.cursor===P.units.length?' 南に休憩所を作ったよ。イスで休んでね。':' 今は南の休憩所を作っているよ。資材をひとつずつ運ぶんだ。'}
