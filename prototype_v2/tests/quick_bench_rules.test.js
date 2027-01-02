@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-import {BENCH_RECIPES,quickRecipes,benchPlan,validBenchPlan,readBenchPending,applyBenchPlan} from '../behavior_pack/scripts/quick_bench_rules.js';
+import {BENCH_RECIPES,quickRecipes,recipeIngredients,benchPlan,validBenchPlan,readBenchPending,applyBenchPlan} from '../behavior_pack/scripts/quick_bench_rules.js';
 const N='lanternmap:',v=(t,n)=>({type:N+t,amount:n});
 test('facility recipes exactly match native crafting data, not a cheaper alternate',()=>{
  for(const [id,file] of Object.entries({beam:'field_beam',branch:'field_staff',whistle:'binding_whistle',guard:'guard_staff'})){
@@ -23,4 +23,24 @@ test('a persisted interrupted transaction completes only exact remaining edits; 
  assert.equal(applyBenchPlan(p,read,write),'pending');assert.equal(writes,1);assert.equal(readBenchPending(JSON.stringify(p),'b'),undefined);
  const restored=readBenchPending(JSON.stringify(p),'a');fail=false;assert.equal(applyBenchPlan(restored,read,write),'done');assert.equal(writes,3);assert.equal(applyBenchPlan(restored,read,write),'done');assert.equal(writes,3);assert.deepEqual(slots,[null,null,v('guard_staff',1)]);
  slots[1]=v('beam',19);assert.equal(applyBenchPlan(restored,read,write),'conflict');assert.equal(writes,3);
+});
+
+test('multi-material coat matches the actual native recipe exactly',()=>{
+ const r=JSON.parse(readFileSync(new URL('../behavior_pack/recipes/field_roadguard_coat.json',import.meta.url),'utf8'))['minecraft:recipe_shaped'];
+ const expected={};for(const x of r.pattern.join(''))if(x!==' '){const t=r.key[x].item;expected[t]=(expected[t]??0)+1}
+ assert.deepEqual(recipeIngredients(BENCH_RECIPES.coat),expected);
+ assert.deepEqual(quickRecipes(N+'material_resin'),['coat']);assert.equal(r.result.item,BENCH_RECIPES.coat.output);
+ assert.equal(benchPlan([v('material_resin',3),v('material_wood',3),v('beam',1),null],'coat',0),null);
+ let slots=[v('material_resin',2),v('material_resin',2),v('material_wood',5),v('beam',3),null],p=benchPlan(slots,'coat',1);
+ assert.ok(validBenchPlan(p));assert.equal(applyBenchPlan(p,i=>slots[i],e=>{slots[e.slot]=e.item;return true}),'done');
+ assert.deepEqual(slots,[v('material_resin',1),null,v('material_wood',1),v('beam',2),v('roadguard_coat',1)]);
+});
+test('multi-material journal rejects cross-material substitution, wrong quantity and replay duplication',()=>{
+ let slots=[v('material_resin',3),v('material_wood',4),v('beam',1)],p={...benchPlan(slots,'coat',0),who:'a'};
+ assert.ok(validBenchPlan(p));const forged=structuredClone(p);forged.edits[0].after=v('material_wood',1);assert.equal(validBenchPlan(forged),false);
+ const under=structuredClone(p);under.edits[0].before=v('material_resin',2);assert.equal(validBenchPlan(under),false);
+ let writes=0;const apply=e=>{writes++;if(writes===2)return false;slots[e.slot]=e.item;return true};
+ assert.equal(applyBenchPlan(p,i=>slots[i],apply),'pending');const recovered=readBenchPending(JSON.stringify(p),'a');assert.ok(recovered);
+ assert.equal(applyBenchPlan(recovered,i=>slots[i],e=>{slots[e.slot]=e.item;return true}),'done');assert.equal(applyBenchPlan(recovered,i=>slots[i],()=>{throw Error('duplicate')}),'done');
+ assert.equal(slots.filter(v=>v?.type===N+'roadguard_coat').length,1);assert.equal(slots.filter(v=>v?.type===N+'material_resin').length,0);
 });

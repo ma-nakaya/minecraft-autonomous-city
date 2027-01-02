@@ -4,7 +4,7 @@ import {ReadableForm,sendReadable} from './display_ja.js';
 import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {tradeInventory,inventorySignature,writeInventorySlot,tradeOwner} from './trade_inventory.js';
-import {quickRecipes,quickRecipe,benchPlan,readBenchPending,applyBenchPlan} from './quick_bench_rules.js';
+import {quickRecipes,quickRecipe,recipeIngredients,benchPlan,readBenchPending,applyBenchPlan} from './quick_bench_rules.js';
 const N='lanternmap:',forms=new Set(),metrics={opens:0,crafted:0,recovered:0,rejected:0,uncertain:0,before:0,component:0,hit:0};
 const picked=p=>{try{return tradeInventory(p)?.getItem(p.selectedSlotIndex)?.typeId??null}catch{return null}};
 const key=p=>N+'quickbench.pending.v1.'+encodeURIComponent(tradeOwner(p));
@@ -39,7 +39,8 @@ export function quickCraftAt(p,q,recipe){
 export function openQuickBench(p,q,route){if(['before','component','hit'].includes(route))metrics[route]++;const who=tradeOwner(p);if(forms.has(who)||!access(p,q))return;if(hasPending(p)){quickCraftAt(p,q,null);return}const keys=quickRecipes(picked(p));if(!keys.length)return;forms.add(who);metrics.opens++;
  try{const inv=tradeInventory(p);const count=t=>Array.from({length:inv.size},(_,i)=>inventorySignature(inv,i)).filter(v=>v?.type===t).reduce((n,v)=>n+v.amount,0);
  const f=new ReadableForm(ActionFormData).title('作業台').body('材料から道具を作ろう。普通のクラフトは手ぶらで作業台をタップ。');
- for(const k of keys){const r=quickRecipe(k),label=r.input===N+'beam'?'建材':'落ち枝';f.button(r.label+'\n'+label+' '+r.cost+' 個（持ち物 '+count(r.input)+'）',r.icon)}
+ const labels={[N+'beam']:'建材',[N+'material_wood']:'落ち枝',[N+'material_resin']:'木の樹液'};
+ for(const k of keys){const r=quickRecipe(k),cost=Object.entries(recipeIngredients(r)).map(([type,n])=>(labels[type]??type)+' '+n+' 個（所持 '+count(type)+'）').join('\n');f.button(r.label+'\n'+cost,r.icon)}
  f.show(p).then(v=>{if(!v.canceled&&Number.isInteger(v.selection)&&keys[v.selection])system.run(()=>quickCraftAt(p,q,keys[v.selection]))}).catch(()=>say(p,'作業台の画面を開けなかった。')).finally(()=>forms.delete(who));
  }catch{forms.delete(who);say(p,'作業台の画面を開けなかった。')}
 }
