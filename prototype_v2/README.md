@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.154.0 更新: 地上港の見張り台へ古い桟橋を整備。詳細 [SIGNAL_JETTY_V1540.md](docs/SIGNAL_JETTY_V1540.md)。
 > v0.153.0 開発: NPC応答待ちの「…」吹き出し（吹き出し第1弾）。詳細 [SPEECH_WAITING_V1530.md](SPEECH_WAITING_V1530.md)。
 > v0.152.0 更新: 北の浜の岩礁探索と相棒の下り階段追従。詳細 [REEF_ROUTE_V1520.md](docs/REEF_ROUTE_V1520.md)。
 > v0.151.0 開発: 戦闘HUDのリッチ表示を常時表示化し、対象1体のゲージに変更。詳細 [RICH_HUD_ALWAYS_V1510.md](RICH_HUD_ALWAYS_V1510.md)。
