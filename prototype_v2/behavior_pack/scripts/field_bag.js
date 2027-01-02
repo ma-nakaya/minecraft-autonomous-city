@@ -4,6 +4,7 @@ import { mapGrant } from './traveler_map_rules.js';
 import { ReadableForm,sendReadable } from './display_ja.js';
 import { BAG_LABELS,BAG_ICONS } from './bag_labels.js';
 import { BAG_ITEM,bagCategory,bagSignature,bagSwap } from './bag_rules.js';
+import {richBattleHud,setRichBattleHud} from './battle_hud_rules.js';
 const N='lanternmap:', INIT=N+'initialized_v2';
 const allowed=p=>{try{return world.getDynamicProperty(INIT)===true&&p.isValid&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent('minecraft:health')?.currentValue??0)>0}catch{return false}};
 const inv=p=>p.getComponent('minecraft:inventory')?.container;
@@ -23,8 +24,12 @@ export function installFieldBag({openForms,blocked=()=>false}){
   const c=inv(p),rows=read(p),eq=p.getComponent('minecraft:equippable');if(!c||!eq)break;
   const f=new ReadableForm(ActionFormData).title('旅のバッグ').body('持ち物 '+rows.filter(r=>r.item).length+'/'+c.size+'\n装備：'+name(eq.getEquipment(EquipmentSlot.Mainhand))+'\nよく使う道具は手元の9つのマスに移せる。');
   for(const cat of keys)f.button(labels[cat]+'  '+rows.filter(r=>r.item&&bagCategory(r.item.typeId)===cat).length);
-  f.button('装備を見る').button('閉じる');
-  const pick=await f.show(p);if(pick.canceled||pick.selection===6||!allowed(p)||blocked(p))break;
+  f.button('装備を見る').button('画面設定').button('閉じる');
+  const pick=await f.show(p);if(pick.canceled||pick.selection===7||!allowed(p)||blocked(p))break;
+  if(pick.selection===6){
+   const h=new ReadableForm(ActionFormData).title('画面設定').body('ボス戦の画面：'+(richBattleHud(p)?'リッチ':'標準')+'\nリッチ表示はHPを画面上部に出す試験機能。スマホで見づらければ標準へ。').button('リッチ表示を使う').button('標準表示に戻す').button('戻る');
+   const v=await h.show(p);if(!v.canceled&&allowed(p)&&!blocked(p)&&(v.selection===0||v.selection===1)){if(setRichBattleHud(p,v.selection===0))sendReadable(p,v.selection===0?'リッチ戦闘HUDを有効にした。':'標準戦闘HUDに戻した。')}continue
+  }
   if(pick.selection===5){const g=new ReadableForm(ActionFormData).title('装備').body(equipSlots.map(([slot,label])=>label+'：'+desc(eq.getEquipment(slot))).join('\n')+'\n防御 '+(eq.totalArmor??'--')+'\n防具は通常の持ち物画面で装着。武器・道具はバッグから手元に移せる。').button('戻る');await g.show(p);continue}
   const cat=keys[pick.selection];if(!cat)break;const entries=read(p).filter(r=>r.item&&bagCategory(r.item.typeId)===cat);const g=new ReadableForm(ActionFormData).title(labels[cat]).body('使う道具を選ぼう。');
   for(const r of entries)add(g,(r.slot<9?'手元 '+(r.slot+1)+' ':'')+desc(r.item),r.item);g.button('戻る');

@@ -35,3 +35,42 @@ for lang,labels in [('ja_JP',['あかい森ベリー','森ベリーの株（実�
  keys=['tile.lanternmap:orchard_berry_ripe.name','tile.lanternmap:orchard_berry_bare.name','tile.lanternmap:orchard_basket_empty.name','tile.lanternmap:orchard_basket_full.name','item.lanternmap:orchard_berry.name','entity.lanternmap:orchard_keeper.name']
  p=RP/'texts'/(lang+'.lang');lines=[l for l in p.read_text(encoding='utf8').splitlines() if l.split('=',1)[0] not in keys];p.write_text('\n'.join(lines+[k+'='+v for k,v in zip(keys,labels)])+'\n',encoding='utf8')
 print('Original orchard berry, baskets and keeper outfit')
+
+# While Haru carries produce, use articulated-looking baked forearms in the
+# actual cargo frame. The hand and basket share torso motion; the standing
+# arm swing cannot point backward during carry or while pausing to speak.
+from copy import deepcopy
+a_file=RP/'animations/lanternmap.animation.json'
+a=json.loads(a_file.read_text(encoding='utf8'))
+for mode in ['carry','carrywalk']:
+ pose=deepcopy(a['animations']['animation.lanternmap.resident.'+mode])
+ for side in ['leftarm','rightarm']:
+  pose['bones'][side]={'rotation':[0,0,0]}
+ a['animations']['animation.lanternmap.orchard.'+mode]=pose
+emit(a_file,a)
+for i in [0,1]:
+ original=json.loads((RP/'models/entity'/('village_meal_'+str(i)+'.geo.json')).read_text(encoding='utf8'))
+ g=deepcopy(original['minecraft:geometry'][0]);g['description']['identifier']='geometry.lanternmap.orchard_carry_'+str(i)
+ for name,sign in [('leftarm',1),('rightarm',-1)]:
+  arm=next(b for b in g['bones'] if b['name']==name);upper=arm['cubes'][0]
+  sx=abs(arm['pivot'][0])/4.25;sy=arm['pivot'][1]/20.2
+  def placed(src,x,y,z,w,h,d):
+   c=deepcopy(src);c['origin']=[round((x if sign>0 else -x-w)*sx,3),round(y*sy,3),z];c['size']=[round(w*sx,3),round(h*sy,3),d]
+   c.pop('rotation',None);c.pop('pivot',None);return c
+  forearm=placed(arm['cubes'][1],4.15,15.65,-5.9,2.25,2.5,6.15)
+  wrist=placed(arm['cubes'][2],4.25,15.6,-6.2,2.1,2.15,.75)
+  hand=placed(arm['cubes'][3],4.35,15.5,-7.9,1.8,2.05,2.05)
+  arm['cubes']=[upper,forearm,wrist,hand]
+ # A narrow meal dish sits on a wider serving tray so the same two hands actually support it.
+ meal=next(b for b in g['bones'] if b['name']=='cargo_meal')['cubes'][0];meal['origin'][0]=-4.8;meal['size'][0]=9.6
+ emit(RP/'models/entity'/('orchard_carry_'+str(i)+'.geo.json'),{'format_version':original['format_version'],'minecraft:geometry':[g]})
+controllers=RP/'render_controllers/village_resident.render.json'
+j=json.loads(controllers.read_text(encoding='utf8'));c=deepcopy(j['render_controllers']['controller.render.lanternmap.village_resident'])
+c['arrays']['geometries']['Array.forms']+=['Geometry.carry0','Geometry.carry1']
+c['geometry']="Array.forms[query.property('lanternmap:variant') + (query.property('lanternmap:lying') ? 2 : (query.property('lanternmap:carrying') > 0 ? 4 : 0))]"
+emit(RP/'render_controllers/orchard_keeper.render.json',{'format_version':j['format_version'],'render_controllers':{'controller.render.lanternmap.orchard_keeper':c}})
+q=RP/'entity/orchard_keeper.entity.json';j=json.loads(q.read_text(encoding='utf8'));v=j['minecraft:client_entity']['description']
+v['geometry'].update({'carry0':'geometry.lanternmap.orchard_carry_0','carry1':'geometry.lanternmap.orchard_carry_1'})
+for mode in ['carry','carrywalk']:v['animations'][mode]='animation.lanternmap.orchard.'+mode
+v['render_controllers']=['controller.render.lanternmap.orchard_keeper'];emit(q,j)
+print('Haru forward bent arms and actual carry pose')

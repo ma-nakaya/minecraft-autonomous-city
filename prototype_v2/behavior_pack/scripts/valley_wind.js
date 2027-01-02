@@ -2,10 +2,10 @@ import {world,system,ItemStack,EnchantmentTypes} from '@minecraft/server';
 import {VALLEY_WIND as P} from './valley_wind_plan.js';
 import {exactSite} from './exact_site.js';
 import {valleyGroveReady} from './valley_grove.js';
-import {typeAt} from './navigation.js';
+import {typeAt,bodyClear} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
-import {shutterClosed,windStep,windFinished,windReceipt,WIND_LIMIT} from './valley_wind_rules.js';
+import {shutterClosed,windStep,windFinished,windReceipt,WIND_LIMIT,windContact,windResetPad,windGateProof} from './valley_wind_rules.js';
 const N='lanternmap:',K=N+'valley.wind.site.v1',R=N+'valley.wind.player.v1.',B=N+'valley_boots',d=()=>world.getDimension('overworld'),q=a=>({x:a[0],y:a[1],z:a[2]}),at=a=>({x:a[0]+.5,y:a[1]+.5,z:a[2]+.5}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),same=(b,a)=>b?.location?.x===a[0]&&b.location.y===a[1]&&b.location.z===a[2],over=dim=>['minecraft:overworld','overworld'].includes(dim?.id);
 const raw=k=>world.getDynamicProperty(k),save=(k,s)=>{try{const v=JSON.stringify(s);world.setDynamicProperty(k,v);return raw(k)===v}catch{return false}},who=p=>p.name.normalize('NFC').toLowerCase(),pk=p=>R+encodeURIComponent(who(p)),receipt=p=>windReceipt(raw(pk(p)),who(p));
 const near=p=>p&&dist(p.location,at([40,51,11]))<13;
@@ -17,12 +17,35 @@ const site=exactSite(P,{key:K,label:'valley wind shutters',prerequisite:valleyGr
 export const valleyWindInstall=site.install;
 const protectedCells=new Set([...P.edits,...P.guards].map(a=>a.slice(0,3).join(',')));
 export const valleyWindProtected=(p,dim)=>p&&over(dim)&&(site.ready()||site.read()?.phase==='installing')&&protectedCells.has([p.x,p.y,p.z].join(','));
-const memory=new Map(),stats={closed:0,opened:0,held:0,proved:0,reward:0,maxMs:0};
+const memory=new Map(),stats={closed:0,opened:0,held:0,failed:0,returnBlocked:0,proved:0,reward:0,maxMs:0};
+// Intentionally a trap, not a proximity-open door. The one-block corridor
+// cannot safely contain the extended head and a player's body. A real contact
+// at the closing moment fails only that player and returns them to a verified
+// unoccupied entrance cell, then the actual piston is allowed to extend.
+function headPlayers(i){return world.getAllPlayers().filter(p=>p.isValid&&over(p.dimension)&&windContact(p.location,P.heads[i]))}
+function failAtHead(p,i){
+ if(!eligible(p)||!windContact(p.location,P.heads[i]))return false;
+ memory.delete(p.id);
+ const dim=p.dimension,landing=windResetPad(q=>bodyClear(dim,q),q=>dim.getEntities({location:q,maxDistance:.9}).some(e=>e.id!==p.id));
+ if(!landing){stats.returnBlocked++;return false}
+ try{
+  p.teleport(landing,{checkForBlocks:true,keepVelocity:false});p.clearVelocity?.();
+  if(dist(p.location,landing)>.45||windContact(p.location,P.heads[i])){stats.returnBlocked++;return false}
+  stats.failed++;sendReadable(p,'風止めに挟まれた！ 入口からやり直そう。');
+  try{dim.spawnParticle(N+'opening_glint',at(P.heads[i]))}catch{}
+  return true
+ }catch{stats.returnBlocked++;return false}
+}
 function drive(i,closed,v){
  if(!valid(v))return;
  const t=closed?'minecraft:redstone_block':'minecraft:stone_bricks';if(v.source===t)return;
- // Do not extend a piston with any actor overlapping its head or the supply contact; never crush players.
- if(closed&&[P.heads[i],P.sources[i]].some(a=>d().getEntities({location:at(a),maxDistance:1.55}).length)){stats.held++;return;}
+ if(closed){
+  if(!open(v)){stats.held++;return}
+  for(const p of headPlayers(i))failAtHead(p,i);
+  // A spectator, an unverified landing, or actual animal contact must never be crushed.
+  // A safety hold is not a valid crossing during the scheduled closed window.
+  if(headPlayers(i).length||[P.heads[i],P.sources[i]].some(cell=>d().getEntities({location:at(cell),maxDistance:2}).some(e=>e.typeId!=='minecraft:player'&&windContact(e.location,cell,.65,2)))){stats.held++;return}
+ }
  const b=d().getBlock(q(P.sources[i]));if(b?.typeId!==v.source)return;b.setType(t);
  if(typeAt(d(),q(P.sources[i]))===t)stats[closed?'closed':'opened']++;
 }
@@ -30,7 +53,7 @@ system.runInterval(()=>{const start=Date.now();try{if(!site.ready())return;const
  for(const id of memory.keys())if(!ps.some(p=>p.id===id))memory.delete(id);
  // The native gates are open when idle; timing uses server ticks only, proof needs real head/power state.
  for(let i=0;i<2;i++)drive(i,ps.length>0&&shutterClosed(now,i),v[i]);
- const live=physical(),openNow=live.map(open);
+ const live=physical(),openNow=live.map((v,i)=>windGateProof(open(v),now,i));
  for(const p of ps){const r=receipt(p);if(!r||r.phase!=='new')continue;const s=windStep(memory.get(p.id),p.location,now,openNow);if(!s){memory.delete(p.id);continue}
   memory.set(p.id,s);if(windFinished(s,p.location)){if(save(pk(p),{v:1,who:who(p),phase:'proved'})){stats.proved++;memory.delete(p.id);sendReadable(p,'風止めの通路を抜けた！ 奥の箱を調べよう。')}}
  }
@@ -46,7 +69,7 @@ function reward(p){const r=receipt(p);if(!r)return false;if(r.phase==='done'){se
  if(!save(pk(p),{v:1,who:who(p),phase:'done'}))return false;stats.reward++;sendReadable(p,'谷渡りの靴を手に入れた！ 落下ダメージを軽減する防具。');return true
 }
 export function valleyWindBlock(b){return site.ready()&&over(b?.dimension)&&(same(b,P.cache)&&b.typeId===N+'cache'||same(b,P.hint)&&b.typeId===N+'survey_tag')}
-export function valleyWindTap(p,b){try{if(!eligible(p)||!valleyWindBlock(b)||!visibleBlock(p,b.location,.35,3.4))return false;if(same(b,P.hint)){sendReadable(p,'古い風止め：二つの石のシャッターが交互に動く。すき間を見て、北から通り抜けよう。');return true}return reward(p)}catch{return false}}
+export function valleyWindTap(p,b){try{if(!eligible(p)||!valleyWindBlock(b)||!visibleBlock(p,b.location,.35,3.4))return false;if(same(b,P.hint)){sendReadable(p,'古い風止め：二つの石のシャッターが交互に動く。すき間を見て、北から通り抜けよう。挟まれると入口に戻る。');return true}return reward(p)}catch{return false}}
 export function valleyWindCue(p){try{if(!eligible(p)||!site.ready()||!near(p))return null;const s=memory.get(p.id);if(s?.stage===1)return '風止めを抜けよう：残り'+Math.max(0,Math.ceil((WIND_LIMIT-system.currentTick+s.start)/20))+'秒';for(const [a,t] of [[P.hint,'風止めの記録：タップ'],[P.cache,'古い装備箱：タップ']])if(visibleBlock(p,q(a),.35,3.4))return t;return null}catch{return null}}
 export function valleyWindStatus(){return {site:site.status(),physical:physical(),stats:{...stats},tracked:memory.size}}
 

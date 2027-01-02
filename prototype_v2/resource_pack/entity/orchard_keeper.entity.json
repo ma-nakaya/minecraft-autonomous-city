@@ -15,15 +15,17 @@
         "form0": "geometry.lanternmap.village_meal_0",
         "form1": "geometry.lanternmap.village_meal_1",
         "sleep0": "geometry.lanternmap.village_meal_sleep_0",
-        "sleep1": "geometry.lanternmap.village_meal_sleep_1"
+        "sleep1": "geometry.lanternmap.village_meal_sleep_1",
+        "carry0": "geometry.lanternmap.orchard_carry_0",
+        "carry1": "geometry.lanternmap.orchard_carry_1"
       },
       "animations": {
         "walk": "animation.lanternmap.resident.walk",
         "idle": "animation.lanternmap.resident.idle",
         "lie": "animation.lanternmap.resident.lie",
         "talk": "animation.lanternmap.resident.talk",
-        "carry": "animation.lanternmap.resident.carry",
-        "carrywalk": "animation.lanternmap.resident.carrywalk",
+        "carry": "animation.lanternmap.orchard.carry",
+        "carrywalk": "animation.lanternmap.orchard.carrywalk",
         "work0": "animation.lanternmap.resident.work0",
         "work1": "animation.lanternmap.resident.work1",
         "work2": "animation.lanternmap.resident.work2",
@@ -37,7 +39,7 @@
         ]
       },
       "render_controllers": [
-        "controller.render.lanternmap.village_resident"
+        "controller.render.lanternmap.orchard_keeper"
       ]
     }
   }
