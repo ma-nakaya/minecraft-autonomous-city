@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.164.0 更新: 終盤の工房で弓矢を作り、近くで光る石を採取できる。詳細 [OUTPOST_ARCHERY_V1640.md](docs/OUTPOST_ARCHERY_V1640.md)。
 > v0.163.0 更新: 工房の簡単クラフトで複数材料を使う装備に対応し、道守りのコートを作れる。詳細 [OUTPOST_COAT_V1630.md](docs/OUTPOST_COAT_V1630.md)。
 > v0.162.0 更新: 空洞遺跡で相棒に実際の感圧板を保持させ、弓矢との連携で扉を開ける。詳細 [HOLLOW_COMPANION_V1620.md](docs/HOLLOW_COMPANION_V1620.md)。
 > v0.161.0 更新: カエリの里のアオの店舗で弓矢を借り、倉庫の的を実射撃で攻略できる。詳細 [KAYERI_ARCHERY_V1610.md](docs/KAYERI_ARCHERY_V1610.md)。

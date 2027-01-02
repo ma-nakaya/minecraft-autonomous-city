@@ -19,7 +19,15 @@ export const HIGHLAND_NODES=Object.freeze([
  highNode("high_resin",169,63,25,"resin","樹脂"),
  highNode("high_crystal",213,55,7,"crystal","光晶")
 ]);
-export const OUTPOST_NODES=Object.freeze(O.nodes.map(x=>highNode(x.id,x.pos[0],x.pos[1],x.pos[2],x.kind,x.kind==='wood'?'落ち枝':'木の樹液')));
+// Natural side spots surveyed in the live-equivalent outpost: existing ground,
+ // air at feet/head, four walkable adjacent approaches; no authored block replacement.
+const OUTPOST_CRYSTALS=Object.freeze([
+ highNode('outpost_crystal_1',854,-55,126,'crystal','光る石'),
+ highNode('outpost_crystal_2',850,-57,144,'crystal','光る石'),
+ highNode('outpost_crystal_3',860,-55,135,'crystal','光る石'),
+ highNode('outpost_crystal_4',855,-56,144,'crystal','光る石')
+]);
+export const OUTPOST_NODES=Object.freeze([...O.nodes.map(x=>highNode(x.id,x.pos[0],x.pos[1],x.pos[2],x.kind,x.kind==='wood'?'落ち枝':'木の樹液')),...OUTPOST_CRYSTALS]);
 export const HIGHLAND_BENCH={id:"high_bench",pos:{x:166,y:64,z:22},block:N+"field_bench",label:"高原の作業台"};
 export const LAMP=N+"field_lantern";
 export const REGEN=3600;
