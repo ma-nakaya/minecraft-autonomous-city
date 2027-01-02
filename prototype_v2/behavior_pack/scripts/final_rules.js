@@ -28,3 +28,9 @@ export function finalEntranceDecision({elapsed,companionOutside,entranceDone}){
  if(!entranceDone||elapsed<=2200||companionOutside)return 'wait';
  return 'start';
 }
+
+// A real HP phase change has a distinct shield-raising animation and repositioning
+// opportunity. Initial entrance already has its own animation; no repeated grace
+// while HP stays in the same phase. Damage and phase thresholds are unchanged.
+export function phaseShiftTicks(previous,next){return Number.isInteger(previous)&&previous>=0&&next===previous+1&&next<=2?110:0}
+export function finalRecoveryTicks(phase,wasPulse){if(!Number.isInteger(phase)||phase<0||phase>2)return null;return wasPulse===true?52:[38,32,26][phase]}

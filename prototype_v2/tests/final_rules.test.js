@@ -64,3 +64,19 @@ test('final battle waits for the actual companion, not a timer or owner position
  assert.equal(finalEntranceDecision({elapsed:2200,companionOutside:false,entranceDone:true}),'wait');
  assert.equal(finalEntranceDecision({elapsed:5000,companionOutside:false,entranceDone:false}),'wait');
 });
+
+import {phaseShiftTicks,finalRecoveryTicks} from '../behavior_pack/scripts/final_rules.js';
+test('actual phase change introduces a single 5.5s pose; pulse recovery is a distinct opportunity',()=>{
+ assert.equal(phaseShiftTicks(-1,0),0);assert.equal(phaseShiftTicks(-1,1),0);assert.equal(phaseShiftTicks(0,1),110);assert.equal(phaseShiftTicks(1,2),110);assert.equal(phaseShiftTicks(1,1),0);
+ assert.equal(finalRecoveryTicks(0,false),38);assert.equal(finalRecoveryTicks(1,false),32);assert.equal(finalRecoveryTicks(2,false),26);assert.equal(finalRecoveryTicks(1,true),52);assert.equal(finalRecoveryTicks(2,true),52);
+});
+
+test('phase shift is a synchronized original visual and uses the same duration as combat',()=>{
+ const get=p=>JSON.parse(fs.readFileSync(new URL('../'+p,import.meta.url),'utf8'));
+ const property=get('behavior_pack/entities/final_regent.json')['minecraft:entity'].description.properties['lanternmap:phase_shift'];
+ assert.equal(property.client_sync,true);assert.equal(property.type,'bool');assert.equal(property.default,false);
+ const d=get('resource_pack/entity/final_regent.entity.json')['minecraft:client_entity'].description;
+ const a=get('resource_pack/animations/final_regent.animation.json').animations[d.animations.phase_shift];
+ assert.equal(a.animation_length,phaseShiftTicks(0,1)/20);assert.equal(a.loop,false);assert.equal(a.override_previous_animation,true);
+ assert.ok(Object.keys(a.bones).length>=5);assert.ok(d.scripts.animate.some(v=>v.phase_shift?.includes('lanternmap:phase_shift')));
+});

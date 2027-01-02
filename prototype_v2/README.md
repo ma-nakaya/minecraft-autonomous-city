@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.166.0 更新: 最終戦の盾の切り替え演出と、攻撃後の攻略機会を改善。詳細 [FINAL_PHASE_SHIFT_V1660.md](docs/FINAL_PHASE_SHIFT_V1660.md)。
 > v0.165.0 更新: 最終戦の入口で相棒を待ち、呼び直し可能にしてから戦闘を始める。詳細 [FINAL_COMPANION_ENTRY_V1650.md](docs/FINAL_COMPANION_ENTRY_V1650.md)。
 > v0.164.0 更新: 終盤の工房で弓矢を作り、近くで光る石を採取できる。詳細 [OUTPOST_ARCHERY_V1640.md](docs/OUTPOST_ARCHERY_V1640.md)。
 > v0.163.0 更新: 工房の簡単クラフトで複数材料を使う装備に対応し、道守りのコートを作れる。詳細 [OUTPOST_COAT_V1630.md](docs/OUTPOST_COAT_V1630.md)。

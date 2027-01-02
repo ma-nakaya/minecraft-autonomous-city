@@ -19,27 +19,31 @@
         "strike": "animation.lanternmap.final_regent.strike",
         "shield": "animation.lanternmap.final_regent.shield",
         "pulse": "animation.lanternmap.final_regent.pulse",
+        "phase_shift": "animation.lanternmap.final_regent.phase_shift",
         "entrance": "animation.lanternmap.final_regent.entrance"
       },
       "scripts": {
         "animate": [
           {
-            "idle": "!query.property('lanternmap:emerging')"
+            "idle": "(!query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
-            "walk": "(query.modified_move_speed > 0.02) && !query.property('lanternmap:emerging')"
+            "walk": "((query.modified_move_speed > 0.02) && !query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
-            "shield": "(query.property('lanternmap:shielded')) && !query.property('lanternmap:emerging')"
+            "shield": "((query.property('lanternmap:shielded')) && !query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
-            "warning": "(query.property('lanternmap:warning')) && !query.property('lanternmap:emerging')"
+            "warning": "((query.property('lanternmap:warning')) && !query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
-            "strike": "(query.property('lanternmap:striking')) && !query.property('lanternmap:emerging')"
+            "strike": "((query.property('lanternmap:striking')) && !query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
-            "pulse": "(query.property('lanternmap:pulse')) && !query.property('lanternmap:emerging')"
+            "pulse": "((query.property('lanternmap:pulse')) && !query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
+          },
+          {
+            "phase_shift": "(query.property('lanternmap:phase_shift')) && !query.property('lanternmap:emerging')"
           },
           {
             "entrance": "query.property('lanternmap:emerging')"
