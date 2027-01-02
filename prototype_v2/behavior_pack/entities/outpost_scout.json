@@ -1,0 +1,98 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "lanternmap:outpost_scout",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "lanternmap:warning": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:retreating": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:striking": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:awakening": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:attack_request": {
+          "type": "bool",
+          "default": false,
+          "client_sync": false
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "lanternmap_outpost_scout",
+          "monster"
+        ]
+      },
+      "minecraft:health": {
+        "value": 24,
+        "max": 24
+      },
+      "minecraft:collision_box": {
+        "width": 0.8,
+        "height": 2.05
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:movement": {
+        "value": 0.29
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:persistent": {},
+      "minecraft:knockback_resistance": {
+        "value": 1
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/entities/outpost_scout.json"
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "cooldown": 0,
+            "use_item": false,
+            "swing": true,
+            "interact_text": "action.interact.lanternmap.outpost_scout",
+            "on_interact": {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "player"
+              },
+              "event": "lanternmap:request_hit",
+              "target": "self"
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "lanternmap:request_hit": {
+        "set_property": {
+          "lanternmap:attack_request": true
+        }
+      }
+    }
+  }
+}

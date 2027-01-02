@@ -1,3 +1,7 @@
+import {inOutpost,outpostCrossing,outpostTrail} from './outpost_navigation.js';
+import {GROUND_GUARD_OUTPOST as O,GROUND_GUARD_OUTPOST_SHA as OSHA} from './ground_guard_outpost_plan.js';
+import {journal as tileJournal} from './coast_rules.js';
+const outpostReady=w=>tileJournal(w.getDynamicProperty('lanternmap:ground_tile.'+O.id+'.v1'),OSHA,O.volumes.length)?.phase==='complete';
 import {towaCombatPosition,towaCombatTarget,TOWA_COMPANION,combatPulse} from './towa_combat_rules.js';
 import {CLAW_VEIN as clawPlan} from './claw_vein_plan.js';
 const clawVeinStance=clawPlan.stance,clawVeinFace=clawPlan.face;
@@ -11,7 +15,7 @@ import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,sel
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
 import {harvestPartnerDecision,harvestPartnerKey,HARVEST_PARTNER_MS,HARVEST_PARTNER_COOLDOWN_MS,HARVEST_PARTNER_MIN_HUNGER,canForage,locateReadyWood,FORAGE_COOLDOWN_MS,readyWood,woodApproach,leadPhase,canGlow,glowDecision,GLOW_DURATION,GLOW_COOLDOWN_MS,glowKey,GLOW_COST} from './summon_ability_rules.js';
-import {NODES,HIGHLAND_NODES} from './forage_rules.js';
+import {NODES,HIGHLAND_NODES,OUTPOST_NODES} from './forage_rules.js';
 import {highlandReady} from './ecology.js';
 import {activeCompanion} from './trial_rules.js';
 import {ALCHEMY_USE_KEY} from './alchemy_plan.js';
@@ -160,9 +164,9 @@ export function requestForageSense(world,p,now=Date.now()){
  if(puzzleHolds.has(active.creature.id)||civicWork.has(active.creature.id)){say(p,'相棒は仕掛けを押さえている。先に追従に戻そう。');return 'busy'}
  p.setDynamicProperty(k,now+FORAGE_COOLDOWN_MS);if(p.getDynamicProperty(k)!==now+FORAGE_COOLDOWN_MS)return 'unknown';
  const d=p.dimension,e=active.entity,read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);if(v===undefined)return null;try{return JSON.parse(v)}catch{return undefined}};
- const result=locateReadyWood([...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])],e.location,read,pos=>typeAt(d,pos));
+ const result=locateReadyWood([...NODES,...(highlandReady(world)?HIGHLAND_NODES:[]),...(outpostReady(world)?OUTPOST_NODES:[])],e.location,read,pos=>typeAt(d,pos));
  if(result.status!=='found'){say(p,result.status==='unknown'?'メテは周囲の気配を確かめられなかった。':'メテは近くに採れる落ち枝の気配を感じなかった。');return result.status}
- const c=active.creature,node=[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])].find(n=>n.id===result.id);
+ const c=active.creature,node=[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[]),...(outpostReady(world)?OUTPOST_NODES:[])].find(n=>n.id===result.id);
  const target=node&&woodApproach(node,e.location,q=>companionClear(d,c.species,q));
  if(!node||!target){say(p,'メテは'+result.direction+'、約'+result.meters+'mに落ち枝の気配を感じたが、安全な足場への案内はできなかった。');return 'found'}
  forageLeads.set(c.id,{entityId:e.id,owner:p.id,node,target,until:now+25000,shown:false});routes.delete(c.id);routeJobs.delete(c.id);
@@ -418,19 +422,22 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
   routeJobs.delete(id);if(!r.value?.length){stopMotion(e);routes.set(id,{goal:{...target},talk,path:[],until:now+1000});return}
   route={goal:{...target},talk,path:r.value,until:now+4000};routes.set(id,route)
  }
- while(route.path.length&&gap(at,route.path[0])<((!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
+ while(route.path.length&&gap(at,route.path[0])<(reach<=.12?.09:(!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
  if(!route.path.length){routes.delete(id);stopMotion(e);return}
  const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
  if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500});stairMotion(d,e,c);return}
  const step={x:at.x+(q.x-at.x)/n*Math.min(.5,n),y:at.y,z:at.z+(q.z-at.z)/n*Math.min(.5,n)};
  if(!(companionClear(d,c.species,step)||companionStep(d,c.species,at,q))||!walk(q)){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
 }
+const followTrails=new Map();
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
+ const trail=outpostTrail(followTrails.get(c.id)??[],b,a,q=>companionClear(d,c.species,q),(x,y)=>canSee(d,x,y));if(trail.points.length)followTrails.set(c.id,trail.points);else followTrails.delete(c.id);
   // The wide shrine partition is a real wall. Cross its central doorway before
   // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
-  const crossing=shrineCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false);return}
-  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>28){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+  const crossing=shrineCrossing(a,b)??outpostCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false,inOutpost(a)&&inOutpost(b)?.10:2.6);return}
+  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>(inOutpost(a)&&inOutpost(b)?64:28)){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+ if(trail.target){routedMove(d,e,c,trail.target,now,false,.35);return}
  const catchUp=dist>4&&towaCombatPosition(a)&&towaCombatPosition(b)?TOWA_COMPANION.catchUp:0;
  routedMove(d,e,c,b,now,true,2.6,catchUp)
 }
@@ -472,7 +479,7 @@ export function tickSummons(world,d,players,now=Date.now()){
  }
  hostiles=[];if(active.size){try{const eco=readEcology(world,now);hostiles=loadedWild(d).filter(v=>v.slot.species==='rekkyu'&&eco.slots[v.slot.id]?.state==='alive'&&eco.slots[v.slot.id]?.gen===v.gen&&isCapturedWild(world,v.wildId)===false)}catch{};hostiles.push(...eastHostiles(d))}
  for(const id of followOnly)if(!active.has(id))followOnly.delete(id);for(const id of guards)if(!active.has(id))guards.delete(id);
- for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue])for(const id of m.keys())if(!active.has(id))m.delete(id);
+ for(const m of [routes,routeJobs,stairMotions,combatTargets,attackDue,senseDue,followTrails])for(const id of m.keys())if(!active.has(id))m.delete(id);
  for(const [id,h] of puzzleHolds)if(h.until<=now||!active.has(id))puzzleHolds.delete(id);
  for(const [id,h] of forageLeads)if(!active.has(id)||h.until+5000<now)forageLeads.delete(id);
  if(clawJob&&(!active.has(clawJob.id)||clawJob.until<=now)){const m=manifestations.get(clawJob.id);cancelClaw(clawJob.id,m?.e,m?.p,null)}

@@ -2,6 +2,8 @@ import {WOOD,RATION} from "./market_rules.js";
 export const SHOP_OPS=Object.freeze({
  sellWood:{type:WOOD,amount:4,coins:2,stock:"wood",cap:8,label:"落ち枝4個を売る"},
  sellShell:{type:"lanternmap:material_pipe_shell",amount:1,coins:3,stock:"shells",cap:12,label:"管殻片1個を売る"},
+ buyWood:{type:WOOD,amount:4,coins:-3,stock:'wood',label:'落ち枝4本を買う'},
+ buyShell:{type:'lanternmap:material_pipe_shell',amount:1,coins:-4,stock:'shells',label:'虫のカラ1個を買う'},
  buyMeal:{type:RATION,amount:1,coins:-2,stock:"meals",label:"携帯食1個を買う（空腹4回復）"},
  buyBeam:{type:"lanternmap:beam",amount:1,coins:-3,stock:"parts",label:"建材1個を買う"}
 });

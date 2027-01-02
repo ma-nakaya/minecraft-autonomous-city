@@ -35,3 +35,14 @@ test("exact one slot, strict debit/credit, unrecognized or moved inventory is am
  assert.equal(validate({...s,stock:{...s.stock,wallets:{},shells:13}},z),false);
  assert.equal(reserveShop(s,ZONES[1],"sellWood","x",100,x),null);
 });
+test('shared branch uses finite bundles and cannot resell for profit',()=>{
+ let s=initial();
+ s=buy(s,'sellWood',[{type:SHOP_OPS.sellWood.type,amount:4}],'a','wood');assert.equal(balance(s.stock,'a'),2);assert.equal(s.stock.wood,1);
+ s=buy(s,'sellShell',[{type:SHOP_OPS.sellShell.type,amount:1}],'a','shell');assert.equal(balance(s.stock,'a'),5);
+ assert.equal(shopNext(s.stock,'buyWood','b'),null);
+ s=buy(s,'buyWood',[null],'a','purchase');assert.equal(s.stock.wood,0);assert.equal(balance(s.stock,'a'),2);
+ assert.equal(shopNext(s.stock,'buyWood','a'),null);assert.equal(shopNext(s.stock,'buyShell','a'),null);
+ s=buy(s,'sellWood',[{type:SHOP_OPS.sellWood.type,amount:4}],'a','resell');assert.equal(balance(s.stock,'a'),4);assert.equal(s.stock.wood,1);
+ s=buy(s,'buyShell',[null],'a','purchaseShell');assert.equal(s.stock.shells,0);assert.equal(balance(s.stock,'a'),0);
+ assert.ok(validate(s,z));
+});

@@ -1,3 +1,4 @@
+import {GROUND_GUARD_OUTPOST as O} from './ground_guard_outpost_plan.js';
 import {ZONES} from './economy_rules.js';
 import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
@@ -5,7 +6,7 @@ import {visibleBlock} from './investigation.js';
 export const EXCHANGE_COUNTER=Object.freeze({...ZONES.find(z=>z.id==='west').meal});
 export const VENUE_COUNTERS=Object.freeze([
  {zone:'west',pos:{x:-10,y:71,z:5}},{zone:'west',pos:{x:-5,y:71,z:-20}},
- {zone:'east',pos:{x:93,y:71,z:20}}
+ {zone:'east',pos:{x:93,y:71,z:20}}, {zone:'west',pos:{x:O.objects.trade_desk[0],y:O.objects.trade_desk[1],z:O.objects.trade_desk[2]}}
 ]);
 export function venueAccess(p,z){
  try{const d=p.dimension;if(!['minecraft:overworld','overworld'].includes(d.id)||!['survival','adventure'].includes(String(p.getGameMode()).toLowerCase()))return false;

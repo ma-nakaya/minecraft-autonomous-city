@@ -1,3 +1,4 @@
+import {GROUND_GUARD_OUTPOST as O} from './ground_guard_outpost_plan.js';
 // Finite shared wild material sites plus an original public crafting table.
 const P=(x,z)=>({x,y:71,z}), N="lanternmap:";
 const node=(id,x,z,kind,label)=>({id,pos:P(x,z),block:N+"gather_"+kind,item:N+"material_"+kind,label});
@@ -15,6 +16,7 @@ export const HIGHLAND_NODES=Object.freeze([
  highNode("high_resin",169,63,25,"resin","樹脂"),
  highNode("high_crystal",213,55,7,"crystal","光晶")
 ]);
+export const OUTPOST_NODES=Object.freeze(O.nodes.map(x=>highNode(x.id,x.pos[0],x.pos[1],x.pos[2],x.kind,x.kind==='wood'?'落ち枝':'木の樹液')));
 export const HIGHLAND_BENCH={id:"high_bench",pos:{x:166,y:64,z:22},block:N+"field_bench",label:"高原の作業台"};
 export const LAMP=N+"field_lantern";
 export const REGEN=3600;
