@@ -1,0 +1,45 @@
+{
+  "base": "v1330_final",
+  "location": [
+    170,
+    -50,
+    -174
+  ],
+  "support": [
+    169,
+    -50,
+    -174
+  ],
+  "baseTag": [
+    170,
+    -51,
+    -174
+  ],
+  "actual": {
+    "type": "minecraft:wall_sign",
+    "support": "lanternmap:stone",
+    "old": "lanternmap:survey_tag",
+    "facing": 5,
+    "sign": true,
+    "text": "ふたつの盤を\n同時に押そう\n重り・仲間も\n使えるよ",
+    "waxed": true
+  },
+  "restart": {
+    "type": "minecraft:wall_sign",
+    "support": "lanternmap:stone",
+    "old": "lanternmap:survey_tag",
+    "facing": 5,
+    "sign": true,
+    "text": "ふたつの盤を\n同時に押そう\n重り・仲間も\n使えるよ",
+    "waxed": true
+  },
+  "before": {
+    "type": "minecraft:air",
+    "support": "lanternmap:stone",
+    "old": "lanternmap:survey_tag",
+    "facing": null,
+    "sign": false,
+    "text": null,
+    "waxed": null
+  }
+}

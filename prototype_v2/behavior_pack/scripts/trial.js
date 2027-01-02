@@ -1,3 +1,4 @@
+import {trialHintText,revealTrialHint} from './trial_hint_rules.js';
 import {towaSanctuary,combatPulse} from './towa_combat_rules.js';
 import {GUARDIAN_ATTACKS,guardianPattern,reserveGuardianAttack,guardianAttackHits,guardianAttackMarkers,guardianWave} from './guardian_attack_rules.js';
 import {windPower,oldGeneration,rewardFinal} from './trial_evidence_rules.js';
@@ -7,7 +8,7 @@ import {shrineCenter,shrineFront,shrineReentry,REENTRY_PADS,activeShrineFight,re
 import {SHRINE_SPAWN,SHRINE_FLOOR,SHRINE_EXIT,SHRINE_ALTAR,ENTRY_PADS,RETURN_PADS,shrineInside,shrineArena,shrineMarker} from "./shrine_plan.js";
 import {shrinePhysicalReady,shrineStatus,shrineInstallKick} from "./trial_shrine.js";
 import {getActiveSummon} from "./summon_ledger.js";
-import {LEGACY_MARKS,ROOT_PAD,LENS,VANE,LENS_TYPES,VANE_TYPES,TRAIL_KEY,TRAIL_OPS,TRAIL_SIZE,trailRecord,initialTrail,trailPreflight,trailMarker,localTrail,HINTS,sameCell} from "./trial_trail.js";
+import {LEGACY_MARKS,ROOT_PAD,LENS,VANE,LENS_TYPES,VANE_TYPES,TRAIL_KEY,TRAIL_OPS,TRAIL_SIZE,trailRecord,initialTrail,trailPreflight,trailMarker,localTrail,sameCell} from "./trial_trail.js";
 import {holdSummonOnPlate,portalCompanion,companionClear} from "./summon_game.js";
 import {publishBattle} from "./battle_display.js";
 import {world,system} from "@minecraft/server";
@@ -72,19 +73,29 @@ export function trialInstallStep(){
  return "trail_progress"
 }
 export function trialStatus(){const s=readTrial(world),t=readTrail();return {fixture:fixtureState(),trail:t===undefined?{corrupt:true}:t,health,manifestHealth,seal:sealHealth,encounter:s?.encounter?{gen:s.gen,phase:s.encounter.phase,members:s.encounter.members.length}:null,cleared:s?.cleared.length??null,guardian:!!loadedGuardian(d(),s),redstone:trialRedstoneStatus(),shrine:shrineStatus(),physical:trailReady()?TRAIL_OPS.map(o=>({id:o.m.id,pos:{x:o.m.x,y:o.m.y,z:o.m.z},type:typeAt(d(),o.m)})):null}}
-function stepHint(s){return s.steps.length===3?"古門へ戻ろう。":HINTS[["root","light","wind"][s.steps.length]]}
+function stepHint(s){return trialHintText(s)}
+const hintTapAt=new Map();
+function hintTap(p,s,open=false){
+ if(s.steps.length===3){say(p,stepHint(s));return true}
+ const who=principal(p),now=system.currentTick,seed=open&&!s.clue?{...s,clue:true}:s;
+ if(hintTapAt.has(who)&&now-hintTapAt.get(who)<12&&seed===s){say(p,stepHint(s));return true}
+ if(hintTapAt.size>=128&&!hintTapAt.has(who))hintTapAt.clear();
+ hintTapAt.set(who,now);const next=revealTrialHint(seed);
+ if(next!==s&&!savePersonal(p,next,world)){say(p,'ヒントの記録を確認できない。もう一度調べよう。');return true}
+ say(p,stepHint(next)+(next.hintLevels?.[next.steps.length]<3?'（もう一度調べるとヒントが増える。）':''));return true
+}
 const selected=p=>p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId;
 const freshProof=(m,p)=>{const t=m.get(principal(p));return Number.isFinite(t)&&t>=system.currentTick};
 const markProof=(m,p)=>m.set(principal(p),system.currentTick+600);
 const rootTarget={x:ROOT_PAD.x+.5,y:ROOT_PAD.y+1,z:ROOT_PAD.z+.5};
 function rootReady(p){const a=activeCompanion(world,p,8,false);return !!a&&distance(a.entity.location,rootTarget)<.55&&typeAt(d(),ROOT_PAD)===ROOT_PAD.type&&canSee(d(),p.location,a.entity.location)}
-function directRoot(p){
+function directRoot(p,s){
  if(rootReady(p))return true;
  if(holdSummonOnPlate(world,p,rootTarget)){say(p,"相棒に重し台へ移動してもらう。上に乗ったら根の碑を調べよう。");return false}
- say(p,"相棒を取り出し、安全な足場から重し台の近くへ。");return false
+ hintTap(p,s);return false
 }
-function lightLens(p,b){
- if(selected(p)!==N+"field_lantern"){say(p,"調査灯を手に持ち、灯火台をタップ。旅人の作業台で落ち枝（西の林）・樹脂（南西の草地）・結晶（東の尾根）から作れる。");return true}
+function lightLens(p,b,s){
+ if(selected(p)!==N+"field_lantern")return hintTap(p,s)
  if(b.typeId===LENS_TYPES[1]){b.setType(LENS_TYPES[0]);if(typeAt(d(),LENS)!==LENS_TYPES[0])return false;lightOwners.clear();say(p,"いったん灯を消した。もう一度タップして自分の灯具で点灯しよう。");return true}
  if(b.typeId!==LENS_TYPES[0])return false;b.setType(LENS_TYPES[1]);if(typeAt(d(),LENS)!==LENS_TYPES[1])return false;
  markProof(lightOwners,p);say(p,"灯火台が光った！ 隣の灯の碑に光が届いているうちに調べよう。");return true
@@ -215,17 +226,17 @@ export function trialTap(p,b){
    say(p,"碑の移設を確認中。これまでの記録は保存されている。");return true
   }
   if(![...MARKS,ROOT_PAD,LENS,VANE].some(x=>x.id===m.id&&localTrail(b,x)))return false;
-  if(m.id==="board"){if(!s.clue&&!savePersonal(p,{...s,clue:true},world))return false;say(p,"根は相棒の重さ、灯は調査灯、風は橋へ向かう方角。三つの碑は街の各所にある。 "+stepHint(s));return true}
+  if(m.id==="board")return hintTap(p,s,true)
   if(m.id==="gate"){if(s.steps.length!==3){say(p,stepHint(s));return true}return start(p,s)}
   if(!s.clue){say(p,"まず南の継承の石碑を調べよう。");return true}
   const required=m.id==="rootPad"?"root":m.id==="lens"?"light":m.id==="vane"?"wind":m.id;
   if(s.steps.length>=3||["root","light","wind"][s.steps.length]!==required){say(p,stepHint(s));return true}
-  if(m.id==="lens")return lightLens(p,b);
+  if(m.id==="lens")return lightLens(p,b,s);
   if(m.id==="vane")return turnVane(p,b);
-  if(m.id==="rootPad"){directRoot(p);return true}
-  if(m.id==="root"&&!directRoot(p))return true;
-  if(m.id==="light"&&!(freshProof(lightOwners,p)&&typeAt(d(),LENS)===LENS_TYPES[1])){say(p,"灯具を手に持って、自分で灯火台を照らそう。");return true}
-  if(m.id==="wind"&&!(freshProof(windOwners,p)&&poweredWind())){say(p,"風見の矢を自分で橋の方向へ向け、信号が届いたら調べよう。");return true}
+  if(m.id==="rootPad"){directRoot(p,s);return true}
+  if(m.id==="root"&&!directRoot(p,s))return true;
+  if(m.id==="light"&&!(freshProof(lightOwners,p)&&typeAt(d(),LENS)===LENS_TYPES[1])){return hintTap(p,s)}
+  if(m.id==="wind"&&!(freshProof(windOwners,p)&&poweredWind())){return hintTap(p,s)}
   const out=puzzle(s,m.id,m.id==="root"?rootReady(p):true);
   if(out.state===s||!savePersonal(p,out.state,world))return false;
   lightOwners.delete(principal(p));windOwners.delete(principal(p));try{p.spawnParticle(N+"opening_glint",{x:m.x+.5,y:m.y+1,z:m.z+.5})}catch{}

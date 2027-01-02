@@ -130,7 +130,7 @@ export function sluiceTap(p,b){
    const result=holdSummonOnPlate(world,p,{x:q.x+.5,y:q.y+1,z:q.z+.5});
    sendReadable(p,result?'召喚獣にこの荷重盤で待つよう頼んだ（45秒）。':'重り、仲間、または自分が盤に乗ると作動する。二つを同時に押そう。');return true
   }
-  const f=fix(b)?.[0];if(f==='sign'){sendReadable(p,'【水返しの工房】二枚の荷重盤で導水室を開け、導水弁を操作して水を通そう。重りは軌条方向からタップ、引くならしゃがんで少し離れる。仲間や召喚獣も使える。復旧盤で再挑戦。');return true}
+  const f=fix(b)?.[0];if(f==='sign'){sendReadable(p,'【水返しの工房】二枚の荷重盤を同時に押して導水室を開け、導水弁を操作して水を通そう。重りは軌条方向からタップ、引くならしゃがんで少し離れる。仲間や召喚獣も使える。復旧盤で再挑戦。');return true}
   if(f==='reset'){
    if(!p.isSneaking){sendReadable(p,'しゃがんでタップすると装置を初期状態に戻せる。奥に人がいると復旧できない。');return true}
    if(roomOccupied(d)||occupied(d,P.rail[0])&&s.crate!==0){sendReadable(p,'奥の部屋や重りの移動先に誰かいる。安全になってから復旧してね。');return true}

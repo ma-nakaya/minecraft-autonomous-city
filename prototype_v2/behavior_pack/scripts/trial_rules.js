@@ -1,3 +1,4 @@
+import {validHintLevels} from './trial_hint_rules.js';
 import {SUMMON_ENTITY_TYPES as types} from './summon_catalog.js';
 import {matchesManifest} from './summon_manifestation.js';
 // Exact identities and bounded persistent rules; no Minecraft module imports.
@@ -24,7 +25,7 @@ export function readTrial(w){try{const raw=w.getDynamicProperty(TRIAL_KEY);if(ra
 export function saveTrial(w,s){if(!valid(s))return false;const raw=JSON.stringify(s);w.setDynamicProperty(TRIAL_KEY,raw);return w.getDynamicProperty(TRIAL_KEY)===raw}
 export function freshPersonal(){return {v:1,clue:false,steps:[]}}
 const personalKey=p=>"lanternmap:trial.personal.v2."+encodeURIComponent(principal(p));
-function validPersonal(s){return s?.v===1&&typeof s.clue==="boolean"&&Array.isArray(s.steps)&&s.steps.length<=3&&s.steps.every((v,i)=>v===SEQUENCE[i])&&(s.clue||!s.steps.length)}
+function validPersonal(s){return s?.v===1&&typeof s.clue==="boolean"&&Array.isArray(s.steps)&&s.steps.length<=3&&s.steps.every((v,i)=>v===SEQUENCE[i])&&(s.clue||!s.steps.length)&&validHintLevels(s.hintLevels)}
 export function personal(p,w=null){try{
  // World-backed identity survives client/restart changes. Promote a valid legacy
  // player property only if no canonical record exists. Corruption is never reset.

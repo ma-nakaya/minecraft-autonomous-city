@@ -7,7 +7,6 @@ export const LENS=p("lens",-12,71,-18,"trial_lens_dark");
 export const VANE=p("vane",25,71,-8,"trial_vane_north");
 export const LENS_TYPES=[N+"trial_lens_dark",N+"trial_lens_lit"],VANE_TYPES=[N+"trial_vane_north",N+"trial_vane_south",N+"trial_vane_east"];
 export const TRAIL_KEY=N+"trial.fixtures.v2";
-export const HINTS={root:"街の南西、芽蹄の草地の手前。緑の碑と石の重し台を探そう。",light:"北西の宿屋の裏手。古い灯火台に調査灯をかざそう。",wind:"東の見晴らし台、橋へと続く道。風見の矢を橋に向ける。"};
 const op=(m,before,after,floor=null)=>({m,before,after,floor});
 export const TRAIL_OPS=Object.freeze([
  op(MARKS[1],"minecraft:air",MARKS[1].type,N+"ground"),
