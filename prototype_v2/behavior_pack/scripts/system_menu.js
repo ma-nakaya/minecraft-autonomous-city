@@ -65,7 +65,7 @@ function journal(world,p){
  else if(!r.heard.some(id=>['nagi','oru','mitsu'].includes(id)))next='西側の住民から事情を聞こう。話を聞かず探索してもよい。';
  else if(!r.observed.includes('east')||!r.heard.includes('yuno'))next='谷を越え、旧宿場の灯塔の青い調査札をタップしてユノの事情を聞こう。橋、南の尾根、谷の迂回を選べる。';
  else next='トワへ戻り、西側の住民の近くで帰還報告しよう。';
- return '序章　灯のない地図\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし')+drainSummary(world,p)+alchemyJournalText(world,p);
+ return '序章　メモリア：失われた世界\n\n◆ 次の目標\n'+next+'\n\n◆ 発見\n'+(obs.join('・')||'まだなし')+'\n\n◆ 証言\n'+(heard.join('・')||'まだなし')+drainSummary(world,p)+alchemyJournalText(world,p);
 }
 export function nearbyTradePartners(world,p){
  try{return world.getAllPlayers().filter(q=>q.id!==p.id&&q.dimension.id===p.dimension.id&&['survival','adventure'].includes(String(q.getGameMode()).toLowerCase())&&near(p.location,q.location,6)&&canSee(p.dimension,p.location,q.location)).filter(q=>!q.name.includes('|'))}catch{return []}
@@ -89,7 +89,7 @@ export function menuController({world,system,ActionFormData,openForms,dispatch,g
  const basic=(title,body,rows)=>({title,body,rows:[...rows,{label:'← メインメニュー',page:'main'}]});
  const R=(label,command)=>({label,command});
  const page=(label,page)=>({label,page});
- const main=p=>({title:'旅の手帳',body:journey?journey(p).text:trialSummary?trialSummary(p):openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'灯のない地図 — 次の目的や近くの発見を確認できます。',rows:[
+ const main=p=>({title:'旅の手帳',body:journey?journey(p).text:trialSummary?trialSummary(p):openingPhase(world,p)==='label'?'まず荷運び拠点の荷札を探そう。街を自由に歩いても大丈夫。':'メモリア — 次の目的や近くの発見を確認できます。',rows:[
    ...(trialSummary&&!journey?[{...page('継ぎ手の試練','trial'),icon:'textures/items/journal_story'}]:[]),
    {...page(trialSummary&&!journey?'序章・物語の記録':'次にすること','story'),icon:'textures/items/journal_story'},
    {...page('探索の記録','explore'),icon:'textures/items/journal_treasure'},

@@ -1,12 +1,12 @@
 {
   "format_version": 2,
   "header": {
-    "name": "Lantern Map - Prototype RP",
-    "description": "灯のない地図 オリジナル造形と素材",
+    "name": "メモリア：失われた世界 (RP)",
+    "description": "メモリア：失われた世界 のオリジナル造形・音・素材",
     "uuid": "7257849c-171c-49da-8d1a-8f40508c1cee",
     "version": [
       0,
-      115,
+      116,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "fbcc926f-8b48-4306-bdab-92465d265bd4",
       "version": [
         0,
-        115,
+        116,
         0
       ]
     }

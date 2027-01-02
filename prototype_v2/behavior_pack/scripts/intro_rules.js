@@ -4,7 +4,7 @@ const vec=(x,y,z)=>({x,y,z});
 export const INTRO_TICKS=260;
 export const FIRST_SWITCH=vec(-2.5,72.6,13.5);
 export const INTRO_SHOTS=Object.freeze([
- {at:0,end:70,location:vec(.5,83,20.5),to:vec(-.5,80,18.5),target:vec(.5,72.5,10.5),title:'灯のない地図',subtitle:'空に浮かぶ街'},
+ {at:0,end:70,location:vec(.5,83,20.5),to:vec(-.5,80,18.5),target:vec(.5,72.5,10.5),title:'メモリア',subtitle:'失われた世界'},
  {at:70,end:180,location:vec(-2.5,73.6,12.5),to:vec(-2.5,73.6,14.5),target:vec(-3.5,72.75,13.5),title:'消えゆく名前',subtitle:'この札に何が？'},
  {at:180,end:260,location:vec(1.55,73.25,13.5),to:vec(.65,72.65,13.5),target:FIRST_SWITCH,title:'最初の一歩',subtitle:'配達台の灯をつけよう'}
 ]);
