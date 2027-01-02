@@ -10,12 +10,15 @@ import {chapterSpringAvailable,chapterSpringRequest,chapterSpringRead,groundChap
 import {springPumpStatus} from './spring_pump.js';
 import {pumpPhysical} from './spring_pump_rules.js';
 import {living} from './combat_targets.js';
+import {eligibleBeat} from './narrator_rules.js';
+import {narratorActive,narratorAsk,narratorCanDeliver,narratorDeliver,narratorStatus} from './narrator_gate.js';
 const N='lanternmap:',TYPE=N+'spring_keeper',AK=N+'spring.keeper.actor.v1',A='minecraft:air',d=()=>world.getDimension('overworld'),q=a=>({x:a[0],y:a[1],z:a[2]}),at=a=>({x:a[0]+.5,y:a[1],z:a[2]+.5}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),same=(b,a)=>b?.location?.x===a[0]&&b.location.y===a[1]&&b.location.z===a[2],over=dim=>['overworld','minecraft:overworld'].includes(dim?.id);
 const readNotice=()=>noticeRead(world.getDynamicProperty(NOTICE_KEY));
 const readActor=()=>slotRecord(world.getDynamicProperty(AK)),read=()=>workRead(world.getDynamicProperty(WORK_KEY));
 function save(key,v){const raw=JSON.stringify(v);world.setDynamicProperty(key,raw);return world.getDynamicProperty(key)===raw}
 const tag=r=> 'springkeeper:io:'+r.gen,actorMatch=(e,r)=>{try{return !!r&&e?.typeId===TYPE&&e.hasTag(tag(r))}catch{return false}};
 const valid=p=>{try{return over(p.dimension)&&groundMode(p)&&p.location.y<-12&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&living(p)}catch{return false}};
+let nextSceneCheck=0;
 let actor=null,health='idle',mode='idle',route=[],job=null,goal=null,replan=0,talkUntil=0,noticeAt=null,inspectAt=0,stats={spawns:0,walks:0,inspections:0,notices:0,scanMaxMs:0,motionMaxMs:0,over40:0};const taps=new Map();
 function mark(v){if(v!==health){health=v;console.log('[lanternmap] spring keeper '+v)}}
 function sync(e,k,v){try{if(e.getProperty(N+k)!==v)e.setProperty(N+k,v)}catch{}}
@@ -61,9 +64,48 @@ function writeNotice(e,r){let s=readNotice();if(!s||s.gen!==r.gen||s.phase==='co
  if(b.typeId===A){if(d().getEntities({location:{...at(P.note),y:P.note[1]+.5},maxDistance:1}).length){mark('notice occupied');return}b.setType(N+'survey_tag')}
  const n=noticeNext(s,r.gen,'confirm',typeAt(d(),q(P.note)));if(n&&save(NOTICE_KEY,n)){stats.notices++;mark('ready')}
 }
+const sceneWho=p=>p.name.normalize('NFC').toLowerCase(),SCENE_LINES=Object.freeze({
+ 'offer-note':'イオ：水が戻ったね。消えた人のこと、今なら話せるよ。近くで話を聞いてくれる？',
+ 'warn-dispatch':'イオ：あの書付の使いは南東の見張り所にいる。次の人が消える前に、荷札を確かめてほしい。',
+ 'cache-ready':'イオ：見張り所の危険は去ったようだね。まだ読んでいない荷札があるなら、取りに行ってみて。'
+});
+function sceneFacts(p,e,s,notice){
+ const c=groundChapterProgress(p),day=world.getTimeOfDay()<12000,visible=dist(p.location,e.location)<=8&&canSee(d(),e.location,p.location);
+ const native=springPumpStatus();
+ return {available:!!c?.workshop&&c.road==='read'&&c.springAvailable===true,pumpReceipt:c?.springPump===true,pumpFlow:native.install?.phase==='complete'&&pumpPhysical(native.physical)==='flowing',inspected:s?.inspected==='flowing',day,inSight:visible,inside:inside(p.location),spring:c?.spring,noteVerified:notice?.phase==='complete'&&support()&&typeAt(d(),q(P.note))===N+'survey_tag',dispatchAvailable:c?.dispatchAvailable===true,dispatchCleared:c?.dispatchCleared,dispatch:c?.dispatch,tick:system.currentTick};
+}
+function sceneTask(e,r,s,notice){
+ if(world.getTimeOfDay()>=12000||notice&&notice.phase!=='complete')return false;
+ const now=system.currentTick,a=narratorActive();
+ if(a?.phase==='pending'||!a&&now<nextSceneCheck)return false;
+ const ps=world.getAllPlayers().filter(p=>valid(p)&&inside(p.location)&&dist(p.location,e.location)<=8).sort((p,q)=>dist(p.location,e.location)-dist(q.location,e.location));
+ if(!a){
+  nextSceneCheck=now+40;
+  for(const p of ps){const f=sceneFacts(p,e,s,notice);if(eligibleBeat(f)&&narratorAsk(sceneWho(p),r.gen,f))break}
+  return false
+ }
+ if(a.phase!=='approved')return false;
+ const p=ps.find(v=>sceneWho(v)===a.who);if(!p)return false;
+ const f=sceneFacts(p,e,s,notice);if(!narratorCanDeliver(sceneWho(p),r.gen,f))return false;
+ if(mode!=='narrator'){mode='narrator';noticeAt=null;resetRoute()}
+ // Actual NPC approach: use a clear nearby standing point, not a teleport or player movement.
+ if(dist(p.location,e.location)>3.0){
+  const loc=p.location,rows=[];
+  for(let x=Math.floor(loc.x)-2;x<=Math.floor(loc.x)+2;x++)for(let z=Math.floor(loc.z)-2;z<=Math.floor(loc.z)+2;z++){
+   const q={x:x+.5,y:loc.y,z:z+.5},len=dist(q,loc);if(len>=1.4&&len<=2.4&&inside(q)&&bodyClear(d(),q)&&canSee(d(),q,loc))rows.push(q)
+  }
+  const target=rows.sort((a,b)=>dist(a,e.location)-dist(b,e.location))[0];
+  if(!target){stopMotion(e);return true}
+  walk(e,target,now);sync(e,'working',false);sync(e,'resting',false);return true
+ }
+ stopMotion(e);faceToward(e,p.location);
+ const beat=narratorDeliver(sceneWho(p),r.gen,f);if(!beat)return false;
+ talkUntil=Date.now()+4500;resetRoute();sync(e,'talking',true);sync(e,'working',false);sync(e,'resting',false);sendReadable(p,SCENE_LINES[beat]);return true
+}
 function tick(){if(!actor||!living(actor))return;const start=Date.now();try{
  const r=readActor(),s=read(),e=actor,n=readNotice();if(!r||!s||n===undefined||!actorMatch(e,r)){stopMotion(e);mark('state corrupt');return}
  if(Date.now()<talkUntil){noticeAt=null;stopMotion(e);sync(e,'talking',true);sync(e,'working',false);sync(e,'resting',false);return}sync(e,'talking',false);
+ if(sceneTask(e,r,s,n))return;
  const task=keeperTask(world.getTimeOfDay()>=12000,n,system.currentTick);if(task!==mode){mode=task;noticeAt=null;resetRoute()}
  const target=at(task==='notice'||task==='desk'?P.desk:task==='rest'?P.rest:P.lookout);
  if(!walk(e,target,system.currentTick)){noticeAt=null;sync(e,'working',false);sync(e,'resting',false);return}
@@ -82,4 +124,4 @@ export function springKeeperBlock(b){return groundTileReady('springwood_06')&&ov
 export function springKeeperNote(p,b){if(!springKeeperBlock(b)||!valid(p)||!visibleBlock(p,b.location,.35,4))return false;if(same(b,P.support)){if(!actor||!springKeeperTap(p,actor))sendReadable(p,'イオが近くに来たら、話しかけよう。');return true}if(readNotice()?.phase!=='complete'||!support()||!chapterSpringRead(p)){sendReadable(p,'先にイオに荷物の記録を見せよう。');return true}sendReadable(p,'イオの書付：渡り商会は持ち主が分からなくなった荷物を買い取る。でも、巡り手はわざと人の名前を消している。南東の石造りの見張り所に、次の荷を運ぶ使いがいる。これ以上、消える人を出させないで。');return true}
 export function springKeeperPlaceProtected(x,dim){return groundTileReady('springwood_06')&&over(dim)&&[P.note,P.support].some(a=>x.x===a[0]&&x.y===a[1]&&x.z===a[2])}
 export const springKeeperProtected=b=>!!b&&springKeeperPlaceProtected(b.location,b.dimension);
-export function springKeeperStatus(){return {ready:groundTileReady('springwood_06'),actor:readActor(),work:read(),healthMode:health,mode,loc:actor?.location??null,stats:{...stats},notice:readNotice(),noticeBlock:typeAt(d(),q(P.note)),support:support()}}
+export function springKeeperStatus(){return {ready:groundTileReady('springwood_06'),actor:readActor(),work:read(),healthMode:health,mode,loc:actor?.location??null,stats:{...stats},notice:readNotice(),noticeBlock:typeAt(d(),q(P.note)),support:support(),narrator:narratorStatus()}}

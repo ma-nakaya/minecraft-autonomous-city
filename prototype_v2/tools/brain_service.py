@@ -54,9 +54,19 @@ GUIDE_PROMPT = """あなたは『灯のない地図』という架空世界の�
 断る例: {"accept":false,"reason":"今は休息が必要","text":"今は疲れていて、あとでなら手伝えそうだ。"}
 以下は判断材料です。"""
 DIRECTOR_PROMPT = """You are the local world director for an original fantasy exploration game. The supplied structured facts describe an actual existing orchard, visitor demand and one surveyed construction job. Choose whether to propose this job now or defer it, based only on these facts. The resident will decide when to perform the job and a separate physical supervisor validates all changes. Do not invent a site, resources, story event, command, coordinate, character or text to say to a player. Return exactly one JSON object: {"choice":"build"} or {"choice":"defer"}. No tools."""
+NARRATOR_PROMPT = """You are the scenario director of an original fantasy exploration game. Select whether the one eligible authored local scene should happen now, or defer it. The exact candidate is in director.candidate. All facts have been observed by the local game. The player has not yet chosen to take the next story action. Choose only the supplied candidate ID or defer. Do not create facts, dialogue, coordinates, commands, progress changes or new scenes. Return exactly one JSON object with choice equal to the candidate or defer. No tools."""
+NARRATOR_BEATS={"offer-note":("pump_repaired",False),"warn-dispatch":("note_read",True),"cache-ready":("dispatch_cleared",True)}
 def director_request(snapshot):
     if not isinstance(snapshot,dict) or "director" not in snapshot:return None
     d=snapshot["director"]
+    if set(snapshot)!={"director","world"} or snapshot["world"]!={} or not isinstance(d,dict):raise ValueError("bad director snapshot")
+    if d.get("mode")=="narrator":
+        keys={"v","mode","candidate","region","worker","factId","observedTick","progress","pumpFlow","noteVerified","day","inSight"}
+        if set(d)!=keys or type(d["v"]) is not int or d["v"]!=1 or d["region"]!="springwood" or d["worker"]!="io" or not isinstance(d["candidate"],str) or d["candidate"] not in NARRATOR_BEATS:raise ValueError("bad narrator snapshot")
+        if type(d["observedTick"]) is not int or not 0<=d["observedTick"]<=9007199254740991 or d["factId"]!="spring-story:"+str(d["observedTick"]):raise ValueError("bad narrator time")
+        progress,note=NARRATOR_BEATS[d["candidate"]]
+        if d["progress"]!=progress or d["noteVerified"] is not note or any(d[k] is not True for k in ("pumpFlow","day","inSight")):raise ValueError("bad narrator facts")
+        return d
     keys={"v","mode","candidate","region","worker","factId","observedTick","stock","harvested","visitor","day","clear","supplies"}
     if set(snapshot)!={"director","world"} or snapshot["world"]!={} or not isinstance(d,dict) or set(d)!=keys:raise ValueError("bad director snapshot")
     if type(d["v"]) is not int or d["v"]!=1 or (d["mode"],d["candidate"],d["region"],d["worker"])!=("builder","orchard-rest-stand","springwood","haru"):raise ValueError("unknown director candidate")
@@ -79,8 +89,10 @@ def extract_json(text):
     if not isinstance(parsed,dict): raise ValueError("decision must be object")
     return parsed
 def validate(raw,snapshot):
-    if director_request(snapshot) is not None:
-        if not isinstance(raw,dict) or set(raw)!={"choice"} or raw["choice"] not in ("build","defer"):raise ValueError("invalid director decision")
+    d=director_request(snapshot)
+    if d is not None:
+        allowed=(d["candidate"],"defer") if d["mode"]=="narrator" else ("build","defer")
+        if not isinstance(raw,dict) or set(raw)!={"choice"} or raw["choice"] not in allowed:raise ValueError("invalid director decision")
         return {"choice":raw["choice"]}
     g=guide_request(snapshot)
     if g is not None:
@@ -112,7 +124,8 @@ def validate(raw,snapshot):
     elif action=="eat" and r["inventory"].get("meal",0)<=0:raise ValueError("meal unavailable")
     return {"action":action,"target":target if action in {"move","inspect","restock","reply","approach_talk","offer_letter"} else None,"reason":reason,"text":text if action in {"reply","approach_talk","offer_letter"} else ""}
 def fixture(s,timeout=None):
-    if director_request(s) is not None:return {"choice":"build"}
+    d=director_request(s)
+    if d is not None:return {"choice":d["candidate"] if d["mode"]=="narrator" else "build"}
     if guide_request(s) is not None:return {"accept":True,"reason":"固定テスト: 依頼された場所へ案内を引き受ける","text":""}
     r=s["resident"]; actors=s["world"]["visibleActors"]
     for msg in reversed(r["messages"]):
@@ -145,9 +158,9 @@ class BrainError(RuntimeError):
         super().__init__(code)
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):return None
-def decision_format(model,explicit,director=False):
+def decision_format(model,explicit,director=False,narrative_choice=None):
     if director and model.startswith("gpt-4.1"):
-        return {"type":"json_schema","json_schema":{"name":"world_director_choice","strict":True,"schema":{"type":"object","properties":{"choice":{"type":"string","enum":["build","defer"]}},"required":["choice"],"additionalProperties":False}}}
+        return {"type":"json_schema","json_schema":{"name":"world_director_choice","strict":True,"schema":{"type":"object","properties":{"choice":{"type":"string","enum":[narrative_choice or "build","defer"]}},"required":["choice"],"additionalProperties":False}}}
     # GPT-4.1 supports Chat Completions Structured Outputs. Keep the existing
     # JSON-object workflow for ordinary NPC decisions / other compatible models.
     if explicit and model.startswith("gpt-4.1"):
@@ -164,10 +177,11 @@ def run_model(snapshot,openai=False,timeout=18):
     if u.hostname not in {"127.0.0.1","localhost","::1"} and not key:raise RuntimeError("remote model token not configured")
     headers={"Content-Type":"application/json"}
     if key:headers["Authorization"]="Bearer "+key
-    director=director_request(snapshot) is not None
+    d=director_request(snapshot);director=d is not None
+    narrative=d is not None and d["mode"]=="narrator"
     explicit=not director and guide_request(snapshot) is not None
-    body={"model":model,"messages":[{"role":"system","content":DIRECTOR_PROMPT if director else GUIDE_PROMPT if explicit else PROMPT},{"role":"user","content":json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))}],"max_completion_tokens":80 if director else 300}
-    if openai:body.update(store=False,service_tier="default",response_format=decision_format(model,explicit,director))
+    body={"model":model,"messages":[{"role":"system","content":NARRATOR_PROMPT if narrative else DIRECTOR_PROMPT if director else GUIDE_PROMPT if explicit else PROMPT},{"role":"user","content":json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))}],"max_completion_tokens":80 if director else 300}
+    if openai:body.update(store=False,service_tier="default",response_format=decision_format(model,explicit,director,d["candidate"] if narrative else None))
     # No tools/function definitions, no command execution, no file context; exactly one decision.
     request=Request(endpoint,data=json.dumps(body,ensure_ascii=False).encode("utf-8"),headers=headers)
     try:
@@ -234,7 +248,7 @@ class Service:
             if job is None:return 200,{"status":"unknown"}
             return 200,{k:v for k,v in job.items() if k in {"status","decision","error","code","source"}}
     def health(self):
-        with self.lock:return {"ok":True,"service":"lanternmap-brain","mode":self.processor.__name__,"pending":sum(v["status"]=="working" for v in self.jobs.values()),"queued":self.q.qsize(),"expired":self.expired,"started":self.started,"last_ms":self.last_ms,"blocked_reason":self.block_code if time.monotonic()<self.block_until else None}
+        with self.lock:return {"ok":True,"service":"lanternmap-brain","director_modes":["builder","narrator"],"mode":self.processor.__name__,"pending":sum(v["status"]=="working" for v in self.jobs.values()),"queued":self.q.qsize(),"expired":self.expired,"started":self.started,"last_ms":self.last_ms,"blocked_reason":self.block_code if time.monotonic()<self.block_until else None}
     def worker(self):
         while True:
             _,_,id=self.q.get()
