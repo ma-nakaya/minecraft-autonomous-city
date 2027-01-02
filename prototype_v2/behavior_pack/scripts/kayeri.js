@@ -7,11 +7,14 @@ import {bodyClear,canSee,clearLine,nextMotion,stopMotion,planWalkSteps,typeAt,fa
 import {sendReadable} from './display_ja.js';
 import {visibleBlock} from './investigation.js';
 import {living} from './combat_targets.js';
+import {tradeOwner,tradeInventory,inventorySignature,writeInventorySlot} from './trade_inventory.js';
+import {claimArchery} from './archery_supply_rules.js';
 import {kayeriKey,kayeriRead,kayeriAdvance,kayeriShot,gateRead,gateAction} from './kayeri_rules.js';
 import {SITE_KEY,STATE_KEY,dispatchRead,dispatchReceipt,receiptKey} from './spring_dispatch_rules.js';
 import {exactRecord} from './exact_site_rules.js';
 import {SPRING_DISPATCH as DISPATCH} from './spring_dispatch_plan.js';
 const N='lanternmap:',TYPE=N+'kayeri_resident',G=N+'kayeri.gate.v1',AIR='minecraft:air',d=()=>world.getDimension('overworld'),q=a=>({x:a[0],y:a[1],z:a[2]}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),same=(b,a)=>b?.location?.x===a[0]&&b.location.y===a[1]&&b.location.z===a[2],over=dim=>['overworld','minecraft:overworld'].includes(dim?.id);
+const ARCHERY_SHELF=P.objects['home_cargo_shelf:merchant_store:709,103'];
 const ready=()=>groundTileReady(P.id),near=(p,c,r)=>dist(p.location,c)<r;
 const valid=p=>{try{return over(p.dimension)&&groundMode(p)&&p.location.y<-12&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&living(p)}catch{return false}};
 function save(k,s){if(!k||!s)return false;try{const raw=JSON.stringify(s);world.setDynamicProperty(k,raw);return world.getDynamicProperty(k)===raw}catch{return false}}
@@ -75,13 +78,21 @@ export function kayeriResidentTap(p,e){try{
   else if(!s||s.phase==='new')sendReadable(p,'リタ：友達のセナが帰ってこない。隣の家にまだ日記があるの。')
   else sendReadable(p,'リタ：セナが帰るまで、わたしはここで待つ。')
  }else{
-  if(s?.phase==='ledger'&&advance(p,'ao'))sendReadable(p,'アオ：うちの渡り商会が運んだ荷だ。まさか人を運ぶとは。東の倉庫にセナがいるはずだ。奥の扉は高い所の的に矢が当たると開く。弓と矢は共同作業所でも作れる。')
-  else if(s?.phase==='ao')sendReadable(p,'アオ：倉庫の的の真ん中を狙え。近くから手を伸ばしても反応しない。')
+  if(s?.phase==='ledger'&&advance(p,'ao'))sendReadable(p,'アオ：うちの渡り商会が運んだ荷だ。まさか人を運ぶとは。東の倉庫にセナがいるはずだ。奥の扉は高い所の的に矢が当たると開く。弓と矢がなければ、この店の棚で練習用を借りよう。共同作業所でも作れる。')
+  else if(s?.phase==='ao')sendReadable(p,'アオ：倉庫の的の真ん中を狙え。弓矢がなければ、この店の棚をタップしてね。近くから手を伸ばしても反応しない。')
   else sendReadable(p,'アオ：ここは渡り商会の店だ。荷物の記録なら机の上にある。')
  }return true
  }catch{return false}}
-export function kayeriBlock(b){return ready()&&over(b?.dimension)&&[P.diary,P.tradeNote,P.depotRecord].some(a=>same(b,a))&&b.typeId===N+'survey_tag'}
+export function kayeriBlock(b){return ready()&&over(b?.dimension)&&([P.diary,P.tradeNote,P.depotRecord].some(a=>same(b,a))&&b.typeId===N+'survey_tag'||same(b,ARCHERY_SHELF)&&b.typeId===N+'home_cargo_shelf')}
+function archerySupply(p,s){
+ if(s?.phase!=='ao'||s.shot){sendReadable(p,'アオの弓の練習用の棚。まずアオに話を聞こう。');return true}
+ const inv=tradeInventory(p),who=tradeOwner(p),k=N+'kayeri.archery.v1.'+encodeURIComponent(who);
+ let result='uncertain';try{if(inv)result=claimArchery({raw:read(k),who,now:Date.now(),size:inv.size,read:i=>inventorySignature(inv,i),write:(i,item)=>!inv.getItem(i)&&writeInventorySlot(inv,{slot:i,item}),save:r=>save(k,r)})}catch{}
+ const messages={granted:'練習用の弓矢を受け取った！ 倉庫の的をねらおう。',equipped:'弓と矢はもう持っている。倉庫の的をねらおう。',cooldown:'練習用の補充には少し時間がかかる。2分ほど待とう。',full:'バッグに空きが必要だよ。荷物を整理してもう一度。',recovered:'受け取りを確認できた。',pending:'受け取りを確認できない。重複を防ぐため保留中。',uncertain:'受け取りを確認できない。重複を防ぐため保留中。'};
+ sendReadable(p,messages[result]);return true
+}
 export function kayeriTap(p,b){if(!kayeriBlock(b)||!valid(p)||!visibleBlock(p,b.location,.35,4))return false;const s=kayeriProgress(p);
+ if(same(b,ARCHERY_SHELF))return archerySupply(p,s);
  if(!s){sendReadable(p,'見知らぬ人の記録だ。まずは泉の森で手がかりを集めよう。');return true}
  if(same(b,P.diary)){if(s.phase==='new'&&!advance(p,'diary'))return false;sendReadable(p,'セナの日記：リタと明日も木の実を集める約束をした。駅のような倉庫へ向かう人が、私の名前を聞いてきた。');return true}
  if(same(b,P.tradeNote)){if(s.phase==='rita'){if(!advance(p,'ledger'))return false;sendReadable(p,'荷物の帳面：渡り商会、東の倉庫行き。荷の欄にセナの名前がある。店のアオに聞こう。')}else sendReadable(p,s.phase==='new'||s.phase==='diary'?'まずセナを知るリタに話を聞こう。':'帳面：東の倉庫。セナの名前が残っている。');return true}
@@ -117,5 +128,5 @@ function signal(){
   if(!['reserve','done','open','confirm'].includes(action)||!advance(p,'shot'))return;sendReadable(p,'的の仕掛けが反応した！ 倉庫の奥へ進もう。')
  }catch{}}
 system.runInterval(()=>{if(ready()&&world.getAllPlayers().some(p=>valid(p)&&near(p,q(P.depotEntry),30))){signal();gate()}else {shots.clear();priorSignal=0}},2);
-export function kayeriProtected(x,dim){return ready()&&over(dim)&&([P.diary,P.tradeNote,P.depotRecord].some(a=>x.x===a[0]&&(x.y===a[1]||x.y===a[1]-1)&&x.z===a[2])||x.x>=727&&x.x<=742&&x.z>=113&&x.z<=129&&x.y>=P.depotFloor&&x.y<=P.depotFloor+8)}
+export function kayeriProtected(x,dim){return ready()&&over(dim)&&([P.diary,P.tradeNote,P.depotRecord,ARCHERY_SHELF].some(a=>x.x===a[0]&&(x.y===a[1]||x.y===a[1]-1)&&x.z===a[2])||x.x>=727&&x.x<=742&&x.z>=113&&x.z<=129&&x.y>=P.depotFloor&&x.y<=P.depotFloor+8)}
 export function kayeriStatus(){return {ready:ready(),actors:actors.map(a=>({id:a.id,record:slotRecord(read(key(a))),loc:a.e?.location??null,health:a.health,walks:a.walks})),gate:gateRead(read(G)),signal:ready()&&typeAt(d(),q(P.wire))==='minecraft:redstone_wire'?d().getBlock(q(P.wire))?.permutation.getState('redstone_signal'):null}}
