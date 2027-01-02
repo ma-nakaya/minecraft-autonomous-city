@@ -4,7 +4,6 @@ import { mapGrant } from './traveler_map_rules.js';
 import { ReadableForm,sendReadable } from './display_ja.js';
 import { BAG_LABELS,BAG_ICONS } from './bag_labels.js';
 import { BAG_ITEM,bagCategory,bagSignature,bagSwap } from './bag_rules.js';
-import {richBattleHud,setRichBattleHud} from './battle_hud_rules.js';
 import {BAG_ICONS_UI,bagRich,setBagRich,bagHeading,armorKind,gearCandidates} from './bag_ui_rules.js';
 const N='lanternmap:', INIT=N+'initialized_v2';
 const allowed=p=>{try{return world.getDynamicProperty(INIT)===true&&p.isValid&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent('minecraft:health')?.currentValue??0)>0}catch{return false}};
@@ -38,8 +37,8 @@ export function installFieldBag({openForms,blocked=()=>false}){
   f.button('装備を確認・準備',BAG_ICONS_UI.equipment).button('画面設定',BAG_ICONS_UI.settings).button('閉じる',BAG_ICONS_UI.close);
   const pick=await f.show(p);if(pick.canceled||pick.selection===7||!allowed(p)||blocked(p))break;
   if(pick.selection===6){
-   const h=new ReadableForm(ActionFormData).title('画面設定').body('戦闘：'+(richBattleHud(p)?'リッチ':'標準')+'\nバッグ：'+(bagRich(p)?'専用ヘッダー':'標準')+'\n見づらい場合は標準に戻そう。').button('リッチ戦闘表示').button('標準戦闘表示').button('専用バッグ表示（試作）').button('標準バッグ表示').button('戻る');
-   const v=await h.show(p);if(!v.canceled&&allowed(p)&&!blocked(p)){if(v.selection===0||v.selection===1){if(setRichBattleHud(p,v.selection===0))sendReadable(p,'戦闘HUDの表示設定を変更した。')}if(v.selection===2||v.selection===3){if(setBagRich(p,v.selection===2))sendReadable(p,'バッグの表示設定を変更した。')}}continue
+   const h=new ReadableForm(ActionFormData).title('画面設定').body('戦闘HUD：常時リッチ表示\nバッグ：'+(bagRich(p)?'専用ヘッダー':'標準')+'\n見づらい場合は標準に戻そう。').button('専用バッグ表示（試作）').button('標準バッグ表示').button('戻る');
+   const v=await h.show(p);if(!v.canceled&&allowed(p)&&!blocked(p)){if(v.selection===0||v.selection===1){if(setBagRich(p,v.selection===0))sendReadable(p,'バッグの表示設定を変更した。')}}continue
   }
   if(pick.selection===5){
    const equipment=equipSlots.slice(0,4);

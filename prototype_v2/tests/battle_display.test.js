@@ -22,3 +22,12 @@ test("distinct targeted groups, exact live count, no title for single stalker; r
  const second=advanceDisplay(null,[F("abyss","abyss:e",[enemy("e",100,200)])]);assert.equal(second.state.kind,"abyss");
  assert.equal(advanceDisplay(r.state,[]).clear,true);assert.equal(second.state.kind,"abyss");
 });
+
+test("rich HUD gauge follows one target enemy, never the summed pool",()=>{
+ const r=advanceDisplay(null,[F("outer","outer:chase",[enemy("1",180,180),enemy("2",120,180)])]);
+ assert.equal(r.hud.hp,180);assert.equal(r.hud.max,180);assert.equal(r.hud.target,"1");assert.equal(r.hud.others,1);
+ assert.match(r.hud.heading,/180\/180/);assert.doesNotMatch(r.hud.heading,/300\/360/);
+ assert.match(r.line,/300\/360/);
+ const solo=advanceDisplay(null,[F("trial","trial:1",[enemy("a",18,32)])]);
+ assert.equal(solo.hud.hp,18);assert.equal(solo.hud.max,32);assert.equal(solo.hud.others,0);
+});
