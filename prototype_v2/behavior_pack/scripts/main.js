@@ -238,6 +238,7 @@ function focusPlayer(p,id){focus.set(playerKey(p),{id,until:system.currentTick+f
 function notifyPlayer(p,id,message){try{sendReadable(p,"§7["+PROFILE_BY_ID[id].name+"] "+message+"§r")}catch{}}
 function replyFailed(s,req,reason,actors){
  if(!req?.replyToId)return;
+ speechBubbles.clear(s.id);
  const player=actors.get(req.replyTarget);if(player&&isPlayer(req.replyTarget))notifyPlayer(player,s.id,reason+"。もう一度話しかけられます。");
  s.inbox=s.inbox.filter(m=>!req.replyIds?.includes(m.id));record(s,"conversation_failed",reason,time(),{actor:req.replyTarget});store(s)
 }
@@ -553,6 +554,7 @@ function queueDecision(id,e,s,actors){
   snap.resident.messages=s.inbox.filter(m=>req.replyIds.includes(m.id));snap.resident.memory=snap.resident.memory.filter(m=>!(m.from?.startsWith("player:")&&m.from!==direct.from)&&!(m.to?.startsWith("player:")&&m.to!==direct.from));}
  if(!direct){snap.world.guideSites={};snap.world.availableActions=snap.world.availableActions.filter(a=>a!=="guide");snap.resident.memory=snap.resident.memory.filter(m=>!m.from?.startsWith("player:")&&!m.to?.startsWith("player:"));snap.resident.messages=[]}
  pending.set(id,req);due.set(id,system.currentTick+100);nextThought.set(id,system.currentTick+20*90);
+ if(req.replyToId&&isPlayer(req.replyTarget))speechBubbles.showWaiting({id,e,base:PROFILE_BY_ID[id].name,tick:system.currentTick});
  brain.submit(req.id,snap,req.expires).then(r=>{
    if(pending.get(id)!==req)return;
    if(["accepted","working","ready"].includes(r?.status)){req.submitted=true;return}
@@ -574,6 +576,7 @@ function pollDecisions(actors){
     if(r.decision?.action==="guide"&&guideByPlayer(req.replyTarget)){replyFailed(s,req,"すでに別の住民と案内中です",live);return}
     const result=beginDecision(s,req,r.decision,viewFor(id,e,live),time());
     if(!result.ok){due.set(id,system.currentTick+40);log(id+" rejected AI plan: "+result.error);replyFailed(s,req,"会話相手が離れたか、AIの判断が無効でした",live);return}
+    speechBubbles.clear(id);
     trips.delete(id);routeJobs.delete(id);if(result.action.kind==="guide"){if(req.expedition&& !prepareExpedition(e,s,live)){finishGuide(e,s,false,"同行の条件が変わりました",live);return}activateGuide(e,s,live);return}if(!store(s))return;log(id+" "+result.action.kind);
    })
   }).catch(err=>{req.polling=false;brainUnavailable(err)})
