@@ -18,7 +18,7 @@ export const initial=()=>({v:1,gen:0,encounter:null,cleared:[]});
 export function valid(s){
  if(!s||s.v!==1||!integer(s.gen)||!Array.isArray(s.cleared)||s.cleared.length>48||new Set(s.cleared.map(x=>x.who)).size!==s.cleared.length||!s.cleared.every(x=>validName(x.who)&&cid(x.cid)&&integer(x.gen)&&x.gen>=1&&x.gen<=s.gen))return false;
  const e=s.encounter;if(e===null)return true;
- return !!e&&e.gen===s.gen&&e.gen>0&&["pending","active","retiring"].includes(e.phase)&&(e.arena===undefined||e.arena==="shrine")&&integer(e.started)&&integer(e.last)&&e.last>=e.started&&Array.isArray(e.members)&&e.members.length>=1&&e.members.length<=4&&new Set(e.members.map(x=>x.who)).size===e.members.length&&e.members.every(x=>validName(x.who)&&cid(x.cid)&&integer(x.player)&&x.player<=100&&integer(x.summon)&&x.summon<=100&&(s.cleared.some(c=>c.who===x.who)?e.arena==="shrine"&&x.replay===true:x.replay===undefined||x.replay===false));
+ return !!e&&e.gen===s.gen&&e.gen>0&&["pending","active","retiring"].includes(e.phase)&&(e.arena===undefined||e.arena==="shrine")&&integer(e.started)&&integer(e.last)&&e.last>=e.started&&Array.isArray(e.members)&&e.members.length>=1&&e.members.length<=4&&new Set(e.members.map(x=>x.who)).size===e.members.length&&e.members.every(x=>validName(x.who)&&cid(x.cid)&&integer(x.player)&&x.player<=100&&integer(x.summon)&&x.summon<=100&&(x.defense===undefined||e.arena==="shrine"&&integer(x.defense)&&x.defense<=100)&&(s.cleared.some(c=>c.who===x.who)?e.arena==="shrine"&&x.replay===true:x.replay===undefined||x.replay===false));
 }
 export function readTrial(w){try{const raw=w.getDynamicProperty(TRIAL_KEY);if(raw===undefined)return initial();const s=JSON.parse(raw);return valid(s)?s:null}catch{return null}}
 export function saveTrial(w,s){if(!valid(s))return false;const raw=JSON.stringify(s);w.setDynamicProperty(TRIAL_KEY,raw);return w.getDynamicProperty(TRIAL_KEY)===raw}
@@ -53,10 +53,10 @@ export function register(s,who,c,now,arena=undefined){
 export function replaceTrialCompanion(s,who,nextCid,now){
  const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!cid(nextCid)||!integer(now))return null;
  const m=e.members.find(x=>x.who===who);if(!m||m.cid===nextCid)return null;
- return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(v=>v.who===who?{...v,cid:nextCid,summon:0}:v)}};
+ return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(v=>v.who===who?{...v,cid:nextCid,summon:0,...(v.defense===undefined?{}:{defense:0})}:v)}};
 }
-export function strike(s,who,id,kind,now){const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!["player","summon"].includes(kind)||!integer(now)||!e.members.some(m=>m.who===who&&m.cid===id))return null;return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(m=>m.who===who?{...m,[kind]:Math.min(100,m[kind]+1)}:m)}}}
-export function victory(s,gen){if(!valid(s)||s.encounter?.phase!=="active"||s.gen!==gen)return null;const next=[...s.cleared,...s.encounter.members.filter(m=>!m.replay&&m.player>0&&m.summon>0).map(m=>({who:m.who,cid:m.cid,gen}))];if(next.length>48)return null;return {...s,encounter:null,cleared:next}}
+export function strike(s,who,id,kind,now){const e=s?.encounter;if(!valid(s)||e?.phase!=="active"||!["player","summon","defense"].includes(kind)||kind==="defense"&&e.arena!=="shrine"||!integer(now)||!e.members.some(m=>m.who===who&&m.cid===id))return null;return {...s,encounter:{...e,last:Math.max(e.last,now),members:e.members.map(m=>m.who===who?{...m,[kind]:Math.min(100,(m[kind]??0)+1)}:m)}}}
+export function victory(s,gen){if(!valid(s)||s.encounter?.phase!=="active"||s.gen!==gen)return null;const next=[...s.cleared,...s.encounter.members.filter(m=>!m.replay&&m.player>0&&(m.summon>0||s.encounter.arena==="shrine"&&(m.defense??0)>0)).map(m=>({who:m.who,cid:m.cid,gen}))];if(next.length>48)return null;return {...s,encounter:null,cleared:next}}
 const tag=e=>{try{return e.getTags().find(t=>/^trial:g[1-9]\d*$/.test(t))}catch{return null}};
 export const guardianTag=gen=>"trial:g"+gen;
 export const isTrialGuardian=(e,s)=>!!s?.encounter&&e?.typeId===GUARDIAN&&tag(e)===guardianTag(s.gen);

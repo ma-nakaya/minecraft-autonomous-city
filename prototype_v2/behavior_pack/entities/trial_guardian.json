@@ -20,6 +20,16 @@
           "type": "bool",
           "default": false,
           "client_sync": true
+        },
+        "lanternmap:shockwave": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "lanternmap:impact": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
         }
       }
     },

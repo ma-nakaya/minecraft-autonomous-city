@@ -1,4 +1,5 @@
-import {towaSanctuary} from './towa_combat_rules.js';
+import {towaSanctuary,combatPulse} from './towa_combat_rules.js';
+import {GUARDIAN_ATTACKS,guardianPattern,reserveGuardianAttack,guardianAttackHits,guardianAttackMarkers,guardianWave} from './guardian_attack_rules.js';
 import {windPower,oldGeneration,rewardFinal} from './trial_evidence_rules.js';
 import {sendReadable} from './display_ja.js';
 import {updateHealthTag} from "./entity_health_tag.js";
@@ -235,11 +236,11 @@ export function trialSummary(p){
  const s=personal(p,world),l=readTrial(world),win=l?.cleared.find(x=>x.who===principal(p));if(win)return "試練の証は獲得済み。祠の門から再挑戦できる。";
  if(s===undefined||!l)return "試練の記録を確認できない。";
  const m=l.encounter?.members.find(x=>x.who===principal(p));
- return "地図継承の試練\n"+(m?"戦闘中：自分 "+m.player+" / 相棒 "+m.summon:!s?.clue?"継承の石碑へ（荷運び拠点の南）。":s.steps.length+"/3。"+stepHint(s))
+ return "地図継承の試練\n"+(m?"戦闘中：自分 "+m.player+" / 相棒 "+(m.summon+(m.defense??0)):!s?.clue?"継承の石碑へ（荷運び拠点の南）。":s.steps.length+"/3。"+stepHint(s))
 }
 export function trialCue(p){
  if(!playable(p))return null;const s=personal(p,world);if(!s)return null;
- const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location,l.encounter.arena))return "試練 "+member.player+" / "+member.summon+"｜戦闘中は帰還不可";
+ const l=readTrial(world),member=l?.encounter?.members.find(x=>x.who===principal(p));if(member&&trialPlayerArea(p.location,l.encounter.arena))return "試練 "+member.player+" / "+(member.summon+(member.defense??0))+"｜戦闘中は帰還不可";
  if(shrineInside(p.location)&&!l?.encounter&&distance(p.location,center(SHRINE_EXIT))>=3)return "相棒と闘技場の中央へ進むと戦闘開始";
  for(const m of [SHRINE_EXIT,SHRINE_ALTAR,...MARKS,ROOT_PAD,LENS,VANE]){if(distance(p.location,center(m))<4&&near(p,m)&&(localTrail(d().getBlock(m),m)||shrineMarker(d().getBlock(m))?.id===m.id))return (names[m.id]??{shrineExit:"帰還碑",shrineAltar:"古門の祭壇",rootPad:"重し台",lens:"灯火台",vane:"風見"}[m.id])+": タップ"}
  return null
@@ -259,6 +260,15 @@ function beforeHurt(ev){
  const l=readTrial(world),g=ev.hurtEntity,a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(appearanceActive(g,l)||!isTrialGuardian(g,l)||d().getEntities({type:GUARDIAN}).length>1||!a||distance(ev.damageSource.damagingEntity.location,g.location)>(a.kind==="player"?TRIAL_PLAYER_REACH+.3:TRIAL_SUMMON_REACH+.25)||!canSee(d(),ev.damageSource.damagingEntity.location,g.location)){ev.cancel=true;guardianMetrics.rejectedHits++;return}
 }
 function afterHurt(ev){
+ // Actual guardian damage received by a registered, present summon is a defensive contribution.
+ // Do not invent an attack count or credit an unrelated mob/owner/companion.
+ try{const l=readTrial(world),g=ev.damageSource?.damagingEntity;
+  if(ev.damage>0&&l?.encounter?.arena==="shrine"&&isTrialGuardian(g,l)&&loadedGuardian(d(),l)?.id===g.id){
+   const a=trialSource(world,d(),l,ev.hurtEntity);
+   if(a?.kind==="summon"){const n=strike(l,a.m.who,a.m.cid,"defense",Date.now());if(n&&saveTrial(world,n)&&!a.m.defense)say(a.p,"相棒が守り手の攻撃を受け止めた！")}
+  }
+ }catch{}
+
  if(ev.hurtEntity?.typeId!==GUARDIAN||!(ev.damage>0))return;
  try{const l=readTrial(world),g=ev.hurtEntity;if(!isTrialGuardian(g,l))return;const a=trialSource(world,d(),l,ev.damageSource?.damagingEntity);if(a){const next=strike(l,a.m.who,a.m.cid,a.kind,Date.now());if(next&&saveTrial(world,next)&&a.kind==="player"&&a.m.player===0)say(a.p,"鎧が緩んだ！ 相棒が攻撃に加わる。")}}catch{}
 }
@@ -267,22 +277,27 @@ function death(ev){
  if(ev.deadEntity?.typeId!==GUARDIAN)return;
  try{const l=readTrial(world),tags=ev.deadEntity.getTags();if(!l?.encounter||!tags.includes(guardianTag(l.gen)))return;const next=victory(l,l.gen);if(!next||!saveTrial(world,next))return;combatState=null;
  if(l.encounter.arena==="shrine"){for(const m of l.encounter.members){finishedHere.add(m.who);engaged.delete(m.who);replayArmed.delete(m.who)}for(const p of world.getAllPlayers().filter(q=>playable(q)&&shrineInside(q.location))){finishedHere.add(principal(p));replayArmed.delete(principal(p))}updateSeal(false,[])}
- for(const p of world.getAllPlayers().filter(playable)){const r=next.cleared.find(x=>x.who===principal(p)&&x.gen===l.gen);if(r){say(p,"試練を克服！ 地図継ぎの証を手帳に記録した。自分の地図を作る旅が始まる。");reward(p,r)}else if(l.encounter.members.some(x=>x.who===principal(p)&&x.replay))say(p,"再挑戦クリア！ 以前の証と報酬はそのまま。");else if(l.encounter.members.some(x=>x.who===principal(p)))say(p,"守り手は倒れた。次は自分と相棒の両方で攻撃を当てよう。門から再挑戦できる。")}
+ for(const p of world.getAllPlayers().filter(playable)){const r=next.cleared.find(x=>x.who===principal(p)&&x.gen===l.gen);if(r){say(p,"試練を克服！ 地図継ぎの証を手帳に記録した。自分の地図を作る旅が始まる。");reward(p,r)}else if(l.encounter.members.some(x=>x.who===principal(p)&&x.replay))say(p,"再挑戦クリア！ 以前の証と報酬はそのまま。");else if(l.encounter.members.some(x=>x.who===principal(p)))say(p,"守り手は倒れた。次は自分も攻撃し、相棒と力を合わせよう。門から再挑戦できる。")}
  console.log("[lanternmap] trial defeated "+l.gen+" proofs "+next.cleared.filter(x=>x.gen===l.gen).length);
  }catch{console.warn("[lanternmap] trial death proof unconfirmed")}
 }
 function brake(e){try{const v=e.getVelocity();e.applyImpulse({x:-v.x,y:0,z:-v.z})}catch{}}
 function face(e,p){const a=e.location;e.setRotation({x:0,y:Math.atan2(a.x-p.x,p.z-a.z)*180/Math.PI})}
 let absentAt=0;
-const guardianMetrics={hitsPlayer:0,hitsSummon:0,tells:0,routes:0,blocked:0,misses:0,rejectedHits:0,appearances:0,appearanceEnds:0};
+const guardianMetrics={hitsPlayer:0,hitsSummon:0,tells:0,routes:0,blocked:0,misses:0,rejectedHits:0,appearances:0,appearanceEnds:0,bites:0,waves:0,fury:0,waveHits:0,evaded:0};
 export function trialCombatMetrics(){return {...guardianMetrics}}
+export function trialGuardianAttackSnapshot(){const s=combatState;return s?.wind?.attack?{...s.wind.attack,origin:{...s.wind.attack.origin},direction:{...s.wind.attack.direction}}:null}
 let trialCompanionsAt=-100,trialCompanionsGen=-1,trialCompanions=[];
-function guardianWalk(g,target,s,now,arena){
+function guardianMove(g,q,arena,fury){
+ if(arena!=="shrine")return nextMotion(g,d(),q).ok;
+ return combatPulse(g,q,{speed:fury ? .34 : .27,period:4,clear:p=>safeTrialGround(d(),p,arena),detour:true});
+}
+function guardianWalk(g,target,s,now,arena,fury=false){
  const at=g.location,b=target.location;
  const direct=horizontal(at,b);
  if(!s.route&&!s.job&&direct>0.2&&canSee(d(),at,b)){
   const n=Math.min(1.0,direct),q={x:at.x+(b.x-at.x)/direct*n,y:arena==="shrine"?SHRINE_FLOOR:71,z:at.z+(b.z-at.z)/direct*n};
-  if([.25,.5,.75,1].every(t=>safeTrialGround(d(),{x:at.x+(q.x-at.x)*t,y:arena==="shrine"?SHRINE_FLOOR:71,z:at.z+(q.z-at.z)*t},arena))&&nextMotion(g,d(),q).ok){guardianMetrics.routes++;return}
+  if([.25,.5,.75,1].every(t=>safeTrialGround(d(),{x:at.x+(q.x-at.x)*t,y:arena==="shrine"?SHRINE_FLOOR:71,z:at.z+(q.z-at.z)*t},arena))&&guardianMove(g,q,arena,fury)){guardianMetrics.routes++;return}
  }
  if(s.route&&(!s.goal||distance(s.goal,b)>1.6)){s.route=null;s.job=null}
  if(!s.route){
@@ -296,7 +311,42 @@ function guardianWalk(g,target,s,now,arena){
  const q=s.route[0],dx=q.x-at.x,dz=q.z-at.z,h=Math.hypot(dx,dz);
  if(h<.05){s.route=null;brake(g);return}
  const next={x:at.x+dx/h*Math.min(h,.55),y:at.y,z:at.z+dz/h*Math.min(h,.55)};
- if(!safeTrialGround(d(),next,arena)||!nextMotion(g,d(),q).ok){s.route=null;s.retry=now+15;brake(g);guardianMetrics.blocked++}
+ if(!safeTrialGround(d(),next,arena)||!guardianMove(g,q,arena,fury)){s.route=null;s.retry=now+15;brake(g);guardianMetrics.blocked++}
+}
+function guardianVisual(g,{alert=false,wave=false,impact=false}={}){try{for(const [key,value] of [["alert",alert],["shockwave",wave],["impact",impact]])if(g.getProperty(N+key)!==value)g.setProperty(N+key,value)}catch{}}
+function guardianMarkerBurst(attack){try{for(const q of guardianAttackMarkers(attack))if(shrineArena(q)&&canSee(d(),attack.origin,q))d().spawnParticle(N+"guardian_danger",q)}catch{}}
+function shrineGuardianCombat(g,l,s,choices,t,participants,now){
+ const a=g.location,b=t.e.location,c=g.getComponent("minecraft:health"),hp=c?.currentValue??32,max=c?.effectiveMax??c?.defaultValue??32,fury=hp<=max/2;
+ if(fury&&!s.fury){s.fury=true;guardianMetrics.fury++;for(const p of participants)say(p,"守り手の輪が激しく光り始めた！")}
+ const warning=s.wind?.attack?(guardianWave(s.wind.attack.key)?"床を揺らす攻撃が来る！":"正面にかみつき攻撃！"):"";
+ publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning})));
+ if(s.wind?.attack){
+  const attack=s.wind.attack,conf=GUARDIAN_ATTACKS[attack.key];brake(g);
+  // Preserve the position and direction announced at the start; no target homing during the tell.
+  face(g,{x:attack.origin.x+attack.direction.x,y:attack.origin.y,z:attack.origin.z+attack.direction.z});
+  if(now<attack.due)return;
+  const isWave=guardianWave(attack.key);let count=0;
+  for(const q of choices){if(!trialSource(world,d(),l,q.e))continue;const loc=q.e.location;
+   if(guardianAttackHits(attack,loc,a,canSee(d(),a,loc))){
+    if(q.e.applyDamage(conf.damage,{cause:"entityAttack",damagingEntity:g})){count++;if(q.kind==="player")guardianMetrics.hitsPlayer++;else guardianMetrics.hitsSummon++;if(isWave)guardianMetrics.waveHits++}
+   }else if(distance(a,loc)<conf.reach+3)guardianMetrics.evaded++;
+  }
+  if(!count)guardianMetrics.misses++;s.wind=null;s.cool=now+conf.recovery;s.impactUntil=now+8;s.retarget=true;guardianVisual(g,{wave:isWave,impact:true});
+  try{d().spawnParticle(N+"opening_glint",{x:a.x,y:a.y+.5,z:a.z})}catch{}return;
+ }
+ if(s.impactUntil>now){brake(g);return}
+ guardianVisual(g);
+ const kind=guardianPattern(s.attackCount??0,hp,max),conf=GUARDIAN_ATTACKS[kind],radius=guardianWave(kind)?conf.reach-.5:conf.reach-.45;
+ if(distance(a,b)<=radius&&canSee(d(),a,b)){
+  brake(g);s.route=null;s.job=null;face(g,b);
+  if(now<s.cool)return;
+  const attack=reserveGuardianAttack(kind,a,b,now);if(!attack)return;
+  s.attackCount=(s.attackCount??0)+1;s.wind={attack,id:t.e.id,owner:t.p.id,kind:t.kind,due:attack.due};guardianMetrics.tells++;
+  if(guardianWave(kind))guardianMetrics.waves++;else guardianMetrics.bites++;
+  guardianVisual(g,{alert:true,wave:guardianWave(kind)});guardianMarkerBurst(attack);return;
+ }
+ if(now<s.retry){brake(g);return}
+ guardianWalk(g,t.e,s,now,"shrine",fury);
 }
 let retiringReported=null;
 function combat(){
@@ -320,7 +370,7 @@ function combat(){
  if(enc.phase==="pending"){saveTrial(world,{...l,encounter:{...enc,phase:"active"}});return}
  if(appearanceActive(g,l)){brake(g);publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:"守り手が目覚めている…"})));return}
  finishAppearance(g,l);
- if(!here){brake(g);combatState=null;return}
+ if(!here){brake(g);guardianVisual(g);combatState=null;return}
  const now=system.currentTick,a=g.location;if(arena==="shrine"&&!trialPlayerArea(a,arena)){brake(g);return}
  if(!combatState||combatState.gen!==l.gen)combatState={gen:l.gen,wind:null,cool:now+15,target:null,route:null,job:null,retry:0};
  const s=combatState;
@@ -329,8 +379,9 @@ function combat(){
  // Retain the target until it actually leaves the encounter; periodically allow a nearer opponent a turn after an attack.
  let t=choices.find(x=>x.e.id===s.target);
  if(!t||(!s.wind&&now>=s.cool&&s.retarget===true)){t=choices.sort((x,y)=>distance(x.e.location,a)-distance(y.e.location,a))[0];s.retarget=false}
- if(!t){brake(g);return}
- if(s.target!==t.e.id){s.target=t.e.id;s.route=null;s.job=null;s.wind=null}
+ if(!t){brake(g);guardianVisual(g);return}
+ if(s.target!==t.e.id){s.target=t.e.id;s.route=null;s.job=null;if(arena!=="shrine")s.wind=null}
+ if(arena==="shrine"){shrineGuardianCombat(g,l,s,choices,t,participants,now);return}
  const b=t.e.location,dist=distance(a,b);
  publishBattle("trial",participants.map(player=>({player,key:String(l.gen),entities:[g],warning:s.wind?.owner===player.id?(s.wind.kind==="summon"?"相棒に攻撃予告！":"後ろへ退避！"):""})));
  face(g,b);
