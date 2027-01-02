@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.155.0 開発: メニューと小さなUI修正（戻る統一・通貨表記・バッグ表示）。詳細 [MENU_UI_V1550.md](MENU_UI_V1550.md)。
 > v0.154.0 開発: ミニマップ刷新第1弾（25×25化・多数決サンプリング・記号色・円形フレーム）。詳細 [MINIMAP_REFRESH_V1540.md](MINIMAP_REFRESH_V1540.md)。
 > v0.153.0 開発: NPC応答待ちの「…」吹き出し（吹き出し第1弾）。詳細 [SPEECH_WAITING_V1530.md](SPEECH_WAITING_V1530.md)。
 > v0.152.0 更新: 北の浜の岩礁探索と相棒の下り階段追従。詳細 [REEF_ROUTE_V1520.md](docs/REEF_ROUTE_V1520.md)。
