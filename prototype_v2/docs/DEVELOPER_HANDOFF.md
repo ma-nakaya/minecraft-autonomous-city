@@ -111,3 +111,7 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - route_wire_caps.js と生成プランは9配線と1動的電源の実空気セルを二次施工する。source_case は元のフルサイズの電源ブロックの表面を同じ独自金属で覆う。
 - secondary_guard_rules.js は元の書庫の空気ガードを厳密に移行する。旧プラン・座標・元の型・完了した新台帳と実置換の一致が必要。
 - companion_hold_rules.js は相棒が通路の角を早めに曲がって壁に詰まることを防ぐ。詳細 [ROUTE_WIRE_CAPS_V1430.md](../ROUTE_WIRE_CAPS_V1430.md)。
+
+### v0.144.0 研究所・最終施設の実配線カバー
+- engine_wire_caps.js と生成プランは8配線・7実電源の空気セルに独自カバーを設置。2つの埋設電源は周囲の既存実ブロックで包まれるが、その上の配線のカバーも施工する。旧台帳・実物をそのまま保存する。
+- 詳細 [ENGINE_WIRE_CAPS_V1440.md](../ENGINE_WIRE_CAPS_V1440.md)。施工済みの候補個数、ネイティブ信号とiOS描画検証を区別する。
