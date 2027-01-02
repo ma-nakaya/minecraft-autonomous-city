@@ -5,20 +5,31 @@ export const MAP_GLYPH_BASE=0xEA00, MAP_RADIUS=6, MAP_WIDTH=13;
 const glyph=n=>String.fromCharCode(MAP_GLYPH_BASE+n), idx=v=>Math.max(0,MAP_CLASSES.indexOf(v));
 const yawIndex=y=>Number.isFinite(y)?(Math.round(y/45)%8+8)%8:0;
 export function terrainTile(color,shade=1,marker=null,yaw=0){
- const i=idx(color),s=Math.max(0,Math.min(3,Number.isInteger(shade)?shade:1));
+ const i=idx(color),s=Math.max(0,Math.min(1,Number.isInteger(shade)?shade:1));
  if(marker==='self')return glyph(64+yawIndex(yaw)*14+i);
  if(marker==='pin')return glyph(176+i);
  if(marker==='mark')return glyph(190+i);
  if(marker==='other')return glyph(204+i);
- return glyph(i*4+s);
+ if(marker==='ring')return glyph(28+i);
+ return glyph(i*2+s);
 }
-export function heightShade(height,reference){return !Number.isFinite(height)||!Number.isFinite(reference)?1:height<reference-4?0:height>reference+4?3:height>reference+1?2:1;}
-export function renderMiniRaster(c,cells,terrain,yaw,marks=[],pins=[],others=[]){
- const m=new Set(marks),p=new Set(pins),o=new Set(others),rows=[];let row='';
- for(const q of cells){const v=terrain.get(q.id),color=q.known?(v?.color==='unknown'||!v?'unrecorded':v.color):'unknown';
+export const CARDINALS=Object.freeze(['N','E','S','W']);
+export function cardinalTile(dir){const i=CARDINALS.indexOf(dir);return i<0?glyph(46):glyph(42+i)}
+export function heightShade(height,reference){return !Number.isFinite(height)||!Number.isFinite(reference)?1:height>reference+1?1:0;}
+export function renderMiniRaster(c,cells,terrain,yaw,marks=[],pins=[],others=[],opts={}){
+ const radius=opts.radius??MAP_RADIUS,circular=!!opts.circular,m=new Set(marks),p=new Set(pins),o=new Set(others),rows=[];let row='';
+ for(const q of cells){const dist=Math.hypot(q.dx,q.dz);
+  if(circular&&dist>radius+0.5){row+=terrainTile('void',0);if(q.dx===radius){rows.push(row);row=''}continue}
+  const v=terrain.get(q.id),color=q.known?(v?.color==='unknown'||!v?'unrecorded':v.color):'unknown';
   const marker=!q.known?null:q.dx===0&&q.dz===0?'self':o.has(q.id)?'other':q.symbol&&p.has(q.coarse)?'pin':q.symbol&&m.has(q.coarse)?'mark':null;
-  row+=terrainTile(color,heightShade(v?.height,c.y-1),marker,yaw);
-  if(q.dx===MAP_RADIUS){rows.push(row);row='';}
+  if(marker)row+=terrainTile(color,heightShade(v?.height,c.y-1),marker,yaw);
+  else if(circular&&q.dx===0&&q.dz===-radius)row+=cardinalTile('N');
+  else if(circular&&q.dx===radius&&q.dz===0)row+=cardinalTile('E');
+  else if(circular&&q.dx===0&&q.dz===radius)row+=cardinalTile('S');
+  else if(circular&&q.dx===-radius&&q.dz===0)row+=cardinalTile('W');
+  else if(circular&&dist>radius-0.5)row+=terrainTile(color,heightShade(v?.height,c.y-1),'ring');
+  else row+=terrainTile(color,heightShade(v?.height,c.y-1));
+  if(q.dx===radius){rows.push(row);row='';}
  }return rows.join('\n');
 }
 export const RASTER_LIMIT=1024;
