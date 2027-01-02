@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.165.0 更新: 最終戦の入口で相棒を待ち、呼び直し可能にしてから戦闘を始める。詳細 [FINAL_COMPANION_ENTRY_V1650.md](docs/FINAL_COMPANION_ENTRY_V1650.md)。
 > v0.164.0 更新: 終盤の工房で弓矢を作り、近くで光る石を採取できる。詳細 [OUTPOST_ARCHERY_V1640.md](docs/OUTPOST_ARCHERY_V1640.md)。
 > v0.163.0 更新: 工房の簡単クラフトで複数材料を使う装備に対応し、道守りのコートを作れる。詳細 [OUTPOST_COAT_V1630.md](docs/OUTPOST_COAT_V1630.md)。
 > v0.162.0 更新: 空洞遺跡で相棒に実際の感圧板を保持させ、弓矢との連携で扉を開ける。詳細 [HOLLOW_COMPANION_V1620.md](docs/HOLLOW_COMPANION_V1620.md)。
