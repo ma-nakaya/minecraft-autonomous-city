@@ -107,3 +107,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [果樹園のハルが休憩所を建設 v0.119.0](docs/ORCHARD_CONSTRUCTION_V1190.md) / [世界ディレクター提案の契約](docs/WORLD_DIRECTOR_CONTRACT.md)：実資材の運搬・施工・検証。外部AI連携は次段階。
 
 - [ヨルガラの視界・拠点外追跡と帰営 v0.120.0](docs/YORGALA_VISION_V1200.md) / [行動の参照と検証マトリクス](docs/YORGALA_BEHAVIOR_RESEARCH.md)。既定の接続ポート19132。
+
+- [ヨルガラの隠密・足音と調査 v0.121.0](docs/YORGALA_SENSORY_DESIGN.md)：しゃがみと実移動、遮蔽の影響、音源の捜索。
