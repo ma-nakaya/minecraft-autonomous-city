@@ -28,6 +28,15 @@
           ],
           "default": 0,
           "client_sync": true
+        },
+        "lanternmap:camp_food": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },
