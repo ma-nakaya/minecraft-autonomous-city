@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {GROUND_HOLLOW as P} from '../behavior_pack/scripts/ground_hollow_plan.js';
 import {hollowRead,hollowAdvance,relayProof,encounterRead,witnessLoss} from '../behavior_pack/scripts/hollow_rules.js';
@@ -22,4 +23,41 @@ import {validFrame,frameLine,advanceDisplay} from '../behavior_pack/scripts/batt
 test('Hollow boss HUD uses the real health frame, and clears for unrelated players',()=>{
  const f={kind:'hollow',key:'hollow:1',enemies:[{id:'warden',hp:38,max:52}],warning:''};
  assert.ok(validFrame(f));assert.match(frameLine(f),/38\/52/);assert.equal(advanceDisplay(null,[f]).start,true);assert.equal(advanceDisplay({kind:'hollow',key:'hollow:1'},[]).clear,true);
+});
+
+import {relayControl} from '../behavior_pack/scripts/hollow_rules.js';
+test('hollow relay accepts only its own real pressure plate and clue',()=>{
+ const b=(a,typeId)=>({location:{x:a[0],y:a[1],z:a[2]},typeId});
+ assert.equal(relayControl(b(P.objects.hold_plate,'minecraft:stone_pressure_plate'),P.objects),'plate');
+ assert.equal(relayControl(b(P.objects.relay_clue,'lanternmap:survey_tag'),P.objects),'clue');
+ assert.equal(relayControl(b(P.objects.hold_plate,'minecraft:air'),P.objects),null);
+ assert.equal(relayControl(b(P.objects.plate_lamp,'minecraft:redstone_lamp'),P.objects),'plate');
+ assert.equal(relayControl(b(P.objects.plate_lamp,'minecraft:lit_redstone_lamp'),P.objects),'plate');
+ assert.equal(relayControl(b(P.objects.target_lamp,'minecraft:redstone_lamp'),P.objects),null);
+ assert.equal(relayControl(b(P.objects.cargo_789_123,'lanternmap:home_cargo_shelf'),P.objects),'plate');
+ assert.equal(relayControl(b(P.objects.cargo_780_123,'lanternmap:home_cargo_shelf'),P.objects),null);
+ assert.equal(relayControl(b([P.objects.hold_plate[0]+1,...P.objects.hold_plate.slice(1)],'minecraft:stone_pressure_plate'),P.objects),null);
+});
+
+test('recognized investigation controls intercept and cancel before held-item placement protection',()=>{
+ const s=readFileSync(new URL('../behavior_pack/scripts/main.js',import.meta.url),'utf8');
+ const section=s.slice(s.indexOf('try{world.beforeEvents.playerInteractWithBlock.subscribe'),s.indexOf('// The mobile "tap to break"'));
+ assert.ok(section.indexOf('if(investigationBlock(ev.block)){ev.cancel=true;')>=0);
+ assert.ok(section.indexOf('if(investigationBlock(ev.block)){ev.cancel=true;')<section.indexOf('if(ev.itemStack){'));
+ assert.ok(section.includes('hollowProtected(t,ev.block.dimension)'));
+ assert.ok(section.includes('finalProtected(t,ev.block.dimension)'));
+});
+
+test('whistle aimed at a designated hollow hold control uses the validated block route instead of toggling summon',()=>{
+ const s=readFileSync(new URL('../behavior_pack/scripts/main.js',import.meta.url),'utf8');
+ assert.ok(s.includes("villagePartnerBlock(hit)||hollowHoldControl(hit)"));
+ assert.ok(/import \{[^}]*hollowHoldControl[^}]*\} from '\.\/hollow_relay\.js'/.test(s));
+});
+
+test('only the verified physical control shelf opts into a bounded remote plate command',()=>{
+ const hollow=readFileSync(new URL('../behavior_pack/scripts/hollow_relay.js',import.meta.url),'utf8');
+ const summon=readFileSync(new URL('../behavior_pack/scripts/summon_game.js',import.meta.url),'utf8');
+ assert.ok(hollow.includes("controlShelf?{maxOwnerDistance:9.5}:undefined"));
+ assert.ok(summon.includes("{maxOwnerDistance=4.5}={}"));
+ assert.ok(summon.includes("maxOwnerDistance>10"));
 });

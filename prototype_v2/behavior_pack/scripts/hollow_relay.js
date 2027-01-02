@@ -4,10 +4,11 @@ import {groundTileReady} from './ground_tile.js';
 import {groundMode} from './ocean.js';
 import {kayeriProgress} from './kayeri.js';
 import {combatants,currentCombatant,living} from './combat_targets.js';
+import {holdSummonOnPlate} from './summon_game.js';
 import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {sendReadable} from './display_ja.js';
-import {hollowKey,hollowRead,hollowAdvance,relayProof} from './hollow_rules.js';
+import {hollowKey,hollowRead,hollowAdvance,relayProof,relayControl} from './hollow_rules.js';
 import {gateRead,gateAction} from './kayeri_rules.js';
 const N='lanternmap:',GK=N+'hollow.relay.gate.v1',A='minecraft:air',d=()=>world.getDimension('overworld'),q=a=>({x:a[0],y:a[1],z:a[2]}),center=a=>({x:a[0]+.5,y:a[1]+.5,z:a[2]+.5}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),same=(b,a)=>b?.location?.x===a[0]&&b.location.y===a[1]&&b.location.z===a[2];
 const over=x=>['overworld','minecraft:overworld'].includes(x?.id);
@@ -55,8 +56,9 @@ function tick(){
  }catch{}
 }
 system.runInterval(tick,2);
-export function hollowRelayBlock(b){return ready()&&over(b?.dimension)&&same(b,P.objects.relay_clue)&&b.typeId===N+'survey_tag'}
-export function hollowRelayTap(p,b){if(!hollowRelayBlock(b)||!hollowEligible(p)||!visibleBlock(p,b.location,.35,4))return false;sendReadable(p,'二つの灯が同時にともると、奥の扉が開く。壁と床にある仕掛けを観察しよう。');return true}
+export function hollowRelayBlock(b){return ready()&&over(b?.dimension)&&!!relayControl(b,P.objects)}
+export function hollowHoldControl(b){return ready()&&over(b?.dimension)&&relayControl(b,P.objects)==='plate'}
+export function hollowRelayTap(p,b){if(!hollowRelayBlock(b)||!hollowEligible(p)||!visibleBlock(p,b.location,.35,4))return false;if(relayControl(b,P.objects)==='plate'){if(hollowProgress(p)?.phase!=='new'){sendReadable(p,'ここの仕掛けはもう動かしたね。');return true}const controlShelf=same(b,P.objects.cargo_789_123);const ok=holdSummonOnPlate(world,p,{x:plate[0]+.5,y:plate[1],z:plate[2]+.5},controlShelf?{maxOwnerDistance:9.5}:undefined);sendReadable(p,ok?'相棒に板の上で45秒待ってもらう。もう一つの灯をともそう。':'相棒を近くへ呼び、東の操作棚をタップしよう。二人で協力してもよい。');return true}sendReadable(p,'二つの灯が同時にともると、奥の扉が開く。壁と床にある仕掛けを観察しよう。 板の東にある操作棚をタップすると、相棒に合図できる。');return true}
 export function hollowRelayStatus(){return {ready:ready(),gate:gateState(),physical:ready()?physical():null,stats:{...stats}}}
 const walk=new Map(P.walk.map(([x,z,y])=>[x+','+z,y]));
 export function hollowProtected(x,dim){if(!ready()||!over(dim))return false;const floor=walk.get(x.x+','+x.z);if(x.x>=762&&x.x<=826&&x.z>=106&&x.z<=143&&x.y>=-60&&x.y<=-47)return true;return Object.values(P.objects).some(a=>x.x===a[0]&&x.y===a[1]&&x.z===a[2])}

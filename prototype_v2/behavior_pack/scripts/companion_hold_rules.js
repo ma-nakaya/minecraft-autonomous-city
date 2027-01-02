@@ -3,7 +3,7 @@
 export function arrivedHoldWaypoint(a,b){return !!a&&!!b&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.12;}
 
 // Native thin weight plates occupy the foot cell, unlike our custom full-block plates.
-export const nativeHoldPlate=t=>t==='minecraft:light_weighted_pressure_plate';
+export const nativeHoldPlate=t=>t==='minecraft:light_weighted_pressure_plate'||t==='minecraft:stone_pressure_plate';
 const CUSTOM_HOLD_PLATES=new Set(['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:north_plate_off','lanternmap:north_plate_on']);
 export const holdPlateType=(foot,floor)=>nativeHoldPlate(foot)||CUSTOM_HOLD_PLATES.has(floor);
 

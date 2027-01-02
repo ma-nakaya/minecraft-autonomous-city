@@ -22,3 +22,6 @@ export function witnessLoss(s,who,{devicePowered,captiveChanged,seen,inArena}){
  if(!['disaster','escape'].includes(s?.phase)||!s.members.includes(who)||!devicePowered||!captiveChanged||!seen||!inArena)return null;
  return s.proof.includes(who)?s:{...s,proof:[...s.proof,who]};
 }
+
+// Exact designated physical room controls only, not arbitrary pressure plates.
+export function relayControl(block,objects){if(!block?.location||!objects)return null;const match=a=>a?.length===3&&a[0]===block.location.x&&a[1]===block.location.y&&a[2]===block.location.z;return match(objects.relay_clue)&&block.typeId==='lanternmap:survey_tag'?'clue':(match(objects.hold_plate)&&block.typeId==='minecraft:stone_pressure_plate'||match(objects.plate_lamp)&&['minecraft:redstone_lamp','minecraft:lit_redstone_lamp'].includes(block.typeId)||match(objects.cargo_789_123)&&block.typeId==='lanternmap:home_cargo_shelf')?'plate':null}

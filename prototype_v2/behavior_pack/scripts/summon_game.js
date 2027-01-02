@@ -368,8 +368,9 @@ function civicTick(world,d,e,p,c,now){const h=civicWork.get(c.id);if(!h)return f
  h.arrived=false;harvestPose(e,false);routedMove(d,e,c,h.target,now,false,.35);return true
 }
 export function harvestPartnerStatus(){return [...civicWork].map(([id,h])=>({id,target:h.target,arrived:h.arrived,until:h.until}))}
-export function holdSummonOnPlate(world,p,target){
- if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
+// A remote physical control may explicitly allow a slightly longer approach only after its caller validates exact location and visibility.
+export function holdSummonOnPlate(world,p,target,{maxOwnerDistance=4.5}={}){
+ if(!validSummonPlayer(p)||!Number.isFinite(maxOwnerDistance)||maxOwnerDistance<4.5||maxOwnerDistance>10||gap(p.location,target)>maxOwnerDistance)return false;
  try{const r=getActiveSummon(world,p);if(!r.ok||!r.creature)return false;const c=r.creature,d=p.dimension;
   if(!holdPlateType(typeAt(d,target),typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
   const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;

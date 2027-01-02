@@ -6,6 +6,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 最新の実装記録: [v0.152.0 北の浜の岩礁探索と相棒の階段追従](prototype_v2/docs/REEF_ROUTE_V1520.md)。
 最新の実装記録: [v0.155.0 地上港の古い桟橋と霞野への冒険導線](prototype_v2/docs/SIGNAL_JETTY_V1540.md)。
+最新の実装記録: [v0.162.0 空洞遺跡・相棒と弓の連携](prototype_v2/docs/HOLLOW_COMPANION_V1620.md)。
 最新の実装記録: [v0.161.0 カエリの里の弓矢の現地取得](prototype_v2/docs/KAYERI_ARCHERY_V1610.md)。
 最新の実装記録: [v0.160.0 MuseのUI変更のレビューと修正](prototype_v2/docs/MUSE_UI_REVIEW_V1600.md)。
 最新の実装記録: [v0.159.0 古い荷車工房の実アイテム報酬](prototype_v2/docs/PHYSICAL_TREASURE_V1590.md)。
