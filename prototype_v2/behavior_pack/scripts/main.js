@@ -12,6 +12,7 @@ import {outpostScoutStatus,outpostHostiles} from './outpost_scout.js';
 import {hollowEncounterStatus,hollowHostiles,hollowStoryBlock,hollowStoryTap} from './hollow_encounter.js';
 import {hollowRelayStatus,hollowProtected,hollowRelayBlock,hollowRelayTap,hollowHoldControl} from './hollow_relay.js';
 import {kayeriLifeSummary,kayeriLifeStatus} from './kayeri_life.js';
+import {meadowLifeSummary,meadowLifeStatus} from './meadow_life.js';
 import {kayeriStatus,kayeriResidentTap,kayeriBlock,kayeriTap,kayeriProtected} from './kayeri.js';
 import {signalJettyInstall,signalJettyStatus,signalJettyProtected} from './signal_jetty.js';
 import {waterworksTrackInstall,waterworksTrackStatus,waterworksTrackProtected} from './waterworks_track.js';
@@ -122,7 +123,7 @@ import {trialBlock,trialTap,trialCue,trialSummary,trialStatus,trialInstallStep,t
 import {beginRegionInstall,regionStatus,regionBlock,regionTap,regionCue,regionSummary} from "./region.js";
 import {DRAIN_PLAN} from "./drain_plan.js";
 import {clockStatus,clockSummary} from "./dayclock.js";
-import {forageBlock,fieldTap,fieldCue,fieldStatus,fieldSummary,highlandFieldStatus,outpostFieldStatus} from "./forage.js";
+import {forageBlock,fieldTap,fieldCue,fieldStatus,fieldSummary,highlandFieldStatus,outpostFieldStatus,meadowFieldStatus} from "./forage.js";
 import {beginCrossing,crossingStep,advanceCrossing} from "./crossing.js";
 import {emitWorkParticles} from "./work_particles.js";
 import {selectChatTarget} from "./chat_route.js";
@@ -420,6 +421,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'puzzle_health'&&isServerEvent(ev))system.run(()=>log('puzzle health '+JSON.stringify(puzzleHealthReport({trial:trialStatus,sluice:sluiceStatus,sluiceMech:sluiceMechStatus,cistern:cisternStatus,pump:springPumpStatus,relay:hollowRelayStatus,finale:finalStatus,guide:sluiceGuideStatus},Date.now()))));
  if(ev.id===NS+'hollow_encounter_status'&&isServerEvent(ev))system.run(()=>log('hollow encounter status '+JSON.stringify(hollowEncounterStatus())));
  if(ev.id===NS+'outpost_field_status'&&isServerEvent(ev))system.run(()=>log('outpost field status '+JSON.stringify(outpostFieldStatus())));
+if(ev.id===NS+'meadow_field_status'&&isServerEvent(ev))system.run(()=>log('meadow field status '+JSON.stringify(meadowFieldStatus())));
  if(ev.id===NS+'outpost_status'&&isServerEvent(ev))system.run(()=>log('outpost status '+JSON.stringify(outpostStatus())));
  if(ev.id===NS+'outpost_scout_status'&&isServerEvent(ev))system.run(()=>log('outpost scout status '+JSON.stringify(outpostScoutStatus())));
  if(ev.id===NS+'hollow_relay_status'&&isServerEvent(ev))system.run(()=>log('hollow relay status '+JSON.stringify(hollowRelayStatus())));
@@ -429,6 +431,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'eastway_life_install'&&isServerEvent(ev))system.run(()=>log('eastway life install '+eastwayLifeInstall()));
  if(ev.id===NS+'eastway_life_status'&&isServerEvent(ev))system.run(()=>log('eastway life status '+JSON.stringify(eastwayLifeStatus())));
  if(ev.id===NS+'kayeri_life_status'&&isServerEvent(ev))system.run(()=>log('kayeri life status '+JSON.stringify(kayeriLifeStatus())));
+if(ev.id===NS+'meadow_life_status'&&isServerEvent(ev))system.run(()=>log('meadow life status '+JSON.stringify(meadowLifeStatus())));
  if(ev.id===NS+'spring_life_status'&&isServerEvent(ev))system.run(()=>log('spring life status '+JSON.stringify(springLifeStatus())));
  if(ev.id===NS+'family_inquiry_install'&&isServerEvent(ev))system.run(()=>log('family inquiry install '+inquiryInstall()));
  if(ev.id===NS+'family_inquiry_status'&&isServerEvent(ev))system.run(()=>log('family inquiry status '+JSON.stringify(inquiryStatus())));
@@ -993,7 +996,7 @@ configureTitleObserver(dropMinimapOwnership);
 const fieldBag=installFieldBag({openForms,blocked:p=>introActive(p)||hasBattleDisplay(p)});
 const travelerMap=installTravelerMap({openForms,blocked:introActive,minimap:{enabled:minimapEnabled,set:setMinimapEnabled}});
 installMinimap({snapshot:travelerMapSnapshot,blocked:p=>introActive(p)||hasBattleDisplay(p)||openForms.has('player:'+p.name)});
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+springLifeSummary(p)+kayeriLifeSummary(p)+mirrorLakeSummary(p)+windridgeLifeSummary(p)+springPumpSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+towaWaterworkSummary(p)+oldSettlementSummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+meadowLifeSummary(p)+springLifeSummary(p)+kayeriLifeSummary(p)+mirrorLakeSummary(p)+windridgeLifeSummary(p)+springPumpSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+towaWaterworkSummary(p)+oldSettlementSummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==='導入を見る'){replayIntro(p);return}
