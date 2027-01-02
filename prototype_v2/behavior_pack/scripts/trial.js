@@ -116,7 +116,7 @@ try{system.beforeEvents.startup.subscribe(ev=>ev.blockComponentRegistry.register
 function intro(p){
  const s=personal(p,world);if(s!==null)return s;
  const v=freshPersonal();if(!savePersonal(p,v,world))return undefined;
- say(p,"あなたは忘れられた土地を地図に刻む旅人。持つ地図には、行き先の消えた印が残る。南の継ぎ手の石碑で、その印の意味を確かめよう。");
+ // Do not interrupt the opening or derail the novice route; a trial hint is shown when its physical board is tapped.
  return v;
 }
 const rewardKey=r=>r.who+'|'+r.gen+'|'+r.cid;

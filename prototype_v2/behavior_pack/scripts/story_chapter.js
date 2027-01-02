@@ -220,7 +220,7 @@ export function handleStoryChat(world,player,message){
     (role==="mitsu"?" ミツは全面開通ではなく、少量の物資を運ぶ荷さばき台を検討する。":" 工房のミツにも伝えると、小規模な開拓を検討できる。");
   }
   if(changed)save(world,s);
-  if(cmd==='witness:nagi'&&stationReport(world,player.name,nearbyResident(player,'nagi')))text='ナギ：この荷札……父が使っていた印だ。父は突然姿を消した。探してくれる？ 古い荷運び場にも父の手がかりが残っているかもしれない。';
+  if(cmd==='witness:nagi'&&stationReport(world,player.name,nearbyResident(player,'nagi')))text='ナギ：この荷札……父が使っていた印だ。父は突然姿を消した。探してくれる？ 古い荷運び場にも父の手がかりが残っているかもしれない。 ひとりで歩くと危ない。相棒を仲間にしてから出発しよう。';
   send(player,text);
   return true;
  }catch{send(player,"物語の記録を確定できなかった。保存状況を確認してから再度試そう。");return true}

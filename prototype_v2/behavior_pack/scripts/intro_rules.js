@@ -3,6 +3,8 @@
 const vec=(x,y,z)=>({x,y,z});
 export const INTRO_TICKS=260;
 export const FIRST_SWITCH=vec(-2.5,72.6,13.5);
+export const FIRST_TAG=vec(-3.5,72.75,13.5);
+export const introGuide=goal=>goal==='inspect'?{target:FIRST_TAG,subtitle:'光の下の札をしらべよう',action:'灯の下の荷札をタップ'}:goal==='report'?{target:FIRST_TAG,subtitle:'ナギに知らせよう',action:'ナギに荷札のことを知らせよう'}:goal==='light'?{target:FIRST_SWITCH,subtitle:'配達台の灯をつけよう',action:'配達台のスイッチをタップ'}:{target:FIRST_SWITCH,subtitle:'最初の手がかりを探そう',action:'近くの光をしらべよう'};
 export const INTRO_SHOTS=Object.freeze([
  {at:0,end:70,location:vec(.5,83,20.5),to:vec(-.5,80,18.5),target:vec(.5,72.5,10.5),title:'メモリア',subtitle:'失われた世界'},
  {at:70,end:180,location:vec(-2.5,73.6,12.5),to:vec(-2.5,73.6,14.5),target:vec(-3.5,72.75,13.5),title:'消えゆく名前',subtitle:'この札に何が？'},
@@ -14,8 +16,8 @@ export function cameraRay(location,target){const dist=Math.hypot(location.x-targ
 export function introCameraSafe(shot,air){return [...cameraVolume(shot.location),...cameraRay(shot.location,shot.target)].every(air)}
 export function introSweepSafe(from,to,target,air){const n=Math.max(1,Math.ceil(Math.hypot(from.x-to.x,from.y-to.y,from.z-to.z)*8));for(let i=0;i<=n;i++)if(!introCameraSafe({location:lerp(from,to,i/n),target},air))return false;return true}
 export function introFrame(shot,age){const t=Math.max(0,Math.min(1,(age-shot.at)/(shot.end-shot.at)));return {...shot,location:lerp(shot.location,shot.to,t)}}
-export function finalIntroShot(p){const dx=FIRST_SWITCH.x-p.x,dz=FIRST_SWITCH.z-p.z,n=Math.hypot(dx,dz);if(n<.4)return null;return {...INTRO_SHOTS[2],location:vec(p.x-dx/n*1.05,p.y+2.25,p.z-dz/n*1.05),to:vec(p.x-dx/n*.15,p.y+1.65,p.z-dz/n*.15)}}
-export function finalRotation(p){const dx=FIRST_SWITCH.x-p.x,dz=FIRST_SWITCH.z-p.z,dy=FIRST_SWITCH.y-(p.y+1.65);return {x:-Math.atan2(dy,Math.hypot(dx,dz))*180/Math.PI,y:Math.atan2(-dx,dz)*180/Math.PI}}
+export function finalIntroShot(p,goal='light'){const g=introGuide(goal),dx=g.target.x-p.x,dz=g.target.z-p.z,n=Math.hypot(dx,dz);if(n<.4)return null;return {...INTRO_SHOTS[2],target:g.target,subtitle:g.subtitle,location:vec(p.x-dx/n*1.05,p.y+2.25,p.z-dz/n*1.05),to:vec(p.x-dx/n*.15,p.y+1.65,p.z-dz/n*.15)}}
+export function finalRotation(p,goal='light'){const t=introGuide(goal).target,dx=t.x-p.x,dz=t.z-p.z,dy=t.y-(p.y+1.65);return {x:-Math.atan2(dy,Math.hypot(dx,dz))*180/Math.PI,y:Math.atan2(-dx,dz)*180/Math.PI}}
 export const introIdentity=p=>typeof p?.name==='string'&&p.name.trim().length>0?p.name.normalize('NFC').toLowerCase():null;
 const hotbar=i=>Number.isInteger(i)&&i>=0&&i<=8;
 export function introRead(raw,who){if(raw===undefined)return null;try{const s=JSON.parse(raw);return s?.v===1&&s.who===who&&['started','done','skipped'].includes(s.phase)&&(s.permissions===undefined||typeof s.permissions.move==='boolean'&&typeof s.permissions.look==='boolean')&&(s.skip===undefined||hotbar(s.skip.slot)&&hotbar(s.skip.selected))?s:undefined}catch{return undefined}}

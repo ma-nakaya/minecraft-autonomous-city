@@ -23,20 +23,20 @@ function read(world,p){try{
  }catch{return null}}
 const glow=(p,q)=>{try{p.spawnParticle(NS+'opening_glint',{x:q.x+.5,y:q.y+1.1,z:q.z+.5})}catch{}};
 const phaseData={
- craft:{title:'相棒を呼ぶ笛を作る',detail:'広場の北東の作業台で、建材2個を縦に並べよう。',target:{x:3,z:10},site:'firstWorkbench'},
- materials:{title:'笛の材料を集める',detail:'落ち枝4本で建材1個。建材2個で結び笛。共同商店でも建材を買える。',target:{x:3,z:10},site:'firstWorkbench'},
- capture:{title:'メテと仲間になる',detail:'南西の草地へ。結び笛を手に持ち、見えるメテに近づいて笛を使おう。',target:{x:-11,z:27},site:'westOrchard'},
+ craft:{title:'相棒を呼ぶ笛を作る',detail:'広場の北東の旅人の作業台で、建材2個を縦に並べよう。',target:{x:3,z:10},site:'firstWorkbench'},
+ materials:{title:'笛の材料を集める',detail:'落ち枝4本で建材1個。建材2個で召喚の笛。共同商店でも建材を買える。',target:{x:3,z:10},site:'firstWorkbench'},
+ capture:{title:'草地の生き物を仲間にする',detail:'南西の草地へ。召喚の笛を手に持ち、小さな生き物に近づいて直接タップしよう。',target:{x:-11,z:27},site:'westOrchard'},
  food:{title:'食べてから相棒を呼ぶ',detail:'携帯食を食べるか、宿の休憩席で空腹を回復。笛を使うと空腹が減る。',target:null,site:'westInnGarden'},
- summon:{title:'笛を振って相棒を呼ぶ',detail:'広い場所で笛を持ち、空振りすると相棒を呼べるよ。',target:null,site:null}
+ summon:{title:'笛を振って相棒を呼ぶ',detail:'広場などの開けた場所で召喚の笛を持ち、空に向けて振ろう。',target:{x:.5,z:13.5},site:null}
 };
 export function noviceGuideGoal(world,p){const s=read(world,p);if(!s||!phaseData[s.phase])return null;const g=phaseData[s.phase];return {id:'novice_'+s.phase,title:g.title,detail:g.detail,target:g.target,command:null,site:g.site,phase:s.phase}}
 export function noviceGuideCue(world,p){
  const g=noviceGuideGoal(world,p);if(!g)return null;
- if(g.phase==='craft'){if(typeAt(p.dimension,bench)!==NS+'field_bench')return '工房の作業台で笛を作ろう';glow(p,bench);return gap(p.location,bench)<=4?'作業台：建材2個を縦に→結び笛':'広場の北東の作業台へ'}
- if(g.phase==='materials')return '建材2個を集めて結び笛を作ろう';
- if(g.phase==='capture'){try{const eco=readEcology(world),v=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&v.slot.zone==='starter'&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen&&gap(p.location,v.e.location)<=12&&canSee(p.dimension,p.location,v.e.location)).sort((a,b)=>gap(p.location,a.e.location)-gap(p.location,b.e.location))[0];if(v){glow(p,{...v.e.location,x:v.e.location.x-.5,z:v.e.location.z-.5});return selectedWhistle(p)?'メテに近づいて笛を使う！':'結び笛を手に持ってメテに近づこう'}}catch{}return '南西の草地にメテを探そう'}
+ if(g.phase==='craft'){if(typeAt(p.dimension,bench)!==NS+'field_bench')return '旅人の作業台で笛を作ろう';glow(p,bench);return gap(p.location,bench)<=4?'作業台：建材2個を縦に→召喚の笛':'広場の北東の旅人の作業台へ'}
+ if(g.phase==='materials')return '建材2個を集めて召喚の笛を作ろう';
+ if(g.phase==='capture'){try{const eco=readEcology(world),v=loadedWild(p.dimension).filter(v=>v.slot.species==='mete'&&v.slot.zone==='starter'&&eco.slots[v.slot.id].state==='alive'&&eco.slots[v.slot.id].gen===v.gen&&gap(p.location,v.e.location)<=12&&canSee(p.dimension,p.location,v.e.location)).sort((a,b)=>gap(p.location,a.e.location)-gap(p.location,b.e.location))[0];if(v){glow(p,{...v.e.location,x:v.e.location.x-.5,z:v.e.location.z-.5});return selectedWhistle(p)?'メテを直接タップして仲間にしよう':'召喚の笛を手に持ってメテに近づこう'}}catch{}return '南西の草地で小さな生き物を探そう'}
  if(g.phase==='food')return '食料を食べてから相棒を呼ぼう';
- if(g.phase==='summon')return '結び笛を持って空振り：相棒を呼ぶ';
+ if(g.phase==='summon')return p.location.z>=25?'広場など開けた場所で、笛を空に向けて振ろう':'召喚の笛を持って空振り：相棒を呼ぶ';
  return null
 }
 export function observeNoviceCompanion(world,p){try{const s=read(world,p);if(s?.phase!=='complete')return false;if(!completeNovice(world,p.name,s.ledger,!!s.companion))return false;sendReadable(p,'相棒と旅に出よう！ これで一緒に手がかりを探せる。');return true}catch{return false}}
