@@ -48,7 +48,7 @@ test('safe town, beginner meadow, ridge road and old return pad do not receive a
  for(let x=6.5;x<=21.5;x+=.5)assert.ok(ecologyClear(dim,r3,{x,y:71,z:27.25}),String(x));
  for(const s of [r3,r4])assert.ok(ecologyClear(dim,s,s),s.id);
 });
-test('Towa chase changes only west predators, retains acquired target and returns when it enters sanctuary',()=>{
+test('Towa chase retains acquired target and returns when it enters sanctuary; separate valley tuning',()=>{
  const r3=ECO_SLOTS.find(s=>s.id==='r3'),r1=ECO_SLOTS.find(s=>s.id==='r1');
  const from={x:7.5,y:71,z:27.25},outer={id:'A',pos:{x:20.5,y:71,z:27.25},visible:true};
  const acquired=chooseWildIntent(r3,from,[],0,100,[outer]);assert.equal(acquired.kind,'defend');assert.equal(acquired.risk,TOWA_FIELD_RISK.outer);
@@ -56,7 +56,8 @@ test('Towa chase changes only west predators, retains acquired target and return
  assert.equal(chooseWildIntent(r3,from,[],0,200,[outer,closer],acquired.track).target.id,'A');
  assert.equal(chooseWildIntent(r3,from,[],0,200,[hidden],acquired.track).kind,'investigate');
  assert.equal(chooseWildIntent(r3,from,[],0,200,[{...outer,pos:{x:14.5,y:71,z:25.5}}],acquired.track).kind,'return');
- assert.equal(predatorRisk(r1,{x:70.5,y:71,z:29.5}).speed,.43,'other regions unchanged');
+ assert.equal(predatorRisk(r1,{x:70.5,y:71,z:29.5}).speed,.51,'valley tuned separately');
+ const r7=ECO_SLOTS.find(s=>s.id==='r7');assert.equal(predatorRisk(r7,{x:194.5,y:59,z:-19.1}).speed,.43,'highland unchanged');
 });
 test('combat impulse is real velocity correction and full swept footprint; cannot cross a sanctuary or unloaded cell',()=>{
  const e={location:{x:7.5,y:71,z:27.25},v:{x:0,y:0,z:0},getVelocity(){return this.v},applyImpulse(i){this.v={x:this.v.x+i.x,y:0,z:this.v.z+i.z}},setRotation(){}};
