@@ -87,7 +87,7 @@ export function openingTap(world,p,block){
   const b=block.location,type=block.typeId;
   if(!(exact(b,TAG_POS)&&type===TAG_TYPE||exact(b,marker.proof[2][0])&&type===marker.proof[2][1]))return false;
   if(typeAt(p.dimension,b)!==type||!proof(p.dimension)||!near(p.location,marker.anchor,3.5)||!clearAt(p.dimension,marker.anchor)||!canSee(p.dimension,p.location,marker.anchor))return false;
-  if(openingPhase(world,p)!=='label'){sendReadable(p,'[灯のない地図] 荷札は手帳に記録済み。住民に話を聞ける。');return true}
+  if(openingPhase(world,p)!=='label'){sendReadable(p,'[メモリア] 荷札は手帳に記録済み。住民に話を聞ける。');return true}
   return inspectStoryMarker(world,p,'label');
  }catch{return false}
 }

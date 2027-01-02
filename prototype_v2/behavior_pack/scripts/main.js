@@ -884,7 +884,7 @@ function acceptPlayerSpeech(player,id,msg){
  queueDecision(id,e,s,actors)
 }
 // One concise initial orientation per join; no reward or progression mutation.
-try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【灯のない地図】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
+try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initialSpawn){system.run(()=>recoverIntro(p));return}system.runTimeout(()=>{try{if(!world.getDynamicProperty(INIT)||!world.getAllPlayers().some(q=>q.id===p.id))return;if(!applyPersonalReset(p))return;giveStarterToPlayer(p);migrateDrainDiscovery(world,p);if(beginIntro(p))return;const g=currentJourney(world,p);sendReadable(p,'【メモリア】'+(g.id==='label'?'あなたは旅の地図師。地図から消えた土地の謎を追おう。 ':'')+'次の目的：'+g.title+'。詳細は旅の手帳。')}catch{}},50)})}catch{}
 configureTitleObserver(dropMinimapOwnership);
 const travelerMap=installTravelerMap({openForms,blocked:introActive,minimap:{enabled:minimapEnabled,set:setMinimapEnabled}});
 installMinimap({snapshot:travelerMapSnapshot,blocked:p=>introActive(p)||hasBattleDisplay(p)||openForms.has('player:'+p.name)});
