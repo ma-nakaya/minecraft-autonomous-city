@@ -1,0 +1,14 @@
+let target169=null,death169=null;
+const dist169=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+const guard169=()=>es120().find(e=>e.getTags().some(t=>t===target169));
+const counts169=p=>{const c=p.getComponent('minecraft:inventory').container;let n={};for(let i=0;i<c.size;i++){const it=c.getItem(i);if(it&&[NS+'material_resin',NS+'watcher_leggings'].includes(it.typeId))n[it.typeId]=(n[it.typeId]??0)+it.amount}return n};
+const loot169=at=>dim().getEntities({type:'minecraft:item',location:at,maxDistance:5}).map(e=>({loc:e.location,item:e.getComponent('minecraft:item')?.itemStack})).filter(x=>x.item).map(x=>({loc:x.loc,type:x.item.typeId,n:x.item.amount}));
+world.afterEvents.entityDie.subscribe(ev=>{try{const e=ev.deadEntity;if(e.typeId===NS+'camp_watcher'&&e.getTags().includes(target169))death169={at:{...e.location},killer:ev.damageSource?.damagingEntity?.id??null,tag:target169}}catch{}});
+system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa169field')return;system.run(()=>{try{const op=ev.message,p=a120;
+ if(op==='gear'){const c=p.getComponent('minecraft:inventory').container,eq=p.getComponent('minecraft:equippable');c.setItem(5,new ItemStack(NS+'roadguard_spear',1));p.selectedSlotIndex=5;eq.setEquipment('Chest',new ItemStack(NS+'roadguard_coat',1));}
+ if(op==='approach'){const e=es120().find(e=>e.getTags().some(t=>t.startsWith('northlife:camp_0_0:')));if(!e)throw Error('registered club guard missing');target169=e.getTags().find(t=>t.startsWith('northlife:camp_0_0:'));const q=e.location,opts=[];
+  for(let x=Math.floor(q.x)-4;x<=Math.floor(q.x)+4;x++)for(let z=Math.floor(q.z)-4;z<=Math.floor(q.z)+4;z++){const at=floor120(x,z);if(at&&dist169(at,q)>=2&&dist169(at,q)<=3.1&&Math.abs(at.y-q.y)<.8&&canSee(dim(),at,q))opts.push(at)}
+  if(!opts.length)throw Error('no safe melee approach');opts.sort((a,b)=>a.x-b.x);loc120(p,opts[0]);e.setRotation({x:0,y:Math.atan2(-(p.location.x-e.location.x),p.location.z-e.location.z)*180/Math.PI});log('QA169_FIELD_APPROACH '+JSON.stringify({tag:target169,p:p.location,guard:e.location}));}
+ if(op==='attack'){const e=guard169();if(!e||death169)return;if(dist169(p.location,e.location)>3.4){p.navigateToLocation(e.location,1);return}p.stopMoving();p.lookAtLocation({...e.location,y:e.location.y+.7});log('QA169_FIELD_ATTACK '+p.useItemInSlot(p.selectedSlotIndex));}
+ if(op==='state'){const e=guard169(),s=northwoodLifeStatus();log('QA169_FIELD_STATE '+JSON.stringify({a:{hp:p.getComponent('minecraft:health').currentValue,loc:p.location,items:counts169(p)},b:{hp:b120.getComponent('minecraft:health').currentValue,loc:b120.location,items:counts169(b120)},target:target169,guard:e?{hp:e.getComponent('minecraft:health').currentValue,loc:e.location}:null,death:death169,loot:death169?loot169(death169.at):[],stats:s.stats,slot:s.slots.find(v=>v.id==='camp_0_0')}));}
+}catch(e){log('QA169_FIELD_ERROR '+e+' '+e.stack)}})});

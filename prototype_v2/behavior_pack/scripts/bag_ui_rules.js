@@ -10,6 +10,7 @@ export function armorKind(id){
  if(id==='lanternmap:valley_boots')return 'Feet';
  if(id==='lanternmap:tide_hood')return 'Head';
  if(id==='lanternmap:roadguard_coat')return 'Chest';
+ if(id==='lanternmap:watcher_leggings')return 'Legs';
  if(id==='minecraft:elytra')return 'Chest';
  if(typeof id!=='string')return null;
  const m=/^minecraft:(leather|chainmail|iron|golden|diamond|netherite|copper)_(helmet|chestplate|leggings|boots)$/.exec(id);

@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "lanternmap:watcher_leggings",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "lanternmap_watcher_leggings"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.lanternmap:watcher_leggings.name"
+      },
+      "minecraft:wearable": {
+        "slot": "slot.armor.legs",
+        "protection": 2
+      },
+      "minecraft:durability": {
+        "max_durability": 88
+      },
+      "minecraft:enchantable": {
+        "slot": "armor_legs",
+        "value": 8
+      }
+    }
+  }
+}

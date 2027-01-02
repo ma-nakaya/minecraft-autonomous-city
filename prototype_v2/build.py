@@ -96,6 +96,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_valley_boots.py")],cwd=h
 subprocess.run([sys.executable,str(here/"tools/generate_tide_hood.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_roadguard_coat.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_roadguard_spear.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_camp_loot.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_field_bag.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_memoria_battle_hud.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_memoria_bag_ui.py")],cwd=here,check=True)

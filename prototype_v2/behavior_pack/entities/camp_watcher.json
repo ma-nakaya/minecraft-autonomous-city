@@ -89,6 +89,9 @@
             }
           }
         ]
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/entities/camp_watcher.json"
       }
     },
     "events": {
