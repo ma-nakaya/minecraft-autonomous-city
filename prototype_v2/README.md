@@ -103,3 +103,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 - [ヨルガラの装備と戦闘役割（v0.117.0）](docs/CAMP_ROLES_V1170.md)
 
 - [風切りの丘（v0.118.0）](docs/WINDRIDGE_V1180.md)
+
+- [果樹園のハルが休憩所を建設 v0.119.0](docs/ORCHARD_CONSTRUCTION_V1190.md) / [世界ディレクター提案の契約](docs/WORLD_DIRECTOR_CONTRACT.md)：実資材の運搬・施工・検証。外部AI連携は次段階。
