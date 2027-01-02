@@ -32,7 +32,7 @@ export function relayTap(p,b){
  try{const s=read(),kind=relayStep(s,typeAt(d(),RELAY),floor());
   if(kind==="on")return report(p);
   if(kind!=="off"){sendReadable(p,"風見台の状態を確認中です。");return true}
-  if(!canActivate(seen(p),p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId)){sendReadable(p,"観測塔の石板と見晴らし台の記録を確認し、休み場の作業台で落ち枝・樹脂・光晶から風見のレンズを作ろう。");return true}
+  if(!canActivate(seen(p),p.getComponent("minecraft:inventory")?.container?.getItem(p.selectedSlotIndex)?.typeId)){sendReadable(p,"観測塔の石板と見晴らし台の記録を確認し、休み場の作業台で落ち枝・樹脂・光る石から風見のレンズを作ろう。");return true}
   if(!save("activating")||step()!=="on"){sendReadable(p,"風見台の復旧を確認中です。");return true}
   try{d().spawnParticle(N+"opening_glint",{x:center.x,y:center.y+1,z:center.z})}catch{}
   console.log("[lanternmap] highland relay activated");return report(p);

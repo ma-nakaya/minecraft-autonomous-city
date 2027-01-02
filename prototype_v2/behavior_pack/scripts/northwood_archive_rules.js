@@ -28,11 +28,11 @@ export function archiveHintCode({phase,pressed,platePower,power,held,hasLamp}){
  return 'ready';
 }
 export const archiveHintText=Object.freeze({
- open:'灯がともった。開いた門の奥で航路図をタップしよう。',
+ open:'灯がともった。開いた門の奥でルート地図をタップしよう。',
  opening:'門が開いている途中だよ。少し待とう。',
  uncertain:'装置の状態を確認できないよ。',
  equip:'持ち物にある「香りランプ」を手に持って、レンズをタップしよう。',
- craft:'香りランプを作ろう。作業台でスズ草の花2＋ミズカゲ草の繊維2＋木の樹液1。またはカスミ花の花弁1＋コハク草の根1。',
+ craft:'香りランプを作ろう。作業台でスズ草の花2＋ミズカゲ草のせんい2＋木の樹液1。またはカスミ花のはなびら1＋コハク草の根1。',
  unknownInventory:'香りランプを手に持っているか確認しよう。',
  plate:'レンズの南にある重さ板を押そう。ひとりなら召喚獣を出し、重さ板をタップして待ってもらおう。',
  signal:'重さ板は押されている。灯に電気が届くまで少し待とう。届かなければ板から降り、もう一度乗ろう。',

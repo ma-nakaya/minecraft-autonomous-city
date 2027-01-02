@@ -1,0 +1,3 @@
+import {BAG_LABELS as labels171} from './bag_labels.js';
+import {readableText as text171} from './display_ja.js';
+system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa171text')return;system.run(()=>{try{const a=a135,b=b135;log('QA171_TEXT '+JSON.stringify({a:{goal:currentJourney(world,a),detail:text171(journeyText(world,a,1))},b:{goal:currentJourney(world,b),detail:text171(journeyText(world,b,1))},labels:Object.fromEntries(['material_veilflower','material_amberroot','scent_lantern','material_crystal','north_fiber','northwood_chart','lake_memory','valley_boots'].map(k=>[k,labels171[NS+k]]))}));}catch(e){log('QA171_ERROR '+e+' '+e.stack)}})});

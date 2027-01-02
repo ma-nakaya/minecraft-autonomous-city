@@ -1,4 +1,5 @@
 import {sendReadable} from './display_ja.js';
+import {BAG_LABELS as itemLabels} from './bag_labels.js';
 import {world,system,BlockVolume,ItemStack} from '@minecraft/server';
 import {EAST_PLAN as P,EAST_SHA as SHA} from './east_plan.js';
 import {oceanReady,groundMode} from './ocean.js';
@@ -39,7 +40,7 @@ system.runInterval(()=>{
 },1);
 const markers=new Map(P.markers.map(x=>[x.id,x])),plantIds=[...new Set(P.plants.map(x=>x.species))],markerIds=[...markers.keys()];
 const labels={crossroad:'霞野の道標',supply:'旧荷継ぎ小屋',gate:'香灯の門',archive:'灯塔の記録',veilflower:'薄霞花',amberroot:'琥根草'};
-const textFor={crossroad:'北東の旧荷継ぎ小屋には、ここを通った荷運びの者たちの記録が残る。街道の灯りをたどろう。',supply:'霧を照らすランプを作ろう。北の木立と小屋の西にカスミ花、南東の斜面にコハク草がある。花弁1個と根1個を小屋の作業台で組み合わせる（並べ方自由）。できるのは香りランプ。東の信号塔へ持っていこう。',archive:'地上の信号塔は、かつて風渡り台の荷を受け取る人々が交代で守っていた。途絶えた道を使えるようにした。'};
+const textFor={crossroad:'北東の旧荷継ぎ小屋には、ここを通った荷運びの者たちの記録が残る。街道の灯りをたどろう。',supply:'霧を照らすランプを作ろう。北の木立と小屋の西にカスミ花、南東の斜面にコハク草がある。はなびら1個と根1個を小屋の作業台で組み合わせる（並べ方自由）。できるのは香りランプ。東の信号塔へ持っていこう。',archive:'地上の信号塔は、かつて風渡り台の荷を受け取る人々が交代で守っていた。途絶えた道を使えるようにした。'};
 const same=(b,x)=>b?.location?.x===x.x&&b.location.y===x.y&&b.location.z===x.z&&b.typeId===x.block;
 const findMarker=b=>P.markers.find(x=>same(b,x)),findPlant=b=>P.plants.find(x=>same(b,x));
 const pos=a=>({x:a[0],y:a[1],z:a[2]});
@@ -83,7 +84,7 @@ function harvest(p,x){
  const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return false;
  if(!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(a=>!a||a.typeId===x.item&&a.amount<64)){sendReadable(p,'持ち物に空きを作ってね。');return true}
  try{if(!consume(p.dimension,x,'player',()=>!inv.addItem(new ItemStack(x.item,1)))){sendReadable(p,'採取できないか、結果の確認が必要です。');return true}
-  mark(p,'plants',x.species);sendReadable(p,'採取：'+labels[x.species]+' ×1');try{p.spawnParticle(NS+'opening_glint',center(x))}catch{}
+  mark(p,'plants',x.species);sendReadable(p,'採取：'+(itemLabels[x.item]??labels[x.species])+' ×1');try{p.spawnParticle(NS+'opening_glint',center(x))}catch{}
   console.log('[lanternmap] east harvest '+x.id);return true
  }catch{warn(x.id);sendReadable(p,'採取を確認できません。再付与はしません。');return true}
 }

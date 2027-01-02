@@ -34,7 +34,7 @@ function brake(e){try{if(living(e)){const v=e.getVelocity();e.applyImpulse({x:-v
 function lakeIntro(p,d){
  try{const key=K+'.visited.'+encodeURIComponent(owner(p));if(!owner(p)||world.getDynamicProperty(key)!==undefined)return;
  const a=p.location;if(![[0,0],[-2,0],[2,0],[0,-2],[0,2]].some(([x,z])=>water(typeAt(d,{x:a.x+x,y:-56,z:a.z+z}))))return;
- const who=owner(p);world.setDynamicProperty(key,who);if(world.getDynamicProperty(key)===who)sendReadable(p,'水鏡の湖：浅瀬から潜ると、魚の群れと湖底の真珠貝が見つかる。息がなくなる前に水面に戻ろう。');
+ const who=owner(p);world.setDynamicProperty(key,who);if(world.getDynamicProperty(key)===who)sendReadable(p,'水鏡の湖：浅瀬から潜ると、魚の群れと湖底のしんじゅ貝が見つかる。息がなくなる前に水面に戻ろう。');
  }catch{}
 }
 function seeFish(p,d){try{
@@ -88,7 +88,7 @@ function recoverShell(d,n,s,p){if(!s||s.phase!=='pending'||owner(p)!==s.claim.ow
  if(t===NODE){const b=d.getBlock(n);if(!b||b.typeId!==NODE)return false;b.setType(BARE);if(typeAt(d,n)!==BARE||!wetAbove(d,n))return false}
  if(phase==='before'&&!editSlot(inv,{slot:s.claim.slot,item:s.claim.after})){mark(n.id,'inventory uncertain');return false}
  if(claimPhase(s.claim,sig(inv,s.claim.slot))!=='after'||!save(shellKey(n),finishHarvest(s))){mark(n.id,'save uncertain');return false}
- stats.harvests++;mark(n.id,'wait');sendReadable(p,'採取：湖の真珠貝 ×1');return true;
+ stats.harvests++;mark(n.id,'wait');sendReadable(p,'採取：湖のしんじゅ貝 ×1');return true;
 }
 system.runInterval(()=>{if(!ready())return;const t=Date.now(),d=dim(),ps=world.getAllPlayers(),near=ps.filter(nearLake),now=Date.now();
  if(!near.length)return;
@@ -101,11 +101,11 @@ system.runInterval(()=>{if(!ready())return;const t=Date.now(),d=dim(),ps=world.g
  const ms=Date.now()-t;stats.harvestMaxMs=Math.max(stats.harvestMaxMs,ms);if(ms>40)stats.over40++
 },20);
 function claimRelic(p){const who=owner(p),k=K+'.relic.'+encodeURIComponent(who??''),inv=inventory(p);let s=relicRecord(world.getDynamicProperty(k),who);if(!s||!inv){sendReadable(p,'記録を確認できないよ。');return true}
- if(s.phase==='done'){sendReadable(p,'水鏡の記録片：測量士の名前だけ、文字が消えている。');return true}
+ if(s.phase==='done'){sendReadable(p,'水鏡の記録のかけら：測量士の名前だけ、文字が消えている。');return true}
  if(s.phase==='new'){const slot=Array.from({length:inv.size},(_,i)=>sig(inv,i)).findIndex(x=>x===null);if(slot<0){sendReadable(p,'持ち物に空きが必要だよ。');return true}s={...s,phase:'reserved',slot};if(!save(k,s))return true}
  let item=sig(inv,s.slot);if(s.phase==='reserved'){if(item!==null){sendReadable(p,'持ち物の受け取り場所を空けよう。');return true}s={...s,phase:'pending'};if(!save(k,s)||!editSlot(inv,{slot:s.slot,item:{type:MEM,amount:1}}))return true;item=sig(inv,s.slot)}
- if(item?.type!==MEM||item.amount!==1){sendReadable(p,'記録片の受け取りを確認中。重複して渡さないよ。');return true}
- if(save(k,{v:1,who,phase:'done'})){stats.relics++;sendReadable(p,'【発見】水鏡の記録片。湖底の測量板には、地名と、消えた人の名の跡があった。')}return true
+ if(item?.type!==MEM||item.amount!==1){sendReadable(p,'記録のかけらの受け取りを確認中。重複して渡さないよ。');return true}
+ if(save(k,{v:1,who,phase:'done'})){stats.relics++;sendReadable(p,'【発見】水鏡の記録のかけら。湖底の測量板には、地名と、消えた人の名の跡があった。')}return true
 }
 function visible(p,n){try{return underwaterTarget(p.getHeadLocation(),n,q=>typeAt(p.dimension,q))}catch{return false}}
 const relicAt=b=>b?.typeId===RELIC&&lakeCoord(b.location)===lakeCoord(P.relic);
@@ -113,12 +113,12 @@ export function mirrorLakeBlock(b){return !!b&&ready()&&over(b.dimension)&&(node
 export function mirrorLakeTap(p,b){if(!mirrorLakeBlock(b)||!eligible(p))return false;const n=nodes.get(lakeCoord(b.location))??P.relic;if(!visible(p,n)||!wetAbove(p.dimension,n))return false;if(relicAt(b))return claimRelic(p);
  try{const d=p.dimension,s=readShell(n),inv=inventory(p);if(!s||!inv){sendReadable(p,'採取の記録を確認できないよ。');return true}
   if(s.phase==='pending'){if(s.claim.owner===owner(p))recoverShell(d,n,s,p);else sendReadable(p,'ほかの人の採取を確認中だよ。');return true}
-  if(s.phase!=='ready'||b.typeId!==NODE){sendReadable(p,'真珠貝はまだ育っていないよ。');return true}
+  if(s.phase!=='ready'||b.typeId!==NODE){sendReadable(p,'しんじゅ貝はまだ育っていないよ。');return true}
   const plan=planHarvest(Array.from({length:inv.size},(_,i)=>sig(inv,i)),owner(p),n.item),next=reserveHarvest(s,plan,Date.now());if(!next){sendReadable(p,'持ち物に空きが必要だよ。');return true}
   if(save(shellKey(n),next)&&!recoverShell(d,n,next,p))sendReadable(p,'採取を確認中。少し待ってね。');return true
  }catch{mark(n.id,'tap unavailable');return true}
 }
-export function mirrorLakeCue(p){if(!nearLake(p))return null;for(const n of [...P.shells,P.relic])if(ds(p.location,center(n))<5&&visible(p,n)){const t=typeAt(p.dimension,n);if(t===NODE)return '真珠貝：タップで採取';if(t===BARE)return '真珠貝：育つまで待とう';if(t===RELIC)return '沈んだ記録板：タップで調べる'}return null}
-export function mirrorLakeSummary(p){try{const who=owner(p);if(!who)return '';const labels=['minnow','ray'].filter(k=>world.getDynamicProperty(obsKey(p,k))===who).map(k=>LABEL[k]);const r=relicRecord(world.getDynamicProperty(K+'.relic.'+encodeURIComponent(who)),who);return (labels.length?'\n水鏡の湖で観察：'+labels.join('、'):'')+(world.getDynamicProperty(K+'.visited.'+encodeURIComponent(who))===who&&r?.phase!=='done'?'\n水鏡の湖：浅瀬から湖底を調べよう。':'')+(r?.phase==='done'?'\n水鏡の記録片：湖底の測量板。地名の隣から、人の名前だけ消えていた。':'')}catch{return ''}}
+export function mirrorLakeCue(p){if(!nearLake(p))return null;for(const n of [...P.shells,P.relic])if(ds(p.location,center(n))<5&&visible(p,n)){const t=typeAt(p.dimension,n);if(t===NODE)return 'しんじゅ貝：タップで採取';if(t===BARE)return 'しんじゅ貝：育つまで待とう';if(t===RELIC)return '沈んだ記録板：タップで調べる'}return null}
+export function mirrorLakeSummary(p){try{const who=owner(p);if(!who)return '';const labels=['minnow','ray'].filter(k=>world.getDynamicProperty(obsKey(p,k))===who).map(k=>LABEL[k]);const r=relicRecord(world.getDynamicProperty(K+'.relic.'+encodeURIComponent(who)),who);return (labels.length?'\n水鏡の湖で観察：'+labels.join('、'):'')+(world.getDynamicProperty(K+'.visited.'+encodeURIComponent(who))===who&&r?.phase!=='done'?'\n水鏡の湖：浅瀬から湖底を調べよう。':'')+(r?.phase==='done'?'\n水鏡の記録のかけら：湖底の測量板。地名の隣から、人の名前だけ消えていた。':'')}catch{return ''}}
 export function mirrorLakeProtected(q,d){return !!q&&over(d)&&(site.ready()||site.read()?.phase==='installing')&&protectedCells.has(lakeCoord(q))}
 export function mirrorLakeStatus(){const d=dim();return {site:site.status(),foundationVariants:naturalVariants.size,depth:P.depthCounts,waterColumns:P.waterColumns,samples:samples(d),shells:P.shells.map(n=>({id:n.id,type:typeAt(d,n),state:readShell(n),health:health.get(n.id)??'unobserved'})),relic:typeAt(d,P.relic),stats:{...stats},slots:P.slots.map(s=>({id:s.id,kind:s.kind,state:readFish(s),health:health.get(s.id)??'unobserved',loc:living(active.get(s.id))?active.get(s.id).location:null})),entities:Object.keys(TYPES).flatMap(k=>d.getEntities({type:TYPES[k],location:CENTER,maxDistance:45}).filter(living).map(e=>({type:e.typeId,tag:e.getTags(),loc:e.location,hp:e.getComponent('minecraft:health').currentValue}))) }}

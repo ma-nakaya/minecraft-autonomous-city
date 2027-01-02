@@ -18,7 +18,7 @@ function advance(p,op){try{const s=groundChapterProgress(p),k=chapterKey(p.name)
 // Only called after actual camp investigation and its save, or a verified village
 // resident identity/near conversation. This module never grants items or moves people.
 export function chapterArchive(p){const s=groundChapterProgress(p);if(!s)return false;if(!s.archive&&!advance(p,'archive'))return false;return true}
-export function chapterCamp(p){const s=groundChapterProgress(p);if(!s?.archive)return false;if(['new','archive'].includes(s.phase)&&!advance(p,'camp'))return false;sendReadable(p,'古い書付：忘れられた名前は「巡り」へ返す。名を残そうとする者は、南の宿を訪ねよ。');sendReadable(p,'航路図にない集落の話と関係があるかもしれない。風麦の休憩宿のルナなら、旅人のことを知っている。');return true}
+export function chapterCamp(p){const s=groundChapterProgress(p);if(!s?.archive)return false;if(['new','archive'].includes(s.phase)&&!advance(p,'camp'))return false;sendReadable(p,'古い書付：忘れられた名前は「巡り」へ返す。名を残そうとする者は、南の宿を訪ねよ。');sendReadable(p,'ルート地図にない集落の話と関係があるかもしれない。風麦の休憩宿のルナなら、旅人のことを知っている。');return true}
 export function chapterWitnessAvailable(p){return groundChapterProgress(p)?.phase==='camp'}
 export function chapterWitness(p){if(!advance(p,'witness'))return false;sendReadable(p,'ルナ：昔、何人かの旅人が宿に来た。でも、その人たちの名前だけが帳面から消えたの。最後に泊まった人が「巡り」という言葉を残していった。');sendReadable(p,'ルナ：忘れた方が楽だと言う人もいる。でも私は、覚えていることを書き残すよ。その人たちはヨシの沼の古い水路を調べていた。何が起きたか、見てきて。');return true}
 
