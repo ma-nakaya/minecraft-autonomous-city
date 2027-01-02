@@ -1,3 +1,4 @@
+import {storyTitleActive} from './story_title.js';
 import {readableActionBar,readableTitle,readableText} from './display_ja.js';
 import {richBattleHud,hudPacket} from './battle_hud_rules.js';
 import {world,system} from "@minecraft/server";
@@ -22,17 +23,17 @@ function tick(){
   const previous=sessions.get(p.id),now=system.currentTick,available=playable(p)?[...frames.values()].filter(x=>now-x.at<=12).map(x=>x.rows.get(p.id)).filter(Boolean):[];
   const decision=advanceDisplay(previous,available);
   try{
-   if(decision.clear){try{p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0})}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
+   if(decision.clear){try{if(!storyTitleActive(p))p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0})}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
    if(!decision.state)continue;
-   const introUntil=decision.start?now+44:previous?.introUntil??now,rich=richBattleHud(p)&&now>=introUntil;
-   if(decision.start){readableTitle(p,decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
+   const introUntil=decision.start?now+44:previous?.introUntil??now,story=storyTitleActive(p),rich=!story&&richBattleHud(p)&&now>=introUntil;
+   if(decision.start){if(!story)readableTitle(p,decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
    if(rich){
     const hud=decision.hud,packet=hudPacket(hud.hp,hud.max,readableText(hud.heading));
     if(packet){if(previous?.hudTitle!==packet.title||previous?.hudMarker!==packet.subtitle||now-(previous.hudAt??0)>=30){p.onScreenDisplay.setTitle(packet.title,{subtitle:packet.subtitle,fadeInDuration:0,stayDuration:45,fadeOutDuration:0});stats.richFrames++;decision.hudAt=now}else decision.hudAt=previous.hudAt;
      // Keep warnings and a small numeric fallback even in rich mode.
      readableActionBar(p,hud.warning||hud.heading);decision.hudTitle=packet.title;decision.hudMarker=packet.subtitle
     }else readableActionBar(p,decision.line);
-   }else {if(previous?.hudMarker&&!decision.start)p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0});readableActionBar(p,decision.line)}
+   }else {if(previous?.hudMarker&&!decision.start&&!story)p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0});readableActionBar(p,decision.line)}
    stats.bars++;
    sessions.set(p.id,{...decision.state,line:decision.line,starts:(previous?.starts??0)+(decision.start?1:0),introUntil,hudAt:decision.hudAt,hudTitle:decision.hudTitle,hudMarker:decision.hudMarker});
   }catch{stats.errors++;sessions.delete(p.id)}

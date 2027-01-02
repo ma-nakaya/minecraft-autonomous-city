@@ -4,7 +4,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 **現行の実装は [prototype_v2/](prototype_v2/) のみ。** 旧試作「七つの柱と乾く井戸」のコード・成果物・旧シナリオを現行ツリーから整理し、必要なゲーム設計だけ [継承アイデア](prototype_v2/docs/INHERITED_IDEAS.md) に取り込んだ。
 
-最新の実装検証: [v0.139.0 バッグと装備UI](prototype_v2/BAG_UI_V1390.md)。
+最新の実装検証: [v0.140.0 物語演出とHUD](prototype_v2/TITLE_PRIORITY_V1400.md)。
 
 ## 開発の入口
 

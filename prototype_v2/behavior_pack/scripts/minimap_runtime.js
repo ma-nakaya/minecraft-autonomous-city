@@ -1,3 +1,4 @@
+import {titleTicks} from './title_priority_rules.js';
 import {sampleMapTerrain} from './map_terrain.js';
 import {MAP_RADIUS,renderMiniRaster} from './map_raster.js';
 import {world,system} from '@minecraft/server';
@@ -8,8 +9,8 @@ import {typeAt} from './navigation.js';
 import {MINI_KEY,MINI_MARKER,miniPreference,miniCenter,miniCells,miniGrid,terrainClass,direction} from './minimap_rules.js';
 const active=new Map(),titleUntil=new Map(),faults=new Set(),stats={frames:0,rays:0,reads:0,unknown:0,maxBatchMs:0,slices:0,over40:0,skipped:0};
 const layer=p=>mapLayer(p.location,groundMode(p));
-export function dropMinimapOwnership(p,o){active.delete(p.id);const duration=[o?.fadeInDuration,o?.stayDuration,o?.fadeOutDuration].reduce((n,v)=>n+(Number.isFinite(v)?Math.max(0,v):0),0);titleUntil.set(p.id,system.currentTick+Math.max(10,duration||60))}
-function forget(p){const s=active.get(p.id);if(s?.owned)try{p.onScreenDisplay.clearTitle()}catch{}active.delete(p.id)}
+export function dropMinimapOwnership(p,o){active.delete(p.id);titleUntil.set(p.id,system.currentTick+titleTicks(o))}
+function forget(p){const s=active.get(p.id);if(s?.owned)try{p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0})}catch{}active.delete(p.id)}
 const prefKey=p=>{const who=principal(p.name);return who?MINI_KEY+'.'+encodeURIComponent(who):null};
 export function minimapEnabled(p){try{const k=prefKey(p);return !!k&&miniPreference(world.getDynamicProperty(k))}catch{return false}}
 export function setMinimapEnabled(p,on){try{const k=prefKey(p);if(typeof on!=='boolean'||!k)return false;world.setDynamicProperty(k,on);if(world.getDynamicProperty(k)!==on)return false;if(!on)forget(p);return true}catch{return false}}
