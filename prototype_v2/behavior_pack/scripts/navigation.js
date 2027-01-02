@@ -1,3 +1,4 @@
+import {nativeHoldPlate} from './companion_hold_rules.js';
 // Route planning uses verified map waypoints rather than arbitrary teleports; no vanilla AI scheduler.
 export function horizontal(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
 export function nearest(points,pos,max=Infinity){let key=null,best=max;for(const [k,p] of Object.entries(points)){const d=horizontal(pos,p)+Math.abs(pos.y-p.y)*3;if(d<=best){best=d;key=k}}return key}
@@ -17,7 +18,7 @@ export function typeAt(dim,p){try{return dim.getBlock({x:Math.floor(p.x),y:Math.
 function footY(y){return Math.floor(y+.06)}
 export function clearAt(dim,p){
  const y=footY(p.y),a=typeAt(dim,{...p,y}),b=typeAt(dim,{...p,y:y+1}),floor=typeAt(dim,{...p,y:y-1});
- return (AIR.has(a)||a==='minecraft:redstone_wire')&&AIR.has(b)&&!unsafe(floor)
+ return (AIR.has(a)||a==='minecraft:redstone_wire'||nativeHoldPlate(a))&&AIR.has(b)&&!unsafe(floor)
 }
 export function bodyClear(dim,p,r=.34){
  const y=footY(p.y),seen=new Set();

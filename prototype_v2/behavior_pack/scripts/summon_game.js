@@ -12,7 +12,7 @@ import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as h
 import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep,companionEgressTarget} from './companion_stairs.js';
-import {arrivedHoldWaypoint} from './companion_hold_rules.js';
+import {arrivedHoldWaypoint,nativeHoldPlate,holdPlateType,holdsExactPlate} from './companion_hold_rules.js';
 import {resolveCompanionDeath} from './companion_death_identity.js';
 import {TIDAL_SPECIES,tidalClear,tidalSpawn,tidalFollowGoal,tidalNext,tidalDistance,tidalLine} from './tidal_companion_rules.js';
 import {ENTITY as ABYSS_ENTITY} from './ocean_rules.js';
@@ -74,7 +74,7 @@ const hasWhistle=p=>inventoryWhistle(p);
 export function companionClear(d,species,p){
  if(species===TIDAL_SPECIES)return tidalClear(q=>typeAt(d,q),p);
  const r=width[species],h=height[species];if(!r||!h)return false;const seen=new Set(),y=Math.floor(p.y+.06);
- for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z}))&&!(k===0&&typeAt(d,{x,y:y+k,z})==='minecraft:redstone_wire'))return false}return true;
+ for(const dx of [-r,r])for(const dz of [-r,r]){const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);if(!FLOOR.has(typeAt(d,{x,y:y-1,z})))return false;for(let k=0;k<h;k++)if(!AIR.has(typeAt(d,{x,y:y+k,z}))&&!(k===0&&(typeAt(d,{x,y:y+k,z})==='minecraft:redstone_wire'||nativeHoldPlate(typeAt(d,{x,y:y+k,z})))))return false}return true;
 }
 function companionStep(d,species,from,to){return companionClear(d,species,to)&&stairSweep(q=>typeAt(d,q),from,to,width[species],height[species],FLOOR,AIR)}
 function spawnPoint(p,species){
@@ -370,12 +370,13 @@ export function harvestPartnerStatus(){return [...civicWork].map(([id,h])=>({id,
 export function holdSummonOnPlate(world,p,target){
  if(!validSummonPlayer(p)||gap(p.location,target)>4.5)return false;
  try{const r=getActiveSummon(world,p);if(!r.ok||!r.creature)return false;const c=r.creature,d=p.dimension;
-  if(!['lanternmap:sluice_plate_off','lanternmap:sluice_plate_on','lanternmap:trial_root_plate','lanternmap:north_plate_off','lanternmap:north_plate_on'].includes(typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
+  if(!holdPlateType(typeAt(d,target),typeAt(d,{...target,y:target.y-1}))||!companionClear(d,c.species,target))return false;
   const es=entities(d).filter(e=>bondTag(e)===c.id&&e.typeId===types[c.species]);if(es.length!==1||gap(es[0].location,target)>8||gap(es[0].location,p.location)>10)return false;
   const path=planWalk(d,es[0].location,target,{maxNodes:180});if(gap(es[0].location,target)>.38&&!path?.length)return false;
   cancelCivic(c.id,es[0],p,'収穫の手伝いを中断した。');forageLeads.delete(c.id);puzzleHolds.set(c.id,{owner:p.id,target:{...target},path:path??[],until:Date.now()+45000});routes.delete(c.id);return true
  }catch{return false}
 }
+export function summonHoldingPlate(world,p,target){try{const a=activeCompanion(world,p,12,false);return !!a&&holdPlateType(typeAt(p.dimension,target),typeAt(p.dimension,{...target,y:target.y-1}))&&holdsExactPlate(puzzleHolds.get(a.creature.id),p.id,target,a.entity.location,Date.now())}catch{return false}}
 function cancelForage(id,p,text){if(!forageLeads.has(id))return;forageLeads.delete(id);routes.delete(id);routeJobs.delete(id);if(text)say(p,text)}
 function forageTick(world,d,e,p,c,now){const h=forageLeads.get(c.id);if(!h)return false;
  const read=id=>{const v=world.getDynamicProperty('lanternmap:forage.v1.'+id);try{return v===undefined?null:JSON.parse(v)}catch{return null}};

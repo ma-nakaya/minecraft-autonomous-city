@@ -130,3 +130,7 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 ### v0.147.0 作業台の簡単クラフト
 - [QUICK_BENCH_V1470.md](../QUICK_BENCH_V1470.md)。quick_bench_rules.js は純粋な材料差分、quick_bench.js は実作業台・表示・読み戻し・個人の作業中記録。
 - tests/quick_bench_rules.test.js と tests/bds_first_quickcraft_fixture.js。隔離BDSに限りGameTest依存を追加して実行し、選択アダプターを実クライアントのフォーム操作と区別。実物の材料と実ブロックを検証する。iOSの視覚確認は未済。
+
+### v0.148.0 地下水路の相棒と弓矢
+- [TOWA_PARTNER_PUZZLE_V1480.md](../TOWA_PARTNER_PUZZLE_V1480.md)。towa_waterwork.js, summon_game.js, companion_hold_rules.js, navigation.js。実板・実矢・正規相棒の実位置・個別記録の判定を保つ。
+- tests/bds_first_towa_fixture.js は隔離専用。実初回ルートから単独/役割分担の実ブロックと個人証明まで検証。貸出棚は入口側からの直接操作可能、矢・板・証拠は室内に限定。

@@ -1,3 +1,4 @@
+import {holdSummonOnPlate,summonHoldingPlate} from './summon_game.js';
 import {tradeInventory,inventorySignature,writeInventorySlot} from './trade_inventory.js';
 import {world,system,ItemStack} from '@minecraft/server';
 import {TOWA_WATERWORK as P,TOWA_WATERWORK_KEY as K} from './towa_waterwork_plan.js';
@@ -11,7 +12,8 @@ const N='lanternmap:',G=N+'towa.waterwork.gate.v1',R=N+'towa.waterwork.player.v1
 const cells=new Set([...P.edits,...P.guards].map(a=>a.slice(0,3).join(',')));
 const [x0,y0,z0,x1,y1,z1]=P.bounds;
 const inside=p=>p&&p.x>=x0&&p.x<=x1+1&&p.y>=y0&&p.y<y1+1&&p.z>=z0&&p.z<=z1+1;
-const valid=p=>{try{return p?.typeId==='minecraft:player'&&p.isValid&&over(p.dimension)&&inside(p.location)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}};
+const visitor=p=>{try{return p?.typeId==='minecraft:player'&&p.isValid&&over(p.dimension)&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())}catch{return false}};
+const valid=p=>visitor(p)&&inside(p.location);
 const occupied=dim=>world.getAllPlayers().length>0||dim.getEntities({location:{x:-19,y:66,z:24},maxDistance:15}).some(e=>inside(e.location));
 const site=exactSite(P,{key:K,label:'towa waterwork action',prerequisite:tutorialReady,occupied,validate:dim=>typeAt(dim,q(P.target))==='minecraft:target'&&typeAt(dim,q(P.plate))==='minecraft:light_weighted_pressure_plate'&&P.gate.every(a=>typeAt(dim,q(a))===N+'metal')});
 export const towaWaterworkInstall=site.install,towaWaterworkReady=site.ready;
@@ -34,7 +36,7 @@ try{world.afterEvents.targetBlockHit.subscribe(ev=>{if(!site.ready()||!eq(ev.blo
  if(ev.source?.typeId==='minecraft:arrow')remember(owner(ev.source),ev.source);
  else if(valid(ev.source))for(const e of d().getEntities({type:'minecraft:arrow',location:q(P.target),maxDistance:2})){if(owner(e)?.id===ev.source.id){remember(ev.source,e);break}}
 })}catch{}
-const onPlate=p=>{const a=p.location,b=P.plate;return Math.floor(a.x)===b[0]&&Math.floor(a.z)===b[2]&&Math.abs(a.y-b[1])<.7};
+const onPlate=p=>{const a=p.location,b=P.plate;return (Math.floor(a.x)===b[0]&&Math.floor(a.z)===b[2]&&Math.abs(a.y-b[1])<.7)||summonHoldingPlate(world,p,{x:b[0]+.5,y:b[1],z:b[2]+.5})};
 function completeGate(g,f){
  if(g.phase==='sealed'){const n=gateTransition(g,f,'reserve');if(!n||!save(G,n))return false;g=n}
  if(g.phase==='opening'){
@@ -54,7 +56,7 @@ system.runInterval(()=>{const start=Date.now();try{
   completeGate(gate(),physical());shots.delete(k);
  }
  }catch{}finally{stats.maxMs=Math.max(stats.maxMs,Date.now()-start)}},1);
-export function towaWaterworkBlock(b){return site.ready()&&over(b?.dimension)&&((eq(b.location,P.evidence)&&b.typeId===N+'survey_tag')||(eq(b.location,P.loan)&&b.typeId===N+'home_cargo_shelf'))}
+export function towaWaterworkBlock(b){return site.ready()&&over(b?.dimension)&&((eq(b.location,P.evidence)&&b.typeId===N+'survey_tag')||(eq(b.location,P.loan)&&b.typeId===N+'home_cargo_shelf')||(eq(b.location,P.plate)&&b.typeId==='minecraft:light_weighted_pressure_plate'))}
 const LOAN=N+'towa.waterwork.loan.v1.';
 function loanRead(p){const v=raw(LOAN+encodeURIComponent(who(p)));if(v===undefined)return {v:1,who:who(p),phase:'new',items:[]};try{const s=JSON.parse(v);return s?.v===1&&s.who===who(p)&&['new','pending','done'].includes(s.phase)&&Array.isArray(s.items)&&s.items.length<=2&&s.items.every(x=>Number.isInteger(x.slot)&&x.slot>=0&&x.slot<36&&((x.type==='minecraft:bow'&&x.amount===1)||(x.type==='minecraft:arrow'&&x.amount===8)))&&new Set(s.items.map(x=>x.slot)).size===s.items.length?s:null}catch{return null}}
 export function towaLoan(p){const inv=tradeInventory(p),k=LOAN+encodeURIComponent(who(p));let s=loanRead(p);if(!inv||!s)return false;if(s.phase==='done')return true;
@@ -69,7 +71,8 @@ export function towaLoan(p){const inv=tradeInventory(p),k=LOAN+encodeURIComponen
  if(!save(k,{...s,phase:'done'}))return false;sendReadable(p,'整備用の弓と矢を受け取った。無くしたら作業台で作れる。');return true;
 }
 export function towaWaterworkTap(p,b){
- if(!towaWaterworkBlock(b)||!valid(p)||!visibleBlock(p,b.location,.35,4))return false;
+ if(!towaWaterworkBlock(b)||!visitor(p)||(!eq(b.location,P.loan)&&!valid(p))||!visibleBlock(p,b.location,.35,4))return false;
+ if(eq(b.location,P.plate)){const a=q(P.plate);const ok=holdSummonOnPlate(world,p,{x:a.x+.5,y:a.y,z:a.z+.5});sendReadable(p,ok?'相棒に重さ板の上で45秒待つよう頼んだ。':'重さで反応する板。相棒を近くへ連れて合図するか、仲間や重い物を使おう。');return true}
  if(eq(b.location,P.loan)){if(!towaLoan(p))sendReadable(p,'道具の貸出記録を確認できない。バッグを確認しよう。');else sendReadable(p,'整備用の道具棚。二本の回路は別々の力に反応する。');return true}
  const r=receipt(p);
  if(r?.phase==='read'){sendReadable(p,'古い整備記録：誰かが水路から名前を消す装置へ力を送っていた。谷向こうの旧宿場に同じ印がある。');return true}
@@ -78,7 +81,7 @@ export function towaWaterworkTap(p,b){
 }
 export function towaWaterworkStatus(){return {site:site.status(),physical:physical(),gate:gate(),stats:{...stats}}}
 
-export function towaWaterworkCue(p){try{if(!site.ready()||!valid(p))return null;for(const [a,title] of [[P.loan,'整備道具の棚：タップ'],[P.evidence,'古い整備記録：タップ']])if(visibleBlock(p,q(a),.35,3.2))return title;return null}catch{return null}}
+export function towaWaterworkCue(p){try{if(!site.ready()||!visitor(p))return null;for(const [a,title] of [[P.loan,'整備道具の棚：タップ'],[P.evidence,'古い整備記録：タップ'],[P.plate,'重さ板：タップで相棒に合図']])if((a===P.loan||valid(p))&&visibleBlock(p,q(a),.35,3.2))return title;return null}catch{return null}}
 
 export function towaWaterworkCanReport(p){return towaWaterworkProgress(p)?.phase==='read'}
 export function towaWaterworkReport(p,nagi){try{if(!towaWaterworkCanReport(p)||!nagi?.isValid||!nagi.getTags().includes(N+'npc.nagi')||nagi.getProperty(N+'lying')!==false||p.dimension.id!==nagi.dimension.id||Math.hypot(p.location.x-nagi.location.x,p.location.y-nagi.location.y,p.location.z-nagi.location.z)>4||!canSee(p.dimension,p.location,nagi.location))return false;const old=raw(WATERWORK_WITNESS_KEY);if(old===undefined){if(!save(WATERWORK_WITNESS_KEY,{v:1,who:who(p),fact:'waterwork-erasure-record'}))return false}else if(!waterworkWitness(old))return false;sendReadable(p,'ナギ：水路の装置に、名前を消す力を送った人がいるんだね。父が消えたのも事故じゃないのかもしれない。谷の向こうの旧宿場で、同じ印を探して。これ以上、誰もいなくなってほしくない。');return true}catch{return false}}

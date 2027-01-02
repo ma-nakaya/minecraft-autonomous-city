@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.148.0 開発: 地下水路の実重さ板を相棒が保持、弓矢と共闘で突破。詳細 [TOWA_PARTNER_PUZZLE_V1480.md](TOWA_PARTNER_PUZZLE_V1480.md)。
 > v0.147.0 開発: 作業台で素材を持って道具を選択する簡単クラフト。詳細 [QUICK_BENCH_V1470.md](QUICK_BENCH_V1470.md)。
 > v0.146.0 開発: 番人と最終ボスの独自登場演出。詳細 [BOSS_ENTRANCE_V1460.md](BOSS_ENTRANCE_V1460.md)。
 > v0.145.0 開発: 水中の仲間ナミネ、沈船の個別契約、海のヌシとの共闘。詳細 [TIDAL_COMPANION_V1450.md](TIDAL_COMPANION_V1450.md)。
