@@ -57,3 +57,10 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - BDSの before entityHurt ではHPが今回の仮ダメージ適用後に見える。段階境界は `preHurtHealth` で被弾前HPに戻して判定する。予測HP0を死亡済みと混同せず、世代/実体の本人性を検証する。ネイティブ矢は衝突後に一度だけHP処理し、重複するネイティブダメージを防ぐ。
 - `final_reward.js` / `final_reward_rules.js` は個人別の所有者・世代つき報酬と書込・読戻し。実体生成と台帳保存を省略しない。
 - 詳細 [FINALE_V1330.md](../FINALE_V1330.md)。GameTestの `tests/bds_finale_fixture.js` は隔離BDSだけで使用する。製品パックにテスト依存や過去章の前提付与を入れない。
+
+
+### v0.134.0 謎解きのヒントと健全性
+- `trial_hint_rules.js` は個人試練の保存記録に任意のhintLevelsを追加する。旧データは項目がなくても読み取りでき、解の実証条件は不変。ヒント閲覧は解決扱いにならない。
+- `sluice_guide.js` は実測した空気セルの壁看板・文字・ろう引きだけを設置し、設置前後の台帳を読み戻す。旧水路工房の装置・看板・床を置換せず、異物があると停止。
+- 管理者用 `scriptevent lanternmap:puzzle_health` は7設備の実物照合、未観測と異常・施工中を区別する読み取り専用診断。チャンクが未読込のものは正常と断定しない。
+- 詳細 [PUZZLE_HINTS_V1340.md](../PUZZLE_HINTS_V1340.md)。実機の表示・人間の初見体感は別途。
