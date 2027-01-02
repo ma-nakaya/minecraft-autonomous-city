@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bagCategory,bagSignature,bagSwap} from '../behavior_pack/scripts/bag_rules.js';
+const item=(typeId,amount=1,extra={})=>({typeId,amount,...extra});
+function container(){const slots=Array(36);return {slots,size:36,getItem:i=>slots[i],swapItems(a,b,c){assert.equal(c,this);[slots[a],slots[b]]=[slots[b],slots[a]]}}}
+test('bag category preserves major gameplay groups',()=>{assert.equal(bagCategory('minecraft:bow'),'combat');assert.equal(bagCategory('lanternmap:trail_ration'),'food');assert.equal(bagCategory('lanternmap:traveler_map'),'quest');assert.equal(bagCategory('lanternmap:material_crystal'),'material')});
+test('bag swaps native slots without creating or losing items',()=>{const c=container();const bow=item('minecraft:bow',1,{nameTag:'test bow',getComponent:n=>n.endsWith('durability')?{damage:7}:undefined}),wood=item('lanternmap:material_wood',13);c.slots[10]=bow;c.slots[2]=wood;assert.equal(bagSwap(c,10,2,bagSignature(bow),bagSignature(wood)),'ok');assert.equal(c.slots[2],bow);assert.equal(c.slots[10],wood);assert.equal(bagSwap(c,10,2,bagSignature(bow),bagSignature(wood)),'stale')});
+test('bag will not overwrite protected or stale hotbar slot',()=>{const c=container(),a=item('minecraft:bow'),b=item('lanternmap:field_bag',1,{lockMode:'inventory'});c.slots[10]=a;c.slots[0]=b;assert.equal(bagSwap(c,10,0,bagSignature(a),bagSignature(b)),'stale');assert.equal(bagSwap(c,10,9,bagSignature(a),null),'invalid');assert.equal(c.slots[0],b);assert.equal(bagSwap(c,10,1,bagSignature(a),null),'ok');assert.equal(c.slots[1],a);assert.equal(c.slots[10],undefined)});

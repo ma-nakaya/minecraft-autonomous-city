@@ -1,3 +1,4 @@
+import {TOWA_RETURN_PADS} from './towa_combat_rules.js';
 // The surveyed interior of the sky island is solid authored stone, not an existing room.
 // Protect one block of original rock beyond all sides, and the old gate/floor on the surface.
 const N="lanternmap:";
@@ -5,7 +6,7 @@ export const SHRINE_KEY=N+"trial.shrine.v1",SHRINE_VERSION=1,SHRINE_DIGEST="sky-
 export const SHRINE_SPAWN=Object.freeze({x:15.5,y:57,z:26.5}),SHRINE_FLOOR=57;
 export const SHRINE_EXIT=Object.freeze({id:"shrineExit",x:15,y:57,z:15,type:N+"trial_shrine_exit"}),SHRINE_ALTAR=Object.freeze({id:"shrineAltar",x:7,y:57,z:20,type:N+"trial_shrine_altar"});
 export const ENTRY_PADS=Object.freeze([{x:7.5,y:57,z:16.5},{x:11.5,y:57,z:16.5},{x:19.5,y:57,z:16.5},{x:23.5,y:57,z:16.5}]);
-export const RETURN_PADS=Object.freeze([{x:14.5,y:71,z:25.5},{x:10.5,y:71,z:24.5},{x:18.5,y:71,z:24.5},{x:14.5,y:71,z:21.5}]);
+export const RETURN_PADS=TOWA_RETURN_PADS;
 export const SHRINE_SURVEY={x0:3,x1:27,y0:55,y1:64,z0:13,z1:30},SHRINE_ROOM={x0:4,x1:26,y0:56,y1:63,z0:14,z1:29};
 export const shrineInside=p=>!!p&&p.x>=4.5&&p.x<=26.5&&p.z>=14.5&&p.z<=29.5&&p.y>=56.7&&p.y<=63;
 export const shrineArena=p=>!!p&&p.x>=5.3&&p.x<=25.7&&p.z>=19.05&&p.z<=28.6&&p.y>=56.7&&p.y<=60.5;

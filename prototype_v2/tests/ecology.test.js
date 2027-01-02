@@ -206,17 +206,17 @@ test('overlapping attacks are staggered and both pursuers immediately stop harmi
 
 
 test('actual pursuit impulse is faster toward outer depth than the inhabited-side boundary',()=>{
- const {w,d,p}=mock();p.id='speed-player-'+worldSeq;p.location={x:13.5,y:71,z:24.7};
+ const {w,d,p}=mock();p.id='speed-player-'+worldSeq;p.location={x:21.5,y:71,z:25.5};
  tickEcology(w,d,[p],1000);
  const r=loadedWild(d).find(v=>v.slot.id==='r3').e;
  let velocity={x:0,y:0,z:0};r.getVelocity=()=>velocity;r.applyImpulse=i=>{velocity={x:velocity.x+i.x,y:0,z:velocity.z+i.z}};
  tickEcology(w,d,[p],1200);
  const boundary=Math.hypot(velocity.x,velocity.z);
- assert.ok(boundary>.20&&boundary<.30);
- p.location={x:13.5,y:71,z:27.25};
+ assert.ok(boundary>.30&&boundary<.39, "boundary impulse "+boundary);
+ p.location={x:21.5,y:71,z:27.25};
  tickEcology(w,d,[p],2400);
  const outer=Math.hypot(velocity.x,velocity.z);
- assert.ok(outer>.37&&outer>boundary*1.45);
+ assert.ok(outer>.48&&outer>boundary*1.45, "outer impulse "+outer);
 });
 
 test('five predator motion budget uses bounded, deduplicated local block reads',()=>{
@@ -229,4 +229,20 @@ test('five predator motion budget uses bounded, deduplicated local block reads',
  tickEcologyMotion(d,1400);
  // One motion pass should not re-read every overlapping bounding-box cell.
  assert.ok(reads<500,'bounded reads: '+reads);
+});
+
+
+test('an existing predator on a formerly dangerous exit pad evacuates as the same generation and cannot damage a player there',()=>{
+ const {w,d,p,mobs}=mock();p.id='legacy-pad-'+worldSeq;p.location={x:14.5,y:71,z:25.5};let hits=0;
+ p.applyDamage=()=>{hits++;return true};p.onScreenDisplay={setActionBar(){}};
+ tickEcology(w,d,[p],1000);
+ const boss=loadedWild(d).find(v=>v.slot.id==='r3');
+ assert.ok(boss);const id=boss.e.id,proof=boss.wildId,n=mobs.length;
+ boss.e.location={x:14.5,y:71,z:25.5};let v={x:0,y:0,z:0};
+ boss.e.getVelocity=()=>v;boss.e.applyImpulse=i=>{v={x:v.x+i.x,y:0,z:v.z+i.z}};
+ tickEcology(w,d,[p],1200);
+ assert.ok(Math.hypot(v.x,v.z)>.02,'safe egress is physical movement');
+ for(let i=1;i<=7;i++){boss.e.location={x:boss.e.location.x+v.x*2.4,y:71,z:boss.e.location.z+v.z*2.4};tickEcologyMotion(d,1200+i*180)}
+ assert.equal(hits,0);assert.equal(loadedWild(d).find(x=>x.slot.id==='r3').e.id,id);assert.equal(loadedWild(d).find(x=>x.slot.id==='r3').wildId,proof);assert.equal(mobs.length,n);
+ assert.equal(readEcology(w).slots.r3.gen,boss.gen);
 });

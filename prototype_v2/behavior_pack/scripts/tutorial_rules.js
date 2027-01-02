@@ -1,3 +1,4 @@
+import {TOWA_TUTORIAL} from './towa_combat_rules.js';
 export const RESPAWN=120000;
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
 export function lifeRecord(raw){
@@ -26,11 +27,11 @@ export function attackStep(m,now,target,dist,visible,inside){
  // Fixed target during the warning. Leaving reach or line of sight dodges.
  if(m.windupUntil>0){
   if(now<m.windupUntil)return {kind:'warn',m};
-  const hit=target===m.target&&inside&&visible&&dist<=1.7;
-  return {kind:hit?'hit':'miss',m:{target:null,windupUntil:0,cooldownUntil:now+50}}
+  const hit=target===m.target&&inside&&visible&&dist<=TOWA_TUTORIAL.reach;
+  return {kind:hit?'hit':'miss',m:{target:null,windupUntil:0,cooldownUntil:now+TOWA_TUTORIAL.cooldown}}
  }
  if(!target||!inside)return {kind:'idle',m};
- if(now<m.cooldownUntil)return {kind:'cooldown',m};
- if(dist<=1.7&&visible)return {kind:'tell',m:{target,windupUntil:now+24,cooldownUntil:0}};
+ if(now<m.cooldownUntil)return {kind:dist>TOWA_TUTORIAL.reach||!visible?'pursue':'cooldown',m};
+ if(dist<=TOWA_TUTORIAL.reach&&visible)return {kind:'tell',m:{target,windupUntil:now+TOWA_TUTORIAL.windup,cooldownUntil:0}};
  return {kind:'pursue',m};
 }

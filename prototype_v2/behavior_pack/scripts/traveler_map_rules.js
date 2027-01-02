@@ -31,12 +31,12 @@ export function mapGrid({cells,current,center,marks=[],pins=[]}){
  return rows.join('\n');
 }
 export function mapMove(center,dx,dz){if(!validCell(center)||!Number.isInteger(dx)||!Number.isInteger(dz))return null;let [x,z]=center.split(',').map(Number);const k=(x+dx)+','+(z+dz);return validCell(k)?k:null}
-export function mapGrant(p,makeItem){
- try{const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return 'unavailable';let empty=-1,n=0;for(let i=0;i<inv.size;i++){const it=inv.getItem(i);if(it?.typeId===MAP_ITEM){n++;if(!it.keepOnDeath||it.lockMode!=='inventory'){it.keepOnDeath=true;it.lockMode='inventory';inv.setItem(i,it);if(inv.getItem(i)?.keepOnDeath!==true||inv.getItem(i)?.lockMode!=='inventory')return 'uncertain'}}else if(!it&&empty<0)empty=i}
+export function mapGrant(p,makeItem,itemType=MAP_ITEM){
+ try{const inv=p.getComponent('minecraft:inventory')?.container;if(!inv)return 'unavailable';let empty=-1,n=0;for(let i=0;i<inv.size;i++){const it=inv.getItem(i);if(it?.typeId===itemType){n++;if(!it.keepOnDeath||it.lockMode!=='inventory'){it.keepOnDeath=true;it.lockMode='inventory';inv.setItem(i,it);if(inv.getItem(i)?.keepOnDeath!==true||inv.getItem(i)?.lockMode!=='inventory')return 'uncertain'}}else if(!it&&empty<0)empty=i}
  if(n)return n===1?'present':'duplicate';if(empty<0)return 'full';
  // This item is inventory-locked and cannot be transferred, dropped or equipped offhand.
  // Do not overwrite any occupied slot. Read back protected inventory after every grant.
- const item=makeItem(MAP_ITEM);item.keepOnDeath=true;item.lockMode='inventory';if(!item.keepOnDeath||item.lockMode!=='inventory'||inv.getItem(empty))return 'uncertain';inv.setItem(empty,item);
- const check=inv.getItem(empty);return check?.typeId===MAP_ITEM&&check.keepOnDeath&&check.lockMode==='inventory'?'granted':'uncertain';
+ const item=makeItem(itemType);item.keepOnDeath=true;item.lockMode='inventory';if(!item.keepOnDeath||item.lockMode!=='inventory'||inv.getItem(empty))return 'uncertain';inv.setItem(empty,item);
+ const check=inv.getItem(empty);return check?.typeId===itemType&&check.keepOnDeath&&check.lockMode==='inventory'?'granted':'uncertain';
  }catch{return 'uncertain'}
 }

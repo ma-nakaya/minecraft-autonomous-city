@@ -16,8 +16,8 @@
     "texture": "textures/ui/hud_tip_text_background",
     "alpha": 0.82,
     "size": [
-      76,
-      94
+      98,
+      112
     ],
     "anchor_from": "top_right",
     "anchor_to": "top_right",
@@ -62,8 +62,8 @@
         "lantern_minimap_grid": {
           "type": "label",
           "size": [
-            70,
-            76
+            92,
+            94
           ],
           "anchor_from": "bottom_middle",
           "anchor_to": "bottom_middle",
@@ -71,7 +71,7 @@
             0,
             -3
           ],
-          "font_scale_factor": 0.85,
+          "font_scale_factor": 0.62,
           "text": "#text",
           "text_alignment": "center",
           "localize": false,
@@ -82,6 +82,11 @@
               "binding_name_override": "#text",
               "binding_type": "global"
             }
+          ],
+          "color": [
+            1,
+            1,
+            1
           ]
         }
       }

@@ -1,0 +1,44 @@
+import { world,system,ItemStack,EquipmentSlot } from '@minecraft/server';
+import { ActionFormData } from '@minecraft/server-ui';
+import { mapGrant } from './traveler_map_rules.js';
+import { ReadableForm,sendReadable } from './display_ja.js';
+import { BAG_LABELS,BAG_ICONS } from './bag_labels.js';
+import { BAG_ITEM,bagCategory,bagSignature,bagSwap } from './bag_rules.js';
+const N='lanternmap:', INIT=N+'initialized_v2';
+const allowed=p=>{try{return world.getDynamicProperty(INIT)===true&&p.isValid&&['survival','adventure'].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent('minecraft:health')?.currentValue??0)>0}catch{return false}};
+const inv=p=>p.getComponent('minecraft:inventory')?.container;
+const read=p=>{const c=inv(p);return c?Array.from({length:c.size},(_,slot)=>({slot,item:c.getItem(slot)})):[]};
+const name=it=>it?.nameTag||BAG_LABELS[it?.typeId]||it?.typeId?.split(':').at(-1)?.replaceAll('_',' ')||'--';
+const desc=it=>it?name(it)+' x'+it.amount+(it.getComponent('minecraft:durability')?'  '+(it.getComponent('minecraft:durability').maxDurability-it.getComponent('minecraft:durability').damage)+'/'+it.getComponent('minecraft:durability').maxDurability:''):'--';
+const keys=['combat','food','material','quest','other'], labels={combat:'武器・道具',food:'食べ物・薬',material:'素材・ブロック',quest:'大切なもの',other:'その他'};
+const add=(f,label,it)=>{const icon=BAG_ICONS[it?.typeId];if(icon)f.button(label,icon);else f.button(label)};
+const equipSlots=[[EquipmentSlot.Head,'頭'],[EquipmentSlot.Chest,'体'],[EquipmentSlot.Legs,'足'],[EquipmentSlot.Feet,'くつ'],[EquipmentSlot.Mainhand,'右手'],[EquipmentSlot.Offhand,'左手']];
+export function fieldBagSnapshot(p){const c=inv(p),eq=p.getComponent('minecraft:equippable');if(!c||!eq)return null;return {size:c.size,used:read(p).filter(r=>r.item).length,selected:p.selectedSlotIndex,armor:eq.totalArmor??null,equipment:equipSlots.map(([k,n])=>({slot:k,label:n,item:bagSignature(eq.getEquipment(k))})),slots:read(p).map(r=>({slot:r.slot,item:bagSignature(r.item),category:r.item?bagCategory(r.item.typeId):null}))}}
+export function moveBagToHotbar(p,from,to,expectedSource,expectedTarget){if(!allowed(p))return 'unavailable';const c=inv(p);if(!c)return 'unavailable';const r=bagSwap(c,from,to,expectedSource,expectedTarget);if(r==='ok')p.selectedSlotIndex=to;return r}
+export function installFieldBag({openForms,blocked=()=>false}){
+ const requests=new Map();
+ function grant(p){if(!allowed(p))return;const result=mapGrant(p,id=>new ItemStack(id,1),BAG_ITEM);if(result==='granted')sendReadable(p,'旅のバッグを手に入れた。バッグを持って開くと、持ち物と装備を確認できる。')}
+ async function open(p){const k='player:'+p.name;if(!allowed(p)||blocked(p)||openForms.has(k))return;openForms.add(k);
+ try{for(let count=0;count<16&&allowed(p)&&!blocked(p);count++){
+  const c=inv(p),rows=read(p),eq=p.getComponent('minecraft:equippable');if(!c||!eq)break;
+  const f=new ReadableForm(ActionFormData).title('旅のバッグ').body('持ち物 '+rows.filter(r=>r.item).length+'/'+c.size+'\n装備：'+name(eq.getEquipment(EquipmentSlot.Mainhand))+'\nよく使う道具は手元の9つのマスに移せる。');
+  for(const cat of keys)f.button(labels[cat]+'  '+rows.filter(r=>r.item&&bagCategory(r.item.typeId)===cat).length);
+  f.button('装備を見る').button('閉じる');
+  const pick=await f.show(p);if(pick.canceled||pick.selection===6||!allowed(p)||blocked(p))break;
+  if(pick.selection===5){const g=new ReadableForm(ActionFormData).title('装備').body(equipSlots.map(([slot,label])=>label+'：'+desc(eq.getEquipment(slot))).join('\n')+'\n防御 '+(eq.totalArmor??'--')+'\n防具は通常の持ち物画面で装着。武器・道具はバッグから手元に移せる。').button('戻る');await g.show(p);continue}
+  const cat=keys[pick.selection];if(!cat)break;const entries=read(p).filter(r=>r.item&&bagCategory(r.item.typeId)===cat);const g=new ReadableForm(ActionFormData).title(labels[cat]).body('使う道具を選ぼう。');
+  for(const r of entries)add(g,(r.slot<9?'手元 '+(r.slot+1)+' ':'')+desc(r.item),r.item);g.button('戻る');
+  const choose=await g.show(p);const r=!choose.canceled?entries[choose.selection]:null;if(!r||!allowed(p)||blocked(p))continue;
+  const expected=bagSignature(r.item);if(r.slot<9){if(bagSignature(c.getItem(r.slot))===expected){p.selectedSlotIndex=r.slot;return}continue}
+  const targets=read(p).filter(t=>t.slot<9&&t.item?.lockMode!=='inventory'&&t.item?.lockMode!=='slot');if(!targets.length)continue;
+  const h=new ReadableForm(ActionFormData).title('手元に移す').body(desc(r.item)+'\n入れ替えるマスを選ぼう。');for(const t of targets)add(h,(t.slot+1)+'：'+desc(t.item),t.item);h.button('戻る');
+  const t=await h.show(p),target=!t.canceled?targets[t.selection]:null;if(!target||!allowed(p)||blocked(p))continue;
+  const result=moveBagToHotbar(p,r.slot,target.slot,expected,bagSignature(target.item));if(result==='ok'){sendReadable(p,name(r.item)+'を手元に移した。');return}sendReadable(p,'持ち物が変わったため、もう一度選んでね。');
+ }}catch{}finally{openForms.delete(k)}}
+ function request(p){if(!allowed(p)||blocked(p)||openForms.has('player:'+p.name)||(requests.get(p.id)??0)>system.currentTick)return false;requests.set(p.id,system.currentTick+10);system.run(()=>open(p));return true}
+ system.beforeEvents.startup.subscribe(e=>e.itemComponentRegistry.registerCustomComponent(N+'open_field_bag',{onUse:e=>request(e.source),onUseOn:e=>request(e.source)}));
+ world.afterEvents.itemUse.subscribe(e=>{if(e.itemStack?.typeId===BAG_ITEM)request(e.source)});
+ world.afterEvents.playerSpawn.subscribe(e=>system.runTimeout(()=>{try{grant(e.player)}catch{}},100));
+ system.runInterval(()=>{const ps=world.getAllPlayers(),ids=new Set(ps.map(p=>p.id));for(const k of requests.keys())if(!ids.has(k))requests.delete(k);for(const p of ps)try{grant(p)}catch{}},200);
+ return {grant,request};
+}

@@ -1,3 +1,4 @@
+import {TOWA_TUTORIAL,combatPulse} from './towa_combat_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {combatants,selectCombatant,hitCombatant,combatTell} from "./combat_targets.js";
 import {world,system,ItemStack} from '@minecraft/server';
@@ -49,7 +50,7 @@ const eligible=p=>{try{return tutorialReady()&&over(p)&&['survival','adventure']
 const arena=p=>inArena(p,P.arena);
 const loaded=()=>dim().getEntities({type:TYPE,location:P.spawn,maxDistance:18});
 let lock=null,animal=null,motion={target:null,windupUntil:0,cooldownUntil:0},lastWarn='',ownerFor=()=>null;
-const metrics={spawns:0,tells:0,hits:0,hitsSummon:0,misses:0,defeats:0,rewards:0};
+const metrics={spawns:0,tells:0,hits:0,hitsSummon:0,misses:0,defeats:0,rewards:0,pursuits:0,motionBlocked:0};
 export function configureTutorialOwner(fn){ownerFor=fn}
 function tagMatch(e,r){try{return e.typeId===TYPE&&e.hasTag(lifeTag(r))}catch{return false}}
 function setWarn(e,value){try{e.setProperty(N+'warning',value)}catch{}}
@@ -89,9 +90,13 @@ system.runInterval(()=>{
   if(step.kind==='tell'){metrics.tells++;combatTell('pipe_shell');setWarn(e,true);stopMotion(e);try{readableActionBar(t.owner,t.kind==='summon'?"管殻虫が相棒を狙っている！":"管殻虫が殻を振り上げた！");t.owner.spawnParticle(N+'opening_glint',{x:a.x,y:a.y+1,z:a.z})}catch{};return}
   if(step.kind==='warn'){setWarn(e,true);stopMotion(e);return}
   setWarn(e,false);
-  if(step.kind==='hit'){if(hitCombatant('pipe_shell',d,e,t,1,{reach:1.7,inside:arena,sight:(x,y)=>canSee(d,x,y)})){metrics.hits++;if(t.kind==='summon')metrics.hitsSummon++}stopMotion(e);return}
+  if(step.kind==='hit'){if(hitCombatant('pipe_shell',d,e,t,TOWA_TUTORIAL.damage,{reach:TOWA_TUTORIAL.reach,inside:arena,sight:(x,y)=>canSee(d,x,y)})){metrics.hits++;if(t.kind==='summon')metrics.hitsSummon++}stopMotion(e);return}
   if(step.kind==='miss'){metrics.misses++;stopMotion(e);return}
-  if(step.kind==='pursue'||step.kind==='idle'&&pick.goal){const q=pick.goal??p?.location;if(q){const dx=q.x-a.x,dz=q.z-a.z,h=Math.hypot(dx,dz);if(h>.1){const next={x:a.x+dx/h*.3,y:a.y,z:a.z+dz/h*.3};if(arena(next)&&bodyClear(d,next,.4)&&canSee(d,a,next)){nextMotion(e,d,q);return}}}}
+  if(step.kind==='pursue'||step.kind==='idle'&&pick.goal){
+   const q=pick.goal??p?.location;
+   if(q&&combatPulse(e,{...q,y:66},{speed:TOWA_TUTORIAL.speed,period:4,detour:true,clear:v=>arena(v)&&bodyClear(d,v,.4)})){metrics.pursuits++;return}
+   if(q)metrics.motionBlocked++;
+  }
   stopMotion(e)
  }catch{warn('motion unavailable')}
 },4);

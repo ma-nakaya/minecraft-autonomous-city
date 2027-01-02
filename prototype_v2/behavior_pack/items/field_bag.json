@@ -1,0 +1,24 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "lanternmap:field_bag",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "lanternmap_field_bag"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.lanternmap:field_bag.name"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:interact_button": "バッグを開く",
+      "lanternmap:open_field_bag": {}
+    }
+  }
+}
