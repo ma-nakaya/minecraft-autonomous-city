@@ -4,7 +4,7 @@ import {ReadableForm,sendReadable} from './display_ja.js';
 import {typeAt} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {tradeInventory,inventorySignature,writeInventorySlot,tradeOwner} from './trade_inventory.js';
-import {quickRecipes,quickRecipe,recipeIngredients,benchPlan,readBenchPending,applyBenchPlan} from './quick_bench_rules.js';
+import {quickRecipes,quickRecipe,recipeIngredients,recipeOutputCount,benchPlan,readBenchPending,applyBenchPlan} from './quick_bench_rules.js';
 const N='lanternmap:',forms=new Set(),metrics={opens:0,crafted:0,recovered:0,rejected:0,uncertain:0,before:0,component:0,hit:0};
 const picked=p=>{try{return tradeInventory(p)?.getItem(p.selectedSlotIndex)?.typeId??null}catch{return null}};
 const key=p=>N+'quickbench.pending.v1.'+encodeURIComponent(tradeOwner(p));
@@ -33,14 +33,14 @@ export function quickCraftAt(p,q,recipe){
   if(result!=='done'){metrics.uncertain++;say(p,'作業中の持ち物を確認できない。もう一度作業台で確認しよう。');return result}
   const last=plan.edits.at(-1);if(last.after.type===N+'binding_whistle'){const item=inv.getItem(last.slot);if(!item)return 'pending';if(!item.keepOnDeath){item.keepOnDeath=true;inv.setItem(last.slot,item)}if(inv.getItem(last.slot)?.keepOnDeath!==true){metrics.uncertain++;return 'pending'}}
   if(!clearPending(k)){metrics.uncertain++;return 'pending'}
-  metrics[pending?'recovered':'crafted']++;const r=quickRecipe(plan.recipe);say(p,r.label+'を1つ作った！');try{p.playSound('random.orb',{volume:.4,pitch:1.1})}catch{}return 'done';
+  metrics[pending?'recovered':'crafted']++;const r=quickRecipe(plan.recipe);say(p,r.label+'を'+recipeOutputCount(r)+'個作った！');try{p.playSound('random.orb',{volume:.4,pitch:1.1})}catch{}return 'done';
  }catch{metrics.uncertain++;say(p,'作業結果を確認できなかった。もう一度作業台で確認しよう。');return 'pending'}
 }
 export function openQuickBench(p,q,route){if(['before','component','hit'].includes(route))metrics[route]++;const who=tradeOwner(p);if(forms.has(who)||!access(p,q))return;if(hasPending(p)){quickCraftAt(p,q,null);return}const keys=quickRecipes(picked(p));if(!keys.length)return;forms.add(who);metrics.opens++;
  try{const inv=tradeInventory(p);const count=t=>Array.from({length:inv.size},(_,i)=>inventorySignature(inv,i)).filter(v=>v?.type===t).reduce((n,v)=>n+v.amount,0);
  const f=new ReadableForm(ActionFormData).title('作業台').body('材料から道具を作ろう。普通のクラフトは手ぶらで作業台をタップ。');
- const labels={[N+'beam']:'建材',[N+'material_wood']:'落ち枝',[N+'material_resin']:'木の樹液'};
- for(const k of keys){const r=quickRecipe(k),cost=Object.entries(recipeIngredients(r)).map(([type,n])=>(labels[type]??type)+' '+n+' 個（所持 '+count(type)+'）').join('\n');f.button(r.label+'\n'+cost,r.icon)}
+ const labels={[N+'beam']:'建材',[N+'material_wood']:'落ち枝',[N+'material_resin']:'木の樹液',[N+'material_crystal']:'光る石'};
+ for(const k of keys){const r=quickRecipe(k),cost=Object.entries(recipeIngredients(r)).map(([type,n])=>(labels[type]??type)+' '+n+' 個（所持 '+count(type)+'）').join('\n');f.button(r.label+(recipeOutputCount(r)>1?' ×'+recipeOutputCount(r):'')+'\n'+cost,r.icon)}
  f.show(p).then(v=>{if(!v.canceled&&Number.isInteger(v.selection)&&keys[v.selection])system.run(()=>quickCraftAt(p,q,keys[v.selection]))}).catch(()=>say(p,'作業台の画面を開けなかった。')).finally(()=>forms.delete(who));
  }catch{forms.delete(who);say(p,'作業台の画面を開けなかった。')}
 }
