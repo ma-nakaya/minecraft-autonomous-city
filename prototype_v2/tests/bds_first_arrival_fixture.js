@@ -27,6 +27,12 @@ function walkBlock135(p,b){const t=center135(b);walk135(p,path135(p,q=>dist135({
 function walkEnt135(p,e){const t=e.location;walk135(p,path135(p,q=>dist135(q,t)<2.2&&dist135(q,t)>1.1&&canSee(dim(),q,t)))}
 function tapBlock135(p,b){stop135(p);p.lookAtBlock(b);if(!visible135(p,b,.35,4))throw Error('block not visible');log('QA135_TAP_BLOCK '+p.name+' '+JSON.stringify(b)+' '+p.interactWithBlock(b))}
 function tapEnt135(p,e,hit=false){stop135(p);if(!e||dist135(p.location,e.location)>3.5){log('QA135_TARGET_MOVED');return}p.lookAtLocation({...e.location,y:e.location.y+(e.typeId===NS+'mete' ? .42 : 1.2)});if(e.typeId===NS+'resident'){const id=residentId(e),s=state(id);log('QA135_RESIDENT_DIAG '+JSON.stringify({id,validState:!!s,actor:e.location,player:p.location,range:dist135(p.location,e.location),chatRange,see:canSee(dim(),e.location,p.location),sleep:s?sleeping(s):null,lying:e.getProperty(NS+'lying'),open:openForms.has(playerKey(p)),action:s?.action?.kind??null,station:stationPlayer135(p)?.phase,view:p.getEntitiesFromViewDirection({maxDistance:4.3}).map(v=>({type:v.entity.typeId,id:v.entity.id,d:v.distance}))}))}
+ if(hit&&e.typeId===NS+'mete'){
+  // A moving animal can leave the ray before an actual swing. Do not turn
+  // a failed capture aim into an accidental empty-air summon in the fixture.
+  const h=p.getEntitiesFromViewDirection({maxDistance:4})?.[0]?.entity;
+  if(h?.id!==e.id){log('QA135_TARGET_MOVED '+p.name+' ray '+(h?.typeId??'empty'));return}
+ }
  log('QA135_TAP_ENTITY '+p.name+' '+e.typeId+' '+(hit?p.attack():p.interactWithEntity(e)))}
 try{world.afterEvents.playerInteractWithEntity.subscribe(ev=>{if(ev.player?.name?.startsWith('QA135'))log('QA135_EVENT_INTERACT '+ev.player.name+' '+ev.target?.typeId)})}catch{}
 try{world.afterEvents.playerSwingStart.subscribe(ev=>{if(ev.player?.name?.startsWith('QA135'))log('QA135_EVENT_SWING '+ev.player.name+' '+String(ev.swingSource))})}catch{}
