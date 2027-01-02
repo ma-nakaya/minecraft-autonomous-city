@@ -20,7 +20,7 @@ test('fleeing animals choose separated safe cells, strike remains fixed, meal ti
  assert.equal(lifeTag({id:'a'},{gen:2}),'northlife:a:2');
 });
 import {CAMP_STRIKE,campTargetAllowed,campApproachCandidates} from '../behavior_pack/scripts/northwood_life_rules.js';
-test('camp blocker cells adjacent at actual floor height are not safe immunity; road stays out',()=>{
+test('legacy patrol footprint helper for historical QA fixtures (not live aggro)',()=>{
  const m=new Map([['232,-280',-53],['232,-279',-53],['233,-279',-53],['243,-279',-53]]);
  assert(campTargetAllowed(m,{x:233.5,y:-52.5625,z:-279.5}));
  assert(campTargetAllowed(m,{x:231.5,y:-54,z:-279.5}));

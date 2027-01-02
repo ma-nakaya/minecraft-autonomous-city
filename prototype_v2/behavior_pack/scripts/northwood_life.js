@@ -7,7 +7,7 @@ import {LIFE_PLAN as P} from './northwood_life_plan.js';
 import {groundTileReady} from './ground_tile.js';
 import {groundMode} from './ocean.js';
 import {slotRecord,prepareSpawn,spawnDecision,retired} from './east_rules.js';
-import {lifeTag,distance,coord,allowed,center,escapeGoal,hungry,initialStrike,strike,CAMP_STRIKE,CAMP_THROW,campRole,campRoleCode,campRangedEligible,campPebbleBlocked,campTargetAllowed,campApproachCandidates} from './northwood_life_rules.js';
+import {lifeTag,distance,coord,allowed,center,escapeGoal,hungry,initialStrike,strike,CAMP_STRIKE,CAMP_THROW,campRole,campRoleCode,campRangedEligible,campPebbleBlocked,campWorldTarget,campFieldApproach,campSightCone,CAMP_VISION,campAlarmLock} from './northwood_life_rules.js';
 import {bodyClear,canSee,nextMotion,stopMotion,planWalkSteps,typeAt,faceToward} from './navigation.js';
 import {combatants,selectCombatant,hitCombatant,combatTell,living,currentCombatant} from './combat_targets.js';
 import {companionOwnerFor} from './summon_game.js';
@@ -17,20 +17,20 @@ const N='lanternmap:',K=N+'northlife.slot.v1.',dim=()=>world.getDimension('overw
 const type=s=>s.kind==='scenic_water_edge'?'reed_wader':s.kind==='forest_herd'?'moss_hart':s.kind==='camp_guard'?'camp_watcher':s.kind==='shore_frog'?'marsh_frog':s.kind==='shallow_fish'?'reed_fish':s.kind==='territorial'?'reed_stalker':'briar_wolf';
 const hostile=s=>['briar_wolf','camp_watcher','reed_stalker'].includes(type(s));
 const REED=new Set(R.slots.map(s=>s.id));const ALL=[...P.slots,...C.slots,...R.slots];const slots=new Map(ALL.map(s=>[s.id,s])),areas=new Map(Object.entries({...P.areas,camp_0:C.area,...R.areas}).map(([id,a])=>[id,new Map(a.cells.map(([x,y,z])=>[x+','+z,y]))]));
-const animals=new Map(),motions=new Map(),health=new Map(),pebbles=new Map(),stats={spawns:0,patrols:0,flees:0,herdFollows:0,preyTells:0,preyHits:0,meals:0,combatHits:0,companionHits:0,clubHits:0,throws:0,pebbleHits:0,pebbleBlocks:0,pebbleMisses:0,pebbleLast:null,defeats:0,peakActive:0,maxMs:0,scanMaxMs:0,motionOver40:0,scanOver40:0};let cursor=0;
+const animals=new Map(),motions=new Map(),health=new Map(),pebbles=new Map(),campAlarms=new Map(),stats={spawns:0,patrols:0,flees:0,herdFollows:0,preyTells:0,preyHits:0,meals:0,combatHits:0,companionHits:0,campSightings:0,campAlarms:0,campAlarmReceipts:0,clubHits:0,throws:0,pebbleHits:0,pebbleBlocks:0,pebbleMisses:0,pebbleLast:null,defeats:0,peakActive:0,maxMs:0,scanMaxMs:0,motionOver40:0,scanOver40:0};let cursor=0;
 const ready=()=>groundTileReady('northwood_03');const reedReady=()=>groundTileReady('reed_basin_04');
 const read=s=>slotRecord(world.getDynamicProperty(K+s.id));
 const save=(s,r)=>{const raw=JSON.stringify(r);world.setDynamicProperty(K+s.id,raw);return world.getDynamicProperty(K+s.id)===raw};
 const warn=(s,t)=>{if(health.get(s.id)!==t){health.set(s.id,t);if(!['ready','inactive'].includes(t))console.warn('[lanternmap] northwood life '+s.id+' '+t)}};
 const ar=s=>areas.get(s.habitat),inside=(s,q)=>allowed(ar(s),q);
 const isCamp=s=>type(s)==='camp_watcher';
-const targetInside=(s,q)=>isCamp(s)?campTargetAllowed(ar(s),q):inside(s,q);
+const targetInside=(s,q)=>isCamp(s)?campWorldTarget(q):inside(s,q);
 // Guard model collision height is 1.4m; sample actual torso, not just 1.5m above its body.
 function guardSee(d,s,a,b){if(!isCamp(s))return canSee(d,a,b);return canSee(d,{...a,y:a.y-.45},{...b,y:b.y-.5})||canSee(d,{...a,y:a.y-.25},{...b,y:b.y-.8})}
 function approachCamp(d,s,e,goal,m,now){
  if(!goal)return null;const a=e.location;
  if(!m.approachTarget||m.approachUntil<now||distance(m.approachTarget,goal)>1.0||m.approach&&distance(a,m.approach)<.35){
-  m.approach=campApproachCandidates(ar(s),a,goal).find(q=>actualClear(d,s,q)&&guardSee(d,s,q,goal))??null;
+  m.approach=campFieldApproach(a,goal).find(q=>actualClear(d,s,q)&&guardSee(d,s,q,goal))??null;
   m.approachUntil=now+24;m.approachTarget={...goal}
  }
  return m.approach;
@@ -71,7 +71,7 @@ try{world.afterEvents.projectileHitEntity.subscribe(ev=>{
 try{world.afterEvents.projectileHitBlock.subscribe(ev=>{const rec=takePebble(ev.projectile);if(rec){stats.pebbleBlocks++;stats.pebbleLast={reason:'native block',at:ev.location};disposePebble(ev.projectile)}})}catch{}
 system.runInterval(()=>{for(const [id,rec] of pebbles)try{
  const d=rec.e.dimension;
- if(system.currentTick>rec.expires||!living(rec.e)||!currentCombatant(rec.t,d)||!targetInside(rec.s,rec.t.owner.location)||!targetInside(rec.s,rec.t.e.location)){pebbles.delete(id);stats.pebbleMisses++;stats.pebbleLast={reason:'territory or expiry',at:rec.last};disposePebble(rec.shot);continue}
+ if(system.currentTick>rec.expires||!living(rec.e)||!currentCombatant(rec.t,d)||!targetInside(rec.s,rec.t.owner.location)||!targetInside(rec.s,rec.t.e.location)){pebbles.delete(id);stats.pebbleMisses++;stats.pebbleLast={reason:'target unavailable or expiry',at:rec.last};disposePebble(rec.shot);continue}
  // The Bedrock block event is not always delivered on a zero-damage impact. Read
  // the actual voxel cells along the observed native travel and next game step.
  const valid=rec.shot.isValid,from=valid?rec.shot.location:rec.last,v=valid?rec.shot.getVelocity():rec.velocity;
@@ -83,11 +83,11 @@ system.runInterval(()=>{for(const [id,rec] of pebbles)try{
  }catch(e){pebbles.delete(id);stats.pebbleMisses++;stats.pebbleLast={reason:'flight error',detail:String(e).slice(0,100)};disposePebble(rec.shot)}},1);
 
 const water=t=>['minecraft:water','minecraft:flowing_water'].includes(t);
-const actualClear=(d,s,q)=>allowed(ar(s),q,.3)&&(type(s)==='reed_fish'?water(typeAt(d,q))&&typeAt(d,{...q,y:q.y+1})==='minecraft:air':bodyClear(d,q,type(s)==='reed_wader'||type(s)==='marsh_frog'?.22:type(s)==='moss_hart'?.39:.44));
+const actualClear=(d,s,q)=>(isCamp(s)?campWorldTarget(q):allowed(ar(s),q,.3))&&(type(s)==='reed_fish'?water(typeAt(d,q))&&typeAt(d,{...q,y:q.y+1})==='minecraft:air':bodyClear(d,q,type(s)==='reed_wader'||type(s)==='marsh_frog'?.22:type(s)==='moss_hart'?.39:.44));
 function loaded(d,s,cached=null){return (cached??d.getEntities({type:N+type(s),location:center(s.spawn),maxDistance:30})).filter(e=>{try{
  const tags=e.getTags().filter(t=>t.startsWith('northlife:'));return tags.some(t=>t.startsWith('northlife:'+s.id+':'))||inside(s,e.location)&&(!tags.length||!tags.some(t=>[...slots.keys()].some(id=>t.startsWith('northlife:'+id+':'))))
  }catch{return false}})}
-export function northwoodHostiles(d){return [...animals.entries()].flatMap(([id,e])=>{const s=slots.get(id);if(!hostile(s))return [];const r=read(s);return r?.phase==='alive'&&matching(e,s,r)&&living(e)&&inside(s,e.location)&&e.dimension.id===d.id?[{e,wildId:lifeTag(s,r),slot:{species:type(s)}}]:[]})}
+export function northwoodHostiles(d){return [...animals.entries()].flatMap(([id,e])=>{const s=slots.get(id);if(!hostile(s))return [];const r=read(s);return r?.phase==='alive'&&matching(e,s,r)&&living(e)&&(isCamp(s)?campWorldTarget(e.location):inside(s,e.location))&&e.dimension.id===d.id?[{e,wildId:lifeTag(s,r),slot:{species:type(s)}}]:[]})}
 // Fish occupy the actual shallow water cell, without scripted teleports.
 function swim(d,s,e,m,ps,now){
  const a=e.location,area=ar(s),rows=[...area].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y:y+.12,z:z+.5}}).filter(q=>actualClear(d,s,q));
@@ -116,6 +116,27 @@ function move(d,s,e,goal,m,now,routeAllowed=true){if(!goal||!inside(s,goal))retu
  while(m.route.length&&distance(from,m.route[0])<.35)m.route.shift();
  return !!m.route.length&&nextMotion(e,d,m.route[0]).ok
 }
+function moveCamp(d,s,e,goal,m,now){
+ if(!goal||!campWorldTarget(goal)||!actualClear(d,s,goal))return false;
+ const from=e.location,dx=goal.x-from.x,dz=goal.z-from.z,n=Math.hypot(dx,dz);
+ if(n<.3&&Math.abs(goal.y-from.y)<.6){stopMotion(e);m.job=null;m.route=[];return true}
+ if(m.goal&&distance(m.goal,goal)>2){m.job=null;m.route=[]}
+ // A corner waypoint must be centered before turning, otherwise a native
+ // collision can leave a guard leaning against the wall forever.
+ while(m.route?.length&&distance(from,m.route[0])<.095)m.route.shift();
+ if(!m.job&&!m.route?.length){
+  const step={x:from.x+dx/Math.max(n,.01)*Math.min(.5,n),y:from.y,z:from.z+dz/Math.max(n,.01)*Math.min(.5,n)};
+  if(Math.abs(goal.y-from.y)<.25&&actualClear(d,s,step)&&nextMotion(e,d,{...goal,y:from.y}).ok)return true;
+ }
+ if((!m.route?.length||m.routeUntil<now)&&!m.job){
+  m.job=planWalkSteps(d,from,goal,{maxNodes:220,nodesPerSlice:6,allow:campWorldTarget});m.route=[];m.routeUntil=now+120;m.goal={...goal};
+ }
+ if(m.job){const r=m.job.next();if(!r.done)return false;m.job=null;m.route=r.value??[];m.routeUntil=now+100}
+ while(m.route?.length&&distance(from,m.route[0])<.095)m.route.shift();
+ if(!m.route?.length)return false;
+ if(nextMotion(e,d,m.route[0]).ok)return true;
+ m.route=[];m.job=null;return false;
+}
 function patrolGoal(s,m,now,e){if(type(s)==='briar_wolf'){
  const q=P.predator_to_herd[m.patrol%P.predator_to_herd.length];if(distance(e.location,center(q))<1.0||Math.hypot(e.location.x-q[0]-.5,e.location.z-q[2]-.5)<.32&&Math.abs(e.location.y-q[1])<=1.3){m.patrol=(m.patrol+1)%P.predator_to_herd.length}return center(P.predator_to_herd[m.patrol%P.predator_to_herd.length])
  }
@@ -130,14 +151,14 @@ system.runInterval(()=>{
  // Explicitly disallow broad permanent spawning; persistent records are only re-observed near a player.
  for(const s of ALL)try{
   if(s.kind==='camp_guard'&&!campReady()||REED.has(s.id)&&!reedReady())continue;
-  if(!ps.some(p=>nearSlot(p,s))){const e=animals.get(s.id);if(e&&living(e)){stopMotion(e);setWarn(e,false)}animals.delete(s.id);motions.delete(s.id);warn(s,'inactive');continue}
+  if(!ps.some(p=>nearSlot(p,s)||isCamp(s)&&groupCache.get(type(s))?.some(e=>matching(e,s,read(s))&&distance(p.location,e.location)<=42))){const e=animals.get(s.id);if(e&&living(e)){stopMotion(e);setWarn(e,false)}animals.delete(s.id);motions.delete(s.id);campAlarms.delete(s.id);warn(s,'inactive');continue}
   const r=read(s);if(!r){warn(s,'corrupt');animals.delete(s.id);continue}
   const es=loaded(d,s,groupCache.get(type(s))),matches=es.filter(e=>matching(e,s,r));
   if(es.some(e=>!matching(e,s,r))||matches.length>1){warn(s,'identity conflict');animals.delete(s.id);continue}
   const observed=ps.some(p=>distance(p.location,center(s.spawn))<24),op=spawnDecision(r,matches.length,now,observed);
   if(op==='conflict'){warn(s,'identity conflict');animals.delete(s.id);continue}
   if(op==='confirm'&&!save(s,{...r,phase:'alive'})){warn(s,'pending');continue}
-  if(matches.length===1){animals.set(s.id,matches[0]);roleSync(s,matches[0]);if(allowed(ar(s),matches[0].location,1.3))warn(s,'ready');else if(!['outside habitat','returning'].includes(health.get(s.id)))warn(s,'outside habitat');continue}
+  if(matches.length===1){animals.set(s.id,matches[0]);roleSync(s,matches[0]);if(isCamp(s)?campWorldTarget(matches[0].location):allowed(ar(s),matches[0].location,1.3))warn(s,'ready');else if(!['outside habitat','returning'].includes(health.get(s.id)))warn(s,'outside habitat');continue}
   animals.delete(s.id);motions.delete(s.id);
   if(op==='unobserved'){warn(s,'unresolved');continue}
   const q=center(s.spawn);if(op!=='spawn'||animals.size>=16||!actualClear(d,s,q)||ps.some(p=>distance(p.location,q)<2)||d.getEntities({location:q,maxDistance:1}).length)continue;
@@ -149,14 +170,22 @@ system.runInterval(()=>{
 system.runInterval(()=>{
  publishBattle('camp',[]);if(!animals.size)return;const start=Date.now(),d=dim(),ps=world.getAllPlayers().filter(validPlayer),targets=combatants(d,ps),now=system.currentTick,entries=[...animals.entries()];
  // The predator is serviced every slice; other animals rotate through a capped budget.
- const predator=entries.find(([id])=>type(slots.get(id))==='briar_wolf'),camp=entries.filter(([id])=>isCamp(slots.get(id))&&ps.some(p=>targetInside(slots.get(id),p.location))),others=entries.filter(e=>e!==predator&&!camp.includes(e)),work=[...camp,...(predator?[predator]:[])];
+ const predator=entries.find(([id])=>type(slots.get(id))==='briar_wolf'),camp=entries.filter(([id])=>isCamp(slots.get(id))),others=entries.filter(e=>e!==predator&&!camp.includes(e)),work=[...camp,...(predator?[predator]:[])];
  const budget=Math.max(1,5-camp.length);for(let i=0;i<Math.min(budget,others.length);i++)work.push(others[(cursor+i)%others.length]);if(others.length)cursor=(cursor+budget)%others.length;
  for(const [id,e] of work){if(Date.now()-start>7)break;const s=slots.get(id);try{
   const r=read(s);if(!r||r.phase!=='alive'||!matching(e,s,r)||!living(e)){animals.delete(id);continue}
-  const a=e.location;if(type(s)==='reed_fish'){const m=motions.get(id)??{patrol:0,swim:null,swimAt:0};motions.set(id,m);swim(d,s,e,m,ps,now);continue}if(!allowed(ar(s),a,1.3)){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>distance(a,q)<1.6&&actualClear(d,s,q)).sort((p,q)=>distance(a,p)-distance(a,q))[0];if(q&&nextMotion(e,d,q).ok){warn(s,'returning');continue}stopMotion(e);warn(s,'outside habitat');continue}
+  const a=e.location;if(type(s)==='reed_fish'){const m=motions.get(id)??{patrol:0,swim:null,swimAt:0};motions.set(id,m);swim(d,s,e,m,ps,now);continue}if(!isCamp(s)&&!allowed(ar(s),a,1.3)){const q=[...ar(s)].map(([code,y])=>{const [x,z]=code.split(',').map(Number);return{x:x+.5,y,z:z+.5}}).filter(q=>distance(a,q)<1.6&&actualClear(d,s,q)).sort((p,q)=>distance(a,p)-distance(a,q))[0];if(q&&nextMotion(e,d,q).ok){warn(s,'returning');continue}stopMotion(e);warn(s,'outside habitat');continue}
   const initial=!motions.has(id)&&type(s)==='briar_wolf'?P.predator_to_herd.reduce((best,q,i)=>distance(center(q),a)<distance(center(P.predator_to_herd[best]),a)?i:best,0):0;const m=motions.get(id)??{strike:initialStrike(),lock:null,routeUntil:0,patrolAt:0,patrol:initial};motions.set(id,m);
   if(hostile(s)){
-   const ts=targets.filter(t=>targetInside(s,t.pos)),pick=selectCombatant(ts,a,m.lock,now,{acquire:10,retain:16,hear:3,memory:70,sight:t=>guardSee(d,s,a,t.pos)});m.lock=pick.lock;
+   const ts=targets.filter(t=>targetInside(s,t.pos));
+   if(isCamp(s)&&!m.lock){for(const [source,alarm] of campAlarms){if(alarm.until<=now){campAlarms.delete(source);continue}m.alarmSeen??=new Map();const lock=campAlarmLock({recipient:id,from:a,alarm,now,targets:ts,seenUntil:m.alarmSeen.get(source)??null});if(lock){m.alarmSeen.set(source,alarm.until);m.lock=lock;stats.campAlarmReceipts++;break}}}
+   const old=m.lock,pick=selectCombatant(ts,a,old,now,isCamp(s)?{...CAMP_VISION,sight:t=>guardSee(d,s,a,t.pos)&&(old?.id===t.id||campSightCone(a,t.pos,e.getRotation().y))}:{acquire:10,retain:16,hear:3,memory:70,sight:t=>guardSee(d,s,a,t.pos)});m.lock=pick.lock;
+   if(isCamp(s)&&pick.target&&m.seenTarget!==pick.target.id){
+    m.seenTarget=pick.target.id;stats.campSightings++;
+    // Alert on new actual visual contact, once per contact; never relay hidden position.
+    campAlarms.set(id,{source:id,origin:{...a},id:pick.target.id,last:{...pick.target.pos},until:now+100});
+    stats.campAlarms++;try{readableActionBar(pick.target.owner,'ヨルガラが気づいた！')}catch{}
+   }else if(isCamp(s)&&!pick.lock)m.seenTarget=null;
    let t=m.strike.until>0?ts.find(t=>t.id===m.strike.target):pick.target,prey=null;
    if(type(s)==='briar_wolf'&&!t&&hungry(r,Date.now())){
     prey=[...animals.entries()].filter(([k,v])=>type(slots.get(k))==='moss_hart'&&living(v)&&inside(s,v.location)&&distance(a,v.location)<14&&(canSee(d,a,v.location)||distance(a,v.location)<3)).sort((x,y)=>distance(a,x[1].location)-distance(a,y[1].location))[0]?.[1]??null
@@ -165,7 +194,7 @@ system.runInterval(()=>{
    const target=t?.e??prey,range=target?distance(a,target.location):Infinity,visible=!!target&&guardSee(d,s,a,target.location),inRange=!!target&&targetInside(s,target.location);
    const ranged=isCamp(s)&&(m.strike.until>0?m.ranged===true:campRangedEligible(campRole(s),range));
    const step=strike(m.strike,now,target?.id??null,range,visible,inRange,isCamp(s)?(ranged?CAMP_THROW:CAMP_STRIKE):undefined);m.strike=step.m;if(step.kind==='tell')m.ranged=ranged;
-   if(isCamp(s))m.diag={kind:step.kind,role:campRole(s),ranged,range:Number.isFinite(range)?range:null,visible,inside:inRange,target:target?.id??null,tick:now,goal:pick.goal??null};
+   if(isCamp(s))m.diag={mode:pick.target?'pursuit':pick.goal?'search':!inside(s,a)?'return':'patrol',kind:step.kind,role:campRole(s),ranged,range:Number.isFinite(range)?range:null,visible,inside:inRange,target:target?.id??null,tick:now,goal:pick.goal??null};
    if(step.kind==='tell'){setWarn(e,true);if(target)faceToward(e,target.location);stopMotion(e);if(prey)stats.preyTells++;else if(t){combatTell(type(s));try{readableActionBar(t.owner,type(s)==='briar_wolf'?'イバラガミが低くうなっている！':ranged?'ヨルガラが小石を構えた！':'ヨルガラが腕を振り上げた！')}catch{}}continue}
    if(step.kind==='warn'){setWarn(e,true);if(isCamp(s)&&target)faceToward(e,target.location);stopMotion(e);continue}
    setWarn(e,false);
@@ -174,7 +203,7 @@ system.runInterval(()=>{
    if(step.kind==='miss'||step.kind==='cooldown'&&(!isCamp(s)||!target||range<=(ranged?CAMP_THROW.reach:CAMP_STRIKE.reach)&&visible)){if(isCamp(s)&&target)faceToward(e,target.location);stopMotion(e);continue}
    // An acquired camp target may be 10–16m away: don't silently patrol instead.
    // Walk to a verified adjacent cell rather than trying to enter an occupied or fire cell.
-   let goal;if(isCamp(s)&&pick.goal){goal=approachCamp(d,s,e,pick.goal,m,now);if(!goal&&inside(s,pick.goal)&&actualClear(d,s,pick.goal))goal=pick.goal}
+   let goal;if(isCamp(s)){if(pick.goal){goal=approachCamp(d,s,e,pick.goal,m,now);if(!goal&&actualClear(d,s,pick.goal))goal=pick.goal;if(!target&&distance(a,pick.goal)<2.5){faceToward(e,pick.goal);stopMotion(e);continue}}else goal=!inside(s,a)?center(s.spawn):patrolGoal(s,m,now,e);if(!moveCamp(d,s,e,goal,m,now))stopMotion(e);continue}
    else goal=target&&distance(a,target.location)<7?target.location:pick.goal&&distance(a,pick.goal)<8?pick.goal:patrolGoal(s,m,now,e);
    if(!move(d,s,e,goal,m,now))stopMotion(e);continue
   }
@@ -187,7 +216,7 @@ system.runInterval(()=>{
   const hour=world.getTimeOfDay();if(hour>5000&&hour<10500&&now%160<80){stopMotion(e);continue}
   const q=patrolGoal(s,m,now,e);if(!move(d,s,e,q,m,now,false))stopMotion(e)
  }catch{warn(s,'motion unavailable')}}
- const guards=[...animals.entries()].filter(([id,e])=>type(slots.get(id))==='camp_watcher'&&living(e)&&inside(slots.get(id),e.location));
+ const guards=[...animals.entries()].filter(([id,e])=>type(slots.get(id))==='camp_watcher'&&living(e)&&campWorldTarget(e.location));
  const rows=ps.flatMap(p=>{const involved=guards.some(([id])=>{const m=motions.get(id),t=targets.find(t=>t.id===m?.lock?.id);return t?.owner.id===p.id&&targetInside(slots.get(id),p.location)});return involved?[{player:p,key:'northwood_camp_01',entities:guards.map(v=>v[1])}]:[]});publishBattle('camp',rows);
  const elapsed=Date.now()-start;stats.maxMs=Math.max(stats.maxMs,elapsed);if(elapsed>40)stats.motionOver40++
 },5);

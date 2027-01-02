@@ -50,3 +50,29 @@ export function campPebbleBlocked(from,delta,read){
  for(let i=0;i<=n;i++){const t=i/n,q={x:from.x+delta.x*t,y:from.y+delta.y*t,z:from.z+delta.z*t};if(!['minecraft:air','minecraft:water','minecraft:flowing_water'].includes(read(q)))return true}
  return false;
 }
+
+// Camp is a home/rest location, not an aggro boundary. Actual ground-world
+// eligibility, range, orientation and voxel sight govern detection.
+export const CAMP_VISION=Object.freeze({acquire:16,retain:25,hear:0,memory:120,halfAngle:80});
+export function campWorldTarget(q){return !!q&&[q.x,q.y,q.z].every(Number.isFinite)&&q.y< -12}
+export function campSightCone(from,target,yaw,halfAngle=CAMP_VISION.halfAngle){
+ if(!campWorldTarget(from)||!campWorldTarget(target)||!Number.isFinite(yaw))return false;
+ const dx=target.x-from.x,dz=target.z-from.z,n=Math.hypot(dx,dz);if(n<.05)return true;
+ const a=yaw*Math.PI/180;return (-Math.sin(a)*dx+Math.cos(a)*dz)/n>=Math.cos(halfAngle*Math.PI/180);
+}
+export function campFieldApproach(from,target){
+ if(!campWorldTarget(from)||!campWorldTarget(target))return [];
+ const x=Math.floor(target.x),z=Math.floor(target.z),y=Math.floor(target.y+.06),out=[];
+ for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(const dy of [0,-1,1]){
+  const q={x:x+dx+.5,y:y+dy,z:z+dz+.5},d=distance(q,target);
+  if(d>=1.1&&d<=2.7&&distance(q,from)>.22)out.push({q,score:distance(q,from)+Math.abs(d-1.75)*.8+Math.abs(dy)*.8});
+ }
+ return out.sort((a,b)=>a.score-b.score).slice(0,18).map(v=>v.q);
+}
+
+// A guard can share only a verified observation. Receivers examine the last seen
+// position, not the target's current unseen location; no permanent group aggro.
+export function campAlarmLock({recipient,from,alarm,now,targets,range=12,seenUntil=null}){
+ if(!alarm||alarm.source===recipient||alarm.until<=now||alarm.until===seenUntil||!campWorldTarget(from)||!campWorldTarget(alarm.origin)||!campWorldTarget(alarm.last)||distance(from,alarm.origin)>range||!targets.some(t=>t.id===alarm.id))return null;
+ return {id:alarm.id,last:{...alarm.last},until:Math.min(alarm.until,now+80)};
+}
