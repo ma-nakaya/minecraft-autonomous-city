@@ -51,7 +51,7 @@ export function outpostTap(p,e){try{
   else sendReadable(p,'ミラ：ここは道守りの砦。東の見張りは危険だ。')
  }else if(a.id==='gal'){
   if(s&&s.phase!=='new'&&coat(p)&&!s.gear&&recoveryCommit(p,'gear'))sendReadable(p,'ガル：道守りのコートを着たな。装置の強い光から自分を守れる。')
-  else sendReadable(p,'ガル：ここの作業台で道守りのコートを作れる。樹液3、落ち枝4、建材1。近くの森で素材を集められる。防具として装備してみよう。')
+  else sendReadable(p,'ガル：ここの作業台で道守りのコートを作れる。樹液を手に持って作業台をタップ。樹液3、落ち枝4、建材1。近くの森で素材を集められる。防具として装備してみよう。')
  }else{
   if(tradeAtCounter(p))openWestShop(p);else sendReadable(p,'ノア：共同商店の出張所へようこそ。受付の前で買い物ができるよ。')
  }return true
