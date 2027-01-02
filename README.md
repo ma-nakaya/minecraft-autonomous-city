@@ -4,7 +4,7 @@ Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。
 
 **現行の実装は [prototype_v2/](prototype_v2/) のみ。** 旧試作「七つの柱と乾く井戸」のコード・成果物・旧シナリオを現行ツリーから整理し、必要なゲーム設計だけ [継承アイデア](prototype_v2/docs/INHERITED_IDEAS.md) に取り込んだ。
 
-最新の実装検証: [v0.148.0 相棒と弓矢で地下水路を突破](prototype_v2/TOWA_PARTNER_PUZZLE_V1480.md)。
+最新の実装検証: [v0.149.0 旧宿場への冒険と相棒の長距離追従](prototype_v2/FIRST_VALLEY_STORY_V1490.md)。
 
 ## 開発の入口
 

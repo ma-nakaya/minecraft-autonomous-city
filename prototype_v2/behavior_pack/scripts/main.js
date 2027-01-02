@@ -86,6 +86,7 @@ import {scenicStatus,scenicSummary} from "./scenic.js";
 import {hasBattleDisplay,battleDisplayStatus} from "./battle_display.js";
 import {beginTutorialInstall,tutorialStatus,tutorialLiveStatus,tutorialBlock,tutorialTap,tutorialCue,tutorialHostiles,configureTutorialOwner} from './tutorial.js';
 import {currentJourney,journeyText,journeyCue} from './journey.js';
+import {objectiveResidentCommand} from './journey_rules.js';
 import {beginSluiceInstall,sluiceStatus,sluiceMechStatus,sluiceBlock,sluiceTap,sluiceCue,sluiceSummary} from './sluice.js';
 import {eastNodeState,beginEastInstall,eastStatus,eastFieldStatus,eastBlock,eastTap,eastCue,eastSummary} from './east.js';
 import {eastObserve,eastObserveNearest,eastWildStatus,setEastCompanionOwner,eastCaptureVeilback,eastHostiles} from './east_wildlife.js';
@@ -257,7 +258,7 @@ function routine(id,e,s,actors,v){
  if(r.ok){s.action.routine=true;store(s);due.set(id,system.currentTick+100)}
 }
 
-const posePending=new Map();
+const posePending=new Map(),pendingStoryWake=new Map();
 let clockStart=null,clockBase=0;
 function time(){
  if(clockStart===null){const saved=world.getDynamicProperty(NS+"sim_clock");clockBase=Number.isSafeInteger(saved)?saved:world.getAbsoluteTime();clockStart=system.currentTick}
@@ -577,6 +578,23 @@ function pollDecisions(actors){
 }
 function mattress(a){return {x:(a.bedBlock.x+a.bedFootBlock.x)/2+.5,y:a.bedBlock.y+7/16,z:(a.bedBlock.z+a.bedFootBlock.z)/2+.5}}
 function bedCheck(e,id){const a=anchors[id],m=mattress(a);return {bedPresent:typeAt(dim(),a.bedBlock)===NS+"bed"&&typeAt(dim(),a.bedFootBlock)===NS+"bed_foot",onBed:horizontal(e.location,m)<.08&&Math.abs(e.location.y-m.y)<.08}}
+// Main-story conversations are urgent enough to wake the actual NPC on a
+// nearby tap. Wait for the existing pose reconciliation and saved wake state.
+function storyObjectiveFor(p,id){return id==='nagi'&&stationPlayer(p)?.phase==='found'?'物語:ナギ':objectiveResidentCommand(currentJourney(world,p)?.id,id)}
+function performStoryObjective(p,e,id,cmd){handleStoryChat(world,p,cmd,id);if(id==='yuno'&&oldSettlementCanReport(p))oldSettlementReport(p,e)}
+function requestStoryWake(p,e,s,id,cmd){
+ try{if(!cmd||distance(p.location,e.location)>3.5||p.dimension.id!==e.dimension.id||!canSee(dim(),e.location,p.location))return false;
+  const now=system.currentTick,requests=pendingStoryWake.get(id)??new Map();for(const [k,v] of requests)if(v.until<now)requests.delete(k);
+  if(requests.size>=4&&!requests.has(p.id))return false;requests.set(p.id,{cmd,until:now+40});pendingStoryWake.set(id,requests);
+  sendReadable(p,PROFILE_BY_ID[id].name+'を起こして、大事な知らせを伝えよう。');
+  if(posePending.get(id)?.kind!=='wake')attemptWake(e,s,'旅人からの大事な知らせ');
+  return true
+ }catch{return false}
+}
+function finishStoryWake(e,id){
+ const requests=pendingStoryWake.get(id);pendingStoryWake.delete(id);if(!requests||quarantined.has(id)||!propertyMatches(e,NS+'lying',false))return;
+ for(const p of world.getAllPlayers()){const q=requests.get(p.id);if(!q||q.until<system.currentTick||p.dimension.id!==e.dimension.id||distance(p.location,e.location)>4||!canSee(dim(),e.location,p.location)||storyObjectiveFor(p,id)!==q.cmd)continue;performStoryObjective(p,e,id,q.cmd)}
+}
 function attemptWake(e,s,why){
  stopMotion(e);
  if(!property(e,NS+"lying",false)){quarantined.add(s.id);log(s.id+" could not clear lying property; stopped");return false}
@@ -600,7 +618,7 @@ function reconcile(e,s){
   }
   if(!propertyMatches(e,NS+"lying",false)){quarantined.add(s.id);log(s.id+" wake pose not verified; stopped");return false}
   if(distance(e.location,mattress(a))<1.1&&clearAt(d,a.home)&&distance(e.location,a.home)<3){try{e.teleport(a.home)}catch(err){log(s.id+" wake position correction failed: "+err)}}
-  wake(s,time(),actual.why);store(s);trips.delete(s.id);markDue(s.id);return false;
+  wake(s,time(),actual.why);if(store(s))finishStoryWake(e,s.id);else pendingStoryWake.delete(s.id);trips.delete(s.id);markDue(s.id);return false;
  }
  if(["sleeping_pending","waking_pending"].includes(s.action?.phase))return attemptWake(e,s,"再読込後の未確定姿勢を解除");
  let lying;try{lying=e.getProperty(NS+"lying")===true}catch(err){quarantined.add(s.id);log(s.id+" cannot read pose: "+err);return false}
@@ -1018,10 +1036,11 @@ function onPlayerInput(player,entity,id,source="interact"){
   openForms.add(key);const ops=["pause","resume","cancel"],form=new ReadableForm(ActionFormData).title(PROFILE_BY_ID[id].name+" と同行").body("相手に直接指示を伝えます。"+(g.waitSince!==null?"\n現在は待機中。":""));for(const label of ["ここで待って","再開して","解散する","閉じる"])form.button(label);
   form.show(player).then(r=>{if(!r.canceled&&ops[r.selection])system.run(()=>{const e=actorMap().get(id);if(e&&distance(player.location,e.location)<=chatRange&&canSee(dim(),e.location,player.location))controlGuide(player,ops[r.selection],g.id)})}).catch(()=>{}).finally(()=>openForms.delete(key));return
  }
- if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){notifyPlayer(player,id,"眠っています");return}
+ const objective=storyObjectiveFor(player,id);if(sleeping(s)||propertyMatches(entity,NS+"lying",true)){if(objective&&requestStoryWake(player,entity,s,id,objective))return;notifyPlayer(player,id,"眠っています");return}
  // An explicit delivery objective is the primary action of tapping Nagi.
  // The story service rechecks the actual awake nearby resident and stored physical inspection.
- if(id==="nagi"&&stationPlayer(player)?.phase==="found"){handleStoryChat(world,player,"物語:ナギ");return}
+ if(objective){performStoryObjective(player,entity,id,objective);return}
+ if(id==='yuno'&&oldSettlementCanReport(player)&&oldSettlementReport(player,entity))return;
  if(inquiryOption(player,id)&&player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex)?.typeId===NS+"erased_trace"&&inquiryTalk(player,entity,id))return;
  if(id==="nagi"&&hasTrace(player,true)&&reportTrace(player,entity))return;
  const wasWorking=s.action?.kind==="work"&&s.action.phase==="acting",wasCommitted=!!(s.action?.phase==="acting"&&["work","inspect","restock","eat"].includes(s.action.kind))||!!(carriedMaterial(id)||economyCargo(id)),prior=sessions.get(id),req=pending.get(id);

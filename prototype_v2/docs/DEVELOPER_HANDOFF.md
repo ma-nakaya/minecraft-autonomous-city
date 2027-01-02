@@ -134,3 +134,12 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 ### v0.148.0 地下水路の相棒と弓矢
 - [TOWA_PARTNER_PUZZLE_V1480.md](../TOWA_PARTNER_PUZZLE_V1480.md)。towa_waterwork.js, summon_game.js, companion_hold_rules.js, navigation.js。実板・実矢・正規相棒の実位置・個別記録の判定を保つ。
 - tests/bds_first_towa_fixture.js は隔離専用。実初回ルートから単独/役割分担の実ブロックと個人証明まで検証。貸出棚は入口側からの直接操作可能、矢・板・証拠は室内に限定。
+
+### v0.149.0 旧宿場の物語操作と長距離追従
+- [FIRST_VALLEY_STORY_V1490.md](../FIRST_VALLEY_STORY_V1490.md)。journey_rules.js, story_chapter.js, main.js の現在目的と実NPCタップの接続。companion_follow_rules.js, outpost_navigation.js, summon_game.js の物理履歴・同じ高さの実掃引・戦闘中の退避記録を保持。
+- tests/bds_first_valley_fixture.js は実証済みQAワールドから同じ模擬プレイヤーの物語と召喚台帳を読み戻して、実移動とNPCタップを検証する。模擬プレイヤーの新しい所持品と通常実機の保存を混同しない。
+
+## Museとの共同実装（2027-01-02 本人決定）
+- 実装はチャピ男とMuseで分担。着手前・PR作成前・統合前に master、Open PR、Issueの担当と変更範囲を確認。重なる変更は同じファイルを独立に上書きせず、調整する。正当な進行中PRを勝手に閉じない。
+- 本番のデプロイ担当はチャピ男。MuseのPRも含め、統合した実際のコミットからビルドし、Node/Python・アセット・隔離BDS・既存世界の検証を通す。配備前にmasterの最新SHAとパックの一致を再確認し、既存世界・個人進捗・直前バックアップを保持、事前通知と起動確認。
+- 役割分担・進行中の実装は [Issue #21](https://github.com/ma-nakaya/minecraft-autonomous-city/issues/21#issuecomment-8308819704) と各Issue/PRで確認できるようにする。

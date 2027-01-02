@@ -32,6 +32,6 @@ export function stationCue(p){
  const goal=stationGoalFor(p);if(!goal)return null;
  if(goal==='light'){glint(p,P.switch);return '配達台の灯をつけよう（広場の左）'}
  if(goal==='inspect'){glint(p,P.tag);return '灯の下の荷札をタップ'}
- try{const e=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:20}).find(e=>e.getTags().includes(N+'npc.nagi')&&e.getProperty(N+'lying')===false&&canSee(p.dimension,p.location,e.location));if(e)glint(p,[e.location.x-.5,e.location.y+1.6,e.location.z-.5])}catch{}
+ try{const e=p.dimension.getEntities({type:N+'resident',location:p.location,maxDistance:20}).find(e=>e.getTags().includes(N+'npc.nagi')&&canSee(p.dimension,p.location,e.location));if(e)glint(p,[e.location.x-.5,e.location.y+1.6,e.location.z-.5])}catch{}
  return 'ナギに荷札のことを知らせよう'
 }

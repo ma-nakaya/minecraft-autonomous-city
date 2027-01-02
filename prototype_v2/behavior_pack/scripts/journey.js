@@ -17,7 +17,7 @@ export function currentJourney(world,p){
   const first=!story.reported&&!story.observed.includes('label')?stationGoalFor(p):null;
   if(first==='light')return {id:'station_light',title:'配達台の灯をつける',detail:'広場の左にあるスイッチをタップ。',target:{x:-3,z:12},command:null};
   if(first==='inspect')return {id:'station_inspect',title:'灯の下の荷札を調べる',detail:'配達台で、消えかけた荷札をタップ。',target:{x:-4,z:13},command:null};
-  if(first==='report')return {id:'station_report',title:'ナギに荷札を知らせる',detail:'ナギを見つけて、手がかりの話を聞こう。',target:null,command:null};
+  if(first==='report')return {id:'station_report',title:'ナギに荷札を知らせる',detail:'ナギに荷札を見せよう。夜は宿屋で休んでいることがあるけど、大事な知らせなら起こして話せる。',target:null,command:null};
   const novice=noviceGuideGoal(world,p);if(novice)return novice;
   const ocean=oceanProgress(p),ground=ocean?ocean.ground:null;
   return journeyGoal({story,drainReady:drainStatus(world).status==='complete',drain:drainDiscovery(world,p),tutorialReady:tutorialReady(),tutorial:tutorialProgress(p),towaWaterwork:towaWaterworkProgress(p),underground:p.location.y<70&&p.location.y>=65,coast:coastDiscoveries(world,p),ocean,east:eastProgress(p),sluice:sluiceProgress(p),groundChapter:groundChapterProgress(p),ground:ground&&p.location.y<-12});

@@ -50,8 +50,8 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
 
  }
  if(!story.reported&&!has(story.observed,'east'))return goal('east_tower','谷の向こうの旧宿場へ','旧宿場の灯塔へ。南の尾根道、谷の迂回、旧橋の補修から選べる。灯塔の青い調査札をタップ。',92,-15);
- if(!story.reported&&!has(story.heard,'yuno'))return goal('yuno','旧宿場のユノに話を聞く','灯塔付近のユノに「手がかり」の話題を選ぶ。なぜ地図から消えたのか確かめよう。',92,-15,'物語:ユノ');
- if(!story.reported)return goal('report','トワへ帰って調査を報告する','西側のミツ、ナギ、オルの近くで帰還報告。見つけた記録から小さな街の発展が始まる。',0,13,'物語:報告');
+ if(!story.reported&&!has(story.heard,'yuno'))return goal('yuno','旧宿場のユノに話を聞く','灯塔付近のユノをタップして話を聞こう。なぜ地図から消えたのか確かめよう。',92,-15,'物語:ユノ');
+ if(!story.reported)return goal('report','トワへ帰って調査を報告する','西側のミツ、ナギ、オルの誰かをタップして、消えた記憶のことを伝えよう。',0,13,'物語:報告');
  // Main story moves onward to ground rather than an endless list of features.
  if(!Array.isArray(coast))return WAIT;
  if(!has(coast,'shore'))return goal('shore','地上につながる航路を探す','街の北へ。斜面を下り潮砂浜の標をタップ。高原の試練などは寄り道してもよい。',7,-56);
@@ -60,3 +60,6 @@ export function journeyGoal({story,drain,drainReady,tutorialReady=false,tutorial
 }
 const firstHints={earth_recovery_mira:'研究所の出口から東の砦へ。',earth_recovery_scout:'砦の東の見張りに気をつけよう。',earth_recovery_report:'砦のミラに報告しよう。',earth_hollow_fight:'セナのいる部屋を探し、番人を止めよう。',earth_hollow_escape:'研究所の東に非常口が開いた。外へ。',earth_hollow_relay:'里の北東、山の入り口へ。',earth_hollow_arena:'扉の奥を探そう。',earth_kayeri_diary:'泉の森から東へ。集落の広場を探そう。',earth_kayeri_rita:'セナを知る人に話を聞こう。',earth_kayeri_ledger:'商店の帳面を探そう。',earth_kayeri_ao:'商店のアオに尋ねよう。',earth_kayeri_depot:'倉庫の扉を開ける仕掛けを探そう。',label:'ナギが教えてくれた南東の荷運び場へ。白い荷札が目印。',witness:'荷札のことを、近くにいる住民に聞いてみよう。',underground_intake:'街の地下へ。青い水路の入口を探そう。',underground_outlet:'水路の流れをたどって奥へ。',underground_cabinet:'水路の奥に整備の記録がある。',tutorial_fight:'点検室の西側にいる小さな怪物を退治しよう。',tutorial_record:'点検室の奥の扉を調べよう。',towa_sabotage:'点検室の奥。二本の配線と灯りを観察しよう。',towa_sabotage_record:'格子の奥に残されていた記録を読もう。',east_tower:'谷の向こうに見える灯塔を目指そう。',yuno:'灯塔の近くでユノに話を聞こう。',report:'街に戻って、調査で分かったことを伝えよう。',shore:'街の北、海へ続く斜面を下ろう。',reef:'浅瀬の向こうに見える岩礁へ。',descent:'岩礁の標から地上へ降りよう。',earth_signal:'港の東、岩礁の灯りを探そう。',earth_road:'港から東へ、斜面を下ろう。',earth_supply:'道標から先の小屋を目指そう。霧に役立つ道具がある。',earth_gate:'小屋で学んだ道具を持って、東の信号塔へ。',earth_archive:'門の奥に残された記録を探そう。',earth_sluice:'東へ向かい、水を使う工房を探そう。',earth_north_archive:'北の森へ。湖のそばに古い測量所がある。',earth_camp_trace:'森の西の道で、煙の上がる布屋根を探そう。',earth_runa_witness:'風麦の里の宿でルナに書付を見せよう。',earth_reed_trace:'ヨシの沼の水見小屋から古い水路へ。',earth_road_report:'赤土の街道でルゥを探そう。',earth_road_note:'休憩所の本棚の上に書付が置かれる。',earth_road_workshop:'休憩所から西の古い荷物工房へ。',earth_spring_pump:'赤土の街道の東、泉の森にある水くみ小屋へ。',earth_spring_witness:'水くみ小屋にいるイオを探そう。',earth_spring_note:'水くみ小屋の資材棚に書付が置かれる。',earth_dispatch_chase:'泉の森の南東、石造りの見張り所の北の高台へ。',earth_dispatch_cache:'石造りの見張り所の奥を調べよう。'};
 export function goalText(g,stage=0){return PURPOSE+'\n\n【次の目的】'+g.title+'\n'+(stage===0?firstHints[g.id]??g.detail:g.detail)+(stage>=2&&g.target?'\n目印：X='+g.target.x+' Z='+g.target.z:'')}
+
+// The current main-story objective wins an ordinary tap only at its own NPC.
+export function objectiveResidentCommand(goalId,npcId){if(goalId==='yuno'&&npcId==='yuno')return '物語:ユノ';if(goalId==='report'&&['nagi','mitsu','oru'].includes(npcId))return '物語:報告';return null;}
