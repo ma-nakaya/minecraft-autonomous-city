@@ -102,3 +102,7 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - towa_wire_caps.js／towa_wire_caps_plan.js は既存の実配線4箇所の直上に別工事で設置。旧施工予定の空気だった3セルは verifiedOldAir として明示し、先に元設備が完成した条件でのみ変更する。
 - tools/generate_wire_case.py は同じX/Zセルで上下に延びる独自不透明機器ケース。既存の真のレッドストーンの見た目だけを置き換えるのではなく、上の実ブロックとそのモデルを加える。tools/generate_towa_wire_caps.py は実測データから施工計画を再現する。
 - 詳細 [TOWA_WIRE_CAPS_V1410.md](../TOWA_WIRE_CAPS_V1410.md)。実弓矢・重り・灯・物語実体・再起動の検証とiOS描画の確認を分ける。
+
+### v0.142.0 地上の実配線カバー
+- ground_wire_caps.js と ground_wire_caps_plan.js は地上4装置の測定された12配線の上と春のポンプ電源の側面に13実ブロックを二次施工する。西の荷車電源は既存の全周囲が塞がっているため再施工しない。旧施工の空気4セルを明示し、旧台帳・信号や流体・動作状態を保持。
+- tools/generate_ground_wire_caps.py は実測データから再生成する。詳細 [GROUND_WIRE_CAPS_V1420.md](../GROUND_WIRE_CAPS_V1420.md)。tests/bds_ground_wire_caps_fixture.js は隔離用。
