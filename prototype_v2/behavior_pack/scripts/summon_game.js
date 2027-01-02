@@ -11,7 +11,7 @@ import {canClaw,clawWorkDecision,CLAW_WORK_MS} from './claw_vein_rules.js';
 import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as height,SUMMON_ATTACK,DEFEAT_CONTRACTS} from './summon_catalog.js';
 import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
-import {stairSweep,companionEgressTarget} from './companion_stairs.js';
+import {stairSweep,companionEgressTarget,stairMotionSpeed} from './companion_stairs.js';
 import {arrivedHoldWaypoint,nativeHoldPlate,holdPlateType,holdsExactPlate} from './companion_hold_rules.js';
 import {continuousFollowTrail,followTooFar,followLookAhead,followCatchSpeed,rememberWalkedOwner} from './companion_follow_rules.js';
 import {resolveCompanionDeath} from './companion_death_identity.js';
@@ -406,7 +406,7 @@ function stairMotion(d,e,c){
  const a=e.location,q=m.to,from=m.from,dist=Math.hypot(q.x-a.x,q.z-a.z),lo=Math.min(from.y,q.y),hi=Math.max(from.y,q.y);
  if(dist<.13&&Math.abs(a.y-q.y)<.12&&companionClear(d,c.species,a)){stairMotions.delete(id);stopMotion(e);return true}
  if(Date.now()>m.until||a.y<lo-.25||a.y>hi+1.45||a.x<Math.min(from.x,q.x)-.25||a.x>Math.max(from.x,q.x)+.25||a.z<Math.min(from.z,q.z)-.25||a.z>Math.max(from.z,q.z)+.25||!companionStep(d,c.species,from,q)){stairMotions.delete(id);stopMotion(e);routes.delete(id);routeJobs.delete(id);return true}
- try{const v=e.getVelocity(),speed=dist>.06?Math.min(.14,Math.max(.035,dist*.2)):0;
+ try{const v=e.getVelocity(),speed=stairMotionSpeed(dist,m.fastDown===true&&q.y<from.y);
   const jump=q.y>from.y&&a.y<=from.y+.1&&v.y<.04;
   e.applyImpulse({x:dist>.06?(q.x-a.x)/dist*speed-v.x:-v.x,y:jump?Math.max(0,.53-v.y):0,z:dist>.06?(q.z-a.z)/dist*speed-v.z:-v.z});faceToward(e,q);return true
  }catch{stairMotions.delete(id);return false}
@@ -445,7 +445,7 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0,followCa
  while(route.path.length&&gap(at,route.path[0])<(reach<=.35?.09:(!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
  if(!route.path.length){routes.delete(id);stopMotion(e);return}
  const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
- if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500});stairMotion(d,e,c);return}
+ if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500,fastDown:followCatchUp&&combatSpeed>=.35&&q.y<at.y-.5});stairMotion(d,e,c);return}
  const step={x:at.x+(q.x-at.x)/n*Math.min(.5,n),y:at.y,z:at.z+(q.z-at.z)/n*Math.min(.5,n)};
  if(!(companionClear(d,c.species,step)||companionStep(d,c.species,at,q))||!walk(q)){stopMotion(e);routes.delete(id);routeJobs.delete(id)}
 }
@@ -464,8 +464,8 @@ function follow(d,e,p,c,now){
   const target=followLookAhead(trail,a,clear,visible);
   // Use a physically verified adjacent stair directly; no need to rebuild a
   // path across an already walked joint or skip it because the owner is visible.
-  if(local&&companionStep(d,c.species,a,target)){
-   stairMotions.set(c.id,{from:{...a,y:Math.floor(a.y+.06)},to:{...target},until:now+3500});routes.delete(c.id);routeJobs.delete(c.id);stairMotion(d,e,c);return
+  if(!stairMotions.has(c.id)&&companionStep(d,c.species,a,target)){
+   stairMotions.set(c.id,{from:{...a,y:Math.floor(a.y+.06)},to:{...target},until:now+3500,fastDown:!local&&dist>8&&target.y<a.y-.5});routes.delete(c.id);routeJobs.delete(c.id);stairMotion(d,e,c);return
   }
   routedMove(d,e,c,target,now,false,.35,followCatchSpeed(dist),true);return
  }
