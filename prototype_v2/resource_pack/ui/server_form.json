@@ -1,0 +1,81 @@
+{
+  "namespace": "server_form",
+  "long_form_scrolling_content": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_front",
+        "value": {
+          "memoria_optional_bag_header@server_form.memoria_optional_bag_header": {}
+        }
+      }
+    ]
+  },
+  "memoria_optional_bag_header": {
+    "type": "image",
+    "texture": "textures/ui/memoria/bag/header",
+    "size": [
+      216,
+      42
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "localize": false,
+    "bindings": [
+      {
+        "binding_name": "#title_text",
+        "binding_type": "global"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "((#title_text = '旅のバッグ [M]') or (#title_text = '装備 [M]'))",
+        "target_property_name": "#visible"
+      }
+    ],
+    "controls": [
+      {
+        "wordmark": {
+          "type": "label",
+          "text": "MEMORIA",
+          "color": [
+            1,
+            0.88,
+            0.63
+          ],
+          "shadow": true,
+          "font_scale_factor": 1.2,
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            49,
+            5
+          ]
+        }
+      },
+      {
+        "name": {
+          "type": "label",
+          "text": "#text",
+          "localize": false,
+          "color": [
+            0.65,
+            0.88,
+            0.86
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            49,
+            24
+          ],
+          "bindings": [
+            {
+              "binding_name": "#title_text",
+              "binding_name_override": "#text"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

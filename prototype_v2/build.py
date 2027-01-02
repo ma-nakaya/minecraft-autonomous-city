@@ -98,6 +98,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_roadguard_coat.py")],cwd
 subprocess.run([sys.executable,str(here/"tools/generate_roadguard_spear.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_field_bag.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_memoria_battle_hud.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_memoria_bag_ui.py")],cwd=here,check=True)
 out=here/"dist"
 out.mkdir(exist_ok=True)
 bp=here/"behavior_pack";rp=here/"resource_pack"
