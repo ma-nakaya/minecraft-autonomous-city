@@ -34,6 +34,9 @@ export const TOWA_FIELD_RISK=Object.freeze({
 });
 export const TOWA_TUTORIAL=Object.freeze({reach:2.0,windup:16,cooldown:32,damage:2,speed:.27});
 export const TOWA_COMPANION=Object.freeze({fight:.35,catchUp:.26});
+// City streets, actual underground stairs and rooms. Owner breadcrumbs are
+// bounded to this local region, not cross-world teleportation.
+export const towaFollowArea=p=>!!finite(p)&&p.y>=65.5&&p.y<=74.4&&inRect(p,-25,30,-30,31);
 export function towaCombatPosition(p){
  if(!finite(p))return false;
  return p.y>=70.5&&p.y<=73.3&&inRect(p,-24,28.5,-29,29)

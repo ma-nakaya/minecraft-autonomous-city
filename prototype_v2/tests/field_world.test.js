@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {skyAdvance,clockPhase} from "../behavior_pack/scripts/dayclock_rules.js";
-import {NODES,REGEN,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "../behavior_pack/scripts/forage_rules.js";
+import {NODES,STARTER_BERRIES,REGEN,validNode,freshNode,reserveHarvest,cooldown,nodeTransition} from "../behavior_pack/scripts/forage_rules.js";
 import {MACHINES,initialMachine,startMachine,finishMachine,pauseMachine,resumeMachine,siteCheck} from "../behavior_pack/scripts/machine_rules.js";
 import {DUTIES,startResidentCycle,machineOutcome} from "../behavior_pack/scripts/civic_rules.js";
 test("slow sky clock is monotonic and takes about 44 minutes of active gameplay",()=>{
@@ -21,4 +21,14 @@ test("occupied equipment pauses durably, interrupted resident cannot receive fal
 });
 test("missing chunks and altered equipment are separately classified",()=>{
  const d=MACHINES[0];assert.equal(siteCheck(d,()=>null),"unloaded");assert.equal(siteCheck(d,()=> "minecraft:stone"),"changed")
+});
+
+test('starter berries keep a bare bush and share finite harvest, never overwrite an unrelated block',()=>{
+ const n=STARTER_BERRIES[0],s={...freshNode(),phase:'ready'},r=reserveHarvest(s,10),c=cooldown(r);
+ assert.equal(nodeTransition(r,n.depleted,'lanternmap:ground',11,n),'cooldown');
+ assert.equal(nodeTransition(c,n.depleted,'lanternmap:ground',10+REGEN-1,n),'wait');
+ assert.equal(nodeTransition(c,n.depleted,'lanternmap:ground',10+REGEN,n),'regrow');
+ assert.equal(nodeTransition(c,'minecraft:chest','lanternmap:ground',10+REGEN,n),'wait');
+ assert.equal(nodeTransition(s,n.depleted,'lanternmap:ground',11,n),'lost');
+ assert.equal(reserveHarvest(r,11),null);
 });

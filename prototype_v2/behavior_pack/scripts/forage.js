@@ -1,7 +1,7 @@
 import {groundTileReady} from './ground_tile.js';
 import {sendReadable} from './display_ja.js';
 import {world,system,ItemStack} from "@minecraft/server";
-import {NODES,BENCH,RELIC,HIGHLAND_NODES,OUTPOST_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,harvestAmount,materialCapacity} from "./forage_rules.js";
+import {NODES,BENCH,RELIC,HIGHLAND_NODES,OUTPOST_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,depletedNode,harvestAmount,materialCapacity} from "./forage_rules.js";
 import {highlandReady} from "./ecology.js";
 import {visibleBlock} from "./investigation.js";
 import {typeAt} from "./navigation.js";
@@ -14,15 +14,15 @@ const validFloor=(d,x)=>support(typeAt(d,{...x.pos,y:x.pos.y-1}));
 function vacant(d,x){const p=center(x.pos);return !world.getAllPlayers().some(e=>e.dimension.id===d.id&&dist(e.location,p)<1.35)&&!d.getEntities({location:p,maxDistance:1.35}).length}
 function ensureNode(d,x,tick){
  let s=read(x.id);if(s===undefined||!validFloor(d,x))return;
- const type=typeAt(d,x.pos);if(type!==x.block&&!air(type))return;
+ const type=typeAt(d,x.pos);if(type!==x.block&&!depletedNode(type,x))return;
  if(!s){if(!air(type))return;s=freshNode();save(x.id,s)}
- const transition=nodeTransition(s,type,typeAt(d,{...x.pos,y:x.pos.y-1}),tick);
+ const transition=nodeTransition(s,type,typeAt(d,{...x.pos,y:x.pos.y-1}),tick,x);
  if(s.phase==="installing"&&type===x.block){save(x.id,{...s,phase:"ready"});return}
  if(transition==="lost"){save(x.id,{...s,phase:"cooldown",due:tick+REGEN});return}
  if(transition==="cooldown"){save(x.id,cooldown(s));return}
- if(!["install","regrow"].includes(transition)||!air(type)||!vacant(d,x))return;
+ if(!["install","regrow"].includes(transition)||!depletedNode(type,x)||!vacant(d,x))return;
  if(s.phase==="cooldown"){s={...s,phase:"installing"};save(x.id,s)}
- const b=d.getBlock(x.pos);if(!b||!air(b.typeId)||!validFloor(d,x))return;
+ const b=d.getBlock(x.pos);if(!b||!depletedNode(b.typeId,x)||!validFloor(d,x))return;
  b.setType(x.block);if(typeAt(d,x.pos)===x.block){save(x.id,{...s,phase:"ready"});console.log("[lanternmap] forage ready "+x.id)}
 }
 function ensureFixture(d,x){
@@ -55,10 +55,10 @@ export function fieldTap(player,b){
  const next=reserveHarvest(s,t);if(!next)return false;
  try{
   // Reservation before depleting the node and granting inventory. An interrupted award is never replayed.
-  save(x.id,next);const live=d.getBlock(x.pos);if(!live||live.typeId!==x.block)return false;live.setType("minecraft:air");if(!air(typeAt(d,x.pos)))return false;
+  save(x.id,next);const live=d.getBlock(x.pos);if(!live||live.typeId!==x.block)return false;live.setType(x.depleted??"minecraft:air");const depleted=typeAt(d,x.pos);if(x.depleted?depleted!==x.depleted:!air(depleted))return false;
   const left=inv.addItem(new ItemStack(x.item,qty));save(x.id,cooldown(next));
   if(left){sendReadable(player,"素材は採取したが、持ち物に入らなかった。");return true}
-  sendReadable(player,"採取：" + x.label +" ×"+qty+(x.item===NS+"material_wood"?"（落ち枝4個を作業台で建材1個に加工）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
+  sendReadable(player,"採取：" + x.label +" ×"+qty+(x.item===NS+"material_wood"?"（落ち枝4個を作業台で建材1個に加工）":x.item===NS+"orchard_berry"?"（手に持って長押しで食べる）":""));try{player.spawnParticle(NS+"opening_glint",center(x.pos))}catch{};logField("harvest "+x.id);return true
  }catch{sendReadable(player,"採取の結果を確認できないため、再付与せず待機します。");return true}
 }
 function logField(s){console.log("[lanternmap] field "+s)}

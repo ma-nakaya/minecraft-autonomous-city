@@ -35,3 +35,14 @@ export function attackStep(m,now,target,dist,visible,inside){
  if(dist<=TOWA_TUTORIAL.reach&&visible)return {kind:'tell',m:{target,windupUntil:now+TOWA_TUTORIAL.windup,cooldownUntil:0}};
  return {kind:'pursue',m};
 }
+
+// Spawn at a verified clear cell in the existing arena: no appearing on
+// top of a player and no unnecessary empty room when the old cell is occupied.
+export function tutorialSpawnCell(candidates,players,clear,occupied){
+ return candidates.find(q=>clear(q)&&players.every(p=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>=2.1)&&!occupied(q))??null;
+}
+
+// The summoned creature can attack a shell from the actual entrance, just
+// outside the arena rectangle. A real in-arena victim and short visible reach,
+// not the attacker's arbitrary rectangle, establish participation.
+export const tutorialSummonReach=(source,victim,arena,visible)=>!!source&&!!victim&&inArena(victim,arena)&&Math.abs(source.y-victim.y)<.65&&Math.hypot(source.x-victim.x,source.y-victim.y,source.z-victim.z)<=2.45&&visible(source,victim);

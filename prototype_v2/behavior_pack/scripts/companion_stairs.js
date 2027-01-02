@@ -19,3 +19,28 @@ export function stairSweep(typeAt,from,to,r,h,floor,air){
  }
  return true;
 }
+
+// A native collision can leave a small animal at a corner with the safety
+// footprint fractionally touching the wall. Walk toward a verified center,
+// sweeping the same floor. Never allow new obstruction, missing data or a fall.
+export function companionEgressTarget(typeAt,from,r,h,floor,air){
+ const y=Math.floor(from.y+.06);if(Math.abs(from.y-y)>.16||!Number.isFinite(r)||!Number.isInteger(h))return null;
+ function contacts(p){
+  const blocked=new Set(),seen=new Set();
+  for(const dx of [-r,r])for(const dz of [-r,r]){
+   const x=Math.floor(p.x+dx),z=Math.floor(p.z+dz),k=x+','+z;if(seen.has(k))continue;seen.add(k);
+   if(!floor.has(typeAt({x,y:y-1,z})))return null;
+   for(let j=0;j<h;j++){const t=typeAt({x,y:y+j,z});if(!t)return null;if(!air.has(t)&&!(j===0&&t==='minecraft:redstone_wire'))blocked.add(x+','+(y+j)+','+z)}
+  }
+  return blocked;
+ }
+ const start=contacts(from);if(!start?.size)return null;
+ const x=Math.floor(from.x),z=Math.floor(from.z),targets=[[0,0],[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dz])=>({x:x+dx+.5,y,z:z+dz+.5})).sort((a,b)=>Math.hypot(a.x-from.x,a.z-from.z)-Math.hypot(b.x-from.x,b.z-from.z));
+ for(const q of targets){
+  const d=Math.hypot(q.x-from.x,q.z-from.z),end=contacts(q);if(d<.03||d>1.1||!end||end.size)continue;
+  const steps=Math.max(5,Math.ceil(d*12));let okay=true;
+  for(let i=1;i<=steps;i++){const t=i/steps,v=contacts({x:from.x+(q.x-from.x)*t,y,z:from.z+(q.z-from.z)*t});if(!v||[...v].some(k=>!start.has(k))){okay=false;break}}
+  if(okay)return q
+ }
+ return null
+}

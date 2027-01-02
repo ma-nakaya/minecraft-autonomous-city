@@ -15,19 +15,20 @@ export function outpostCrossing(from,to){
  if(b){return gap(from,b.outer)>.6?b.outer:b.inner}
  return null;
 }
-export function outpostTrail(points,owner,companion,clear,visible){
- if(!inOutpost(owner)||!inOutpost(companion))return {points:[],target:null};
+export function walkedTrail(points,owner,companion,clear,visible,region,limit=32,stride=1.2,skipReach=2.25){
+ if(!region(owner)||!region(companion))return {points:[],target:null};
  const cell={x:Math.floor(owner.x)+.5,y:Math.floor(owner.y+.06),z:Math.floor(owner.z)+.5};
- let trail=points.slice(-32);
- if(clear(cell)&&(!trail.length||gap(cell,trail.at(-1))>=1.2))trail.push(cell);
- if(trail.length>32)trail=trail.slice(-32);
+ let trail=points.filter(region).slice(-limit);
+ if(clear(cell)&&(!trail.length||gap(cell,trail.at(-1))>=stride))trail.push(cell);
+ if(trail.length>limit)trail=trail.slice(-limit);
  // Only skip to an actual, close, visible previously walked position; do not
  // jump across walls or erase a necessary turn based on distance to owner.
- let i=-1;for(let n=0;n<trail.length;n++)if(gap(companion,trail[n])<=2.25&&visible(companion,trail[n]))i=n;
+ let i=-1;for(let n=0;n<trail.length;n++)if(gap(companion,trail[n])<=skipReach&&visible(companion,trail[n]))i=n;
  if(i>=0)trail=trail.slice(i+1);
  if(gap(companion,owner)<2.6&&visible(companion,owner))return {points:[],target:null};
  return {points:trail,target:trail.length&&gap(companion,trail[0])<14&&clear(trail[0])?trail[0]:null};
 }
+export const outpostTrail=(points,owner,companion,clear,visible)=>walkedTrail(points,owner,companion,clear,visible,inOutpost);
 export const outpostCombatPosition=p=>inOutpost(p)&&p.x>=872&&p.x<=894&&p.z>=120&&p.z<=155&&!(p.x<875.5&&p.z>=137&&p.z<=145);
 export const finalCombatPosition=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)&&p.x>=929&&p.x<954&&p.z>=116&&p.z<142&&p.y>=-56.4&&p.y<=-47;
 export const regionalCombatTarget=(type,p)=>type==='lanternmap:outpost_scout'&&outpostCombatPosition(p)||type==='lanternmap:final_regent'&&finalCombatPosition(p);

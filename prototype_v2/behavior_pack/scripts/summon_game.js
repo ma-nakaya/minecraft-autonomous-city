@@ -1,9 +1,9 @@
 import {starterMeteCaptureAllowed} from './summon_catalog.js';
-import {inOutpost,outpostCrossing,outpostTrail,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
+import {inOutpost,outpostCrossing,outpostTrail,walkedTrail,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
 import {GROUND_GUARD_OUTPOST as O,GROUND_GUARD_OUTPOST_SHA as OSHA} from './ground_guard_outpost_plan.js';
 import {journal as tileJournal} from './coast_rules.js';
 const outpostReady=w=>tileJournal(w.getDynamicProperty('lanternmap:ground_tile.'+O.id+'.v1'),OSHA,O.volumes.length)?.phase==='complete';
-import {towaCombatPosition,towaCombatTarget,TOWA_COMPANION,combatPulse} from './towa_combat_rules.js';
+import {towaCombatPosition,towaCombatTarget,towaFollowArea,TOWA_COMPANION,combatPulse} from './towa_combat_rules.js';
 import {CLAW_VEIN as clawPlan} from './claw_vein_plan.js';
 const clawVeinStance=clawPlan.stance,clawVeinFace=clawPlan.face;
 let clawApi=null;export function configureClawVein(api){clawApi=api}
@@ -11,7 +11,7 @@ import {canClaw,clawWorkDecision,CLAW_WORK_MS} from './claw_vein_rules.js';
 import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as height,SUMMON_ATTACK,DEFEAT_CONTRACTS} from './summon_catalog.js';
 import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
-import {stairSweep} from './companion_stairs.js';
+import {stairSweep,companionEgressTarget} from './companion_stairs.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
@@ -401,6 +401,12 @@ function stairMotion(d,e,c){
 }
 function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
  const id=c.id,at=e.location;if(stairMotion(d,e,c))return;let route=routes.get(id);
+ if(!companionClear(d,c.species,at)){
+  routes.delete(id);routeJobs.delete(id);
+  const q=companionEgressTarget(p=>typeAt(d,p),at,width[c.species],height[c.species],FLOOR,AIR);
+  if(q){try{const v=e.getVelocity(),n=Math.hypot(q.x-at.x,q.z-at.z),speed=Math.min(.075,n*.22);e.applyImpulse({x:(q.x-at.x)/n*speed-v.x,y:0,z:(q.z-at.z)/n*speed-v.z});faceToward(e,q);return}catch{}}
+  stopMotion(e);return
+ }
  const walk=q=>{
   if(!(combatSpeed>0&&Math.abs(q.y-e.location.y)<.30))return nextMotion(e,d,q).ok;
   // A sweep samples overlapping footprints. Deduplicate only within this
@@ -424,7 +430,7 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
   routeJobs.delete(id);if(!r.value?.length){stopMotion(e);routes.set(id,{goal:{...target},talk,path:[],until:now+1000});return}
   route={goal:{...target},talk,path:r.value,until:now+4000};routes.set(id,route)
  }
- while(route.path.length&&gap(at,route.path[0])<(reach<=.12?.09:(!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
+ while(route.path.length&&gap(at,route.path[0])<(reach<=.35?.09:(!companionClear(d,c.species,at)||route.path.length>1&&Math.abs(route.path[1].y-route.path[0].y)>.5)?.12:.32))route.path.shift();
  if(!route.path.length){routes.delete(id);stopMotion(e);return}
  const q=route.path[0],n=Math.hypot(q.x-at.x,q.z-at.z);if(n<.05){stopMotion(e);return}
  if(companionStep(d,c.species,at,q)){stairMotions.set(id,{from:{...at,y:Math.floor(at.y+.06)},to:{...q},until:now+3500});stairMotion(d,e,c);return}
@@ -434,12 +440,21 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
 const followTrails=new Map();
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
- const trail=outpostTrail(followTrails.get(c.id)??[],b,a,q=>companionClear(d,c.species,q),(x,y)=>canSee(d,x,y));if(trail.points.length)followTrails.set(c.id,trail.points);else followTrails.delete(c.id);
+ const steps=followTrails.get(c.id)??[],clear=q=>companionClear(d,c.species,q),visible=(x,y)=>canSee(d,x,y);
+ const local=towaFollowArea(a)&&towaFollowArea(b);
+ const trail=local?walkedTrail(steps,b,a,clear,visible,towaFollowArea,96,.85,.18):outpostTrail(steps,b,a,clear,visible);if(trail.points.length)followTrails.set(c.id,trail.points);else followTrails.delete(c.id);
   // The wide shrine partition is a real wall. Cross its central doorway before
   // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
   const crossing=shrineCrossing(a,b)??outpostCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false,inOutpost(a)&&inOutpost(b)?.10:2.6);return}
-  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>(inOutpost(a)&&inOutpost(b)?64:28)){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
- if(trail.target){routedMove(d,e,c,trail.target,now,false,.35);return}
+  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>(inOutpost(a)&&inOutpost(b)?64:local?48:28)){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+ if(trail.target){
+  // Use a physically verified adjacent stair directly; no need to rebuild a
+  // path across an already walked joint or skip it because the owner is visible.
+  if(local&&companionStep(d,c.species,a,trail.target)){
+   stairMotions.set(c.id,{from:{...a,y:Math.floor(a.y+.06)},to:{...trail.target},until:now+3500});routes.delete(c.id);routeJobs.delete(c.id);stairMotion(d,e,c);return
+  }
+  routedMove(d,e,c,trail.target,now,false,.35,local&&dist>4&&towaCombatPosition(a)&&towaCombatPosition(trail.target)?TOWA_COMPANION.catchUp:0);return
+ }
  const catchUp=dist>4&&towaCombatPosition(a)&&towaCombatPosition(b)?TOWA_COMPANION.catchUp:0;
  routedMove(d,e,c,b,now,true,2.6,catchUp)
 }
@@ -496,7 +511,7 @@ export function tickSummonMotion(world,d,now=Date.now()){
  for(const [id,{e,p,c}] of manifestations){
   try{
    if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
-   const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+   const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:towaFollowArea(e.location)&&towaFollowArea(p.location)?48:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
    if(stairMotion(d,e,c))continue;
    if(holdTick(d,e,p,c,now)){cancelClaw(id,e,p,null);continue}
    const trial=trialTarget(world,d,p,c);
@@ -529,3 +544,11 @@ export function tickSummonMotion(world,d,now=Date.now()){
   }catch{stopMotion(e);routes.delete(id);routeJobs.delete(id)}
  }
 }
+
+export function summonFollowDiagnostic(id,d){
+ try{const m=manifestations.get(id),e=m?.e,p=m?.p,c=m?.c,at=e?.location,job=routeJobs.get(id),route=routes.get(id),trail=followTrails.get(id);
+ if(!at||!p||!c)return {manifested:!!m};
+ const center={x:Math.floor(at.x)+.5,y:Math.floor(at.y+.06),z:Math.floor(at.z)+.5},around=[];
+ for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const q={x:center.x+dx,y:center.y,z:center.z+dz};around.push({q,clear:companionClear(d,c.species,q),floor:typeAt(d,{...q,y:q.y-1}),foot:typeAt(d,q),head:typeAt(d,{...q,y:q.y+1})})}
+ return {at,owner:p.location,clear:companionClear(d,c.species,at),route:route?{goal:route.goal,path:route.path,until:route.until}:null,job:job?{goal:job.goal,from:job.from}:null,trail:trail??[],stair:stairMotions.get(id)??null,hold:puzzleHolds.has(id),target:combatTargets.get(id)??null,around}
+ }catch{return null}}

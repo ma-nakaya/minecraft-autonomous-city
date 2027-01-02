@@ -1,11 +1,14 @@
-# 灯のない地図 / Lantern Map
+# メモリア：失われた世界 / Memoria
 
-Minecraft 統合版（Bedrock）の自律都市・探索RPG。旅の地図師として天空の宿場から地上へ、さらに地下と未踏世界へ旅を広げる。NPCは生活・交流・生産・交易・判断を自律的に行う。召喚獣と共闘し、謎解きや素材採取で世界の歴史を発見する。
+Minecraft 統合版（Bedrock）のマルチプレイ向けアクションRPG。土地と人々の記憶が消える異変を追い、相棒と戦い、物理的な謎を解き、装備を集めて天空・地上・地下を旅する。NPCの生活・交流・生産・交易は冒険を支える世界の土台。旧題「灯のない地図」は同一作品の旧称。
 
 **現行の実装は [prototype_v2/](prototype_v2/) のみ。** 旧試作「七つの柱と乾く井戸」のコード・成果物・旧シナリオを現行ツリーから整理し、必要なゲーム設計だけ [継承アイデア](prototype_v2/docs/INHERITED_IDEAS.md) に取り込んだ。
 
+最新の実装検証: [v0.136.0 最初の冒険・食料・地下共闘](prototype_v2/FIRST_ADVENTURE_V1360.md)。
+
 ## 開発の入口
 
+- [ゲームの設計方針](prototype_v2/docs/GAME_VISION.md)
 - [現行版の仕様・ビルド・操作](prototype_v2/README.md)
 - [開発／引き継ぎガイド](prototype_v2/docs/DEVELOPER_HANDOFF.md)
 - [設計・世界観](prototype_v2/DESIGN.md)、[認知アーキテクチャ](prototype_v2/COGNITIVE_ARCHITECTURE.md)
