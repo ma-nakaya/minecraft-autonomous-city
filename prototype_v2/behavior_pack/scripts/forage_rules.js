@@ -2,10 +2,13 @@ import {GROUND_GUARD_OUTPOST as O} from './ground_guard_outpost_plan.js';
 // Finite shared wild material sites plus an original public crafting table.
 const P=(x,z)=>({x,y:71,z}), N="lanternmap:";
 const node=(id,x,z,kind,label)=>({id,pos:P(x,z),block:N+"gather_"+kind,item:N+"material_"+kind,label});
+// A small, irregular group of native edible berries on the starter grassland.
+const berry=(id,x,z)=>({id,pos:P(x,z),block:N+'orchard_berry_ripe',depleted:N+'orchard_berry_bare',item:N+'orchard_berry',label:'森ベリー'});
+export const STARTER_BERRIES=Object.freeze([berry('starter_berry_w',-19,25),berry('starter_berry_mid',-15,26),berry('starter_berry_e',-10,25)]);
 export const NODES=Object.freeze([
  node("west_wood", -14,3,"wood","落ち枝"),node("orchard_wood",-20,26,"wood","落ち枝"),
  node("west_resin",-9,23,"resin","樹脂"),node("ridge_crystal",26,23,"crystal","灯晶"),
- node("east_wood",84,24,"wood","落ち枝"),node("east_resin",88,23,"resin","樹脂"),node("east_crystal",94,24,"crystal","灯晶")
+ node("east_wood",84,24,"wood","落ち枝"),node("east_resin",88,23,"resin","樹脂"),node("east_crystal",94,24,"crystal","灯晶"), ...STARTER_BERRIES
 ]);
 export const BENCH={id:"field_bench",pos:P(3,10),block:N+"field_bench",label:"旅人の作業台"};
 export const RELIC={id:"field_relic",pos:P(92,-12),block:N+"field_relic",label:"旧宿場の夜光碑"};
@@ -27,13 +30,14 @@ export function validNode(s){return s?.v===1&&["installing","ready","pending","c
 export const freshNode=()=>({v:1,phase:"installing",due:0,harvests:0});
 export function reserveHarvest(s,tick){if(!validNode(s)||s.phase!=="ready"||!Number.isSafeInteger(tick)||tick<0)return null;return {...s,phase:"pending",due:tick+REGEN,harvests:s.harvests+1}}
 export function cooldown(s){return validNode(s)&&s.phase==="pending"?{...s,phase:"cooldown"}:null}
-export function nodeTransition(s,type,floor,tick){
+export const depletedNode=(type,x)=>air(type)||!!x?.depleted&&type===x.depleted;
+export function nodeTransition(s,type,floor,tick,x=null){
  if(!validNode(s)||!support(floor)||!type)return "blocked";
  // Only air and our exact node are ever eligible for a write (caller compares identity).
- if(s.phase==="installing")return air(type)?"install":"verify";
- if(s.phase==="ready")return air(type)?"lost":"verify";
- if(s.phase==="pending")return air(type)?"cooldown":"blocked";
- if(s.phase==="cooldown")return air(type)&&tick>=s.due?"regrow":"wait";
+ if(s.phase==="installing")return depletedNode(type,x)?"install":"verify";
+ if(s.phase==="ready")return depletedNode(type,x)?"lost":"verify";
+ if(s.phase==="pending")return depletedNode(type,x)?"cooldown":"blocked";
+ if(s.phase==="cooldown")return depletedNode(type,x)&&tick>=s.due?"regrow":"wait";
  return "blocked"
 }
 

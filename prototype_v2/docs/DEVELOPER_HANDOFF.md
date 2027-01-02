@@ -64,3 +64,15 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - `sluice_guide.js` は実測した空気セルの壁看板・文字・ろう引きだけを設置し、設置前後の台帳を読み戻す。旧水路工房の装置・看板・床を置換せず、異物があると停止。
 - 管理者用 `scriptevent lanternmap:puzzle_health` は7設備の実物照合、未観測と異常・施工中を区別する読み取り専用診断。チャンクが未読込のものは正常と断定しない。
 - 詳細 [PUZZLE_HINTS_V1340.md](../PUZZLE_HINTS_V1340.md)。実機の表示・人間の初見体感は別途。
+
+### v0.135.0 初回導入と相棒
+- intro.js / intro_rules.js は共有灯の実信号と個別の演出・操作ロックを分離する。別のプレイヤーが先に灯をつけても調査・報告は本人の証拠が必要。
+- resident_tap.js の入力は実プレイヤーの近接・視線対象からのみ処理。ナギの最初の報告は直接タップ/実際の振りイベントから確定する。
+- novice_companion.js は作業台・捕獲・召喚の事実に基づく案内。summon_catalog.js の重複制約はメテの直接捕獲だけで、既存所有・交換は破壊しない。
+- 詳細 [FIRST_ARRIVAL_V1350.md](../FIRST_ARRIVAL_V1350.md)。作業台GUIやiOS実機の検証はSimPlayerと混同しない。
+
+### v0.136.0 最初の冒険・地下共闘
+- forage_rules.js／forage.js は最初の森ベリー3株を実ブロックと予約台帳で管理する。所有・収穫の重複防止と再生を保持。
+- outpost_navigation.js／companion_stairs.js／summon_game.js はトワの実歩行セルを限定した順路として保持し、階段と壁の角を物理的に抜ける。
+- tutorial.js／tutorial_rules.js は実戦の出現候補・入口からの短い可視攻撃の世代別証拠を扱う。tests/bds_first_food_fixture.js は隔離BDS専用。
+- 詳細 [FIRST_ADVENTURE_V1360.md](../FIRST_ADVENTURE_V1360.md)。作業台のクラフトGUIとiOS表示は実機待ち。

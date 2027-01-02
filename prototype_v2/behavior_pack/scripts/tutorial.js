@@ -6,7 +6,7 @@ import {TUTORIAL_PLAN as P,TUTORIAL_SHA as SHA} from './tutorial_plan.js';
 import {typeAt,bodyClear,canSee,nextMotion,stopMotion} from './navigation.js';
 import {visibleBlock} from './investigation.js';
 import {drainStatus} from './drain.js';
-import {lifeRecord,lifeTag,spawnOp,reserveLife,retireLife,personal,doorRecord,inArena,attackStep} from './tutorial_rules.js';
+import {lifeRecord,lifeTag,spawnOp,reserveLife,retireLife,personal,doorRecord,inArena,attackStep,tutorialSpawnCell,tutorialSummonReach} from './tutorial_rules.js';
 import {getActiveSummon,recordSummonActivity,SUMMON_KEY} from './summon_ledger.js';
 import {activeCompanion} from './trial_rules.js';
 import {matchesManifest} from './summon_manifestation.js';
@@ -61,13 +61,15 @@ system.runInterval(()=>{
  if(!settleCoop())return;
  const ps=world.getAllPlayers().filter(eligible),nearby=ps.some(p=>near(p.location,P.spawn)<20&&Math.abs(p.location.y-66)<4);
  if(!nearby){if(animal)try{stopMotion(animal);setWarn(animal,false)}catch{}animal=null;lock=null;motion={target:null,windupUntil:0,cooldownUntil:0};return}
- try{const r=life();if(!r){warn('life corrupt');return}const es=loaded().filter(e=>tagMatch(e,r)),op=spawnOp(r,es.length,Date.now(),ps.some(p=>arena(p.location)));
+ try{const r=life();if(!r){warn('life corrupt');return}const es=loaded().filter(e=>tagMatch(e,r)),op=spawnOp(r,es.length,Date.now(),ps.some(p=>arena(p.location)||near(p.location,P.entry)<3));
   if(op==='conflict'){animal=null;warn('life conflict');return}
   if(op==='confirm'&&!save(L,{...r,phase:'alive'}))return;
   if(es.length===1){animal=es[0];return}
-  animal=null;const d=dim();if(op!=='spawn'||!bodyClear(d,P.spawn,.4)||ps.some(p=>near(p.location,P.spawn)<2.1)||d.getEntities({location:P.spawn,maxDistance:1}).length)return;
+  animal=null;const d=dim();if(op!=='spawn')return;
+  const candidates=[P.spawn,{x:-22.5,y:66,z:14.5},{x:-21.5,y:66,z:13.5},{x:-20.5,y:66,z:14.5}];
+  const q=tutorialSpawnCell(candidates,ps.map(p=>p.location),q=>arena(q)&&bodyClear(d,q,.4),q=>d.getEntities({location:q,maxDistance:1}).length>0);if(!q)return;
   const pending=reserveLife(r);if(!save(L,pending))return;
-  const e=d.spawnEntity(TYPE,P.spawn);e.addTag(lifeTag(pending));if(!tagMatch(e,pending)||!save(L,{...pending,phase:'alive'})){warn('spawn uncertain');return}animal=e;metrics.spawns++;
+  const e=d.spawnEntity(TYPE,q);e.addTag(lifeTag(pending));if(!tagMatch(e,pending)||!save(L,{...pending,phase:'alive'})){warn('spawn uncertain');return}animal=e;metrics.spawns++;
  }catch(e){warn('life unavailable')}
 },20);
 system.runInterval(()=>{
@@ -101,13 +103,13 @@ system.runInterval(()=>{
  }catch{warn('motion unavailable')}
 },4);
 const coop=()=>coopRead(world.getDynamicProperty(COOP));
-function verifiedAttacker(source){
+function verifiedAttacker(source,victim){
  try{
   if(!source||!over(source)||near(source.location,P.spawn)>12)return null;
   const p=source.typeId==='minecraft:player'?source:ownerFor(source);
   if(!p||!eligible(p)||near(p.location,P.spawn)>12||!over(p))return null;
   if(source.typeId==='minecraft:player')return {who:who(p),cid:null};
-  if(!arena(source.location))return null;
+  if(!tutorialSummonReach(source.location,victim?.location,P.arena,(a,b)=>canSee(dim(),a,b)))return null;
   const a=getActiveSummon(world,p);
   if(!a.ok||!a.creature||!source.hasTag('bond:'+a.creature.id)||!matchesManifest(world,source,a.creature.id))return null;
   return {who:who(p),cid:a.creature.id}
@@ -142,14 +144,14 @@ function settleCoop(){
 }
 try{world.afterEvents.entityHurt.subscribe(ev=>{
  try{const r=life(),e=ev.hurtEntity;if(!r||r.phase!=='alive'||!tagMatch(e,r)||!arena(e.location)||!Number.isFinite(ev.damage)||ev.damage<=0||loaded().filter(q=>tagMatch(q,r)).length!==1)return;
- const actor=verifiedAttacker(ev.damageSource?.damagingEntity);if(!actor)return;
+ const actor=verifiedAttacker(ev.damageSource?.damagingEntity,e);if(!actor)return;
  const n=coopHit(coop(),r.gen,actor.who,actor.cid,Date.now(),true);if(n&&!save(COOP,n))warn('cooperative hit uncertain')
  }catch{warn('cooperative hit unavailable')}
 })}catch{warn('cooperative hurt route unavailable')}
 try{world.afterEvents.entityDie.subscribe(ev=>{
  const e=ev.deadEntity;try{const r=life();if(r?.phase!=='alive'||!tagMatch(e,r))return;
  if(loaded().some(x=>x.id!==e.id&&tagMatch(x,r))){warn('death identity conflict');return}
- const actor=verifiedAttacker(ev.damageSource?.damagingEntity),now=Date.now(),seal=coopSeal(coop(),r.gen,now,actor,name=>record({name})?.defeated===false);
+ const actor=verifiedAttacker(ev.damageSource?.damagingEntity,e),now=Date.now(),seal=coopSeal(coop(),r.gen,now,actor,name=>record({name})?.defeated===false);
  if(!seal||!save(COOP,seal)){warn('cooperative death unconfirmed');return}
  settleCoop()
  }catch{warn('death unavailable')}
