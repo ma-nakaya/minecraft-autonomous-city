@@ -1,3 +1,4 @@
+import {windridgeLifeStatus,windridgeLifeSummary} from './windridge_life.js';
 import {ridgeRamHostiles,ridgeRamStatus} from './ridge_ram.js';
 import {mirrorLakeInstall,mirrorLakeStatus,mirrorLakeBlock,mirrorLakeTap,mirrorLakeProtected,mirrorLakeCue,mirrorLakeSummary} from './mirror_lake.js';
 import {orchardInstall,orchardStatus,orchardBlock,orchardTap,orchardProtected,orchardCue,orchardKeeperTap} from './orchard.js';
@@ -339,6 +340,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{
  if(ev.id===NS+'summon_presentation_status'&&isServerEvent(ev))system.run(()=>log('summon presentation status '+JSON.stringify(summonPresentationStatus())));
  if(ev.id===NS+'mirror_lake_install'&&isServerEvent(ev))system.run(()=>log('mirror lake install '+JSON.stringify(mirrorLakeInstall())));
  if(ev.id===NS+'mirror_lake_status'&&isServerEvent(ev))system.run(()=>log('mirror lake status '+JSON.stringify(mirrorLakeStatus())));
+ if(ev.id===NS+'windridge_life_status'&&isServerEvent(ev))system.run(()=>log('windridge life status '+JSON.stringify(windridgeLifeStatus())));
  if(ev.id===NS+'orchard_install'&&isServerEvent(ev))system.run(()=>log('orchard install '+JSON.stringify(orchardInstall())));
  if(ev.id===NS+'ridge_ram_status'&&isServerEvent(ev))system.run(()=>log('ridge ram status '+JSON.stringify(ridgeRamStatus())));
  if(ev.id===NS+'orchard_status'&&isServerEvent(ev))system.run(()=>log('orchard status '+JSON.stringify(orchardStatus())));
@@ -888,7 +890,7 @@ try{world.afterEvents.playerSpawn.subscribe(ev=>{const p=ev.player;if(!ev.initia
 configureTitleObserver(dropMinimapOwnership);
 const travelerMap=installTravelerMap({openForms,blocked:introActive,minimap:{enabled:minimapEnabled,set:setMinimapEnabled}});
 installMinimap({snapshot:travelerMapSnapshot,blocked:p=>introActive(p)||hasBattleDisplay(p)||openForms.has('player:'+p.name)});
-const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+springLifeSummary(p)+mirrorLakeSummary(p)+springPumpSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
+const menu=installSystemMenu({world,system,ActionFormData,ItemStack,openForms,civicWorkSummary:()=>civicWorkSummary()+developmentSummary()+economySummary(),fieldSummary,regionSummary:p=>(p.location.y< -12?oceanSummary(p)+eastSummary(p)+sluiceSummary(p):regionSummary(p)+coastSummary(p)+oceanSummary(p)+eastSummary(p)+sluiceSummary(p)+scenicSummary(p))+explorationSummary(p)+groundChapterSummary(p)+eastwayLifeSummary(p)+springLifeSummary(p)+mirrorLakeSummary(p)+windridgeLifeSummary(p)+springPumpSummary(p)+cartSummary(p)+archiveSummary(p)+basinSummary(p)+annexSummary(p)+erasureSummary(p)+familySummary(p)+inquirySummary(p)+rareSummary(p)+mineSummary(p)+campSummary(p)+cisternSummary(p),trialSummary,journey:p=>({...currentJourney(world,p),text:journeyText(world,p),detailText:journeyText(world,p,1),coordinateText:journeyText(world,p,2)}),clockSummary,musicSummary,shopBalance,log:m=>log(m),guideStatus:p=>{
  const a=guideByPlayer(playerKey(p)),s=a&&state(a.id);return a&&a.g.actorId===p.id&&s?.action?.kind==="guide"?{id:a.g.id,npc:PROFILE_BY_ID[a.id].name,expedition:!!s.action.expedition,returning:s.action.expedition?.phase==="return",place:(s.action.expedition?"同行："+(s.action.expedition.phase==="return"?"帰還中":GUIDE_PLACES[s.action.target].label):GUIDE_PLACES[s.action.target].label),waiting:a.g.waitSince!==null}:null
 },dispatch:(p,m)=>{
  if(m==='導入を見る'){replayIntro(p);return}

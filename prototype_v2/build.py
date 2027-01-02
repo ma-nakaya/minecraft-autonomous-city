@@ -65,6 +65,8 @@ subprocess.run([sys.executable,str(here/"tools/generate_ground_springwood.py")],
 subprocess.run([sys.executable,str(here/"tools/generate_spring_life_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/plan_spring_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_spring_pump.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_ground_windridge.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/generate_windridge_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_exploration_mask.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_branch_staff.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_cart_wheel.py")],cwd=here,check=True)

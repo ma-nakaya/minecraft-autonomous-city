@@ -172,6 +172,7 @@ entity.lanternmap:bond_mine_claw.name=Kagezume
 tile.lanternmap:claw_rock.name=Cracked vein rock
 entity.lanternmap:spring_dart.name=Spring dart
 entity.lanternmap:moss_hare.name=Woodland moss hare
+entity.lanternmap:wind_fawn.name=Wind fawn
 item.lanternmap:branch_staff.name=Branch staff
 tile.lanternmap:cart_wheel.name=Cart wheel
 tile.lanternmap:orchard_berry_ripe.name=Ripe forest berry
