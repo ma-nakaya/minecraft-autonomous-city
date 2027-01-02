@@ -16,13 +16,23 @@
         "idle": "animation.lanternmap.camp_watcher.idle",
         "walk": "animation.lanternmap.camp_watcher.walk",
         "warning": "animation.lanternmap.camp_watcher.warning",
-        "throw_tell": "animation.lanternmap.camp_watcher.throw_tell"
+        "throw_tell": "animation.lanternmap.camp_watcher.throw_tell",
+        "sleep": "animation.lanternmap.camp_watcher.sleep",
+        "watch": "animation.lanternmap.camp_watcher.watch"
       },
       "scripts": {
         "animate": [
-          "idle",
           {
-            "walk": "query.modified_move_speed > 0.02"
+            "idle": "query.property('lanternmap:camp_activity') == 0"
+          },
+          {
+            "walk": "query.modified_move_speed > 0.02 && query.property('lanternmap:camp_activity') == 0"
+          },
+          {
+            "sleep": "query.property('lanternmap:camp_activity') == 1"
+          },
+          {
+            "watch": "query.property('lanternmap:camp_activity') == 2"
           },
           {
             "warning": "query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 0"

@@ -26,6 +26,19 @@ p='animation.lanternmap.'+name
 emit(RP/'animations'/(name+'.animation.json'),{'format_version':'1.8.0','animations':{p+'.idle':{'loop':True,'bones':{'head':{'rotation':[0,'math.sin(query.anim_time*80)*12',0]}}},p+'.walk':{'loop':True,'bones':{'legl':{'rotation':['math.sin(query.anim_time*350)*23',0,0]},'legr':{'rotation':['-math.sin(query.anim_time*350)*23',0,0]},'arml':{'rotation':['-math.sin(query.anim_time*350)*18',0,0]},'armr':{'rotation':['math.sin(query.anim_time*350)*18',0,0]}}},p+'.warning':{'loop':True,'bones':{'arml':{'rotation':[-30,0,0]},'armr':{'rotation':[-125,0,0]}}},p+'.throw_tell':{'loop':True,'bones':{'arml':{'rotation':[-40,0,-10]},'armr':{'rotation':[-115,0,20]}}}}})
 emit(RP/'entity'/(name+'.entity.json'),{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':N+name,'materials':{'default':'entity_alphatest'},'textures':{'default':'textures/entity/'+name},'geometry':{'default':'geometry.lanternmap.'+name},'animations':{k:p+'.'+k for k in ('idle','walk','warning','throw_tell')},'scripts':{'animate':['idle',{'walk':'query.modified_move_speed > 0.02'},{'warning':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 0"},{'throw_tell':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 1"}]},'render_controllers':['controller.render.lanternmap.'+name]}}})
 emit(RP/'render_controllers'/(name+'.render.json'),{'format_version':'1.10.0','render_controllers':{'controller.render.lanternmap.'+name:{'geometry':'Geometry.default','part_visibility':[{'club':"query.property('lanternmap:camp_role') == 0"},{'seed_pouch':"query.property('lanternmap:camp_role') == 1"}],'materials':[{'*':'Material.default'}],'textures':['Texture.default']}}})
+# The same original creature uses an actual routine state from BDS. No substitute mob.
+path=BP/'entities'/'camp_watcher.json'
+obj=json.loads(path.read_text(encoding='utf8'))
+obj['minecraft:entity']['description']['properties'][N+'camp_activity']={'type':'int','range':[0,2],'default':0,'client_sync':True}
+emit(path,obj)
+path=RP/'animations'/'camp_watcher.animation.json';obj=json.loads(path.read_text(encoding='utf8'))
+obj['animations'][p+'.sleep']={'loop':True,'bones':{'root':{'position':[0,-4,0]},'legl':{'rotation':[-82,0,0]},'legr':{'rotation':[-82,0,0]},'body':{'rotation':[15,0,0]},'head':{'rotation':[32,0,0]},'arml':{'rotation':[20,0,-12]},'armr':{'rotation':[28,0,12]}}}
+obj['animations'][p+'.watch']={'loop':True,'bones':{'head':{'rotation':[-6,0,0]},'arml':{'rotation':[0,0,-7]},'armr':{'rotation':[0,0,7]}}}
+emit(path,obj)
+path=RP/'entity'/'camp_watcher.entity.json';obj=json.loads(path.read_text(encoding='utf8'));desc=obj['minecraft:client_entity']['description']
+desc['animations'].update({k:p+'.'+k for k in ('sleep','watch')})
+desc['scripts']['animate']=[{'idle':"query.property('lanternmap:camp_activity') == 0"},{'walk':"query.modified_move_speed > 0.02 && query.property('lanternmap:camp_activity') == 0"},{'sleep':"query.property('lanternmap:camp_activity') == 1"},{'watch':"query.property('lanternmap:camp_activity') == 2"},{'warning':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 0"},{'throw_tell':"query.property('lanternmap:warning') && query.property('lanternmap:camp_role') == 1"}]
+emit(path,obj)
 for lang,jp,canvas in [('ja_JP','ヨルガラ','古い天幕'),('en_US','Dusk scavenger','Weathered canvas')]:
  p=RP/'texts'/(lang+'.lang');labels={'entity.'+N+name+'.name':jp,'tile.lanternmap:camp_canvas.name':canvas};lines=[l for l in p.read_text(encoding='utf8').splitlines() if l.split('=',1)[0] not in labels];p.write_text('\n'.join(lines+[k+'='+v for k,v in labels.items()])+'\n',encoding='utf8')
 print('Original dusk scavenger and weathered canvas')
