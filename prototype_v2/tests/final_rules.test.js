@@ -80,3 +80,10 @@ test('phase shift is a synchronized original visual and uses the same duration a
  assert.equal(a.animation_length,phaseShiftTicks(0,1)/20);assert.equal(a.loop,false);assert.equal(a.override_previous_animation,true);
  assert.ok(Object.keys(a.bones).length>=5);assert.ok(d.scripts.animate.some(v=>v.phase_shift?.includes('lanternmap:phase_shift')));
 });
+
+// Native actual solo battle observed projected=-1 for a 3-damage spear strike at 2 HP.
+test('negative projected native health is a valid lethal hit only when pre-hit health is positive',()=>{
+ assert.equal(preHurtHealth(-1,3),2);assert.equal(phaseForHP(preHurtHealth(-1,3)),2);assert.equal(damageAllowance(preHurtHealth(-1,3),3,true),2);
+ assert.equal(preHurtHealth(-3,3),null);assert.equal(preHurtHealth(-4,3),null);assert.equal(preHurtHealth(-Infinity,3),null);assert.equal(preHurtHealth(-1,0),null);
+ assert.equal(damageAllowance(preHurtHealth(-1,3),3,false),0);
+});

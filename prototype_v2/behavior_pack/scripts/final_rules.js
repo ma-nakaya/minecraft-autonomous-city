@@ -13,7 +13,7 @@ export function shieldWindow({hp,latched,now,until,phase}){const p=phaseForHP(hp
 // Bedrock's before entityHurt event exposes the projected health after this
 // particular native damage, even when the event is subsequently cancelled.
 // Reconstruct the pre-hit value for phase selection, including lethal hits.
-export function preHurtHealth(projected,amount){if(!Number.isFinite(projected)||projected<0||!Number.isFinite(amount)||amount<=0)return null;return Math.min(MAX_HP,projected+amount)}
+export function preHurtHealth(projected,amount){if(!Number.isFinite(projected)||!Number.isFinite(amount)||amount<=0)return null;const before=projected+amount;if(!Number.isFinite(before)||before<=0)return null;return Math.min(MAX_HP,before)}
 export function damageAllowance(hp,amount,shieldOpen){if(!shieldOpen||!Number.isFinite(hp)||!Number.isFinite(amount)||amount<=0||hp<=0)return 0;const phase=phaseForHP(hp);if(phase===null)return 0;const floor=phase===0?64:phase===1?32:0;return Math.max(0,Math.min(amount,hp-floor))}
 export function finishProof({nativeDeath,verifiedIdentity,health,engineRelay,engineLamp,exitTypes}){return nativeDeath===true&&verifiedIdentity===true&&health===0&&engineRelay==='lanternmap:metal'&&engineLamp==='minecraft:redstone_lamp'&&Array.isArray(exitTypes)&&exitTypes.length===9&&exitTypes.every(x=>x==='minecraft:air')}
 export function completionMode({eligible,contributed,witnessed,physical}){if(eligible!==true||physical!==true)return null;return contributed===true?'battle':witnessed===true?'aftermath':null}
