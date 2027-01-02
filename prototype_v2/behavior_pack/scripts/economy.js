@@ -1,3 +1,4 @@
+import {GROUND_GUARD_OUTPOST as O} from './ground_guard_outpost_plan.js';
 import {VENUE_COUNTERS as venueCounters,venueAccess} from './trade_venue.js';
 import {sendReadable,ReadableForm} from './display_ja.js';
 import {SHOP_OPS,shopOp,shopNext,balance,planShop,shopPhase} from "./shop_rules.js";
@@ -79,7 +80,7 @@ function summary(z,s){return jp[z]+"：穀物 "+s.stock.grain+" / 食事 "+s.sto
 export function economySummary(){return "\n共同炊事場\n"+economyStatus().map(s=>s.stock?.installed?summary(s.id,s)+"（"+(reason[s.health]??s.health)+"）":jp[s.id]+"：設置確認待ち").join("\n")}
 export function economyFacts(e){if(!over(e.dimension))return [];return economyStatus().filter(s=>s.stock?.installed&&distance(e.location,ZONES.find(z=>z.id===s.id).grain)<32).map(s=>({id:"economy-"+s.id+"-"+s.seq+"-"+s.health,site:"food"+s.id,text:summary(s.id,s)+"。"+(reason[s.health]??"確認待ち")}))}
 
-const venueSigns=Object.freeze([{zone:'west',pos:{x:-11,y:74,z:3}},{zone:'west',pos:{x:-1,y:73,z:-20}},{zone:'east',pos:{x:94,y:73,z:20}}]);
+const venueSigns=Object.freeze([{zone:'west',pos:{x:-11,y:74,z:3}},{zone:'west',pos:{x:-1,y:73,z:-20}},{zone:'east',pos:{x:94,y:73,z:20}},{zone:'west',pos:{x:O.objects.trade_sign[0],y:O.objects.trade_sign[1],z:O.objects.trade_sign[2]}}]);
 const atBlock=(b,p)=>b.location.x===p.x&&b.location.y===p.y&&b.location.z===p.z;
 function venueEntry(b){if(!b)return null;const entries=b.typeId===NS+'market_counter'?venueCounters:b.typeId===NS+'market_sign'?venueSigns:[];return entries.find(e=>atBlock(b,e.pos))??null}
 export function economyBlock(b){return !!(b&&(venueEntry(b)||ZONES.some(z=>[z.crop,z.grain,z.meal,z.wood,z.parts].some(c=>atBlock(b,c)))&&["grain_ripe","grain_bed","grain_crate","meal_crate","empty_crate","wood_trade_crate","parts_trade_crate"].some(x=>b.typeId===NS+x)))}
@@ -215,7 +216,7 @@ function openShop(p,z){
  const run=async()=>{try{
   const s=read(z);if(!s){sendReadable(p,"店の記録を確認できません。");return}
   const ops=Object.keys(SHOP_OPS),money=balance(s.stock,owner(p));
-  const form=new ReadableForm(ActionFormData).title("灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
+  const branch=Math.hypot(p.location.x-O.objects.trade_desk[0],p.location.z-O.objects.trade_desk[2])<6;const form=new ReadableForm(ActionFormData).title(branch?"共同商店の出張所":"灯里の共同商店").body("所持金：灯貨 "+money+"枚\n住民が集め、加工した品物を販売します。\n携帯食 "+s.stock.meals+" / 建材 "+s.stock.parts+"\n売却：薪材 "+s.stock.wood+"/8 / 管殻片 "+(s.stock.shells??0)+"/12");
   for(const op of ops){const v=SHOP_OPS[op];form.button(v.label+"  "+(v.coins>0?"+":"")+v.coins+"灯貨"+(!shopNext(s.stock,op,owner(p))?"（取引不可）":""))}
   if(tradeEntrance)form.button("召喚獣の契約交換");
   const answer=await form.button("閉じる").show(p);

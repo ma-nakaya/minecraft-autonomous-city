@@ -1,3 +1,4 @@
+import {GROUND_GUARD_OUTPOST as OUTPOST,GROUND_GUARD_OUTPOST_SHA as OUTPOST_SHA} from './ground_guard_outpost_plan.js';
 import {GROUND_HOLLOW as HOLLOW,GROUND_HOLLOW_SHA as HOLLOW_SHA} from './ground_hollow_plan.js';
 import {GROUND_KAYERI as KAYERI,GROUND_KAYERI_SHA as KAYERI_SHA} from './ground_kayeri_plan.js';
 import {GROUND_WINDRIDGE as WINDRIDGE,GROUND_WINDRIDGE_SHA as WINDRIDGE_SHA} from './ground_windridge_plan.js';
@@ -86,11 +87,12 @@ const spring=makeTile(SPRINGWOOD,SPRINGWOOD_SHA,'lanternmap:ground_tile.springwo
 const windridge=makeTile(WINDRIDGE,WINDRIDGE_SHA,'lanternmap:ground_tile.windridge_record.v1.','【発見】風切りの丘の見張り台。かつて北の旅人を迎えた場所だ。荷物の送り先は残っているのに、見張り役の名前が削れたように消えている。丘の南側の岩屋にも旅人の痕跡がある。','風切りの丘：見張り台の記録。谷の道からも北の森に帰れる。');
 const kayeri=makeTile(KAYERI,KAYERI_SHA,'lanternmap:ground_tile.kayeri_record.v1.','【地上】カエリの里。集落の広場。ここには名前を失った住民を探す人がいる。','カエリの里：広場',{key:'lanternmap:ground_tile.kayeri_overlook_record.v1.',first:'北の見晴らし台。東の大きな倉庫が見える。',later:'北の見晴らし台'});
 const hollow=makeTile(HOLLOW,HOLLOW_SHA,'lanternmap:ground_tile.hollow_record.v1.','【地上】忘れられた研究所。山の中に巡り手の装置がある。','研究所：巡り手の装置');
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge],[kayeri.id,kayeri],[hollow.id,hollow]]);
+const outpost=makeTile(OUTPOST,OUTPOST_SHA,'lanternmap:ground_tile.outpost_record.v1.','【地上】道守りの砦。旅人の避難所と工房がある。','道守りの砦',{key:'lanternmap:ground_tile.outpost_lookout.v1.',first:'古い見晴らし台。東の山の先には巡り手の本拠地がある。',later:'見晴らし台'});
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge],[kayeri.id,kayeri],[hollow.id,hollow],[outpost.id,outpost]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(t===kayeri&&!spring.ready())return false;if(t===hollow&&!kayeri.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(t===kayeri&&!spring.ready())return false;if(t===hollow&&!kayeri.ready())return false;if(t===outpost&&!hollow.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
@@ -100,7 +102,7 @@ system.runInterval(()=>{if(activeTile?.busy())activeTile.tick();else activeTile=
 const xyz=v=>({x:v[0],y:v[1],z:v[2]});
 export function groundVillageFacility(){
  if(!village.ready())return {rests:[],signs:[]};
- return {rests:[xyz(VILLAGE.rest),...(kayeri.ready()?[xyz(KAYERI.rest)]:[])],signs:[{...xyz(VILLAGE.sign),type:'lanternmap:inn_sign',text:'【風麦の休憩宿】食卓の腰掛けで休憩。東の農具小屋に旅の工作台があります。'}]};
+ return {rests:[xyz(VILLAGE.rest),...(kayeri.ready()?[xyz(KAYERI.rest)]:[]),...(outpost.ready()?[xyz(OUTPOST.rest)]:[])],signs:[{...xyz(VILLAGE.sign),type:'lanternmap:inn_sign',text:'【風麦の休憩宿】食卓の腰掛けで休憩。東の農具小屋に旅の工作台があります。'}]};
 }
 let doorFault=new Set();
 function villageDoors(){

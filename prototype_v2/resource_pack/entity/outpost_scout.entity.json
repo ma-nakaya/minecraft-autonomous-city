@@ -1,0 +1,48 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:outpost_scout",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/outpost_scout"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.outpost_scout"
+      },
+      "animations": {
+        "walk": "animation.lanternmap.outpost_scout.walk",
+        "idle": "animation.lanternmap.outpost_scout.idle",
+        "work": "animation.lanternmap.outpost_scout.work",
+        "rest": "animation.lanternmap.outpost_scout.rest",
+        "strike": "animation.lanternmap.outpost_scout.strike",
+        "awake": "animation.lanternmap.outpost_scout.awake"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "work": "query.property('lanternmap:warning')"
+          },
+          {
+            "rest": "query.property('lanternmap:retreating')"
+          },
+          {
+            "strike": "query.property('lanternmap:striking')"
+          },
+          {
+            "awake": "query.property('lanternmap:awakening')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.outpost_scout"
+      ]
+    }
+  }
+}

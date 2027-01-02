@@ -94,6 +94,9 @@
     },
     "lanternmap_tide_hood": {
       "textures": "textures/items/tide_hood"
+    },
+    "lanternmap_roadguard_coat": {
+      "textures": "textures/items/roadguard_coat"
     }
   }
 }

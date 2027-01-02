@@ -1,6 +1,7 @@
+import {groundTileReady} from './ground_tile.js';
 import {sendReadable} from './display_ja.js';
 import {world,system,ItemStack} from "@minecraft/server";
-import {NODES,BENCH,RELIC,HIGHLAND_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,harvestAmount,materialCapacity} from "./forage_rules.js";
+import {NODES,BENCH,RELIC,HIGHLAND_NODES,OUTPOST_NODES,HIGHLAND_BENCH,LAMP,REGEN,air,support,sameCell,validNode,freshNode,reserveHarvest,cooldown,nodeTransition,harvestAmount,materialCapacity} from "./forage_rules.js";
 import {highlandReady} from "./ecology.js";
 import {visibleBlock} from "./investigation.js";
 import {typeAt} from "./navigation.js";
@@ -33,10 +34,10 @@ function ensureFixture(d,x){
 }
 const errors=new Set();
 system.runInterval(()=>{if(world.getDynamicProperty(INIT)!==true)return;try{const t=now(),d=dim(),ps=world.getAllPlayers().filter(p=>over(p.dimension));if(!Number.isSafeInteger(t)||!ps.length)return;
- for(const x of [...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureNode(d,x,t)}catch(e){if(!errors.has(x.id)){errors.add(x.id);console.warn("[lanternmap] forage paused "+x.id)}}
+ for(const x of [...NODES,...(highlandReady(world)?HIGHLAND_NODES:[]),...(groundTileReady("guard_outpost_10")?OUTPOST_NODES:[])])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureNode(d,x,t)}catch(e){if(!errors.has(x.id)){errors.add(x.id);console.warn("[lanternmap] forage paused "+x.id)}}
  for(const x of [BENCH,RELIC,...(highlandReady(world)?[HIGHLAND_BENCH]:[])])if(ps.some(p=>dist(p.location,center(x.pos))<32))try{ensureFixture(d,x)}catch{}
 }catch{}},100);
-const identify=b=>b&&[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[])].find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
+const identify=b=>b&&[...NODES,...(highlandReady(world)?HIGHLAND_NODES:[]),...(groundTileReady("guard_outpost_10")?OUTPOST_NODES:[])].find(x=>sameCell(x.pos,b.location)&&x.block===b.typeId);
 export function forageBlock(b){return !!identify(b)||!!(b&&sameCell(b.location,RELIC.pos)&&b.typeId===RELIC.block)}
 
 export function fieldTap(player,b){
@@ -61,8 +62,10 @@ export function fieldTap(player,b){
  }catch{sendReadable(player,"採取の結果を確認できないため、再付与せず待機します。");return true}
 }
 function logField(s){console.log("[lanternmap] field "+s)}
-export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC,...(highlandReady(world)?HIGHLAND_NODES:[])]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
+export function fieldCue(p){try{if(!over(p.dimension))return null;for(const x of [...NODES,RELIC,...(highlandReady(world)?HIGHLAND_NODES:[]),...(groundTileReady("guard_outpost_10")?OUTPOST_NODES:[])]){if(dist(p.location,center(x.pos))>4||typeAt(p.dimension,x.pos)!==x.block||!visibleBlock(p,x.pos,.35,4))continue;return x.label+"：タップして"+(x===RELIC?"調べる":"採取する")}return null}catch{return null}}
 export function fieldSummary(p){try{const inv=p.getComponent("minecraft:inventory")?.container;const counts={};for(let i=0;i<inv.size;i++){const s=inv.getItem(i);if(s)counts[s.typeId]=(counts[s.typeId]??0)+s.amount}return "建材 "+(counts[NS+"beam"]??0)+"　落ち枝 "+(counts[NS+"material_wood"]??0)+"　樹脂 "+(counts[NS+"material_resin"]??0)+"　灯晶 "+(counts[NS+"material_crystal"]??0)+"\n調査灯 "+(counts[LAMP]??0)+"\n夜光碑："+(p.getDynamicProperty(FOUND)===true?"記録発見済み":"未発見")+"\n\n落ち枝は宿の西（X=-14 Z=3）・南の果樹園（X=-20 Z=26）。枝の束をタップして採取し、旅人の作業台（X=3 Z=10）で落ち枝4個→建材1個（枝の集まりを1回調べると2本）。建材2個を縦に並べて結び笛、3個をL字に並べて護身杖。樹脂は南の広場、灯晶は尾根道前。3種で調査灯を作る。旧宿場の灯塔近くに、調査灯で読める夜光碑がある。"}catch{return "持ち物を確認できません"}}
 export function fieldStatus(){try{const d=dim();return {nodes:NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),fixtures:[BENCH,RELIC].map(x=>({id:x.id,state:world.getDynamicProperty(KEY+x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})}))}}catch{return {error:"unavailable"}}}
 
 export function highlandFieldStatus(){try{const d=dim();return {nodes:HIGHLAND_NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})})),bench:{state:world.getDynamicProperty(KEY+HIGHLAND_BENCH.id)??null,type:typeAt(d,HIGHLAND_BENCH.pos)}}}catch{return {error:"unavailable"}}}
+
+export function outpostFieldStatus(){try{const d=dim();return {nodes:OUTPOST_NODES.map(x=>({id:x.id,state:read(x.id)??null,type:typeAt(d,x.pos),floor:typeAt(d,{...x.pos,y:x.pos.y-1})}))}}catch{return {error:'unavailable'}}}
