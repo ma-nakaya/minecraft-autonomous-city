@@ -1,0 +1,57 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:block": {
+    "description": {
+      "identifier": "lanternmap:field_bench"
+    },
+    "components": {
+      "minecraft:geometry": "geometry.lanternmap.field_bench",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lanternmap_field_bench",
+          "render_method": "opaque",
+          "face_dimming": false
+        }
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -7,
+          0,
+          -7
+        ],
+        "size": [
+          14,
+          13,
+          14
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -7,
+          0,
+          -7
+        ],
+        "size": [
+          14,
+          16,
+          14
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100
+      },
+      "minecraft:loot": "loot_tables/blocks/field_empty.json",
+      "lanternmap:field_interact": {},
+      "minecraft:crafting_table": {
+        "crafting_tags": [
+          "crafting_table",
+          "lanternmap_field"
+        ],
+        "table_name": "tile.lanternmap:field_bench.name"
+      }
+    }
+  }
+}

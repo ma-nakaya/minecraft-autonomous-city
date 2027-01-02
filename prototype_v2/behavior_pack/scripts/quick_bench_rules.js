@@ -1,0 +1,40 @@
+const N='lanternmap:';
+export const BENCH_RECIPES=Object.freeze({
+ beam:Object.freeze({input:N+'material_wood',cost:4,output:N+'beam',label:'建材',icon:'textures/blocks/beam'}),
+ branch:Object.freeze({input:N+'material_wood',cost:3,output:N+'branch_staff',label:'枝の杖',icon:'textures/items/branch_staff'}),
+ whistle:Object.freeze({input:N+'beam',cost:2,output:N+'binding_whistle',label:'結び笛',icon:'textures/items/binding_whistle'}),
+ guard:Object.freeze({input:N+'beam',cost:3,output:N+'guard_staff',label:'まもりの杖',icon:'textures/items/guard_staff'})
+});
+export const quickRecipes=t=>Object.keys(BENCH_RECIPES).filter(k=>BENCH_RECIPES[k].input===t);
+export const quickRecipe=k=>Object.hasOwn(BENCH_RECIPES,k)?BENCH_RECIPES[k]:null;
+const same=(a,b)=>a===null?b===null:!!b&&a.type===b.type&&a.amount===b.amount;
+const count=s=>s===null?0:s.amount;
+const validItem=s=>s===null||s&&typeof s.type==='string'&&Number.isSafeInteger(s.amount)&&s.amount>0&&s.amount<=64;
+export function benchPlan(items,recipe,selected){
+ const r=quickRecipe(recipe);if(!r||!Array.isArray(items)||items.length<1||items.length>64||!items.every(validItem))return null;
+ const order=items.map((_,i)=>i);if(Number.isInteger(selected)&&selected>=0&&selected<items.length)order.splice(order.indexOf(selected),1),order.unshift(selected);
+ let need=r.cost;const edits=[];
+ for(const slot of order){const v=items[slot];if(v?.type!==r.input)continue;const amount=Math.min(need,v.amount),after=v.amount===amount?null:{type:v.type,amount:v.amount-amount};edits.push({slot,before:v,after});need-=amount;if(!need)break}
+ if(need)return null;
+ const empty=items.findIndex(v=>v===null);const consumed=edits.find(e=>e.after===null);
+ const output={type:r.output,amount:1};if(empty>=0){edits.push({slot:empty,before:null,after:output})}else if(consumed){consumed.after=output;edits.splice(edits.indexOf(consumed),1);edits.push(consumed)}else return null;
+ return {v:1,recipe,edits};
+}
+export function validBenchPlan(p){
+ const r=quickRecipe(p?.recipe);if(!r||p.v!==1||!Array.isArray(p.edits)||p.edits.length<1||p.edits.length>64)return false;
+ let inBefore=0,inAfter=0,out=0;const seen=new Set();
+ for(const e of p.edits){if(!Number.isInteger(e.slot)||e.slot<0||e.slot>63||seen.has(e.slot)||!validItem(e.before)||!validItem(e.after)||same(e.before,e.after))return false;seen.add(e.slot);
+  if(e.before&&e.before.type!==r.input)return false;
+  if(e.after&&e.after.type!==r.input&&e.after.type!==r.output)return false;
+  if(e.after?.type===r.input&&(!e.before||e.after.amount>=e.before.amount))return false;
+  if(e.before)inBefore+=count(e.before);
+  if(e.after?.type===r.input)inAfter+=count(e.after);else if(e.after?.type===r.output)out+=count(e.after);
+ }
+ return inBefore-inAfter===r.cost&&out===1&&p.edits.at(-1).after?.type===r.output;
+}
+export function readBenchPending(raw,who){if(raw===undefined)return null;try{const p=JSON.parse(raw);if(p?.who!==who||!validBenchPlan(p))return undefined;return p}catch{return undefined}}
+export function applyBenchPlan(plan,read,write){
+ if(!validBenchPlan(plan)||!plan.edits.every(e=>same(read(e.slot),e.before)||same(read(e.slot),e.after)))return 'conflict';
+ for(const e of plan.edits){const current=read(e.slot);if(same(current,e.after))continue;if(!same(current,e.before)||!write({slot:e.slot,item:e.after})||!same(read(e.slot),e.after))return 'pending'}
+ return plan.edits.every(e=>same(read(e.slot),e.after))?'done':'pending';
+}

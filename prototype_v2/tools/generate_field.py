@@ -28,7 +28,7 @@ for name,(col,parts,solid,light) in defs.items():
  emit(RP/"models/blocks"/(name+".geo.json"),geometry(name,[bone("root",[0,0,0],[cube(o,h,(0,0),uvsize=(32,32)) for o,h in parts])],32,32,2,2,[0,.5,0]))
  c={"minecraft:geometry":"geometry.lanternmap."+name,"minecraft:material_instances":{"*":{"texture":"lanternmap_"+name,"render_method":"opaque","face_dimming":False}},"minecraft:collision_box":{"origin":[-7,0,-7],"size":[14,13,14]} if solid else False,"minecraft:selection_box":{"origin":[-7,0,-7],"size":[14,16 if name in ("field_bench","field_relic") else 11,14]},"minecraft:destructible_by_mining":{"seconds_to_destroy":2},"minecraft:destructible_by_explosion":{"explosion_resistance":100},"minecraft:loot":empty}
  if light:c["minecraft:light_emission"]=light
- if name=="field_bench":c["minecraft:crafting_table"]={"crafting_tags":["crafting_table","lanternmap_field"],"table_name":"tile.lanternmap:field_bench.name"}
+ if name=="field_bench":c["lanternmap:field_interact"]={};c["minecraft:crafting_table"]={"crafting_tags":["crafting_table","lanternmap_field"],"table_name":"tile.lanternmap:field_bench.name"}
  else:c["lanternmap:field_interact"]={}
  emit(BP/"blocks"/(name+".json"),{"format_version":"1.21.90","minecraft:block":{"description":{"identifier":N+name},"components":c}})
 emit(tp,tt)
