@@ -1,8 +1,9 @@
-import {readableActionBar,readableTitle} from './display_ja.js';
+import {readableActionBar,readableTitle,readableText} from './display_ja.js';
+import {richBattleHud,hudPacket} from './battle_hud_rules.js';
 import {world,system} from "@minecraft/server";
 import {advanceDisplay,validFrame} from "./battle_display_rules.js";
 const frames=new Map(),sessions=new Map();
-let stats={starts:0,bars:0,clears:0,errors:0};
+let stats={starts:0,bars:0,clears:0,errors:0,richFrames:0};
 const playable=p=>{try{return p&&p.isValid&&["overworld","minecraft:overworld"].includes(p.dimension.id)&&["survival","adventure"].includes(String(p.getGameMode()).toLowerCase())&&(p.getComponent("minecraft:health")?.currentValue??0)>0}catch{return false}};
 function snapshot(e){try{const c=e.getComponent("minecraft:health"),hp=c.currentValue,max=c.effectiveMax??c.defaultValue;if(e.isValid&&hp>0&&max>0&&hp<=max)return {id:e.id,hp,max}}catch{}return null}
 // Each combat system replaces its observations every tick. Never infer fights from a nearby type.
@@ -21,11 +22,19 @@ function tick(){
   const previous=sessions.get(p.id),now=system.currentTick,available=playable(p)?[...frames.values()].filter(x=>now-x.at<=12).map(x=>x.rows.get(p.id)).filter(Boolean):[];
   const decision=advanceDisplay(previous,available);
   try{
-   if(decision.clear){try{p.onScreenDisplay.clearTitle()}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
+   if(decision.clear){try{p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0})}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
    if(!decision.state)continue;
+   const introUntil=decision.start?now+44:previous?.introUntil??now,rich=richBattleHud(p)&&now>=introUntil;
    if(decision.start){readableTitle(p,decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
-   readableActionBar(p,decision.line);stats.bars++;
-   sessions.set(p.id,{...decision.state,line:decision.line,starts:(previous?.starts??0)+(decision.start?1:0)});
+   if(rich){
+    const hud=decision.hud,packet=hudPacket(hud.hp,hud.max,readableText(hud.heading));
+    if(packet){if(previous?.hudTitle!==packet.title||previous?.hudMarker!==packet.subtitle||now-(previous.hudAt??0)>=30){p.onScreenDisplay.setTitle(packet.title,{subtitle:packet.subtitle,fadeInDuration:0,stayDuration:45,fadeOutDuration:0});stats.richFrames++;decision.hudAt=now}else decision.hudAt=previous.hudAt;
+     // Keep warnings and a small numeric fallback even in rich mode.
+     readableActionBar(p,hud.warning||hud.heading);decision.hudTitle=packet.title;decision.hudMarker=packet.subtitle
+    }else readableActionBar(p,decision.line);
+   }else {if(previous?.hudMarker&&!decision.start)p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0});readableActionBar(p,decision.line)}
+   stats.bars++;
+   sessions.set(p.id,{...decision.state,line:decision.line,starts:(previous?.starts??0)+(decision.start?1:0),introUntil,hudAt:decision.hudAt,hudTitle:decision.hudTitle,hudMarker:decision.hudMarker});
   }catch{stats.errors++;sessions.delete(p.id)}
  }
 }

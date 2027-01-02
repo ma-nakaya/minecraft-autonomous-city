@@ -76,3 +76,9 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - outpost_navigation.js／companion_stairs.js／summon_game.js はトワの実歩行セルを限定した順路として保持し、階段と壁の角を物理的に抜ける。
 - tutorial.js／tutorial_rules.js は実戦の出現候補・入口からの短い可視攻撃の世代別証拠を扱う。tests/bds_first_food_fixture.js は隔離BDS専用。
 - 詳細 [FIRST_ADVENTURE_V1360.md](../FIRST_ADVENTURE_V1360.md)。作業台のクラフトGUIとiOS表示は実機待ち。
+
+### v0.137.0 風止め・ハル・戦闘HUD
+- valley_wind.js／valley_wind_rules.js は閉鎖時の実接触、実床および占有に基づく復帰と予定閉鎖での突破不可を扱う。
+- tools/generate_orchard_assets.py は青い荷物を支える果樹園専用の運搬骨格と運搬アニメーションを生成。共通住民モデルは従来通り。
+- battle_display.js と battle_hud_rules.js は実HPの集約・表示マーカー、任意の個人設定と標準への切替。tools/generate_memoria_battle_hud.py は独自のテクスチャとJSON UIを再生成。BDSで表示APIとデータ結合を検証し、iOS実レンダリングは別確認。
+- 詳細 [WIND_HARU_HUD_V1370.md](../WIND_HARU_HUD_V1370.md)。試験専用feedは既存の空feedとの競合を隔離すること。製品には試験用コードを入れない。

@@ -8,6 +8,13 @@
         "value": {
           "lantern_minimap@hud.lantern_minimap_panel": {}
         }
+      },
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": {
+          "memoria_battle@hud.memoria_battle_panel": {}
+        }
       }
     ]
   },
@@ -104,7 +111,7 @@
           },
           {
             "binding_type": "view",
-            "source_property_name": "(not (#hud_subtitle_text_string = 'LanternMapHUD_v1'))",
+            "source_property_name": "((not (#hud_subtitle_text_string = 'LanternMapHUD_v1')) and (not ((#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_0') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_1') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_2') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_3') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_4') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_5') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_6') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_7') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_8') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_9') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_10') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_11') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_12'))))",
             "target_property_name": "#visible"
           }
         ]
@@ -123,10 +130,421 @@
           },
           {
             "binding_type": "view",
-            "source_property_name": "(not (#hud_subtitle_text_string = 'LanternMapHUD_v1'))",
+            "source_property_name": "((not (#hud_subtitle_text_string = 'LanternMapHUD_v1')) and (not ((#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_0') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_1') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_2') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_3') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_4') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_5') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_6') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_7') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_8') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_9') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_10') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_11') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_12'))))",
             "target_property_name": "#visible"
           }
         ]
+      }
+    ]
+  },
+  "memoria_battle_panel": {
+    "type": "image",
+    "texture": "textures/ui/memoria/battle_frame",
+    "size": [
+      220,
+      37
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "offset": [
+      0,
+      25
+    ],
+    "layer": 21,
+    "bindings": [
+      {
+        "binding_name": "#hud_subtitle_text_string",
+        "binding_type": "global"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "((#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_0') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_1') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_2') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_3') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_4') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_5') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_6') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_7') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_8') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_9') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_10') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_11') or (#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_12'))",
+        "target_property_name": "#visible"
+      }
+    ],
+    "controls": [
+      {
+        "heading": {
+          "type": "label",
+          "size": [
+            208,
+            16
+          ],
+          "anchor_from": "top_middle",
+          "anchor_to": "top_middle",
+          "offset": [
+            0,
+            3
+          ],
+          "font_scale_factor": 0.8,
+          "localize": false,
+          "text": "#text",
+          "text_alignment": "center",
+          "shadow": true,
+          "color": [
+            1,
+            0.93,
+            0.76
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_title_text_string",
+              "binding_name_override": "#text",
+              "binding_type": "global"
+            }
+          ]
+        }
+      },
+      {
+        "health_0": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_0",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_0')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_1": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_1",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_1')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_2": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_2",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_2')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_3": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_3",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_3')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_4": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_4",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_4')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_5": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_5",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_5')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_6": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_6",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_6')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_7": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_7",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_7')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_8": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_8",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_8')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_9": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_9",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_9')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_10": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_10",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_10')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_11": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_11",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_11')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "health_12": {
+          "type": "image",
+          "texture": "textures/ui/memoria/battle_hp_12",
+          "size": [
+            192,
+            9
+          ],
+          "anchor_from": "bottom_middle",
+          "anchor_to": "bottom_middle",
+          "offset": [
+            0,
+            -5
+          ],
+          "bindings": [
+            {
+              "binding_name": "#hud_subtitle_text_string",
+              "binding_type": "global"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_subtitle_text_string = 'MemoriaBattleHUD_v1_12')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
       }
     ]
   }

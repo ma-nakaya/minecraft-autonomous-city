@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.137.0 開発: 風止め接触復帰・ハル運搬姿勢・任意のリッチ戦闘HUD。詳細 [WIND_HARU_HUD_V1370.md](WIND_HARU_HUD_V1370.md)。
 > v0.136.0 開発: 最初の食料、相棒の地下追従、実戦と報酬。詳細 [FIRST_ADVENTURE_V1360.md](FIRST_ADVENTURE_V1360.md)。
 > v0.135.0 開発: 初回導入、共有灯の状態に応じた案内、野生のメテとの出会い。詳細 [FIRST_ARRIVAL_V1350.md](FIRST_ARRIVAL_V1350.md)。
 > v0.134.0 開発: 三つの石碑の段階ヒント・水路の案内看板・実物の健全性診断。詳細 [PUZZLE_HINTS_V1340.md](PUZZLE_HINTS_V1340.md)。

@@ -26,5 +26,6 @@ export function advanceDisplay(previous,frames){
  const frame=chooseFrame(frames,previous);
  if(!frame)return {state:null,clear:!!previous,start:false,line:null};
  const state={kind:frame.kind,key:frame.key};
- return {state,clear:false,start:previous?.key!==frame.key,line:frameLine(frame),title:PRESENTATIONS[frame.kind]};
+ const hp=frame.enemies.reduce((a,e)=>a+e.hp,0),max=frame.enemies.reduce((a,e)=>a+e.max,0),name=frame.kind==='outer'?'追跡中 '+frame.enemies.length+'体':frame.kind==='camp'?'ヨルガラ '+frame.enemies.length+'体':PRESENTATIONS[frame.kind].title;
+ return {state,clear:false,start:previous?.key!==frame.key,line:frameLine(frame),title:PRESENTATIONS[frame.kind],hud:{hp,max,heading:name+'  '+Math.ceil(hp)+'/'+Math.ceil(max),warning:frame.warning}};
 }
