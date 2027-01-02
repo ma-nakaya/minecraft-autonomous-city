@@ -1,0 +1,439 @@
+{
+  "test_scope": "isolated Bedrock, sequential authentic saved quest state; SimPlayers recreate inventory and HP, only evidence-backed inventory re-created between stages. Explicit form selection handler test where UI unsupported. Not a human iOS playthrough.",
+  "stages": [
+    {
+      "run": "v1540-ground-proof-a",
+      "next_objective": "earth_gate",
+      "position": {
+        "x": 109.5,
+        "y": -48,
+        "z": -179.858642578125
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1550-ground-proof-a",
+      "next_objective": "earth_gate",
+      "position": {
+        "x": 109.5,
+        "y": -48,
+        "z": -179.858642578125
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1560-east-proof-a",
+      "next_objective": "earth_sluice",
+      "position": {
+        "x": 135.5,
+        "y": -43,
+        "z": -178.56985473632812
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1560-sluice-proof-b",
+      "next_objective": "earth_north_archive",
+      "position": {
+        "x": 193.57696533203125,
+        "y": -51,
+        "z": -175.5
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1570-track-proof-a",
+      "next_objective": "earth_north_archive",
+      "position": {
+        "x": 206.48355102539062,
+        "y": -59,
+        "z": -175.61651611328125
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-crossing-proof-b",
+      "next_objective": "earth_camp_trace",
+      "position": {
+        "x": 275.4853210449219,
+        "y": -54,
+        "z": -323.7149658203125
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-camp-proof-c",
+      "next_objective": "earth_runa_witness",
+      "position": {
+        "x": 236.70004272460938,
+        "y": -53,
+        "z": -275.8998718261719
+      },
+      "hp_at_end": 15,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-runa-near-proof-b",
+      "next_objective": "earth_reed_trace",
+      "position": {
+        "x": 276.49969482421875,
+        "y": -54,
+        "z": -78.68708801269531
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-reed-proof-b",
+      "next_objective": "earth_road_report",
+      "position": {
+        "x": 358.48309326171875,
+        "y": -55,
+        "z": 84.62950134277344
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-road-proof-a",
+      "next_objective": "earth_road_workshop",
+      "position": {
+        "x": 469.5,
+        "y": -54,
+        "z": 105.56624603271484
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1580-work-proof-a",
+      "next_objective": "earth_spring_pump",
+      "position": {
+        "x": 455.5,
+        "y": -51,
+        "z": 108.5381851196289
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1590-spring-proof-a",
+      "next_objective": "earth_spring_witness",
+      "position": {
+        "x": 622.5,
+        "y": -57,
+        "z": 72.78033447265625
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1590-io-proof-c",
+      "next_objective": "earth_dispatch_chase",
+      "position": {
+        "x": 612.5919799804688,
+        "y": -57,
+        "z": 74.5026626586914
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1590-dispatch-proof-b",
+      "next_objective": "earth_kayeri_diary",
+      "position": {
+        "x": 623.5,
+        "y": -52,
+        "z": 140.58480834960938
+      },
+      "hp_at_end": 19.5,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1590-kayeri-proof-b",
+      "next_objective": "earth_kayeri_depot",
+      "position": {
+        "x": 711.5,
+        "y": -58,
+        "z": 102.40653228759766
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1610-archery-proof-a",
+      "next_objective": "earth_hollow_relay",
+      "position": {
+        "x": 737.474853515625,
+        "y": -56,
+        "z": 121.70100402832031
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1620-hollow-proof-i",
+      "next_objective": "earth_hollow_arena",
+      "position": {
+        "x": 783.5,
+        "y": -56,
+        "z": 115.42799377441406
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1620-confront-proof-a",
+      "next_objective": "earth_hollow_escape",
+      "position": {
+        "x": 813.5,
+        "y": -56,
+        "z": 133.665283203125
+      },
+      "hp_at_end": 6.5,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1620-escape-proof-a",
+      "next_objective": "earth_recovery_mira",
+      "position": {
+        "x": 831.5283203125,
+        "y": -59,
+        "z": 126.30049133300781
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1630-coat-proof-b",
+      "next_objective": "earth_recovery_scout",
+      "position": {
+        "x": 850.5516357421875,
+        "y": -57,
+        "z": 136.50601196289062
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1630-armored-proof-a",
+      "next_objective": "earth_final_entry",
+      "position": {
+        "x": 864.4998779296875,
+        "y": -57,
+        "z": 126.33729553222656
+      },
+      "hp_at_end": 1.4400019645690918,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1630-finalentry-proof-a",
+      "next_objective": "earth_final_battle",
+      "position": {
+        "x": 917.537353515625,
+        "y": -56,
+        "z": 133.67379760742188
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1640-supply-proof-a",
+      "next_objective": "earth_final_battle",
+      "position": {
+        "x": 848.479736328125,
+        "y": -57,
+        "z": 136.29595947265625
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1660-regent-proof-b",
+      "next_objective": "earth_final_memorial",
+      "position": {
+        "x": 938.9913330078125,
+        "y": -56,
+        "z": 135.4857177734375
+      },
+      "hp_at_end": 2.3449995517730713,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1660-memorial-proof-a",
+      "next_objective": "earth_postgame",
+      "position": {
+        "x": 964.4987182617188,
+        "y": -56,
+        "z": 127.2830810546875
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    },
+    {
+      "run": "v1660-postgame-proof-a",
+      "next_objective": "earth_postgame",
+      "position": {
+        "x": 975.74560546875,
+        "y": -59,
+        "z": 129.50013732910156
+      },
+      "hp_at_end": 20,
+      "other_player_objective": "station_inspect"
+    }
+  ],
+  "final": {
+    "state": {
+      "v": 1,
+      "gen": 1,
+      "phase": "finished",
+      "at": 1798920686247,
+      "members": [
+        "qa135a"
+      ],
+      "contributors": [
+        "qa135a"
+      ],
+      "shield": 2,
+      "until": 1798920691041,
+      "death": true
+    },
+    "engine": {
+      "engineRelay": "lanternmap:metal",
+      "engineLamp": "minecraft:redstone_lamp",
+      "exitTypes": [
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air"
+      ]
+    },
+    "stats": {
+      "shots": 5,
+      "latches": 5,
+      "opens": 0,
+      "spawns": 1,
+      "hits": 8,
+      "pulses": 2,
+      "damage": 94,
+      "summonDamage": 2,
+      "summonHits": 1,
+      "companionVictims": 3,
+      "arrowContacts": 4,
+      "arrowHits": 4,
+      "arrowDamage": 20,
+      "retargets": 0,
+      "shieldBlocks": 4,
+      "arrowShieldBlocks": 0,
+      "hurtSourceRejected": 0,
+      "hurtPhaseRejected": 0,
+      "hurtPhysicalRejected": 4,
+      "arrowNoDamage": 0,
+      "defeats": 1,
+      "finishes": 1,
+      "maxMs": 23,
+      "over40": 0,
+      "lastHurtReject": {
+        "projected": -1,
+        "before": null,
+        "amount": 3,
+        "cause": "entityAttack",
+        "entity": "minecraft:player",
+        "matched": true,
+        "source": true,
+        "inside": true,
+        "phase": null,
+        "shield": 2,
+        "until": 1798920691041,
+        "now": 1798920682609
+      },
+      "phaseShifts": 2
+    },
+    "player_hp": 2.3449995517730713,
+    "arrows_remaining": 8
+  },
+  "memorial": {
+    "progress": {
+      "v": 1,
+      "who": "qa135a",
+      "phase": "memorial",
+      "generation": 1,
+      "participated": true
+    },
+    "reward": {
+      "v": 1,
+      "who": "qa135a",
+      "gen": 1,
+      "phase": "done",
+      "slot": null
+    },
+    "emblems": [
+      {
+        "slot": 4,
+        "amount": 1,
+        "keep": true,
+        "owner": "qa135a",
+        "gen": 1
+      }
+    ]
+  },
+  "restart": {
+    "progress": {
+      "v": 1,
+      "who": "qa135a",
+      "phase": "memorial",
+      "generation": 1,
+      "participated": true
+    },
+    "reward": {
+      "v": 1,
+      "who": "qa135a",
+      "gen": 1,
+      "phase": "done",
+      "slot": null
+    },
+    "engine": {
+      "engineRelay": "lanternmap:metal",
+      "engineLamp": "minecraft:redstone_lamp",
+      "exitTypes": [
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air",
+        "minecraft:air"
+      ]
+    },
+    "emblem_inventory_recreated": true
+  },
+  "separate_component": {
+    "controlled_preconditions": "actual boss HP2 and active shield C fixture, not end-to-end proof",
+    "native_hurt_events": [
+      {
+        "projected": -1,
+        "amount": 3,
+        "cancel": true
+      },
+      {
+        "projected": 0,
+        "amount": 2,
+        "cancel": false
+      }
+    ],
+    "native_defeats": 1
+  }
+}
