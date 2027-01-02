@@ -61,14 +61,13 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.i
 world.afterEvents.projectileHitBlock.subscribe(ev=>{if(ev.projectile?.typeId==='minecraft:arrow')log('QA133_ARROW_BLOCK '+JSON.stringify({loc:ev.projectile.location,block:ev.getBlockHit()?.block?.location,source:ev.source?.name}))});
 world.afterEvents.projectileHitEntity.subscribe(ev=>{if(ev.projectile?.typeId==='minecraft:arrow')log('QA133_ARROW_ENTITY '+JSON.stringify({entity:ev.getEntityHit()?.entity?.typeId,source:ev.source?.name}))});
 
-import {setRichBattleHud as setRich140} from './battle_hud_rules.js';
 import {setMinimapEnabled as setMap140,minimapFor as map140} from './minimap_runtime.js';
 import {storyTitleStatus as title140} from './story_title.js';
 import {battleDisplayFor as battle140} from './battle_display.js';
 const hudProof140=new Map();
 function hudRow140(p){return p?hudProof140.get(p.name)??null:null}
 system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa140hud')return;system.run(()=>{try{
- if(ev.message==='prefs'){if(!a133||!b133||!setMap140(a133,true)||!setMap140(b133,true)||!setRich140(a133,true)||!setRich140(b133,false))throw Error('prefs')}
+ if(ev.message==='prefs'){if(!a133||!b133||!setMap140(a133,true)||!setMap140(b133,true))throw Error('prefs')}
  if(ev.message==='state')log('QA140_HUD_STATE '+JSON.stringify({tick:system.currentTick,a:hudRow140(a133),b:hudRow140(b133)}))
 }catch(e){log('QA133_ERROR HUD '+e+' '+e.stack)}})});
 system.runInterval(()=>{for(const p of [a133,b133])try{

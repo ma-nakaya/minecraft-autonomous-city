@@ -1,6 +1,6 @@
 import {storyTitleActive} from './story_title.js';
 import {readableActionBar,readableTitle,readableText} from './display_ja.js';
-import {richBattleHud,hudPacket} from './battle_hud_rules.js';
+import {hudPacket} from './battle_hud_rules.js';
 import {world,system} from "@minecraft/server";
 import {advanceDisplay,validFrame} from "./battle_display_rules.js";
 const frames=new Map(),sessions=new Map();
@@ -25,7 +25,7 @@ function tick(){
   try{
    if(decision.clear){try{if(!storyTitleActive(p))p.onScreenDisplay.setTitle('',{subtitle:'',fadeInDuration:0,stayDuration:0,fadeOutDuration:0})}catch{}readableActionBar(p,"");stats.clears++;sessions.delete(p.id);continue}
    if(!decision.state)continue;
-   const introUntil=decision.start?now+44:previous?.introUntil??now,story=storyTitleActive(p),rich=!story&&richBattleHud(p)&&now>=introUntil;
+   const introUntil=decision.start?now+44:previous?.introUntil??now,story=storyTitleActive(p),rich=!story&&now>=introUntil;
    if(decision.start){if(!story)readableTitle(p,decision.title.title,{subtitle:decision.title.subtitle,fadeInDuration:4,stayDuration:30,fadeOutDuration:8});stats.starts++}
    if(rich){
     const hud=decision.hud,packet=hudPacket(hud.hp,hud.max,readableText(hud.heading));

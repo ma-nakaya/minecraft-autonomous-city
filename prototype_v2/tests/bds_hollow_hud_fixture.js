@@ -55,14 +55,13 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.i
  if(op==='leave'){if(auto131){system.clearRun(auto131);auto131=null}for(const p of [a131,b131,c131])if(p){stop131(p);p.disconnect()}a131=b131=c131=null}
  }catch(e){log('QA131_ERROR '+e+' '+e.stack)}})});
 
-import {setRichBattleHud as setRich140} from './battle_hud_rules.js';
 import {setMinimapEnabled as setMap140,minimapFor as map140} from './minimap_runtime.js';
 import {storyTitleStatus as title140} from './story_title.js';
 import {battleDisplayFor as battle140} from './battle_display.js';
 const hudProof140=new Map();
 function hudRow140(p){return p?hudProof140.get(p.name)??null:null}
 system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa140mid')return;system.run(()=>{try{
- if(ev.message==='prefs'){if(!a131||!b131||!setMap140(a131,true)||!setMap140(b131,true)||!setRich140(a131,true)||!setRich140(b131,false))throw Error('prefs')}
+ if(ev.message==='prefs'){if(!a131||!b131||!setMap140(a131,true)||!setMap140(b131,true))throw Error('prefs')}
  if(ev.message==='state')log('QA140_HUD_STATE '+JSON.stringify({tick:system.currentTick,a:hudRow140(a131),b:hudRow140(b131)}))
 }catch(e){log('QA131_ERROR HUD '+e+' '+e.stack)}})});
 system.runInterval(()=>{for(const p of [a131,b131])try{

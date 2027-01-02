@@ -36,18 +36,16 @@ system.runInterval(()=>{if(a128w?.isValid&&a128w.location.z>=7.5&&a128w.location
 world.beforeEvents.playerInteractWithBlock.subscribe(e=>{if(e.player.name.startsWith('QA128WIND'))log('QA128WIND_INTERACT '+JSON.stringify({type:e.block.typeId,block:e.block.location,cancel:e.cancel,item:e.itemStack?.typeId}))});
 
 import {publishBattle as hud137Publish,battleDisplayFor as hud137For,battleDisplayStatus as hud137Status} from './battle_display.js';
-import {setRichBattleHud as hud137Pref} from './battle_hud_rules.js';
 let hud137Entity=null,hud137Timer=null;
 system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.id!==NS+'qa137hud')return;system.run(()=>{try{
  const op=ev.message;
  if(op==='start'){
   if(!a128w?.isValid||!b128w?.isValid||hud137Timer)throw Error('fixture player/state');
-  if(!hud137Pref(a128w,true)||!hud137Pref(b128w,false))throw Error('preferences');
   hud137Entity=dim().spawnEntity('minecraft:cow',{x:42.5,y:51,z:9.5});
   hud137Timer=system.runInterval(()=>{hud137Publish('trial',hud137Entity?.isValid?[{player:a128w,key:'qa137-native-hp',entities:[hud137Entity],warning:''}]:[])},4);
  }
  if(op==='hurt'){if(!hud137Entity?.isValid||!hud137Entity.applyDamage(4))throw Error('actual entity damage failed')}
- if(op==='classic'){if(!hud137Pref(a128w,false))throw Error('classic pref')}
+ if(op==='classic'){log('QA137_HUD_CLASSIC retired: rich HUD is always on')}
  if(op==='stop'){if(hud137Timer)system.clearRun(hud137Timer);hud137Timer=null;hud137Publish('trial',[]);if(hud137Entity?.isValid)hud137Entity.remove();hud137Entity=null}
  if(op==='state'){const h=hud137Entity?.getComponent('minecraft:health');log('QA137_HUD_STATE '+JSON.stringify({hp:h?.currentValue??null,max:h?.effectiveMax??null,a:hud137For(a128w),b:hud137For(b128w),stats:hud137Status().stats}))}
 }catch(e){log('QA128WIND_ERROR hud '+e+' '+e.stack)}})});
