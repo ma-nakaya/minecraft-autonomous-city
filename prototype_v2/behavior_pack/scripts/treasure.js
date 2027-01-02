@@ -1,3 +1,4 @@
+import {MEADOW_CAVE,MEADOW_CAVE_KEY} from './meadow_cave_plan.js';
 import {GROUND_WINDRIDGE as WINDRIDGE,GROUND_WINDRIDGE_SHA as WINDRIDGE_SHA} from './ground_windridge_plan.js';
 import {journal as tileJournal} from './coast_rules.js';
 const WINDRIDGE_KEY='lanternmap:ground_tile.windridge_07.v1';
@@ -14,6 +15,7 @@ const CHESTS=[
  {id:"cargo",x:18,y:71,z:-17,hint:"古い貨物線の近く、線路と工房の間。"},
  {id:"east_workshop",x:455,y:-51,z:110,hint:"東の街道、古い荷物工房の倉。",requires:"lanternmap:east.workshop.gate.v1"},
  {id:"wreck_cabin",x:WRECK_PLAN.cache[0],y:WRECK_PLAN.cache[1],z:WRECK_PLAN.cache[2],hint:"沈んだ荷船。折れた帆柱の裏、残った船室に箱がある。水の息の薬が役立つ。",site:WRECK_KEY,underwater:true,relic:"古い羅針盤"},
+ {id:"meadow_wayfarer_cave",x:MEADOW_CAVE.cache[0],y:MEADOW_CAVE.cache[1],z:MEADOW_CAVE.cache[2],hint:"草原の北の道。岩と茂みに隠れた横穴の奥、昔の旅人の忘れ物。",site:MEADOW_CAVE_KEY,relic:"旅人の記念札"},
  {id:"windridge_shelter",x:WINDRIDGE.cache[0],y:WINDRIDGE.cache[1],z:WINDRIDGE.cache[2],hint:"風切りの丘の南の谷道。岩の重なった奥に旅人の忘れ物がある。",site:WINDRIDGE_KEY,relic:"風見の旅札"}
 ];
 export {CHESTS};
@@ -23,7 +25,7 @@ const AIR=new Set(["minecraft:air","minecraft:cave_air","minecraft:void_air"]);
 const FLOOR=new Set(["lanternmap:ground","lanternmap:stone","lanternmap:path","lanternmap:beam","lanternmap:metal","lanternmap:plaster","lanternmap:moss"]);
 const KEYS={bronze:"古銅の鍵",silver:"銀縁の鍵"};
 const RELICS=["風紋の石片","擦れた銘板","蒼い硝子片","真鍮の歯車","緋色の封蝋","星模様の陶片","遠い街の旅札"];
-function authoredReady(world,c){return (!c.requires||world.getDynamicProperty(c.requires)==="open")&&(!c.site||c.site===WRECK_KEY&&exactRecord(world.getDynamicProperty(c.site),WRECK_PLAN)?.phase==="complete"||c.site===WINDRIDGE_KEY&&tileJournal(world.getDynamicProperty(c.site),WINDRIDGE_SHA,WINDRIDGE.volumes.length)?.phase==="complete")}
+function authoredReady(world,c){return (!c.requires||world.getDynamicProperty(c.requires)==="open")&&(!c.site||c.site===MEADOW_CAVE_KEY&&exactRecord(world.getDynamicProperty(c.site),MEADOW_CAVE)?.phase==='complete'||c.site===WRECK_KEY&&exactRecord(world.getDynamicProperty(c.site),WRECK_PLAN)?.phase==="complete"||c.site===WINDRIDGE_KEY&&tileJournal(world.getDynamicProperty(c.site),WINDRIDGE_SHA,WINDRIDGE.volumes.length)?.phase==="complete")}
 function type(c){return c.locked?"lanternmap:locked_cache":"lanternmap:cache"}
 function block(d,p){try{return d.getBlock({x:p.x,y:p.y,z:p.z})}catch{return null}}
 function typeAt(d,p){return block(d,p)?.typeId}
