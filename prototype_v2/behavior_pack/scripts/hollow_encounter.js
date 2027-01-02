@@ -1,3 +1,5 @@
+import {createBossEntrance,bossEmerging} from './boss_entrance.js';
+const wardenEntrance=createBossEntrance('warden');
 import {storyTitle} from './story_title.js';
 import {world,system} from '@minecraft/server';
 import {GROUND_HOLLOW as P} from './ground_hollow_plan.js';
@@ -105,8 +107,9 @@ function tick(){
   }
   if(s.phase==='reserved'){
    if(!players.some(p=>arena(p.location))){if(Date.now()-s.at>15000)save(state(s,'retire'));return}
-   scan(s);if(!boss)boss=spawn(W,'warden',s,q(P.warden),'巡り手の番人');if(!captive)captive=spawn(C,'captive',s,q(P.prisoner),'セナ');
-   if(match(boss,W,'warden',s)&&match(captive,C,'captive',s)&&save(state(s,'active'))){s=read();for(const p of players)s=join(p,s);for(const p of players.filter(p=>participant(p,s))){sendReadable(p,'セナ：ここから出して！')}mark('active')}else if(Date.now()-s.at>15000)save(state(s,'retire'));return
+   scan(s);if(!boss){boss=spawn(W,'warden',s,q(P.warden),'巡り手の番人');if(boss)wardenEntrance.begin(boss,s.gen,players.filter(p=>arena(p.location)))};if(!captive)captive=spawn(C,'captive',s,q(P.prisoner),'セナ');
+   if(match(boss,W,'warden',s)&&!wardenEntrance.complete(boss,s.gen)){updateHealthTag(boss,'巡り手の番人');publishBattle('hollow',players.filter(p=>arena(p.location)).map(player=>({player,key:String(s.gen),entities:[boss],warning:'番人が立ち上がる…'})));return}
+    if(match(boss,W,'warden',s)&&match(captive,C,'captive',s)&&save(state(s,'active'))){s=read();for(const p of players)s=join(p,s);for(const p of players.filter(p=>participant(p,s))){sendReadable(p,'セナ：ここから出して！')}mark('active')}else if(Date.now()-s.at>15000)save(state(s,'retire'));return
   }
   if(s.phase==='active'){for(const p of players)s=join(p,s);fight(s,players);return}
   if(s.phase==='awakening'){if(match(boss,W,'warden',s)){updateHealthTag(boss,'巡り手の番人');publishBattle('hollow',players.filter(p=>participant(p,s)&&arena(p.location)).map(player=>({player,key:String(s.gen),entities:[boss],warning:'装置に向かっている'})))}
@@ -120,7 +123,7 @@ function tick(){
    s=actualLoss(s,players);if(s.phase==='escape')observeAftermath(s,players);
    if(s.phase==='disaster'&&openGate(P.cellGate)&&openGate(P.exitGate)){if(save(state(s,'escape'))){stats.escapes++;mark('escape open');for(const p of players.filter(p=>hollowProgress(p)?.phase==='loss'))sendReadable(p,'非常口が開いた。いったん外へ！')}}return
   }
-  if(s.phase==='retire'){
+  if(s.phase==='retire'){wardenEntrance.clear();
    scan(s);if(device().on){if(transform(s))save(state(s,'disaster'));return}
    for(const e of [boss,captive,changed])if(e&&living(e))e.remove();
    boss=captive=changed=null;resetAttack();if(resetDevice()&&save(state(s,'ready',{members:[],proof:[],hits:0})))stats.retired++;return
@@ -130,7 +133,7 @@ function tick(){
 system.runInterval(tick,2);
 try{world.afterEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId!==W)return;const s=read();if(!s||s.phase!=='active'||!match(ev.hurtEntity,W,'warden',s)||ev.damage<=0)return;const attacker=ev.damageSource?.damagingEntity,players=world.getAllPlayers().filter(p=>hollowEligible(p)&&participant(p,s));if(combatants(d(),players).some(t=>t.e.id===attacker?.id&&currentCombatant(t,d()))){stats.playerHits++;stats.playerDamage+=ev.damage;countHit(s)}})}catch{}
 export function hollowHostiles(dim){const s=read();return s?.phase==='active'&&over(dim)&&match(boss,W,'warden',s)&&boss.dimension.id===dim.id&&arena(boss.location)?[{e:boss,wildId:tag('warden',s.gen),slot:{species:'hollow_warden'}}]:[]}
-try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId!==W)return;const s=read();if(s&&['awakening','disaster','escape'].includes(s.phase)&&match(ev.hurtEntity,W,'warden',s))ev.cancel=true})}catch{}
+try{world.beforeEvents.entityHurt.subscribe(ev=>{if(ev.hurtEntity?.typeId!==W)return;const s=read();if(s&&['reserved','awakening','disaster','escape','retire'].includes(s.phase)&&match(ev.hurtEntity,W,'warden',s))ev.cancel=true})}catch{}
 export function hollowStoryBlock(b){return ready()&&b?.typeId===N+'survey_tag'&&b.location.x===P.objects.research_record[0]&&b.location.y===P.objects.research_record[1]&&b.location.z===P.objects.research_record[2]}
 export function hollowStoryTap(p,b){
  if(!hollowStoryBlock(b)||!hollowEligible(p)||!visibleBlock(p,b.location,.35,4))return false;const s=read(),ch=hollowProgress(p);
@@ -140,4 +143,4 @@ export function hollowStoryTap(p,b){
  }else if(['loss','escape'].includes(ch.phase))sendReadable(p,'この装置は人の名前を奪う。セナの記憶はまだ残っている。非常口へ。');return true
 }
 system.runInterval(()=>{if(!ready())return;try{const s=read();if(s?.phase!=='escape'||!P.exitGate.every(a=>typeAt(d(),q(a))===AIR))return;for(const p of world.getAllPlayers())if(hollowEligible(p)&&hollowProgress(p)?.phase==='loss'&&dist(p.location,q(P.playerExit))<4&&hollowCommit(p,'escape',s.gen))sendReadable(p,'研究所から脱出した。セナを忘れず、装置を止める方法を探そう。')}catch{}},10);
-export function hollowEncounterStatus(){const s=read();return {ready:ready(),state:s,health,stats:{...stats},actors:{warden:boss?.location??null,captive:captive?.location??null,changed:changed?.location??null},physical:ready()?{device:device(),cell:gateTypes(P.cellGate),exit:gateTypes(P.exitGate)}:null}}
+export function hollowEncounterStatus(){const s=read();return {ready:ready(),state:s,health,stats:{...stats},entrance:{...wardenEntrance.status(),emerging:bossEmerging(boss)},actors:{warden:boss?.location??null,captive:captive?.location??null,changed:changed?.location??null},physical:ready()?{device:device(),cell:gateTypes(P.cellGate),exit:gateTypes(P.exitGate)}:null}}

@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.146.0 開発: 番人と最終ボスの独自登場演出。詳細 [BOSS_ENTRANCE_V1460.md](BOSS_ENTRANCE_V1460.md)。
 > v0.145.0 開発: 水中の仲間ナミネ、沈船の個別契約、海のヌシとの共闘。詳細 [TIDAL_COMPANION_V1450.md](TIDAL_COMPANION_V1450.md)。
 > v0.144.0 開発: 研究所と最終施設の実配線・動的電源カバー。詳細 [ENGINE_WIRE_CAPS_V1440.md](ENGINE_WIRE_CAPS_V1440.md)。
 > v0.143.0 開発: 北の森・街道・カエリの配線と動的電源カバー、相棒の曲がり角修正。詳細 [ROUTE_WIRE_CAPS_V1430.md](ROUTE_WIRE_CAPS_V1430.md)。

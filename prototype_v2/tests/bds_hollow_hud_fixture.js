@@ -42,6 +42,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.i
  if(op==='lateRecord'){stop131(c131);const q=q131(P131.objects.research_record);c131.lookAtBlock(q);log('QA131_LATE_TAP '+c131.interactWithBlock(q))}
  if(op==='solo'){a131=gt131.spawnSimulatedPlayer({x:751.5,y:-59,z:112.5,dimension:dim()},'QA131A','Survival');pre131(a131,true);world.setTimeOfDay(1000)}
  if(op==='soloPlate')walk131(a131,ROUTES131.b);
+ if(op==='entranceHit'){const e=dim().getEntities({type:NS+'hollow_warden'})[0];if(!e)throw Error('no intro boss');const hp=e.getComponent('minecraft:health'),before=hp.currentValue,accepted=e.applyDamage(6,{cause:'entityAttack',damagingEntity:a131});log('QA131_ENTRANCE_HIT '+JSON.stringify({before,after:e.getComponent('minecraft:health')?.currentValue,accepted,emerging:e.getProperty(NS+'emerging')}))}
  if(op==='state')log('QA131_STATE '+JSON.stringify({tile:groundTileStatus(P131.id),relay:hollowRelayStatus(),encounter:hollowEncounterStatus(),wardenHP:warden131()?.getComponent('minecraft:health')?.currentValue??null,a:info131(a131),b:info131(b131),c:info131(c131)}));
  if(op==='walk')walk131(p,ROUTES131[w]);if(op==='arena')walk131(p,ROUTES131[w==='b'?'arenaB':'arenaA']);if(op==='shoot')shoot131(p,arg==='miss',arg==='long');
  if(op==='fight')autoFight131();

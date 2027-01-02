@@ -18,25 +18,31 @@
         "work": "animation.lanternmap.hollow_warden.work",
         "rest": "animation.lanternmap.hollow_warden.rest",
         "strike": "animation.lanternmap.hollow_warden.strike",
-        "awake": "animation.lanternmap.hollow_warden.awake"
+        "awake": "animation.lanternmap.hollow_warden.awake",
+        "entrance": "animation.lanternmap.hollow_warden.entrance"
       },
       "scripts": {
         "animate": [
-          "idle",
           {
-            "walk": "query.modified_move_speed > 0.02"
+            "idle": "!query.property('lanternmap:emerging')"
           },
           {
-            "work": "query.property('lanternmap:warning')"
+            "walk": "(query.modified_move_speed > 0.02) && !query.property('lanternmap:emerging')"
           },
           {
-            "rest": "query.property('lanternmap:retreating')"
+            "work": "(query.property('lanternmap:warning')) && !query.property('lanternmap:emerging')"
           },
           {
-            "strike": "query.property('lanternmap:striking')"
+            "rest": "(query.property('lanternmap:retreating')) && !query.property('lanternmap:emerging')"
           },
           {
-            "awake": "query.property('lanternmap:awakening')"
+            "strike": "(query.property('lanternmap:striking')) && !query.property('lanternmap:emerging')"
+          },
+          {
+            "awake": "(query.property('lanternmap:awakening')) && !query.property('lanternmap:emerging')"
+          },
+          {
+            "entrance": "query.property('lanternmap:emerging')"
           }
         ]
       },

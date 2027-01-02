@@ -121,3 +121,8 @@ GitHub Issue #21を全体の正本にし、各Issueの完了条件を満たし�
 - tidal_companion_rules.js は実水ブロックの身体範囲、経路の途中、水中召喚位置と移動の安全確認。summon_game.js で水中のみ同行、実攻撃、帰還。abyss.js は canonical combatants と実ストライク範囲でプレイヤー/召喚獣を攻撃。
 - companion_death_identity.js は実死亡イベントの古いruntime identityを短時間保持し、同じ世代/所有/activeのみ処理する。実HP0を読んだ成功ヒットでも死亡処理を可能にする。未読込/消失だけでは死亡とみなさない。
 - tools/generate_namine.py は独自水中モデル/テクスチャ/泳ぐアニメーション。詳細 [TIDAL_COMPANION_V1450.md](../TIDAL_COMPANION_V1450.md)。
+
+### v0.146.0 ボスの登場演出
+- boss_entrance_rules.js / boss_entrance.js：新規実体・世代に40/44tickの登場期間、実クライアント同期emergingプロパティ、パーティクル・音、既存戦闘欄の案内。復旧時に古いプロパティを消すが再生しない。
+- hollow_encounter.js / final_encounter.js の既存reservedからactiveへの移行までの演出。プレイヤーのカメラ・操作を強制せず、reserved中の実ダメージを拒否。既存個人/戦闘記録を変更しない。
+- tools/generate_boss_entrance.py は独自キーフレームと既存モーションの抑制を再生成。詳細 [BOSS_ENTRANCE_V1460.md](../BOSS_ENTRANCE_V1460.md)。
