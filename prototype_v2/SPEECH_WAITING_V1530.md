@@ -9,8 +9,8 @@
 - テスト：`speech_bubbles.test.js` にマーカーの表示・発話への譲歩・応答での置換・期限の担保を追加。`bds_speech_bubble_fixture.js` に `ask`／`askfail`／`askstate` 操作と1 tick 間隔の観測（QA111_WAIT）を追加した。
 
 ## 検証
-- Node テスト：650/650 PASS（`speech_bubbles.test.js` は4件：表示・譲歩・置換・期限）。`assets_test.py` PASS、`brain_service_test.py` OK。
-- 隔離BDS（`bds_speech_bubble_fixture`、QA111）：成功経路（固定応答の試験脳）でマーカー出現→41 tick で消去し、会話ターンが完了した。タイムアウト経路（受付だけ返し続ける試験脳）で約27秒表示→要求期限切れで消去し、受信箱も整理された。接続失敗経路も別途確認（即時消去とプレイヤーへの通知）。いずれも名前札は元の名前に復元され、吹き出し行は残らない。
+- Node テスト：最終ツリーで 653/653 PASS（`speech_bubbles.test.js` は4件：表示・譲歩・置換・期限）。`assets_test.py` PASS、`brain_service_test.py` OK。
+- 隔離BDS（`bds_speech_bubble_fixture`、QA111）：成功経路（固定応答の試験脳）でマーカー出現→約2秒で消去し、会話ターンが完了した（採番し直し後の最終ツリーでも 35 tick で再確認）。タイムアウト経路（受付だけ返し続ける試験脳）で約27秒表示→要求期限切れで消去し、受信箱も整理された。接続失敗経路も別途確認（即時消去とプレイヤーへの通知）。いずれも名前札は元の名前に復元され、吹き出し行は残らない。
 - iOS 実機での名前札の見え方は未確認。
 
 関連 #16（未完のため閉じない）。
