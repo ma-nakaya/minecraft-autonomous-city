@@ -101,3 +101,5 @@ build.py が原本ジェネレータからpackを組み立てる。dist/bds/ は
 [自然な地上世界と移動の設計方針](docs/WORLD_NATURAL_DESIGN.md)
 
 - [ヨルガラの装備と戦闘役割（v0.117.0）](docs/CAMP_ROLES_V1170.md)
+
+- [風切りの丘（v0.118.0）](docs/WINDRIDGE_V1180.md)

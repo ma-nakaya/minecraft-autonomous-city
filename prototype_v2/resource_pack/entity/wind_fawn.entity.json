@@ -1,0 +1,36 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "lanternmap:wind_fawn",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wind_fawn"
+      },
+      "geometry": {
+        "default": "geometry.lanternmap.wind_fawn"
+      },
+      "animations": {
+        "idle": "animation.lanternmap.wind_fawn.idle",
+        "walk": "animation.lanternmap.wind_fawn.walk",
+        "warning": "animation.lanternmap.wind_fawn.warning"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          {
+            "walk": "query.modified_move_speed > 0.02"
+          },
+          {
+            "warning": "query.property('lanternmap:warning')"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.lanternmap.wind_fawn"
+      ]
+    }
+  }
+}

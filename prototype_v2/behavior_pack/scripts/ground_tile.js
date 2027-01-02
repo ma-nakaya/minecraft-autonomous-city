@@ -1,3 +1,4 @@
+import {GROUND_WINDRIDGE as WINDRIDGE,GROUND_WINDRIDGE_SHA as WINDRIDGE_SHA} from './ground_windridge_plan.js';
 import {GROUND_SPRINGWOOD as SPRINGWOOD,GROUND_SPRINGWOOD_SHA as SPRINGWOOD_SHA} from './ground_springwood_plan.js';
 import {GROUND_EASTWAY as EASTWAY,GROUND_EASTWAY_SHA as EASTWAY_SHA} from './ground_eastway_plan.js';
 import {GROUND_REED_BASIN as REED,GROUND_REED_BASIN_SHA as REED_SHA} from './ground_reed_basin_plan.js';
@@ -76,15 +77,16 @@ return {id:P.id,busy:()=>!!task,tick,ready:groundTileReady,contains:groundTileCo
 }
 const meadow=makeTile(MEADOW,MEADOW_SHA,'lanternmap:ground_tile.meadow_record.v1.','【発見】風の草原。古い旅の休憩所だ。記録には、東へ続く街道と地下水の話が残されている。','風の草原の記録：川沿いに旧街道が続いている。');
 const village=makeTile(VILLAGE,VILLAGE_SHA,'lanternmap:ground_tile.windgrain_record.v1.','【発見】風麦の休憩宿。棚に古い農具と水路の記録が残っている。ここで休み、工作台で道具を整えよう。','風麦の休憩宿：南の街道と農地の記録。');
-const northwood=makeTile(NORTHWOOD,NORTHWOOD_SHA,'lanternmap:ground_tile.northwood_record.v1.','【発見】北の森の古い測量所。森の水鏡と街道を見渡すための場所だったようだ。ここから北へ道が続く。','北の森の測量所：水鏡と街道の記録。');
+const northwood=makeTile(NORTHWOOD,NORTHWOOD_SHA,'lanternmap:ground_tile.northwood_record.v1.','【発見】北の森の古い測量所。森の水鏡と街道を見渡すための場所だったようだ。ここから北へ道が続く。','北の森の測量所：水鏡と街道の記録。東の丘へ続く二つの道がある。');
 const reed=makeTile(REED,REED_SHA,'lanternmap:ground_tile.reed_basin_record.v1.','【地上】ヨシの沼。水見小屋に古い水路の記録が残る。ここから南東へ道が続く。','ヨシの沼：水見小屋の記録。');
 const eastway=makeTile(EASTWAY,EASTWAY_SHA,'lanternmap:ground_tile.eastway_record.v1.','【地上】赤土の古街道。風門の先に古い旅の記録が残る。北と南に道が枝分かれする。','赤土の古街道：古い休憩所の記録。');
 const spring=makeTile(SPRINGWOOD,SPRINGWOOD_SHA,'lanternmap:ground_tile.springwood_record.v1.','【発見】泉の森の古い水くみ小屋。湖の水を街道の宿へ運んでいたらしい。東の林に、昔の見張り場が残っている。','泉の森：古い水くみ小屋。',{key:'lanternmap:ground_tile.spring_overlook_record.v1.',first:'【発見】森の岩屋。ここから湖と橋を見張っていたのか。記録には「水を使う者は森を守れ」とある。',later:'泉の森：岩屋の記録。'});
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring]]);
+const windridge=makeTile(WINDRIDGE,WINDRIDGE_SHA,'lanternmap:ground_tile.windridge_record.v1.','【発見】風切りの丘の見張り台。かつて北の旅人を迎えた場所だ。荷物の送り先は残っているのに、見張り役の名前が削れたように消えている。丘の南側の岩屋にも旅人の痕跡がある。','風切りの丘：見張り台の記録。谷の道からも北の森に帰れる。');
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));
