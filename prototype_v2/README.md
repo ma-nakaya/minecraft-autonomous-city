@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.169.0 更新: 北の森のヨルガラから実素材とレア脚防具がドロップ。詳細 [CAMP_LOOT_V1690.md](docs/CAMP_LOOT_V1690.md)。
 > v0.168.0 更新: バッグから潮のフードと道守りのコートを装備でき、やり・記念品も正しく分類。詳細 [BAG_GEAR_V1680.md](docs/BAG_GEAR_V1680.md)。
 > v0.167.0 更新: 最終戦で残りHPを超える槍の攻撃も正しく判定。本編の実動作検証記録 [MAIN_STORY_END_TO_END_V1670.md](docs/MAIN_STORY_END_TO_END_V1670.md)。
 > v0.166.0 更新: 最終戦の盾の切り替え演出と、攻撃後の攻略機会を改善。詳細 [FINAL_PHASE_SHIFT_V1660.md](docs/FINAL_PHASE_SHIFT_V1660.md)。

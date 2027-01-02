@@ -103,6 +103,9 @@
     },
     "lanternmap_memoria_emblem": {
       "textures": "textures/items/memoria_emblem"
+    },
+    "lanternmap_watcher_leggings": {
+      "textures": "textures/items/watcher_leggings"
     }
   }
 }
