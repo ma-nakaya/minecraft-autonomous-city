@@ -1,4 +1,6 @@
 import {GROUND_GUARD_OUTPOST as O} from './ground_guard_outpost_plan.js';
+import {MEADOW_LIFE_PLAN as M} from './meadow_life_plan.js';
+export const MEADOW_NODES=Object.freeze(M.berries);
 // Finite shared wild material sites plus an original public crafting table.
 const P=(x,z)=>({x,y:71,z}), N="lanternmap:";
 const node=(id,x,z,kind,label)=>({id,pos:P(x,z),block:N+"gather_"+kind,item:N+"material_"+kind,label});

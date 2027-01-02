@@ -37,6 +37,7 @@ subprocess.run([sys.executable,str(here/"tools/generate_shrine_seal.py")],cwd=he
 subprocess.run([sys.executable,str(here/"tools/generate_merchant_assets.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_whistle_variants.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_tile.py")],cwd=here,check=True)
+subprocess.run([sys.executable,str(here/"tools/plan_meadow_life.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_ground_village.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_village_residents.py")],cwd=here,check=True)
 subprocess.run([sys.executable,str(here/"tools/generate_kayeri_residents.py")],cwd=here,check=True)
