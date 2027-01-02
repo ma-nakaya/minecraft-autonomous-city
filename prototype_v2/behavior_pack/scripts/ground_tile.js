@@ -1,3 +1,4 @@
+import {GROUND_FINAL_ENGINE as FINAL,GROUND_FINAL_ENGINE_SHA as FINAL_SHA} from './ground_final_engine_plan.js';
 import {GROUND_GUARD_OUTPOST as OUTPOST,GROUND_GUARD_OUTPOST_SHA as OUTPOST_SHA} from './ground_guard_outpost_plan.js';
 import {GROUND_HOLLOW as HOLLOW,GROUND_HOLLOW_SHA as HOLLOW_SHA} from './ground_hollow_plan.js';
 import {GROUND_KAYERI as KAYERI,GROUND_KAYERI_SHA as KAYERI_SHA} from './ground_kayeri_plan.js';
@@ -88,11 +89,12 @@ const windridge=makeTile(WINDRIDGE,WINDRIDGE_SHA,'lanternmap:ground_tile.windrid
 const kayeri=makeTile(KAYERI,KAYERI_SHA,'lanternmap:ground_tile.kayeri_record.v1.','【地上】カエリの里。集落の広場。ここには名前を失った住民を探す人がいる。','カエリの里：広場',{key:'lanternmap:ground_tile.kayeri_overlook_record.v1.',first:'北の見晴らし台。東の大きな倉庫が見える。',later:'北の見晴らし台'});
 const hollow=makeTile(HOLLOW,HOLLOW_SHA,'lanternmap:ground_tile.hollow_record.v1.','【地上】忘れられた研究所。山の中に巡り手の装置がある。','研究所：巡り手の装置');
 const outpost=makeTile(OUTPOST,OUTPOST_SHA,'lanternmap:ground_tile.outpost_record.v1.','【地上】道守りの砦。旅人の避難所と工房がある。','道守りの砦',{key:'lanternmap:ground_tile.outpost_lookout.v1.',first:'古い見晴らし台。東の山の先には巡り手の本拠地がある。',later:'見晴らし台'});
-const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge],[kayeri.id,kayeri],[hollow.id,hollow],[outpost.id,outpost]]);
+const finale=makeTile(FINAL,FINAL_SHA,'lanternmap:ground_tile.final_record.v1.','【地上】巡り手の本拠地。山の奥の装置を止めよう。','最後の装置',{key:'lanternmap:ground_tile.final_memorial.v1.',first:'新しい世界への記録。',later:'記憶の館'});
+const tiles=new Map([[meadow.id,meadow],[village.id,village],[northwood.id,northwood],[reed.id,reed],[eastway.id,eastway],[spring.id,spring],[windridge.id,windridge],[kayeri.id,kayeri],[hollow.id,hollow],[outpost.id,outpost],[finale.id,finale]]);
 let activeTile=null;
 const select=id=>tiles.get(typeof id==='string'&&id.trim()?id.trim():MEADOW.id);
 export function groundTileStatus(id){return select(id)?.status()??{id,phase:'unknown',health:'refused'}}
-export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(t===kayeri&&!spring.ready())return false;if(t===hollow&&!kayeri.ready())return false;if(t===outpost&&!hollow.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
+export function groundTileInstall(id){const t=select(id);if(!t)return false;if(t.ready())return true;if(t!==meadow&&!meadow.ready())return false;if(t===reed&&!village.ready())return false;if(t===eastway&&!reed.ready())return false;if(t===spring&&!eastway.ready())return false;if(t===windridge&&!northwood.ready())return false;if(t===kayeri&&!spring.ready())return false;if(t===hollow&&!kayeri.ready())return false;if(t===outpost&&!hollow.ready())return false;if(t===finale&&!outpost.ready())return false;if(activeTile?.busy())return false;if(!t.install())return false;activeTile=t;return true}
 export const groundTileReady=id=>select(id)?.ready()??false;
 export const groundTileContains=(x,z)=>[...tiles.values()].some(t=>t.contains(x,z));
 export const groundTileBlock=b=>[...tiles.values()].some(t=>t.block(b));

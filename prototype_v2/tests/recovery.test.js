@@ -26,3 +26,10 @@ test('an off-center exterior companion first centers the doorway to avoid its ja
 test('a centered companion moving along exterior wall is not pulled back to the door',()=>{
  assert.equal(outpostCrossing({x:846.5001,y:-57,z:136.35},{x:870.5,y:-57,z:131.5}),null);
 });
+import {regionalCombatTarget,regionalCombatPosition} from '../behavior_pack/scripts/outpost_navigation.js';
+test('regional battle speed only applies inside the actual scout or final combat footprint',()=>{
+ assert.equal(regionalCombatTarget('lanternmap:outpost_scout',{x:882,y:-55,z:140}),true);
+ assert.equal(regionalCombatPosition({x:873,y:-54,z:142}),false); // shop sanctuary
+ assert.equal(regionalCombatTarget('lanternmap:final_regent',{x:946,y:-56,z:127}),true);
+ assert.equal(regionalCombatTarget('lanternmap:final_regent',{x:925,y:-56,z:127}),false);
+});

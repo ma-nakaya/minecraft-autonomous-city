@@ -1,0 +1,6 @@
+import {principal} from './exploration_rules.js';
+export const EMBLEM='lanternmap:memoria_emblem',OWNER='lanternmap:final_reward_owner',GEN='lanternmap:final_reward_generation';
+export const rewardKey=n=>principal(n)?'lanternmap:final.reward.v1.'+encodeURIComponent(principal(n)):null;
+export function rewardRead(raw,name,gen){const who=principal(name);if(!who||!Number.isSafeInteger(gen)||gen<1)return null;if(raw===undefined)return {v:1,who,gen,phase:'new',slot:null};try{const s=JSON.parse(raw);return s.v===1&&s.who===who&&s.gen===gen&&['new','reserved','pending','done'].includes(s.phase)&&(s.phase==='new'||s.phase==='done'?s.slot===null:Number.isSafeInteger(s.slot)&&s.slot>=0&&s.slot<100)?s:null}catch{return null}}
+export function ownsEmblem(i,s){try{return i?.typeId===EMBLEM&&i.amount===1&&i.keepOnDeath===true&&i.getDynamicProperty(OWNER)===s.who&&i.getDynamicProperty(GEN)===s.gen}catch{return false}}
+export function rewardNext(s,{phase,slot,actualCount}){if(!s||!Number.isSafeInteger(actualCount)||actualCount<0||actualCount>1)return null;if(actualCount===1&&s.phase!=='done')return {...s,phase:'done',slot:null};if(s.phase==='new'&&phase==='reserve'&&Number.isSafeInteger(slot)&&slot>=0&&slot<100)return {...s,phase:'reserved',slot};if(s.phase==='reserved'&&phase==='pending')return {...s,phase:'pending'};return null}
