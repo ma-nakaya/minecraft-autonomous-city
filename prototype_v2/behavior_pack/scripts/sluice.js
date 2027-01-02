@@ -113,7 +113,7 @@ function claim(p,s){
  if(!inv||!Array.from({length:inv.size},(_,i)=>inv.getItem(i)).some(v=>!v)){sendReadable(p,'持ち物に空きを作ろう。');return true}
  if(!save(k,{...r,phase:'pending'}))return false;
  if(inv.addItem(new ItemStack(TYPES.reward,1))||!save(k,{...r,phase:'done'})){sendReadable(p,'報酬付与を確認できません。再付与はしません。');return true}
- sendReadable(p,'【水返しの証】古い水路は荷継ぎ場へ水を戻すための仕組み。あなたの探索記録に残した。');console.log('[lanternmap] sluice reward claimed');return true
+ sendReadable(p,'【水返しの証】古い水路は荷継ぎ場へ水を戻すための仕組み。あなたの探索記録に残した。 次は北の森。工房の西口を出て、建物の南側の小道を東へ進もう。');console.log('[lanternmap] sluice reward claimed');return true
 }
 export function sluiceTap(p,b){
  if(!eligible(p)||!visibleBlock(p,b.location,.35,4.5))return false;

@@ -1,5 +1,6 @@
 # メモリア：失われた世界 — 現行のゲームと開発
 
+> v0.157.0 更新: 水車工房の外周から草原・北の森につながる旧作業道。詳細 [WATERWORKS_TRACK_V1570.md](docs/WATERWORKS_TRACK_V1570.md)。
 > v0.156.0 開発: メニューと小さなUI修正（戻る統一・通貨表記・バッグ表示）。詳細 [MENU_UI_V1560.md](MENU_UI_V1560.md)。
 > v0.155.0 更新: 地上港の見張り台への古い桟橋と冒険導線。詳細 [SIGNAL_JETTY_V1540.md](docs/SIGNAL_JETTY_V1540.md)。 [ミニマップ統合検証](docs/INTEGRATION_V1550.md)。
 > v0.154.0 開発: ミニマップ刷新第1弾（25×25化・多数決サンプリング・記号色・円形フレーム）。詳細 [MINIMAP_REFRESH_V1540.md](MINIMAP_REFRESH_V1540.md)。
