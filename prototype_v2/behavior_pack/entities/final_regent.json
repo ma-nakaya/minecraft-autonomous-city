@@ -30,6 +30,11 @@
           "type": "bool",
           "default": false,
           "client_sync": false
+        },
+        "lanternmap:emerging": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
         }
       }
     },

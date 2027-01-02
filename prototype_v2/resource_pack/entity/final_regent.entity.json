@@ -18,25 +18,31 @@
         "warning": "animation.lanternmap.final_regent.warning",
         "strike": "animation.lanternmap.final_regent.strike",
         "shield": "animation.lanternmap.final_regent.shield",
-        "pulse": "animation.lanternmap.final_regent.pulse"
+        "pulse": "animation.lanternmap.final_regent.pulse",
+        "entrance": "animation.lanternmap.final_regent.entrance"
       },
       "scripts": {
         "animate": [
-          "idle",
           {
-            "walk": "query.modified_move_speed > 0.02"
+            "idle": "!query.property('lanternmap:emerging')"
           },
           {
-            "shield": "query.property('lanternmap:shielded')"
+            "walk": "(query.modified_move_speed > 0.02) && !query.property('lanternmap:emerging')"
           },
           {
-            "warning": "query.property('lanternmap:warning')"
+            "shield": "(query.property('lanternmap:shielded')) && !query.property('lanternmap:emerging')"
           },
           {
-            "strike": "query.property('lanternmap:striking')"
+            "warning": "(query.property('lanternmap:warning')) && !query.property('lanternmap:emerging')"
           },
           {
-            "pulse": "query.property('lanternmap:pulse')"
+            "strike": "(query.property('lanternmap:striking')) && !query.property('lanternmap:emerging')"
+          },
+          {
+            "pulse": "(query.property('lanternmap:pulse')) && !query.property('lanternmap:emerging')"
+          },
+          {
+            "entrance": "query.property('lanternmap:emerging')"
           }
         ]
       },

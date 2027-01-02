@@ -39,6 +39,7 @@ system.afterEvents.scriptEventReceive.subscribe(ev=>{if(!isServerEvent(ev)||ev.i
  if(op==='players'||op==='rejoin'){a133=gt133.spawnSimulatedPlayer({x:895.5,y:-59,z:128.5,dimension:dim()},'QA133A','Survival');b133=gt133.spawnSimulatedPlayer({x:895.5,y:-59,z:129.5,dimension:dim()},'QA133B','Survival');if(op==='players'){pre133(a133);pre133(b133)}world.setTimeOfDay(1000)}
  if(op==='alone'){a133=gt133.spawnSimulatedPlayer({x:895.5,y:-59,z:128.5,dimension:dim()},'QA133A','Survival')}
  if(op==='late'){a133=gt133.spawnSimulatedPlayer({x:895.5,y:-59,z:128.5,dimension:dim()},'QA133C','Survival');pre133(a133)}
+ if(op==='entranceHit'){const e=dim().getEntities({type:NS+'final_regent'})[0];if(!e)throw Error('no intro boss');const hp=e.getComponent('minecraft:health'),before=hp.currentValue,accepted=e.applyDamage(6,{cause:'entityAttack',damagingEntity:a133});log('QA133_ENTRANCE_HIT '+JSON.stringify({before,after:e.getComponent('minecraft:health')?.currentValue,accepted,emerging:e.getProperty(NS+'emerging')}))}
  if(op==='state')log('QA133_STATE '+JSON.stringify({tile:groundTileStatus(F133.id),final:finalStatus(),a:info133(a133),b:info133(b133)}));
  if(op==='to')to133(p,Number(arg),Number(arg2));
  if(op==='plate'){const t=F133.objects.weight_socket,a={x:t[0]+.5,y:t[1],z:t[2]-.5};const path=route133(p,a);path.push([t[0]+.5,t[1],t[2]+.5]);walk133(p,path)}
