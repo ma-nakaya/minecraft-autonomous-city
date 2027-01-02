@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {CHESTS,TAG,claim,buyHint,installTreasureBoxes,interactTreasure,handleTreasureBefore,treasureChatCommand,handleTreasureChat,readTreasureLedger,treasureLedgerKey} from "../behavior_pack/scripts/treasure.js";
+import {CHESTS,TAG,claim,buyHint,installTreasureBoxes,interactTreasure,handleTreasureBefore,treasureChatCommand,handleTreasureChat,readTreasureLedger,treasureLedgerKey,configurePhysicalTreasure} from "../behavior_pack/scripts/treasure.js";
 import {LAYOUT} from "../behavior_pack/scripts/layout.js";
 const root=new URL("../",import.meta.url);
 function lines(n){
@@ -141,4 +141,14 @@ test('wreck cache uses exact site ledger and actual water sight, stable unique r
  changes.set([c.x+1,c.y,c.z].join(','),'minecraft:stone');assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c)}),false);
  changes.set([c.x+1,c.y,c.z].join(','),'minecraft:water');assert.equal(interactTreasure(world,{player:p,block:dim.getBlock(c)}),true);
  const before=raw(p);assert.equal(data(p).opened[c.id].relic,'古い羅針盤');interactTreasure(world,{player:p,block:dim.getBlock(c)});assert.equal(raw(p),before);
+});
+
+
+test('old workshop chest pays one real spear independent of journal and old opened state',()=>{
+ const {world,dim,changes,prop}=mockWorld(),c=CHESTS.find(c=>c.id==='east_workshop');prop.set(c.requires,'open');prop.set(TAG+'.installed.'+c.id,true);changes.set(key(c),'lanternmap:cache');changes.set(key({x:c.x,y:c.y+1,z:c.z}),'minecraft:air');changes.set(key({x:c.x,y:c.y+2,z:c.z}),'minecraft:air');
+ const a=player('OldA',dim),b=player('NewB',dim);a.inv=[null,null];b.inv=[{type:'x',amount:1}];
+ // Original journal-only player. No physical adapter yet; old opened state remains.
+ configurePhysicalTreasure(null);click(world,dim,a,c);const old=raw(a);assert(data(a).opened[c.id]);assert.equal(a.inv[0],null);
+ configurePhysicalTreasure({inventory:p=>({size:p.inv.length,p}),read:(v,i)=>v.p.inv[i],write:(v,i,item)=>{v.p.inv[i]={...item};return true}});
+ try{click(world,dim,a,c);assert.deepEqual(a.inv[0],{type:'lanternmap:roadguard_spear',amount:1});assert.equal(raw(a),old);click(world,dim,a,c);assert.equal(a.inv.filter(Boolean).length,1);click(world,dim,b,c);assert(data(b).opened[c.id]);assert.equal(b.inv[0].type,'x');b.inv[0]=null;click(world,dim,b,c);assert.equal(b.inv[0].type,'lanternmap:roadguard_spear');assert.equal(a.inv.filter(Boolean).length,1)}finally{configurePhysicalTreasure(null)}
 });
