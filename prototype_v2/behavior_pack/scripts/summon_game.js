@@ -12,6 +12,7 @@ import {SUMMON_ENTITY_TYPES as types,SUMMON_RADIUS as width,SUMMON_HEADROOM as h
 import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep,companionEgressTarget} from './companion_stairs.js';
+import {arrivedHoldWaypoint} from './companion_hold_rules.js';
 import {BASIC_WHISTLE,whistleProfile,isWhistle,allowsSummon,inventoryWhistle,selectedWhistle,applyWhistleBonus} from './whistle_rules.js';
 import {sendReadable,readableActionBar} from './display_ja.js';
 import {hungerSnapshot,summonCost,writeHunger,FOOD_GUIDE} from './hunger_rules.js';
@@ -382,7 +383,7 @@ function holdTick(d,e,p,c,now){
  const h=puzzleHolds.get(c.id);if(!h)return false;
  if(h.owner!==p.id||h.until<now||gap(p.location,h.target)>12||!companionClear(d,c.species,h.target)){puzzleHolds.delete(c.id);return false}
  if(gap(e.location,h.target)<.38){stopMotion(e);return true}
- while(h.path.length&&gap(e.location,h.path[0])<.3)h.path.shift();
+ while(h.path.length&&arrivedHoldWaypoint(e.location,h.path[0]))h.path.shift();
  if(!h.path.length)h.path=planWalk(d,e.location,h.target,{maxNodes:180})??[];
  if(!h.path.length){puzzleHolds.delete(c.id);return false}
  if(!nextMotion(e,d,h.path[0]).ok){puzzleHolds.delete(c.id);stopMotion(e)}return true
