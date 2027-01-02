@@ -19,7 +19,7 @@ export function walkedTrail(points,owner,companion,clear,visible,region,limit=32
  if(!region(owner)||!region(companion))return {points:[],target:null};
  const cell={x:Math.floor(owner.x)+.5,y:Math.floor(owner.y+.06),z:Math.floor(owner.z)+.5};
  let trail=points.filter(region).slice(-limit);
- if(clear(cell)&&(!trail.length||gap(cell,trail.at(-1))>=stride))trail.push(cell);
+ if((!trail.length||gap(cell,trail.at(-1))>=stride)&&clear(cell))trail.push(cell);
  if(trail.length>limit)trail=trail.slice(-limit);
  // Only skip to an actual, close, visible previously walked position; do not
  // jump across walls or erase a necessary turn based on distance to owner.

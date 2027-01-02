@@ -177,7 +177,7 @@ function projectText(s,world,dim){
 }
 // The only input accepted from chat is a fixed command; player identity and all evidence
 // come from the server's live entity/dimension and actual dynamic properties.
-export function handleStoryChat(world,player,message){
+export function handleStoryChat(world,player,message,preferredRole=null){
  const cmd=storyChatCommand(message);if(!cmd)return false;
  try{
   if(!active(world)||!overworld(player.dimension)){send(player,"トワのワールド内で利用できる。");return true}
@@ -208,7 +208,7 @@ export function handleStoryChat(world,player,message){
       else text+=" 手紙の依頼は通常の会話メニューでも受けられる。"}catch{}
    }
   }else if(cmd==="report"){
-   const role=["mitsu","oru","nagi"].find(id=>nearbyResident(player,id));
+   const roles=["mitsu","oru","nagi"],role=preferredRole?(roles.includes(preferredRole)&&nearbyResident(player,preferredRole)?preferredRole:null):roles.find(id=>nearbyResident(player,id));
    if(!role){send(player,"西側のミツ・オル・ナギのいずれかの近くで報告しよう。");return true}
    if(!reportsPossible(seen)){send(player,"自分で荷札を調べ、対岸の灯塔を確認し、ユノの事情を聞いてから報告しよう。");return true}
    const r=record(s,who,true);
@@ -216,7 +216,7 @@ export function handleStoryChat(world,player,message){
    if(s.firstReport===null){s.firstReport=Math.max(s.label.at,absolute(world));changed=true}
    changed=add(s.knownReport,role)||changed;
    if(role==="mitsu"&&!s.project){s.project={id:PROJECT.id,status:"proposed",at:Math.max(s.firstReport,absolute(world)),checkedAt:null};changed=true}
-   text=ROLES[role]+"へ旧宿場の暮らしと地図から外れた理由を報告した。住民の記録に残った。"+
+   text=ROLES[role]+"へ、旧宿場で人の記憶まで薄れ始めていることを報告した。住民の記録に残った。 地上にも同じ異変が起きているかもしれない。北の浜から地上への航路を探そう。"+
     (role==="mitsu"?" ミツは全面開通ではなく、少量の物資を運ぶ荷さばき台を検討する。":" 工房のミツにも伝えると、小規模な開拓を検討できる。");
   }
   if(changed)save(world,s);

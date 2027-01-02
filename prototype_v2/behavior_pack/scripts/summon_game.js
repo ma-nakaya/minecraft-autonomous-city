@@ -1,5 +1,5 @@
 import {starterMeteCaptureAllowed} from './summon_catalog.js';
-import {inOutpost,outpostCrossing,outpostTrail,walkedTrail,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
+import {inOutpost,outpostCrossing,regionalCombatTarget,regionalCombatPosition,finalCombatPosition} from './outpost_navigation.js';
 import {GROUND_GUARD_OUTPOST as O,GROUND_GUARD_OUTPOST_SHA as OSHA} from './ground_guard_outpost_plan.js';
 import {journal as tileJournal} from './coast_rules.js';
 const outpostReady=w=>tileJournal(w.getDynamicProperty('lanternmap:ground_tile.'+O.id+'.v1'),OSHA,O.volumes.length)?.phase==='complete';
@@ -13,6 +13,7 @@ import {isStaff,staffDamage} from './staff_rules.js';
 import {presentArrival,presentRecall} from './summon_presentation.js';
 import {stairSweep,companionEgressTarget} from './companion_stairs.js';
 import {arrivedHoldWaypoint,nativeHoldPlate,holdPlateType,holdsExactPlate} from './companion_hold_rules.js';
+import {continuousFollowTrail,followTooFar,followLookAhead,followCatchSpeed,rememberWalkedOwner} from './companion_follow_rules.js';
 import {resolveCompanionDeath} from './companion_death_identity.js';
 import {TIDAL_SPECIES,tidalClear,tidalSpawn,tidalFollowGoal,tidalNext,tidalDistance,tidalLine} from './tidal_companion_rules.js';
 import {ENTITY as ABYSS_ENTITY} from './ocean_rules.js';
@@ -231,7 +232,7 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
   }
   if(cmd.kind==='戻す'){
    const r=setActiveSummon(world,p,null);if(!r.ok){tellFailure(p,r);return true}
-   if(state.active){rememberSummon(world,p,state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);cancelClaw(state.active,manifestations.get(state.active)?.e,p,null);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
+   if(state.active){rememberSummon(world,p,state.active);followTrails.delete(state.active);const removed=recallLoaded(p,state.active,world);guards.delete(state.active);routes.delete(state.active);stairMotions.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);cancelClaw(state.active,manifestations.get(state.active)?.e,p,null);combatTargets.delete(state.active);manifestations.delete(state.active);routeJobs.delete(state.active);if(!removed){say(p,'帰還を予約したが実体の消失は未確認。');return true}}
    say(p,'召喚獣を召還した。');return true;
   }
   if(cmd.kind==='召喚'){
@@ -242,8 +243,8 @@ if(cmd.kind==='list'||cmd.kind==='invalid'){
     const charge=true,h=hungerSnapshot(p),cost=summonCost(h,profile.cost);if(cost===null){say(p,'おなかがすいていて仲間を呼べません。'+FOOD_GUIDE);return true}
    const q=spawnPoint(p,c.species);if(!q){say(p,c.species===TIDAL_SPECIES?'ナミネは水の中で呼ぼう。広く深い水に入って結び笛を振ってね。':'ここは狭い。広く安全な場所で召喚してください。');return true}
    const r=setActiveSummon(world,p,c.id);if(!r.ok){tellFailure(p,r);return true}
-   const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
-   if(state.active&&state.active!==c.id){recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
+   followTrails.delete(c.id);const verified=readSummonLedger(world,p);if(!verified.ok||verified.active!==c.id||!reserveManifest(world,c.id,verified.revision)){say(p,'召喚実体の世代を確定できないため停止しました。');return true}
+   if(state.active&&state.active!==c.id){followTrails.delete(state.active);recallLoaded(p,state.active,world);guards.delete(state.active);puzzleHolds.delete(state.active);cancelCivic(state.active,manifestations.get(state.active)?.e,p,null);forageLeads.delete(state.active);combatTargets.delete(state.active)}
    if(!recallLoaded(p,c.id)){say(p,'以前の実体を確認できないため、再召喚を停止しました。');return true}
    let e;try{e=p.dimension.spawnEntity(types[c.species],q);e.addTag('bond:'+c.id);e.addTag('bondgen:'+verified.revision);if(!matchesManifest(world,e,c.id))throw Error('manifestation identity uncertain');if(charge&&!writeHunger(h,cost)){remove(e);setActiveSummon(world,p,null);say(p,'空腹の消費を確認できなかったので召喚を中止しました。');return true}updateHealthTag(e,c.name+' Lv'+c.level);try{e.setProperty('lanternmap:bonded',true)}catch{};owners.set(c.id,p);observeManifest(c.id,{e,p,c,ownerName:p.name,entityId:e.id,gen:verified.revision});guards.add(c.id);followOnly.delete(c.id);rememberSummon(world,p,c.id);presentArrival(p,e);const trial=readTrial(world);if(trial?.encounter?.phase==='active'&&trialPlayerArea(p.location,trial.encounter.arena)){const next=replaceTrialCompanion(trial,trialPrincipal(p),c.id,Date.now());if(next){if(saveTrial(world,next))say(p,'試練の相棒を切り替えた。新しい相棒でも攻撃を当てよう。');else say(p,'試練の相棒登録は更新できていません。')}}say(p,detail(c)+' を召喚した！（空腹 -'+profile.cost+'）');const effect=applyWhistleBonus(p,e,profile);if(effect==='resistance')say(p,'守りの笛：仲間の防御が8秒上がった。');else if(effect==='heal')say(p,'癒やしの笛：HPを回復した。');else if(effect==='cooldown')say(p,'笛の追加効果は回復中です。');else if(effect==='unknown')say(p,'笛の追加効果は確認できませんでした。')}
    catch{if(e)remove(e);say(p,'召喚実体を確定できなかった。広い場所で一旦召還してください。')}
@@ -297,7 +298,7 @@ export function portalCompanion(world,p,bond,target){
   if(!validSummonPlayer(p)||!bond?.entity||!bond.creature||!companionClear(p.dimension,bond.creature.species,target))return false;
   const r=getActiveSummon(world,p),id=bond.creature.id,e=bond.entity;
   if(!r.ok||r.creature?.id!==id||e.typeId!==types[r.creature.species]||bondTag(e)!==id||!matchesManifest(world,e,id)||entities(p.dimension).filter(q=>bondTag(q)===id&&matchesManifest(world,q,id)).length!==1)return false;
-  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);cancelCivic(id,manifestations.get(id)?.e,p,null);forageLeads.delete(id);
+  e.teleport(target,{keepVelocity:false,checkForBlocks:true});e.clearVelocity?.();followTrails.delete(id);routes.delete(id);routeJobs.delete(id);stairMotions.delete(id);trialRoutes.delete(id);combatTargets.delete(id);puzzleHolds.delete(id);cancelCivic(id,manifestations.get(id)?.e,p,null);forageLeads.delete(id);
   return gap(e.location,target)<.75
  }catch{return false}
 }
@@ -309,7 +310,7 @@ export function companionDeath(world,e){
  if(!actual||actual.entityId!==eid||!actual.ownerName||manifestGeneration(world,id)===undefined||manifestGeneration(world,id)!==actual.gen)return false;
  const owner={name:actual.ownerName};const r=getActiveSummon(world,owner);if(!r.ok||r.creature?.id!==id)return false;
  const death=recordSummonDeath(world,owner,id);if(!death.ok)return false;
- rememberSummon(world,owner,id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);stairMotions.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
+ rememberSummon(world,owner,id);followTrails.delete(id);guards.delete(id);routes.delete(id);trialRoutes.delete(id);routeJobs.delete(id);stairMotions.delete(id);combatTargets.delete(id);manifestations.delete(id);owners.delete(id);
  deathIdentities.delete(eid);console.log('[lanternmap] companion death verified '+r.creature.species);say(p,r.creature.name+" は戦闘不能。30秒後に再召喚できる。結び笛で別の仲間を選べる。");return true
 }
 function confirmCombatCompanion(t){
@@ -410,7 +411,7 @@ function stairMotion(d,e,c){
   e.applyImpulse({x:dist>.06?(q.x-a.x)/dist*speed-v.x:-v.x,y:jump?Math.max(0,.53-v.y):0,z:dist>.06?(q.z-a.z)/dist*speed-v.z:-v.z});faceToward(e,q);return true
  }catch{stairMotions.delete(id);return false}
 }
-function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
+function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0,followCatchUp=false){
  const id=c.id,at=e.location;if(stairMotion(d,e,c))return;let route=routes.get(id);
  if(!companionClear(d,c.species,at)){
   routes.delete(id);routeJobs.delete(id);
@@ -423,7 +424,7 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
   // A sweep samples overlapping footprints. Deduplicate only within this
   // call; never reuse safety evidence across world ticks.
   const blocks=new Map(),cached={getBlock(p){const k=p.x+','+p.y+','+p.z;if(!blocks.has(k)){let value;try{value=d.getBlock(p)?.typeId}catch{}blocks.set(k,value?{typeId:value}:null)}return blocks.get(k)}};
-  return combatPulse(e,q,{speed:combatSpeed,period:4,clear:p=>(towaCombatPosition(p)||regionalCombatPosition(p))&&companionClear(cached,c.species,p)});
+  return combatPulse(e,q,{speed:combatSpeed,period:4,clear:p=>(followCatchUp||towaCombatPosition(p)||regionalCombatPosition(p))&&companionClear(cached,c.species,p)});
  };
  const direct=Math.hypot(target.x-at.x,target.z-at.z);
  if((!route||route.until<now||!route.path.length)&&!routeJobs.has(id)&&direct>.3&&Math.abs(target.y-at.y)<.3){
@@ -451,23 +452,25 @@ function routedMove(d,e,c,target,now,talk=false,reach=2.6,combatSpeed=0){
 const followTrails=new Map();
 function follow(d,e,p,c,now){
  const a=e.location,b=p.location,dist=gap(a,b);
- const steps=followTrails.get(c.id)??[],clear=q=>companionClear(d,c.species,q),visible=(x,y)=>canSee(d,x,y);
- const local=towaFollowArea(a)&&towaFollowArea(b);
- const trail=local?walkedTrail(steps,b,a,clear,visible,towaFollowArea,96,.85,.18):outpostTrail(steps,b,a,clear,visible);if(trail.points.length)followTrails.set(c.id,trail.points);else followTrails.delete(c.id);
+ const steps=followTrails.get(c.id)??[],blocks=new Map(),cached={getBlock(q){const k=q.x+','+q.y+','+q.z;if(!blocks.has(k)){let t;try{t=d.getBlock(q)?.typeId}catch{}blocks.set(k,t?{typeId:t}:null)}return blocks.get(k)}},clear=q=>companionClear(cached,c.species,q),visible=(x,y)=>canSee(d,x,y);
+ const local=towaFollowArea(a)&&towaFollowArea(b),outpost=inOutpost(a)&&inOutpost(b);
+ const trail=continuousFollowTrail(steps,b,a,clear,visible,{local,outpost});if(trail.points.length)followTrails.set(c.id,trail.points);else followTrails.delete(c.id);
   // The wide shrine partition is a real wall. Cross its central doorway before
   // applying the ordinary 2.5m follow stop (which may otherwise stop across a wall).
   const crossing=shrineCrossing(a,b)??outpostCrossing(a,b);if(crossing){routedMove(d,e,c,crossing,now,false,inOutpost(a)&&inOutpost(b)?.10:2.6);return}
-  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)||dist>(inOutpost(a)&&inOutpost(b)?64:local?48:28)){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return}
+  if(followTooFar(dist,{local,outpost,trailTarget:trail.target})){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return false}
+  if(dist<2.5&&Math.abs(a.y-b.y)<.75&&canSee(d,a,b)){stopMotion(e);routes.delete(c.id);routeJobs.delete(c.id);return true}
  if(trail.target){
+  const target=followLookAhead(trail,a,clear,visible);
   // Use a physically verified adjacent stair directly; no need to rebuild a
   // path across an already walked joint or skip it because the owner is visible.
-  if(local&&companionStep(d,c.species,a,trail.target)){
-   stairMotions.set(c.id,{from:{...a,y:Math.floor(a.y+.06)},to:{...trail.target},until:now+3500});routes.delete(c.id);routeJobs.delete(c.id);stairMotion(d,e,c);return
+  if(local&&companionStep(d,c.species,a,target)){
+   stairMotions.set(c.id,{from:{...a,y:Math.floor(a.y+.06)},to:{...target},until:now+3500});routes.delete(c.id);routeJobs.delete(c.id);stairMotion(d,e,c);return
   }
-  routedMove(d,e,c,trail.target,now,false,.35,local&&dist>4&&towaCombatPosition(a)&&towaCombatPosition(trail.target)?TOWA_COMPANION.catchUp:0);return
+  routedMove(d,e,c,target,now,false,.35,followCatchSpeed(dist),true);return
  }
- const catchUp=dist>4&&towaCombatPosition(a)&&towaCombatPosition(b)?TOWA_COMPANION.catchUp:0;
- routedMove(d,e,c,b,now,true,2.6,catchUp)
+ const catchUp=followCatchSpeed(dist);
+ routedMove(d,e,c,b,now,true,2.6,catchUp,true)
 }
 const explorationCues=new Map();
 function companionSense(d,e,p,c,now){
@@ -540,9 +543,9 @@ export function tickSummonMotion(world,d,now=Date.now()){
  routeBudget=1;
  for(const [id,{e,p,c}] of manifestations){
   try{
-   if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){manifestations.delete(id);continue}
+   if(!alive(e)||!validSummonPlayer(p)||p.dimension.id!==e.dimension.id){followTrails.delete(id);manifestations.delete(id);continue}
    if(c.species===TIDAL_SPECIES){if(gap(e.location,p.location)>28)tidalBrake(e);else tidalMotion(d,e,p,c,now);continue}
-     const dist=gap(e.location,p.location);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:towaFollowArea(e.location)&&towaFollowArea(p.location)?48:28)){stopMotion(e);const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}continue}
+     const dist=gap(e.location,p.location),crumbs=rememberWalkedOwner(followTrails.get(id)??[],p.location,q=>companionClear(d,c.species,q),{local:towaFollowArea(e.location)&&towaFollowArea(p.location)});if(crumbs.length)followTrails.set(id,crumbs);else followTrails.delete(id);if(dist>OWNER_LEASH)combatTargets.delete(id);if(dist>(inOutpost(e.location)&&inOutpost(p.location)?64:towaFollowArea(e.location)&&towaFollowArea(p.location)?48:28)){if(follow(d,e,p,c,now)===false){const until=senseDue.get(id)??0;if(now>=until){say(p,c.name+' が遠く離れています。結び笛で帰還して再召喚できます。');senseDue.set(id,now+15000)}}continue}
    if(stairMotion(d,e,c))continue;
    if(holdTick(d,e,p,c,now)){cancelClaw(id,e,p,null);continue}
    const trial=trialTarget(world,d,p,c);

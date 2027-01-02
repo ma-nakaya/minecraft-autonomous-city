@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {objectiveResidentCommand} from '../behavior_pack/scripts/journey_rules.js';
+test('only the current story goal and exact resident take priority over normal conversation',()=>{assert.equal(objectiveResidentCommand('yuno','yuno'),'物語:ユノ');for(const id of ['mitsu','nagi','oru'])assert.equal(objectiveResidentCommand('report',id),'物語:報告');for(const [goal,id] of [['yuno','nagi'],['report','yuno'],['east_tower','yuno'],['shore','nagi'],[null,'nagi']])assert.equal(objectiveResidentCommand(goal,id),null)});
